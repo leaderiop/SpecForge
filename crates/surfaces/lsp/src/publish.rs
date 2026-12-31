@@ -43,13 +43,17 @@ impl Publication {
     /// names (the compiled project locates one about entities, ADR 0227),
     /// related information at each other entity's name; one about none on
     /// `edited`, else on the anchor while it is open, else on the first
-    /// open document. Targets: every file with diagnostics, every file
-    /// published before, `edited` and `touched`.
+    /// open document, of those that are the project's own sources (never a
+    /// nested project's document). Targets: every file with diagnostics,
+    /// every file published before, `edited` and `touched`.
     pub fn of(state: &LspState, edited: Option<&str>, touched: &[String]) -> Publication {
         let files = state.files();
+        let sources = state.source_keys();
+        let own = |key: &&str| sources.contains(key);
         let nowhere = edited
-            .or_else(|| files.anchor())
-            .or_else(|| files.open_keys().next())
+            .filter(own)
+            .or_else(|| files.anchor().filter(own))
+            .or_else(|| files.open_keys().find(own))
             .map(str::to_string);
         let diagnostics = state
             .session()
@@ -60,7 +64,8 @@ impl Publication {
         let mut by_file: BTreeMap<String, FilePublication> = BTreeMap::new();
         let mut anchor = None;
         for diagnostic in &diagnostics {
-            // `specforge.json`'s settings findings have their own publisher, which places them in its text.
+            // `specforge.json`'s settings findings have their own publisher, which places them in its text; the file's
+            // config part in `Files`, they are sent with this compile part, never instead of it.
             if crate::config_document::is_finding(diagnostic) {
                 continue;
             }
@@ -160,7 +165,7 @@ pub(crate) fn diagnostic_to_lsp(
         // dropping it at the LSP boundary.
         message: match &diag.suggestion {
             Some(suggestion) => format!("{}\n\nsuggestion: {suggestion}", diag.message),
-            None => diag.message.clone(),
+            None => diag.message.to_string(),
         },
         // A define block (W143, ADR 0005) is inert code: editors fade it
         // (as for inactive code) instead of only underlining it.

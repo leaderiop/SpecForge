@@ -219,7 +219,9 @@ fn a_tools_output_schema_is_built_once() {
             tool.name()
         );
         assert_eq!(
-            tool.descriptor(crate::support::latest()).output_schema,
+            tool.descriptor(crate::support::latest())
+                .output_schema
+                .as_deref(),
             Some(first),
             "{}'s descriptor lists another schema",
             tool.name()

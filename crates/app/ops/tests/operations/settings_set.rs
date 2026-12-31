@@ -7,9 +7,11 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 use specforge_common::codes;
 use specforge_extension_sdk::prelude::*;
-use specforge_ops::extension::{SetOutcome, SetRequest, SettingChange, set_setting};
+use specforge_ops::extension::{
+    SetOutcome, SetRequest, SettingChange, SettingsSetField, set_setting,
+};
 use specforge_ops::view::ProjectView;
-use specforge_ops::{OpError, OpErrorKind, Wrote};
+use specforge_ops::{OpError, OpErrorKind, Refusal, Wrote};
 use specforge_package::Sha256;
 use specforge_project::SharedRuntime;
 use specforge_project::testing::{SETTINGS_EXTENSION, compile_at, settings_extension};
@@ -28,7 +30,7 @@ fn runtime() -> InProcessRuntime {
     })
 }
 
-const CONFIG: &str = "{\n  \"name\": \"p\",\n  \"version\": \"0.1.0\",\n  \"extensions\": [\"@t/s\", \"@t/l\"],\n  \"kept\":   [1,   2],\n  \"settings\": {\n    \"@t/s\": {\n      \"profile\": \"compat\"\n    }\n  }\n}\n";
+const CONFIG: &str = "{\n  \"name\": \"p\",\n  \"version\": \"0.1.0\",\n  \"extensions\": [\"@t/s\", \"@t/l\"],\n  \"exclude\":   [\"a\",   \"b\"],\n  \"settings\": {\n    \"@t/s\": {\n      \"profile\": \"compat\"\n    }\n  }\n}\n";
 
 struct Project {
     dir: TempDir,
@@ -81,6 +83,27 @@ impl Project {
         .map_err(|refusal| refusal.error)
     }
 
+    /// The refusal of `change`, with the request field it is about.
+    fn refused(
+        &self,
+        extension: &str,
+        name: &str,
+        change: SettingChange,
+    ) -> Refusal<SettingsSetField> {
+        let compiled = compile_at(self.dir.path(), Some(self.runtime.clone()));
+        let request = SetRequest {
+            extension,
+            name,
+            change,
+            dry_run: false,
+            caller: specforge_ops::testing::caller(),
+        };
+        match set_setting(&ProjectView::of(&compiled), &request) {
+            Ok(_) => panic!("{extension} {name}: not refused"),
+            Err(refusal) => refusal,
+        }
+    }
+
     fn set(&self, name: &str, words: &[&str]) -> Result<SetOutcome, OpError> {
         let words = words.iter().map(ToString::to_string).collect();
         self.run(SETTINGS_EXTENSION, name, SettingChange::Words(words), false)
@@ -102,7 +125,7 @@ fn set_writes_an_admitted_value() {
     assert_eq!(written["settings"]["@t/s"]["profile"], "compat");
     // The author's own spacing, which a re-render would normalize, is still there.
     assert!(
-        p.config().contains("\"kept\":   [1,   2],"),
+        p.config().contains("\"exclude\":   [\"a\",   \"b\"],"),
         "{}",
         p.config()
     );
@@ -290,6 +313,65 @@ fn an_extension_not_enabled_is_refused() {
     assert_eq!(error.kind, OpErrorKind::ExtensionNotFound);
     assert!(error.message.contains("@x/y"), "{}", error.message);
     assert_eq!(p.config(), CONFIG);
+}
+
+/// The settings command on an extension v1.8 retired (ADR 0394) says so and names what to enable instead, not the
+/// refusal of an extension that is not enabled; the refusal is about the extension the request names.
+#[specforge_test(requirement = "FEATURE-028")]
+fn setting_a_retired_extension_names_its_retirement() {
+    let p = project(CONFIG);
+    for retired in specforge_common::retired::RETIRED_EXTENSIONS {
+        let refusal = p.refused(
+            &retired.package(),
+            "anything",
+            SettingChange::Words(vec!["1".into()]),
+        );
+        assert_eq!(refusal.subject, Some(SettingsSetField::Extension));
+        let error = refusal.error;
+
+        assert_eq!(error.kind, OpErrorKind::ExtensionNotFound);
+        assert!(error.is(codes::E028), "{} {}", error.code, error.message);
+        assert_eq!(error.message, retired.message());
+        assert_eq!(
+            error.suggestion.as_deref(),
+            Some(retired.instead().as_str())
+        );
+    }
+    assert_eq!(p.config(), CONFIG);
+}
+
+/// W166 tells the author to remove a retired extension's settings: `unset` does it (only `set` is refused), and the
+/// emptied object is read as no settings, so W166 clears. A name it never wrote is still refused, as E028.
+#[specforge_test(requirement = "FEATURE-028")]
+fn unsetting_a_retired_extensions_setting_clears_its_w166() {
+    let package = specforge_common::retired::RETIRED_EXTENSIONS[0].package();
+    let config = CONFIG.replace(
+        "  \"settings\": {\n",
+        &format!("  \"settings\": {{\n    \"{package}\": {{\n      \"x\": 1\n    }},\n"),
+    );
+    let p = project(&config);
+    let w166 = |p: &Project| {
+        compile_at(p.dir.path(), Some(p.runtime.clone()))
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code == "W166")
+            .count()
+    };
+    assert_eq!(w166(&p), 1, "{}", p.config());
+
+    let done = p.run(&package, "x", SettingChange::Unset, false).unwrap();
+
+    assert!(done.document.changed);
+    assert_eq!(done.document.previous, Some(json!(1)));
+    assert_eq!(p.json()["settings"][&package], json!({}));
+    assert_eq!(p.json()["settings"]["@t/s"]["profile"], "compat");
+    let said = serde_json::to_string(&done.document.diagnostics).unwrap();
+    assert!(!said.contains("W166"), "{said}");
+    assert_eq!(w166(&p), 0, "{}", p.config());
+
+    let refusal = p.refused(&package, "never_written", SettingChange::Unset);
+    assert!(refusal.error.is(codes::E028), "{:?}", refusal.error);
+    assert_eq!(refusal.subject, Some(SettingsSetField::Extension));
 }
 
 #[test]

@@ -105,3 +105,81 @@ fn the_stall_watch_watches_the_spec_files() {
     );
     assert!(globbed.is_empty(), "{globbed:?}");
 }
+
+/// v1.24 #49 (upstream #5182): the watch takes a spawn as returned only from its real return or from the graph. A host
+/// output file (`{outputFile}`, Claude Code's subagent transcript) already holds the agent's prompt and definition,
+/// which quote every marker, so a marker read there proves nothing; no watch asset reads one. The marker counts only
+/// at the start of a line of the agent's final message, and the planner's plans are read from the graph.
+#[test]
+fn the_stall_watch_waits_for_a_real_return() {
+    let assets = every_asset();
+    let lines_of = |want: &str| {
+        &assets
+            .iter()
+            .find(|(path, _)| path == want)
+            .unwrap_or_else(|| panic!("no asset {want}"))
+            .1
+    };
+    let mut reads = Vec::new();
+    for asset in STALL_WATCH_ASSETS {
+        for (n, line) in lines_of(asset).iter().enumerate() {
+            if line.contains("{outputFile}") {
+                reads.push(format!("{asset}:{}: {}", n + 2, line.trim()));
+            }
+        }
+    }
+    assert!(
+        reads.is_empty(),
+        "the watch reads a host output file, where a quoted marker matches:\n{}",
+        reads.join("\n")
+    );
+    let helpers = lines_of(STALL_WATCH_ASSETS[0]).join("\n");
+    for (what, needle) in [
+        (
+            "where a marker counts",
+            "at the start of a line of the agent's final message",
+        ),
+        (
+            "that a marker quoted in a file does not",
+            "a marker quoted in a file never counts",
+        ),
+        (
+            "the planner's plans from the graph",
+            "specforge query \"$PHASE_ID\" --kinds plan",
+        ),
+    ] {
+        assert!(
+            helpers.contains(needle),
+            "the helpers do not say {what}: {needle}"
+        );
+    }
+}
+
+/// The plan checker records its verdicts (W311, W313, W315, W316 on each plan it judges) in the plans' `.spec` files,
+/// so the watch sees it active; a verdict lands per plan and none says it has finished, so its final message stays
+/// its only completion signal. No asset may give the false reason that it records nothing in the graph.
+#[test]
+fn the_plan_checker_is_watched_for_its_return_though_it_records_verdicts() {
+    let mut false_claims = Vec::new();
+    for (path, lines) in every_asset() {
+        for (n, line) in lines.iter().enumerate() {
+            if line.contains("records nothing in the graph") {
+                false_claims.push(format!("{path}:{}: {}", n + 2, line.trim()));
+            }
+        }
+    }
+    assert!(
+        false_claims.is_empty(),
+        "the plan checker records its verdicts in the graph:\n{}",
+        false_claims.join("\n")
+    );
+    let helpers = assets_under("assets")
+        .into_iter()
+        .find(|(path, _)| path == STALL_WATCH_ASSETS[0])
+        .expect("the helpers")
+        .1
+        .join(" ");
+    for needle in ["specforge gsd record-verdict", "none says it has finished"] {
+        assert!(helpers.contains(needle), "the helpers do not say: {needle}");
+    }
+}

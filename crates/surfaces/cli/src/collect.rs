@@ -1,7 +1,7 @@
 //! `specforge collect` — run the project's test runners and record which
 //! entities their tests prove in `specforge-report.json` (ADR 0002).
 //!
-//! Runners are extensions (`@specforge/cargo-test`, …). Each declares a
+//! Runners are extensions (`@rust/test`, `@javascript/vitest`). Each declares a
 //! collector: the files that select it, the command that runs it, where
 //! the report lands, and a pure export that maps the report to entities.
 //! This command runs the declared command after the user approves it for
@@ -15,7 +15,7 @@
 
 use crate::notes::Notes;
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal};
-use crate::terminal::{Terminal, outln};
+use crate::terminal::{Stream, Terminal, outln};
 use specforge_ops::analysis::collect::{
     self, Collector, Mode, ProcessMachine, Request, RunnerOutput,
 };
@@ -29,7 +29,7 @@ pub(crate) struct Args {
     #[command(flatten)]
     project: crate::project::ProjectArg,
 
-    /// Collector to use (e.g. cargo-test). Detected from project files if omitted.
+    /// Collector to use (e.g. rust-test). Detected from project files if omitted.
     #[arg(long, alias = "collector", value_name = "NAME")]
     runner: Option<String>,
 
@@ -112,7 +112,7 @@ fn collect_at(options: &Args, terminal: &Terminal, ports: &specforge_effects::Po
             "running {} ({}): {}",
             collector.name,
             collector.extension,
-            argv.join(" ")
+            specforge_effects::scope::argv_line(argv)
         ));
     };
     let consent = specforge_ops::consent::UserConsent::user(root.dir());
@@ -154,7 +154,7 @@ fn collect_at(options: &Args, terminal: &Terminal, ports: &specforge_effects::Po
         options.dry_run,
         caller,
     ) {
-        Ok(applied) => outcome.with_applied(applied),
+        Ok(applied) => outcome.with_applied(applied, options.dry_run),
         Err(e) => return Refusal::of(format).report(terminal, &e),
     };
     for why in &outcome.unsaved_approvals {
@@ -171,23 +171,45 @@ fn collect_at(options: &Args, terminal: &Terminal, ports: &specforge_effects::Po
                 outln!(terminal, "{}: skipped: {why}", r.name);
                 continue;
             }
-            let s = &r.stats;
-            let by_convention = match r.by_convention {
-                0 => String::new(),
-                n => format!(", {n} linked by naming convention"),
-            };
-            outln!(
-                terminal,
-                "{}: {} entities, {} passed, {} failed, {} skipped ({} report file(s){by_convention})",
-                r.name,
-                s.entities,
-                s.passed,
-                s.failed,
-                s.skipped,
-                r.files
-            );
-            if r.facts > 0 {
-                outln!(terminal, "  facts: {} stored", r.facts);
+            match &r.tests {
+                // It merged no test results: say what it stored, never zero test counts.
+                None if outcome.dry_run => outln!(
+                    terminal,
+                    "{}: {} fact(s) collected, none stored (dry run), no test results ({} report file(s) read)",
+                    r.name,
+                    r.facts,
+                    r.files
+                ),
+                None => outln!(
+                    terminal,
+                    "{}: {} fact(s) stored, no test results ({} report file(s) read)",
+                    r.name,
+                    r.facts,
+                    r.files
+                ),
+                Some(t) => {
+                    let by_convention = match t.by_convention {
+                        0 => String::new(),
+                        n => format!(", {n} linked by naming convention"),
+                    };
+                    outln!(
+                        terminal,
+                        "{}: {} entities, {} passed, {} failed, {} skipped ({} report file(s){by_convention})",
+                        r.name,
+                        t.entities,
+                        t.passed,
+                        t.failed,
+                        t.skipped,
+                        r.files
+                    );
+                    match r.facts {
+                        0 => {}
+                        n if outcome.dry_run => {
+                            outln!(terminal, "  facts: {n} collected, none stored (dry run)")
+                        }
+                        n => outln!(terminal, "  facts: {n} stored"),
+                    }
+                }
             }
             if let Some(plan) = &r.plan {
                 let n = plan.report.affected_files.len();
@@ -197,7 +219,10 @@ fn collect_at(options: &Args, terminal: &Terminal, ports: &specforge_effects::Po
                         "  plan: {n} file(s) would change; nothing was written"
                     );
                     if !plan.report.diff.is_empty() {
-                        outln!(terminal, "{}", plan.report.diff.trim_end());
+                        terminal.write_document(
+                            Stream::Out,
+                            &format!("{}\n", plan.report.diff.trim_end()),
+                        );
                     }
                 } else {
                     outln!(terminal, "  plan: wrote {n} file(s)");

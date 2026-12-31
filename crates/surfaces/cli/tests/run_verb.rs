@@ -78,6 +78,29 @@ fn args<'a>(flags: &[&'a str], argv: &'a [String]) -> Vec<&'a str> {
         .collect()
 }
 
+/// No JSON file SpecForge writes for itself holds a control or bidirectional character raw (D-35(8)), whatever a run's
+/// arguments and the project's settings hold.
+#[test]
+fn a_file_specforge_keeps_holds_no_raw_control_character() {
+    let project = TestProject::new().enabling(&["@gsd/core"]).config(|c| {
+        c["settings"] = serde_json::json!({"@gsd/core": {"response_language": "a\u{202e}b"}});
+    });
+    let mut argv = child();
+    let odd = "odd\u{202e}\u{85}\u{7f}";
+    argv.push(odd.into());
+    run(&project, "exit:0")
+        .bare(&args(&["run", "--"], &argv))
+        .exits(0);
+    Cli::on(&project).run(&["export"]).exits(0);
+    let kept = files_under(&project.root().join(".specforge"));
+    assert!(kept.len() >= 2, "{kept:?}");
+    for path in &kept {
+        let text = String::from_utf8_lossy(&std::fs::read(path).unwrap()).into_owned();
+        let raw = |c: char| c != '\n' && (c.is_control() || ('\u{202a}'..='\u{202e}').contains(&c));
+        assert!(!text.contains(raw), "{path:?}: {text:?}");
+    }
+}
+
 #[test]
 fn the_programs_exit_passes_through() {
     let project = TestProject::new();

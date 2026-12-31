@@ -3,6 +3,7 @@
 
 use serde::Serialize;
 use specforge_common::DiagnosticList;
+use specforge_common::remedy::{Data, Diff};
 use specforge_common::shape::Shape;
 use specforge_protocol_types::{EditPlan, Fact};
 
@@ -11,11 +12,12 @@ use specforge_protocol_types::{EditPlan, Fact};
 pub struct EditReport {
     /// The entities whose block the edits, taken together, create, change or delete, sorted
     /// (`PlannedChange::entities`).
-    pub entities: Vec<String>,
+    pub entities: Vec<Data<String>>,
     /// The files the edits change, relative to the project root, sorted.
-    pub affected_files: Vec<String>,
+    pub affected_files: Vec<Data<String>>,
     /// A unified diff of every affected file (project-root-relative headers), in file order. Empty when nothing changes.
-    pub diff: String,
+    /// A document (D-29(1)): its header paths exact to a model, the lines it quotes prose.
+    pub diff: Diff,
     /// The warnings and infos the edited project reports that the project did not, in report order.
     pub added: DiagnosticList,
 }

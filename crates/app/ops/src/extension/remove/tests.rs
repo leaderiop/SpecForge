@@ -58,24 +58,28 @@ fn installed(fixture: Assembled, name: &str) -> Assembled {
 
 #[test]
 fn a_rootless_view_cannot_remove() {
-    let fixture = Assembled::new().config(&["@specforge/product"]);
-    write_config(&fixture, r#"{"extensions": ["@specforge/product"]}"#);
+    let fixture = Assembled::new().config(&["@code/core"]);
+    write_config(&fixture, r#"{"extensions": ["@code/core"]}"#);
 
-    let error = remove(&fixture.rootless_view(), &removing("@specforge/product")).unwrap_err();
+    let error = remove(&fixture.rootless_view(), &removing("@code/core")).unwrap_err();
 
     assert_eq!(error.error.code, "no_project");
     assert_eq!(
+        error.error.message,
+        "this operation needs the project on disk, and this project has none"
+    );
+    assert_eq!(
         text(fixture.root().join("specforge.json")),
-        r#"{"extensions": ["@specforge/product"]}"#
+        r#"{"extensions": ["@code/core"]}"#
     );
 }
 
 #[specforge_test(requirement = "FEATURE-028")]
 fn a_builtin_named_by_the_view_is_removed_from_the_config() {
-    let fixture = Assembled::new().config(&["@specforge/product"]);
-    write_config(&fixture, r#"{"extensions": ["@specforge/product"]}"#);
+    let fixture = Assembled::new().config(&["@code/core"]);
+    write_config(&fixture, r#"{"extensions": ["@code/core"]}"#);
 
-    let outcome = remove(&fixture.view(), &removing("@specforge/product")).unwrap();
+    let outcome = remove(&fixture.view(), &removing("@code/core")).unwrap();
 
     assert_eq!(outcome.origin, Origin::Builtin);
     let config: serde_json::Value =
@@ -85,9 +89,74 @@ fn a_builtin_named_by_the_view_is_removed_from_the_config() {
     // What the view enabled decides, not the file: a view that enabled
     // nothing refuses, whatever is on disk.
     let other = Assembled::new();
-    write_config(&other, r#"{"extensions": ["@specforge/product"]}"#);
-    let error = remove(&other.view(), &removing("@specforge/product")).unwrap_err();
+    write_config(&other, r#"{"extensions": ["@code/core"]}"#);
+    let error = remove(&other.view(), &removing("@code/core")).unwrap_err();
     assert_eq!(error.error.code, NOT_FOUND);
+    assert_eq!(
+        error.error.message,
+        "extension '@code/core' is not enabled: it is a builtin, and no specforge.json entry names it"
+    );
+}
+
+#[specforge_test(requirement = "FEATURE-028")]
+fn a_builtin_an_enabled_builtin_requires_is_refused_unless_forced() {
+    // `@gsd/core` as it is embedded: `@specforge/checks` required, `@code/core` optional. The removal
+    // is judged on what the runtime's builtin bytes declare.
+    let runtime = crate::testing::serving_builtin(
+        specforge_wasm::testing::InProcessRuntime::new(),
+        "@gsd/core",
+        crate::testing::declaring(
+            "@gsd/core",
+            "1.1.0",
+            &[
+                ("@code/core", "^1.0", true),
+                ("@specforge/checks", "^1.0", false),
+            ],
+        ),
+    );
+    let runtime = crate::testing::serving_builtin(
+        runtime,
+        "@specforge/checks",
+        crate::testing::declaring("@specforge/checks", "1.0.0", &[]),
+    );
+    let fixture = Assembled::new()
+        .runtime(std::sync::Arc::new(runtime))
+        .config(&["@specforge/checks", "@gsd/core"])
+        .declarations(vec![
+            Assembled::declaration("@specforge/checks", "1.0.0"),
+            Assembled::declaration("@gsd/core", "1.1.0"),
+        ]);
+    let config = r#"{"extensions": ["@specforge/checks", "@gsd/core"]}"#;
+    write_config(&fixture, config);
+    let before = files_under(fixture.root());
+
+    let refused = remove(&fixture.view(), &removing("@specforge/checks")).unwrap_err();
+
+    assert_eq!(refused.error.code, "E027");
+    assert_eq!(refused.subject, Some(RemoveField::Name));
+    assert_eq!(
+        refused.error.message,
+        "removing '@specforge/checks' breaks '@gsd/core': extension '@gsd/core' requires peer \
+         dependency '@specforge/checks' ^1.0 which is not installed"
+    );
+    assert_eq!(
+        refused.error.suggestion.as_deref(),
+        Some("remove '@gsd/core' first, or force the removal of '@specforge/checks' anyway")
+    );
+    assert_eq!(files_under(fixture.root()), before);
+
+    let forced = remove(
+        &fixture.view(),
+        &RemoveRequest {
+            force: true,
+            ..removing("@specforge/checks")
+        },
+    )
+    .unwrap();
+    assert_eq!(forced.origin, Origin::Builtin);
+    let config: serde_json::Value =
+        serde_json::from_str(&text(fixture.root().join("specforge.json"))).unwrap();
+    assert_eq!(config["extensions"], serde_json::json!(["@gsd/core"]));
 }
 
 #[specforge_test(requirement = "FEATURE-028")]
@@ -113,7 +182,7 @@ fn a_name_two_entries_enable_is_refused() {
 
     assert_eq!(error.error.code, "extension_conflict");
     assert_eq!(
-        error.error.data.unwrap()["entries"],
+        error.error.data().unwrap()["entries"],
         serde_json::json!(["@sdk/greet", "greet.wasm"])
     );
     assert_eq!(files_under(fixture.root()), before);
@@ -165,7 +234,7 @@ fn remove_refuses_as_add_and_update_do() {
         let added = add(
             &AddRequest {
                 root: &specforge_common::ProjectRoot::of(fixture.root()).unwrap(),
-                extensions: vec!["@specforge/product".to_string()],
+                extensions: vec!["@code/core".to_string()],
                 allow_unsigned: false,
                 dry_run: false,
                 caller: crate::testing::caller(),
@@ -203,16 +272,16 @@ fn remove_refuses_as_add_and_update_do() {
 #[specforge_test(requirement = "FEATURE-028")]
 fn a_non_string_item_does_not_block_a_removal() {
     let fixture = Assembled::new()
-        .config_json(serde_json::json!({"extensions": ["@specforge/product", 42]}))
+        .config_json(serde_json::json!({"extensions": ["@code/core", 42]}))
         .config_problems(vec![ConfigProblem::ItemNotAString {
             path: PathBuf::from("./specforge.json"),
             key: "extensions",
             index: 1,
             json: "42".into(),
         }]);
-    write_config(&fixture, r#"{"extensions": ["@specforge/product", 42]}"#);
+    write_config(&fixture, r#"{"extensions": ["@code/core", 42]}"#);
 
-    let outcome = remove(&fixture.view(), &removing("@specforge/product")).unwrap();
+    let outcome = remove(&fixture.view(), &removing("@code/core")).unwrap();
 
     assert_eq!(outcome.origin, Origin::Builtin);
     let config: serde_json::Value =
@@ -279,10 +348,10 @@ fn remove_reads_the_lock_the_compile_read_not_the_disk() {
 
 #[specforge_test(requirement = "FEATURE-028")]
 fn an_enabled_entry_that_is_not_installed_is_removed_by_its_name() {
-    let fixture = Assembled::new().config(&["@specforge/product", "@acme/missing@1.2.0"]);
+    let fixture = Assembled::new().config(&["@code/core", "@acme/missing@1.2.0"]);
     write_config(
         &fixture,
-        r#"{"extensions": ["@specforge/product", "@acme/missing@1.2.0"]}"#,
+        r#"{"extensions": ["@code/core", "@acme/missing@1.2.0"]}"#,
     );
     let before = files_under(fixture.root());
 
@@ -308,10 +377,7 @@ fn an_enabled_entry_that_is_not_installed_is_removed_by_its_name() {
     );
     let config: serde_json::Value =
         serde_json::from_str(&text(fixture.root().join("specforge.json"))).unwrap();
-    assert_eq!(
-        config["extensions"],
-        serde_json::json!(["@specforge/product"])
-    );
+    assert_eq!(config["extensions"], serde_json::json!(["@code/core"]));
 
     // Without a legacy version the entry has none.
     let plain = Assembled::new().config(&["@acme/missing"]);
@@ -404,7 +470,11 @@ fn remove_refuses_an_unreadable_lock_as_add_and_update_do() {
     for e in [&unknown.error, &nothing.error, &added.error, &updated] {
         assert_eq!(e.code, lock.code, "{e:?}");
         assert_eq!(e.kind, OpErrorKind::SchemaMismatch, "{e:?}");
-        assert_eq!(e.suggestion, lock.suggestion, "{e:?}");
+        assert_eq!(
+            e.suggestion,
+            lock.suggestion.clone().map(String::from),
+            "{e:?}"
+        );
         assert!(e.message.starts_with("corrupt lock file at '"), "{e:?}");
     }
     assert!(unknown.subject.is_none() && nothing.subject.is_none());
@@ -413,17 +483,14 @@ fn remove_refuses_an_unreadable_lock_as_add_and_update_do() {
 
 #[test]
 fn a_builtin_named_by_a_stray_lock_entry_is_uninstalled_as_a_builtin() {
-    let fixture = installed(
-        Assembled::new().config(&["@specforge/product"]),
-        "@specforge/product",
-    );
-    write_config(&fixture, r#"{"extensions": ["@specforge/product"]}"#);
+    let fixture = installed(Assembled::new().config(&["@code/core"]), "@code/core");
+    write_config(&fixture, r#"{"extensions": ["@code/core"]}"#);
 
-    let outcome = remove(&fixture.view(), &removing("@specforge/product")).unwrap();
+    let outcome = remove(&fixture.view(), &removing("@code/core")).unwrap();
 
     assert_eq!(outcome.origin, Origin::Builtin);
     let lock = text(specforge_installed::lock_path(fixture.root()));
-    assert!(!lock.contains("@specforge/product"), "{lock}");
+    assert!(!lock.contains("@code/core"), "{lock}");
     let config: serde_json::Value =
         serde_json::from_str(&text(fixture.root().join("specforge.json"))).unwrap();
     assert_eq!(config["extensions"], serde_json::json!([]));
@@ -599,18 +666,19 @@ fn every_refusal_of_a_name_is_about_it() {
 
 #[specforge_test(requirement = "FEATURE-028")]
 fn a_removal_over_a_config_changed_since_the_compile_writes_nothing() {
-    let fixture = Assembled::new().config(&["@specforge/product"]);
-    write_config(&fixture, r#"{"extensions": ["@specforge/product"]}"#);
+    let fixture = Assembled::new().config(&["@code/core"]);
+    write_config(&fixture, r#"{"extensions": ["@code/core"]}"#);
     let view = fixture.view();
-    write_config(
-        &fixture,
-        r#"{"extensions": ["@specforge/product", "@acme/other"]}"#,
-    );
+    write_config(&fixture, r#"{"extensions": ["@code/core", "@acme/other"]}"#);
     let before = files_under(fixture.root());
 
-    let failed = remove(&view, &removing("@specforge/product")).unwrap_err();
+    let failed = remove(&view, &removing("@code/core")).unwrap_err();
 
     assert_eq!(failed.error.code, "file_changed", "{failed:?}");
+    assert_eq!(
+        failed.error.message,
+        "cannot remove: specforge.json changed since it was read; nothing was written"
+    );
     assert_eq!(failed.error.kind, OpErrorKind::Conflict);
     assert!(failed.error.writes.is_empty());
     assert_eq!(files_under(fixture.root()), before);
@@ -678,12 +746,12 @@ fn a_removal_writes_nothing_outside_its_project_whatever_bound_its_caller_lends(
 fn a_builtin_no_entry_enables_is_not_enabled_rather_than_not_installed() {
     let fixture = Assembled::new();
     write_config(&fixture, r#"{"extensions": []}"#);
-    let refused = remove(&fixture.view(), &removing("@specforge/software")).unwrap_err();
+    let refused = remove(&fixture.view(), &removing("@code/core")).unwrap_err();
     assert_eq!(refused.error.code, NOT_FOUND);
     assert_eq!(refused.subject, Some(RemoveField::Name));
     assert_eq!(
         refused.error.message,
-        "extension '@specforge/software' is not enabled: it is a builtin, and no specforge.json entry names it"
+        "extension '@code/core' is not enabled: it is a builtin, and no specforge.json entry names it"
     );
     assert_eq!(
         text(fixture.root().join("specforge.json")),

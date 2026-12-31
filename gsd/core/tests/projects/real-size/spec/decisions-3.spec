@@ -215,7 +215,7 @@ decision D-023 "Gherkin Bridge for Traceability" {
   settled true
   origin  project
   text    """
-    The @specforge/software extension declares a gherkin field with type
+    The software extension (retired, ADR 0394) declared a gherkin field with type
     string_list and file_reference=true on behavior entities. This field
     references external .feature files. Feature files use
     `@specforge:entity_id` tags to bind to spec entities. `verify` remains

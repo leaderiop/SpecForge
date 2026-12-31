@@ -45,24 +45,6 @@ fn every_view(view: &ProjectView) -> Vec<(&'static str, OpError)> {
     vec![
         ("test_report", view.test_report().unwrap_err()),
         (
-            "stats",
-            specforge_ops::read::stats::stats(&view).unwrap_err(),
-        ),
-        (
-            "coverage",
-            specforge_ops::read::coverage::coverage(&view, &Default::default())
-                .unwrap_err()
-                .error,
-        ),
-        (
-            "inspect",
-            specforge_ops::read::inspect::coverage(
-                &view,
-                &specforge_ops::read::inspect::inspect(&view, "b").unwrap(),
-            )
-            .unwrap_err(),
-        ),
-        (
             "analyze",
             analyze(&view, &AnalyzeOptions::default())
                 .unwrap_err()
@@ -177,15 +159,6 @@ fn an_uncontained_view_follows_the_report_link() {
     std::os::unix::fs::symlink(&report, project.root().join("specforge-report.json")).unwrap();
 
     assert!(project.view().test_report().unwrap().is_some());
-    assert!(
-        project
-            .view()
-            .coverage()
-            .unwrap()
-            .verdict("b")
-            .unwrap()
-            .is_proven()
-    );
 }
 
 #[test]

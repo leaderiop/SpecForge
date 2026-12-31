@@ -8,17 +8,12 @@ use crate::support::{Cli, TestProject};
 
 #[test]
 fn watch_reloads_extension_environment_on_config_change() {
+    // `item` is unknown (E024) until `@code/core` loads; then it is a kind that extension declares, and a block of
+    // it is a collected fact written by hand (E115).
     let dir = TestProject::new()
         .config(|c| c["name"] = "watch-reload".into())
-        .enabling(&["@specforge/product"])
-        .file(
-            "main.spec",
-            r#"feature watched "Watched feature" {
-    status proposed
-    priority high
-}
-"#,
-        );
+        .enabling(&["@specforge/checks"])
+        .file("main.spec", "item widget \"Widget\" {\n}\n");
 
     let mut child = Cli::on(&dir).spawn(&["watch", "--format", "json"]);
 
@@ -38,6 +33,7 @@ fn watch_reloads_extension_environment_on_config_change() {
         }
         eprintln!("[test] line: {}", line.trim());
         if line.contains("\"event\":\"ready\"") {
+            assert!(line.contains("\"code\":\"E024\""), "{line}");
             ready = true;
         }
     }
@@ -47,7 +43,7 @@ fn watch_reloads_extension_environment_on_config_change() {
     config["extensions"]
         .as_array_mut()
         .unwrap()
-        .push(serde_json::json!("@specforge/governance"));
+        .push(serde_json::json!("@code/core"));
     dir.write("specforge.json", config.to_string());
 
     // The next event batch must include `extensions_reloaded`.
@@ -66,11 +62,21 @@ fn watch_reloads_extension_environment_on_config_change() {
         let parsed = serde_json::from_str::<serde_json::Value>(line.trim());
         match parsed {
             Ok(v) if v["event"] == "extensions_reloaded" => {
-                let exts = v["extensions"].as_array().unwrap();
-                assert!(
-                    exts.iter().any(|e| e == "@specforge/governance"),
-                    "reloaded set should include the newly added extension: {}",
-                    v
+                assert_eq!(
+                    v["extensions"],
+                    serde_json::json!(["@specforge/checks", "@code/core"]),
+                    "{v}"
+                );
+                let codes: Vec<&str> = v["diagnostics"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|d| d["code"].as_str().unwrap())
+                    .collect();
+                assert_eq!(
+                    codes,
+                    ["E115"],
+                    "the reload loaded @code/core's `item` kind: {v}"
                 );
                 saw_reload = true;
                 break;

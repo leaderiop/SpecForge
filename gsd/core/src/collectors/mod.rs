@@ -11,6 +11,9 @@ mod git;
 mod graph;
 
 pub(crate) use git::LinkedBy;
+/// The commit-subject header, read by the passes' tests as the collector reads it.
+#[cfg(test)]
+pub(crate) use git::subject;
 
 use specforge_extension_sdk::prelude::*;
 

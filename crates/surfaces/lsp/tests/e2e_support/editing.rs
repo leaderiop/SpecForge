@@ -262,19 +262,15 @@ async fn next_published_codes(client: &mut Session, uri: &str) -> Vec<String> {
 #[spec(requirement = "FEATURE-059")]
 #[tokio::test]
 async fn e2e_diagnostics_follow_each_edit() {
-    let clean = "invariant token_unique \"T\" {\n  guarantee \"g\"\n}\n\nbehavior login \"L\" {\n  invariants [token_unique]\n}\n";
-    let (mut client, uri, _dir) = Session::with_extensions(
-        &[
-            "@specforge/software",
-            "@specforge/governance",
-            "@specforge/testing",
-        ],
-        "auth.spec",
-        clean,
-    )
-    .await;
+    let clean = concat!(
+        "milestone v1.0 \"M\" {\n}\n",
+        "requirement AUTH-01 \"T\" {\n  text \"t\"\n  category \"c\"\n  tier v1\n}\n",
+        "phase 01 \"L\" {\n  milestone v1.0\n  slug \"l\"\n  goal \"g\"\n  requirements [AUTH-01]\n  success_criteria [\"a\", \"b\"]\n}\n",
+    );
+    let (mut client, uri, _dir) =
+        Session::with_extensions(&["@specforge/checks", "@gsd/core"], "auth.spec", clean).await;
 
-    let broken = clean.replace("[token_unique]", "[tokn_unique]");
+    let broken = clean.replace("[AUTH-01]", "[AUTH-9]");
     client
         .did_change(&uri, 2, vec![json!({"text": broken})])
         .await;
@@ -291,10 +287,14 @@ async fn e2e_diagnostics_follow_each_edit() {
 #[spec(requirement = "FEATURE-016")]
 #[tokio::test]
 async fn e2e_extension_cycle_rule_reports_its_own_code() {
-    // Two modules that depend on each other: product's cycle rule is E007.
-    let text = "module core \"Core\" {\n  depends_on [ui]\n}\n\nmodule ui \"UI\" {\n  depends_on [core]\n}\n";
+    // Two phases that depend on each other: @gsd/core's dependency rule reports gsd/E102.
+    let text = concat!(
+        "milestone v1.0 \"M\" {\n}\n",
+        "phase 01 \"A\" {\n  milestone v1.0\n  slug \"a\"\n  goal \"g\"\n  depends_on [02]\n  success_criteria [\"a\", \"b\"]\n}\n",
+        "phase 02 \"B\" {\n  milestone v1.0\n  slug \"b\"\n  goal \"g\"\n  depends_on [01]\n  success_criteria [\"a\", \"b\"]\n}\n",
+    );
     let (mut client, uri, _dir) =
-        Session::with_extensions(&["@specforge/product"], "modules.spec", text).await;
+        Session::with_extensions(&["@specforge/checks", "@gsd/core"], "phases.spec", text).await;
 
     // A no-op edit republishes the file's diagnostics.
     client
@@ -302,7 +302,7 @@ async fn e2e_extension_cycle_rule_reports_its_own_code() {
         .await;
     let codes = next_published_codes(&mut client, &uri).await;
 
-    assert!(codes.contains(&"E007".to_string()), "{codes:?}");
+    assert!(codes.contains(&"gsd/E102".to_string()), "{codes:?}");
 }
 
 #[spec(requirement = "INVARIANT-062")]

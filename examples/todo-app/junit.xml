@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="7" skipped="0" failures="0" errors="0" uuid="00000000-0000-0000-0000-000000000000" timestamp="2026-11-26T10:00:00.000+00:00" time="0.001">
+    <testsuite name="todo-app-tests::bin/todo-app-tests" tests="7" skipped="0" errors="0" failures="0">
+        <testcase name="tasks::empty_title_is_rejected" classname="todo-app-tests::bin/todo-app-tests" timestamp="2026-11-26T10:00:00.000+00:00" time="0.001"/>
+        <testcase name="tasks::completing_a_task_sets_completed_at" classname="todo-app-tests::bin/todo-app-tests" timestamp="2026-11-26T10:00:00.000+00:00" time="0.001"/>
+        <testcase name="tasks::concurrent_task_creation_never_produces_duplicate_ids" classname="todo-app-tests::bin/todo-app-tests" timestamp="2026-11-26T10:00:00.000+00:00" time="0.001"/>
+        <testcase name="tasks::completing_a_task_sets_status_to_done" classname="todo-app-tests::bin/todo-app-tests" timestamp="2026-11-26T10:00:00.000+00:00" time="0.001"/>
+        <testcase name="tasks::valid_title_creates_an_open_task" classname="todo-app-tests::bin/todo-app-tests" timestamp="2026-11-26T10:00:00.000+00:00" time="0.001"/>
+        <testcase name="tasks::task_completed_event_fires_once_per_completion" classname="todo-app-tests::bin/todo-app-tests" timestamp="2026-11-26T10:00:00.000+00:00" time="0.001"/>
+        <testcase name="tasks::listing_open_tasks_excludes_done_tasks" classname="todo-app-tests::bin/todo-app-tests" timestamp="2026-11-26T10:00:00.000+00:00" time="0.001"/>
+    </testsuite>
+</testsuites>

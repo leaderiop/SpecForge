@@ -13,13 +13,13 @@ fn the_clean_twin_is_silent_for_the_unjudged_codes() {
     /// the twin records no commits, and its own `specforge.json` says so (`specforge.task_commits: false`, ADR 0390 D9).
     /// E533 and E535 are not here: a guard answers only at a gate, never in `codes()`; the twins' close gate is
     /// [`the_twins_are_clean_under_every_profile`].
-    const SILENT_ON_THE_TWIN: [&str; 62] = [
+    const SILENT_ON_THE_TWIN: [&str; 64] = [
         "E101", "E102", "W103", "W104", "E105", "E106", "E107", "E108", "E201", "W204", "E206",
         "E301", "E302", "E303", "W304", "W305", "W306", "E307", "W308", "W309", "E310", "E312",
-        "E314", "W317", "W318", "E319", "E320", "I321", "E322", "W323", "W324", "E507", "E401",
-        "E402", "W403", "W404", "E405", "W406", "W407", "W408", "W409", "E502", "E503", "W504",
-        "E505", "W506", "E509", "W510", "E511", "E512", "E513", "E515", "E516", "E517", "W520",
-        "E521", "W522", "E523", "W524", "W526", "I527", "W109",
+        "E314", "W317", "W318", "E319", "E320", "I321", "E322", "W323", "W324", "E325", "W326",
+        "E507", "E401", "E402", "W403", "W404", "E405", "W406", "W407", "W408", "W409", "E502",
+        "E503", "W504", "E505", "W506", "E509", "W510", "E511", "E512", "E513", "E515", "E516",
+        "E517", "W520", "E521", "W522", "E523", "W524", "W526", "I527", "W109",
     ];
     for profile in ["gsd-compat", "gsd-strict", "gsd-plus"] {
         let p = taskboard();
@@ -31,6 +31,31 @@ fn the_clean_twin_is_silent_for_the_unjudged_codes() {
                 "{profile}: the twin reports {code}: {reported:?}"
             );
         }
+    }
+}
+
+/// W326's silence, earned: the taskboard twin, its task T1 of plan 01-01 given real baseline text (five notations that
+/// read and fail at HEAD, and a comment that is no `# baseline at HEAD:` one), reports no code under any profile.
+#[test]
+fn w326_is_silent_on_the_twin_with_readable_baselines() {
+    const BASELINES: [&str; 6] = [
+        "`grep -c addTask src/tasks.js` [HEAD=0 EXPECT==1]",
+        "[HEAD=absent EXPECT==present]",
+        "[HEAD=present EXPECT>0]",
+        "[HEAD=2 EXPECT&gt;2]",
+        "[HEAD=error:1 EXPECT!=error:1]",
+        "# baseline at the HEAD: 3",
+    ];
+    const DONE: &str = "  done        \"addTask returns a task with id 1 on an empty board\"";
+    for (profile, _) in PROFILES {
+        let p = taskboard();
+        p.edit(
+            "spec/plans.spec",
+            DONE,
+            &format!("  acceptance  {}\n{DONE}", json!(BASELINES)),
+        );
+        p.settings(json!({ "profile": profile }));
+        assert_eq!(p.codes(), Vec::<String>::new(), "{profile}");
     }
 }
 

@@ -140,7 +140,7 @@ fn run_with_rules(
     .unwrap();
     match run.plan {
         Some(PlanOutcome::Refused(error)) => {
-            let data = error.data.map_or(Value::Null, |data| *data);
+            let data = error.data().cloned().unwrap_or(Value::Null);
             data["reason"]
                 .as_str()
                 .map_or_else(|| error.code.to_string(), str::to_string)
@@ -223,7 +223,7 @@ pub(crate) fn gsd_in(
         Ok(_) => "applied".to_string(),
         Err(refusal) => {
             let error = refusal.into_error();
-            let data = error.data.map_or(Value::Null, |data| *data);
+            let data = error.data().cloned().unwrap_or(Value::Null);
             data["reason"]
                 .as_str()
                 .map_or_else(|| error.code.to_string(), str::to_string)

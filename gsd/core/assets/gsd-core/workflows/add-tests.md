@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/workflows/add-tests.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/workflows/add-tests.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 <purpose>
 Once a phase is complete, this workflow derives unit and E2E tests from its summaries, its context and the code it shipped. Classifies each changed file into TDD (unit), E2E (browser), or Skip categories, presents a test plan for user approval, then generates tests following RED-GREEN conventions.
 

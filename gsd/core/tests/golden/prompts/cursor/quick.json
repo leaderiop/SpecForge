@@ -61,7 +61,7 @@
     "- gsd-verifier — Verifies phase completion, checks quality gates",
     "- gsd-code-reviewer — Reviews source files for bugs, security issues, and code quality"
   ],
-  "bytes": 59340,
+  "bytes": 59468,
   "end": [
     "Execute end-to-end.",
     "Preserve all workflow gates (validation, task description, planning, execution, state updates, commits).",
@@ -186,16 +186,16 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 1109,
+  "lines": 1110,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/quick.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:4f62d86d1d91dfbf49cf499bdb2ca225b67a00d7f77f622f5a0408b460e7ea9f",
+    "digest": "sha256:1140e3a890536d83c0a40ff74171f4e4b42345c2d623d7ed1023c2942fbf72f5",
     "prompt": "@gsd/core@VERSION:quick",
     "steps": [
       {
@@ -263,5 +263,5 @@
       }
     ]
   },
-  "sha256": "4f62d86d1d91dfbf49cf499bdb2ca225b67a00d7f77f622f5a0408b460e7ea9f"
+  "sha256": "1140e3a890536d83c0a40ff74171f4e4b42345c2d623d7ed1023c2942fbf72f5"
 }

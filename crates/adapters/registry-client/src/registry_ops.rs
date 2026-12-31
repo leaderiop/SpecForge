@@ -32,7 +32,8 @@ impl PublishError {
 /// [`PackageSignature`] over its [`SignedContent`]. `credential`, when
 /// provided, authenticates the upload. A version the registry already holds
 /// is refused by the registry (R007): a published version is immutable.
-/// Returns the registry URL on success.
+/// Returns the published version's address on success, the registry's root as the user wrote it: a report's text,
+/// which its caller masks and escapes.
 pub fn publish_to_registry(
     package: &DeclaredPackage<'_>,
     wasm: &[u8],
@@ -73,12 +74,19 @@ pub fn publish_to_registry(
     if receipt != expected {
         return Err(PublishError::Registry(RegistryError::InvalidReply {
             subject: format!("{name}@{version}"),
-            message: format!("its receipt describes another upload than the one sent: {receipt:?}"),
+            message: format!(
+                "its receipt describes another upload than the one sent: {}@{}, {} bytes, sha256 {}, key {}",
+                specforge_common::remedy::printable(&receipt.name),
+                receipt.version,
+                receipt.size_bytes,
+                specforge_common::remedy::printable(&receipt.sha256),
+                specforge_common::remedy::printable(&receipt.key_id),
+            ),
         }));
     }
     Ok(registry
         .url
-        .address(&Call::Version(package.name(), package.version())))
+        .written_address(&Call::Version(package.name(), package.version())))
 }
 
 /// Verify SHA256 integrity of downloaded bytes against an expected hash.

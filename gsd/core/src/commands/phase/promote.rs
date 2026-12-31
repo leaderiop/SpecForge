@@ -25,7 +25,7 @@ fn locate<'a>(
         ));
     }
     if (scope.is_empty() || scope == ms.id)
-        && let Ok(own) = find(all, short)
+        && let Ok(own) = find(call, ms, all, short)
     {
         return Ok(Phase {
             node: own.node,

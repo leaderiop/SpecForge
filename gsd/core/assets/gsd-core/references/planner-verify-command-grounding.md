@@ -1,7 +1,11 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/references/planner-verify-command-grounding.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/references/planner-verify-command-grounding.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 # Verify Command Grounding (#2401)
 
 > Reference file for gsd-planner agent. Loaded on-demand via `@` reference.
+>
+> **Scope.** The grounding rules below are npm / `cd` / `package.json` shaped: they ground directory and
+> script targets. They say nothing about a command's syntax or about other stacks (T-SQL, Rust, Python,
+> shell). For whether a command parses, see `planner-verify-command-validation.md` (#4586).
 
 **Inherit the command that already worked.** The planning context carries
 `prior_verify_commands` — the `<automated>` commands from the most recent prior phase that had
@@ -10,9 +14,9 @@ or test story is the same one a prior phase already proved, **reuse that command
 rather than re-deriving a path. Re-invention is what produced `cd ../../frontend && npm run
 lint` against a directory that holds no `package.json`, and cost two revision cycles.
 
-Ground every path you do author: a command's `cd` target or `npm --prefix` target must be a
+Ground every path you do author: a command's `cd` target or npm's `--prefix` target must be a
 directory that exists (or that an earlier task in this phase creates) and, for an npm/make
-command, must hold the matching `package.json`/`Makefile`. `npm --prefix <dir> run <script>` is
+command, must hold the matching `package.json`/`Makefile`. npm's `--prefix <dir>` form is
 preferred over `cd <dir> && npm run <script>` — it does not depend on the executor's cwd. If
 `prior_verify_commands` is empty and you cannot ground a path, say so in the plan instead of
 guessing one.
@@ -20,19 +24,35 @@ guessing one.
 **Run a count/match gate before it ships (#4927).** A gate you author — or one a `RESEARCH.md`
 hands you — that counts or matches text (`specforge files search -q`, `specforge files search --pick .count`) is a
 claim about the tree, and two defects are invisible to reading and take one command to expose. You
-have a shell when you author the plan, so run each such gate against the **current tree** and write
-the pre-change result next to it as its baseline (`# baseline at HEAD: 0`):
+have a shell when you author the plan, so run each such gate against the **current tree** and record
+what it printed, and what it must print after the change, as a **baseline notation** next to the
+gate (#4309):
+
+```text
+[HEAD=<value> EXPECT<op><value> [@<sha>] [GUARD MUTATION: <ref>] [UNPINNED]]
+value ∈ <integer> | absent | present | error:<exit-code>      op ∈ == != >= > <= <
+```
+
+In an `<acceptance_criteria>` line write it inline: ``- `specforge files search '## Quickstart' README.md --pick .count` -ge 1 [HEAD=0 EXPECT>=1 @<sha>]``.
+In an `<automated>` command put it in a trailing shell comment: `specforge files search '## Quickstart' README.md --pick .count # [HEAD=0 EXPECT>=1]`.
+`HEAD` is the value the command printed, whichever counting flag produced it. A missing file is
+`error:<exit-code>` (what the command exits with), never `0`. `@<sha>` is the commit you measured at; write
+`UNPINNED` instead when you did not record one. `specforge check` reads the notation and
+reports one whose comparison already holds (B1, `gsd/E325`). Do not write the old free-form
+`# baseline at HEAD: N` comment: nothing can check it, and `specforge check` warns on it (B2, `gsd/W326`).
 
 - **It already passes at HEAD.** `specforge files search 'Agent' README.md --pick .count` returned `6` before any work
-  existed, because the word sat in an unrelated row — the gate measures nothing and passes whether
-  or not the work happens. Fix the gate: anchor it to the new heading, key, or line the task
-  creates, or assert a delta from the recorded baseline.
+  existed, because the word sat in an unrelated row. `[HEAD=6 EXPECT>=1]` is already true, so the
+  gate measures nothing and passes whether or not the work happens. Fix the gate: anchor it to the
+  new heading, key, or line the task creates, or tighten `EXPECT` to the delta (`[HEAD=6 EXPECT>=7]`).
+  Only a gate that is meant to hold before and after (a guard against regression) may stay
+  already-true, and then it must name the mutation that turns it red: `GUARD MUTATION: <ref>`.
 - **Its literal can never match the deliverable.** A search is case-sensitive, so `specforge files search 'quickstart' f --pick .count`
   fails on a correct `## Quickstart`. Match the real casing of the text the task writes, or use
   `-i` when casing is not part of the contract.
 
 A gate that is meant to prove a *negative* is checked the other way: it must pass after the work
-and its baseline must show the thing was there to remove. Only read-only commands are safe to run
+and its baseline must show the thing was there to remove (`[HEAD=3 EXPECT==0]`). Only read-only commands are safe to run
 this way — run `specforge files search` and `test` gates; do not execute a gate that builds, installs, or writes.
 
 **Root-relative, never absolute (#4767).** The paths in your prompt's `<required_reading>` are

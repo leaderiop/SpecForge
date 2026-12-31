@@ -26,6 +26,8 @@ mod diff;
 )]
 #[path = "parity_roster/modules.rs"]
 mod modules;
+#[path = "upgrade/spans.rs"]
+mod spans;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -84,12 +86,32 @@ const NOT_IN_MANIFEST: &[(&str, &str)] = &[
         "MODULES router rows (not applicable): typed `specforge gsd` commands replaced gsd-tools' argv router",
     ),
     (
+        "gsd-core/bin/shared/model-catalog.json",
+        "ported in src/settings/models.rs: the snapshot vendors it (SOURCE.md) and tests/models.rs reads that copy",
+    ),
+    (
+        "gsd-core/bin/shared/runtime-aliases.manifest.json",
+        "host: `specforge install` names each host it renders for; MODULES `runtime-*` (host: specforge install)",
+    ),
+    (
+        "gsd-core/bin/verify-reapply-patches.cjs",
+        "not applicable: the hunk check of /gsd-reapply-patches, whose workflow is NOT_EMBEDDED (install refuses an edited file)",
+    ),
+    (
         "gsd-core/bin/shared/config-*",
         "settings roster: spec/settings.md and the `(roster)` config rows",
     ),
     (
         "gsd-core/templates/DEBUG.md",
         "owned by @gsd/ops: the template of NOT_EMBEDDED `debug.md`",
+    ),
+    (
+        "gsd-core/templates/README.md",
+        "not applicable: the registry of the .planning/ root artifacts gsd-health reads; the kinds are typed .spec files",
+    ),
+    (
+        "gsd-core/templates/continue-here.md",
+        "not applicable: the .continue-here.md handoff template; a handoff is the `handoff` entity (src/kinds/execute.rs)",
     ),
     (
         "gsd-core/templates/config.json",
@@ -102,7 +124,15 @@ const NOT_IN_MANIFEST: &[(&str, &str)] = &[
     ("hooks/hooks.json", HOOK_REGISTRATION),
     ("hooks/managed-hooks-registry.cjs", HOOK_REGISTRATION),
     ("hooks/lib/*", HOOK_LIBRARY),
+    ("tests/fixtures/gate-cutover/arms.cjs", GATE_CUTOVER_BUILDER),
+    (
+        "tests/fixtures/gate-cutover/fail-read-preload.cjs",
+        GATE_CUTOVER_BUILDER,
+    ),
 ];
+
+/// The two fixture builders beside the gate-cutover verdicts.
+const GATE_CUTOVER_BUILDER: &str = "not applicable: the fixture builders of the gate-cutover verdicts (the arm catalogue, the read preload); each verdict is a GATE_CUTOVER row";
 
 fn not_in_manifest(path: &str) -> Option<String> {
     NOT_IN_MANIFEST
@@ -118,6 +148,16 @@ fn not_in_manifest(path: &str) -> Option<String> {
 fn suite_porters() -> &'static BTreeMap<String, Vec<String>> {
     static PORTERS: OnceLock<BTreeMap<String, Vec<String>>> = OnceLock::new();
     PORTERS.get_or_init(|| citations::suite_porters(core_dir().parent().expect("gsd/")))
+}
+
+/// The backlog's owner text of a `NOT_EMBEDDED` row.
+fn not_embedded_owner(why: &Why) -> String {
+    match why {
+        Why::Owned(ext) => format!("NOT_EMBEDDED: owned by {ext}"),
+        Why::Command(name) => format!("NOT_EMBEDDED: the command `{name}`"),
+        Why::NotApplicable(_) => "NOT_EMBEDDED: not applicable".to_string(),
+        Why::Later(_) => "NOT_EMBEDDED: later".to_string(),
+    }
 }
 
 /// Which table of `@gsd/core` claims `item` of `family`, if any.
@@ -175,11 +215,7 @@ fn owner(family: &str, item: &str) -> Option<String> {
             NOT_EMBEDDED
                 .iter()
                 .find(|(f, i, _)| *f == family && *i == item)
-                .map(|(_, _, why)| match why {
-                    Why::Owned(ext) => format!("NOT_EMBEDDED: owned by {ext}"),
-                    Why::Command(name) => format!("NOT_EMBEDDED: the command `{name}`"),
-                    Why::NotApplicable(_) => "NOT_EMBEDDED: not applicable".to_string(),
-                })
+                .map(|(_, _, why)| not_embedded_owner(why))
                 .or_else(|| not_in_manifest(&format!("{base}{item}")))
         }
         "templates" => {
@@ -212,13 +248,26 @@ fn owner(family: &str, item: &str) -> Option<String> {
                     Class::Diverges(_) => "diverges",
                 };
                 format!("GATE_CUTOVER ({word})")
-            }),
+            })
+            .or_else(|| not_in_manifest(&format!("tests/fixtures/gate-cutover/{item}"))),
         _ => None,
     }
 }
 
 fn tracked() -> String {
     format!("v{}", gsd_core::TRACKS.trim_start_matches("gsd-core@"))
+}
+
+/// Whether the backlog of `tag` is written after the move: `tracks` names `tag`.
+fn after_the_move(tag: &str) -> bool {
+    tag == tracked()
+}
+
+/// The move is the tracked tag's: a backlog of two foreign tags, written while another is tracked, is not after it.
+#[test]
+fn only_the_tracked_tag_is_after_the_move() {
+    assert!(after_the_move(&tracked()));
+    assert!(!after_the_move("v1.26.0"));
 }
 
 #[test]
@@ -229,6 +278,106 @@ fn upgrade_diff_of_the_tracked_release_is_empty() {
     let text = diff::render(&tracked(), &tracked(), &rows, &[]);
     assert!(text.contains("Nothing changed"), "{text}");
     assert_eq!(tracked(), concat!("v", gsd_kit::tracked_version!()));
+}
+
+/// A later row is owned in the backlog by its own disposition, not by another's.
+#[test]
+fn a_later_row_is_owned_in_the_backlog() {
+    let later = Why::Later("the advisor pre-filter capability waits for its round");
+    assert_eq!(not_embedded_owner(&later), "NOT_EMBEDDED: later");
+}
+
+/// `upgrade.sh` re-writing a backlog keeps the part written by hand: the existing file from its line
+/// `## Beyond the manifest` to its end, byte for byte, after the fresh table.
+#[test]
+fn a_rewritten_backlog_keeps_what_was_written_by_hand() {
+    let fresh = "# Parity backlog: gsd-core v1.25.0 against v1.24.0\n\n| new row |\n\n\
+                 ## Port spans the tag changes\n\nNone.\n";
+    let hand =
+        "## Beyond the manifest\n\nWritten by hand.\n\n### Follow-ups\n\n- **F1** a follow-up\n";
+    let old = format!(
+        "# Parity backlog: old\n\n| old row |\n\n## Port spans the tag changes\n\n| old |\n\n{hand}"
+    );
+    assert_eq!(
+        diff::kept(Some(&old), fresh, None),
+        format!("{fresh}\n{hand}")
+    );
+    assert_eq!(diff::kept(Some("# no hand section\n"), fresh, None), fresh);
+    assert_eq!(diff::kept(None, fresh, None), fresh);
+}
+
+/// After the move (`tracks` names the new tag) the lock holds the new tag's line numbers while the diff names the old
+/// tag's, so a re-write keeps the first run's port spans (parity README, step 6), renders each one's last column from
+/// the lock as it is now (`spans::section`), and keeps the hand section.
+#[test]
+fn a_backlog_rewritten_after_the_move_keeps_its_first_port_spans_and_reads_where_each_stands() {
+    let first = "## Port spans the tag changes\n\nFirst run.\n\n\
+                 | Asset | Upstream lines | Span | Group | At v1.24.0 |\n|---|---|---|---|---|\n\
+                 | `a.md` | 1+2 | own | g | phase 22: `resync` |\n| `a.md` | 7+1 | kept |  | holds: kept |\n\n";
+    let old = format!("# old\n\n| old row |\n\n{first}## Beyond the manifest\n\nby hand\n");
+    let fresh =
+        "# new\n\n| new row |\n\n## Port spans the tag changes\n\n| `a.md` | 9+2 | own | g |\n";
+    let spans = spans::first_spans(&old);
+    assert_eq!(
+        spans,
+        [
+            spans::Span {
+                asset: "a.md".into(),
+                up: 1,
+                n: 2,
+                kept: false,
+                group: "g".into()
+            },
+            spans::Span {
+                asset: "a.md".into(),
+                up: 7,
+                n: 1,
+                kept: true,
+                group: String::new()
+            },
+        ]
+    );
+    let standings: Vec<(spans::Span, String)> = spans
+        .into_iter()
+        .zip([
+            "ported: `answer`",
+            "holds: kept, upstream's text at v1.24.0",
+        ])
+        .map(|(s, at)| (s, at.to_string()))
+        .collect();
+    let section = spans::section("v1.24.0", "v1.19.0", &standings);
+    let text = diff::kept(Some(&old), fresh, Some(&section));
+    assert_eq!(
+        text,
+        format!("# new\n\n| new row |\n\n{section}\n## Beyond the manifest\n\nby hand\n")
+    );
+    // the first run's spans, each with its column as the lock reads now
+    for row in [
+        "| `a.md` | 1+2 | own | g | ported: `answer` |\n",
+        "| `a.md` | 7+1 | kept |  | holds: kept, upstream's text at v1.24.0 |\n",
+    ] {
+        assert!(text.contains(row), "{row} in {text}");
+    }
+    assert!(!text.contains("resync"), "{text}");
+    // before the move (no section given) the fresh spans stand
+    assert_eq!(
+        diff::kept(Some(&old), fresh, None),
+        format!("{fresh}\n## Beyond the manifest\n\nby hand\n")
+    );
+    // a file with no spans section has no first spans
+    assert!(spans::first_spans("# old\n").is_empty());
+    // a fresh backlog with no spans heading (a tag against itself) never drops the first run's spans silently
+    let nothing = "# new\n\nNothing changed in the families the parity suite compares.\n";
+    let dropped = std::panic::catch_unwind(|| diff::kept(Some(&old), nothing, Some(&section)))
+        .expect_err("a section with nowhere to go");
+    let said = dropped
+        .downcast_ref::<String>()
+        .cloned()
+        .unwrap_or_default();
+    assert!(
+        said.contains("no `## Port spans the tag changes` heading"),
+        "{said}"
+    );
 }
 
 #[test]
@@ -377,7 +526,7 @@ fn a_changed_upstream_line_lists_the_spans_over_it() {
         lines[row.up - 1 + row.n / 2].push_str(" (changed upstream)");
     }
     let new = lines.join("\n");
-    let touched = port_map::changed(&rows, path, &old, &new);
+    let touched = port_map::port_changed::changed(&rows, path, &old, &new);
     let mut both = vec![kept, own];
     both.sort_by_key(|r| r.up);
     assert_eq!(touched, both);
@@ -435,6 +584,21 @@ fn upgrade_sh_parses() {
         usage.contains("usage: upgrade.sh <gsd-core-dir> <tag> [<from-tag>]"),
         "{usage}"
     );
+    // a tag against itself: after the move the from-tag defaults to the tag, so it must be named
+    let tracked = tracked();
+    for args in [vec![tracked.as_str()], vec!["v9.9.9", "v9.9.9"]] {
+        let run = Command::new("bash")
+            .arg(&script)
+            .arg("/nonexistent")
+            .args(&args)
+            .output()
+            .expect("bash");
+        let said = String::from_utf8_lossy(&run.stderr);
+        assert!(
+            !run.status.success() && said.contains("itself: name the tag it compares against"),
+            "{args:?}: {said}"
+        );
+    }
 }
 
 /// Writes `gsd/parity/backlog/<tag>.md`. Run by `upgrade.sh`, which extracts the documents of the tag into
@@ -470,19 +634,48 @@ fn write_the_backlog() {
         .iter()
         .map(|r| port_map::upstream_path(&r.asset))
         .collect();
-    let mut spans = Vec::new();
+    let mut touched = Vec::new();
     for path in paths {
         let Ok(old) = std::fs::read_to_string(dir.join("from/files").join(path)) else {
             continue;
         };
         let new = std::fs::read_to_string(dir.join("to/files").join(path)).unwrap_or_default();
-        spans.extend(port_map::changed(&lock, path, &old, &new));
+        touched.extend(port_map::port_changed::changed(&lock, path, &old, &new));
     }
     let out = core_dir().join("../parity/backlog");
     std::fs::create_dir_all(&out).expect("the backlog dir");
+    let path = out.join(format!("{tag}.md"));
+    // a re-write keeps the hand section and, once `tracks` moved, the first run's port spans (README, step 6), each
+    // read where it stands in the lock now
+    let existing = std::fs::read_to_string(&path).ok();
+    let fresh = diff::render(&tag, &from, &rows, &touched);
+    let first = match &existing {
+        Some(old) if after_the_move(&tag) => spans::first_spans(old),
+        _ => Vec::new(),
+    };
+    let section = (!first.is_empty()).then(|| {
+        // the spans are in the first run's from-tag's line numbers, as its section says: only that tag reads them
+        let first_from = existing
+            .as_deref()
+            .and_then(spans::first_from)
+            .expect("the first run's section names its from-tag");
+        assert_eq!(
+            from, first_from,
+            "the first run's spans are in {first_from}'s line numbers: run upgrade.sh <dir> {tag} {first_from}"
+        );
+        let file = |side: &str, span: &spans::Span| {
+            let at = dir
+                .join(side)
+                .join("files")
+                .join(port_map::upstream_path(&span.asset));
+            std::fs::read_to_string(at).ok()
+        };
+        let standings = spans::standings(&tag, &first_from, &lock, first, file);
+        spans::section(&tag, &first_from, &standings)
+    });
     std::fs::write(
-        out.join(format!("{tag}.md")),
-        diff::render(&tag, &from, &rows, &spans),
+        &path,
+        diff::kept(existing.as_deref(), &fresh, section.as_deref()),
     )
     .expect("the backlog");
     let kinds: BTreeSet<&str> = rows.iter().map(|r| r.change).collect();

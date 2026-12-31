@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/templates/research-project/PITFALLS.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/templates/research-project/PITFALLS.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 # Pitfalls Research Template
 
 Template for the pitfalls dimension of the project research: common mistakes to avoid in the project domain.

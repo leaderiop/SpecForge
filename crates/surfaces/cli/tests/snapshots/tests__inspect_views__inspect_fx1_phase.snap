@@ -1,0 +1,55 @@
+---
+source: crates/surfaces/cli/tests/inspect_views.rs
+expression: "normalized(result, root)"
+---
+{
+  "computed": [
+    "backlog",
+    "inserted",
+    "plans_complete",
+    "status"
+  ],
+  "coverage_status": "not_testable",
+  "declared": false,
+  "diagnostics": [],
+  "entity_id": "v1.0/01",
+  "fields": {
+    "backlog": false,
+    "goal": "A known user can sign in and out",
+    "inserted": false,
+    "milestone": "v1.0",
+    "plans_complete": "0/0",
+    "requirements": [
+      "login",
+      "logout"
+    ],
+    "slug": "sign-in",
+    "status": "not_started",
+    "success_criteria": [
+      "A known user logs in",
+      "A session ends on logout"
+    ]
+  },
+  "file": "spec/main.spec",
+  "kind": "phase",
+  "obligated": false,
+  "referenced_by": [
+    "v1.0/02"
+  ],
+  "refers_to": [
+    "login",
+    "logout",
+    "v1.0"
+  ],
+  "revision": "sha256:[SHA256]",
+  "source_extension": "@gsd/core",
+  "source_span": {
+    "end_col": 2,
+    "end_line": 10,
+    "file": "spec/main.spec",
+    "start_col": 1,
+    "start_line": 4
+  },
+  "testable": false,
+  "title": "Sign in"
+}

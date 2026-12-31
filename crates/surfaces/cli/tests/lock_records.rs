@@ -9,7 +9,7 @@ use specforge_test_macros::test as specforge_test;
 fn greeting_project() -> TestProject {
     TestProject::new()
         .config(|c| c["name"] = "p".into())
-        .enabling(&["@specforge/software"])
+        .enabling(&["@code/core"])
         .file("main.spec", "greeting hello \"Hello\" {\n  style warm\n}\n")
 }
 
@@ -45,7 +45,7 @@ fn a_lock_entry_its_binary_does_not_declare_is_e070_until_an_add_rewrites_it() {
         .success();
     let mut edited = lock(&project);
     edited["entries"][0]["peer_dependencies"] =
-        serde_json::json!([{"name": "@specforge/formal", "version": "^99", "optional": false}]);
+        serde_json::json!([{"name": "@rust/cargo", "version": "^99", "optional": false}]);
     std::fs::write(project.root().join("specforge.lock"), edited.to_string()).unwrap();
 
     let (ok, found) = check(&project);
@@ -57,7 +57,7 @@ fn a_lock_entry_its_binary_does_not_declare_is_e070_until_an_add_rewrites_it() {
     assert!(message.contains("@sdk/greet"), "{message}");
 
     Cli::on(&project)
-        .command(&["add", "@specforge/formal", "--dry-run"])
+        .command(&["add", "@rust/cargo", "--dry-run"])
         .assert()
         .success();
     Cli::on(&project)

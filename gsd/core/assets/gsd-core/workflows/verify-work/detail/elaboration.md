@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/workflows/verify-work/detail/elaboration.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/workflows/verify-work/detail/elaboration.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 # verify-work.md — deferred elaboration
 
 Read in full when `workflow.compact_content` is `false` (the default) — see
@@ -176,7 +176,7 @@ Return one of:
 
 (The "stop working, wait for the subagent" orchestrator rule, and the on-return handling for
 VERIFICATION PASSED / ISSUES FOUND, are stated in the spine — the ISSUES FOUND handler's exact
-wording is pinned by `tests/plan-checker-coupling.test.cjs`.)
+wording is pinned by the `plan-checker-coupling` text contract.)
 
 ### revision_loop
 

@@ -2,14 +2,12 @@
 //! operation over the project view (ADR 0015) whose outcome is the one
 //! document both surfaces print (`McpStatsResult`, ADR 0052).
 
+use crate::view::ProjectView;
 use serde::Serialize;
 use specforge_common::Counts;
 use specforge_common::Diagnostic;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
-use specforge_project::coverage::Summary;
-
-use crate::OpError;
-use crate::view::ProjectView;
 
 /// The project's statistics: what `specforge stats --format json` and
 /// `specforge.stats` print.
@@ -31,12 +29,6 @@ pub struct Stats {
     /// `declared_count` over `testable_count`, in percent (0 when nothing
     /// is testable): declared intent.
     pub declared_pct: f64,
-    /// The share of testable entities proven, in percent: the
-    /// `analyze coverage --min` gate's figure, except that it is 0 when
-    /// nothing is testable, as `declared_pct` (the gate passes such a
-    /// project). Absent without recorded test results.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub proof_pct: Option<f64>,
     /// What the view's surface reports for the project, by severity
     /// ([`ProjectView::reported`]).
     pub diagnostic_summary: Counts,
@@ -45,35 +37,44 @@ pub struct Stats {
 /// One kind and how many of the graph's entities are written with it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 pub struct KindCount {
-    pub kind: String,
+    pub kind: Data<String>,
     pub count: usize,
 }
 
-/// The project's statistics. The testable, declared and proven counts are
-/// the coverage rule's over the view's recorded report, so stats and
-/// `analyze coverage` report the same numbers: testable entities are those
-/// that count toward coverage (the entities W004 exempts that declare
-/// nothing are left out). The diagnostic counts are of what the view's
-/// surface reports for the project ([`ProjectView::reported`]: the CLI what
-/// `specforge check` reports, MCP that plus its surface registration
-/// notices). A recorded report that cannot be read is the error.
-pub fn stats(view: &ProjectView) -> Result<Stats, OpError> {
-    let coverage = view.coverage()?;
-    Ok(tally(view, &coverage.summary, &view.reported()))
+/// The project's statistics. The testable and declared counts are the
+/// entity snapshot's standings ([`ProjectView::entities`]): testable
+/// entities are those that count ([`Standing::counts`]: testable, and owing
+/// or declaring obligations), so the exempt ones that declare nothing are
+/// left out; stats reads no test report. The diagnostic counts are of what
+/// the view's surface reports for the project ([`ProjectView::reported`]:
+/// the CLI what `specforge check` reports, MCP that plus its surface
+/// registration notices).
+///
+/// [`Standing::counts`]: specforge_registry::Standing::counts
+pub fn stats(view: &ProjectView) -> Stats {
+    tally(view, &view.reported())
 }
 
-fn tally(view: &ProjectView, coverage: &Summary, diagnostics: &[Diagnostic]) -> Stats {
+fn tally(view: &ProjectView, diagnostics: &[Diagnostic]) -> Stats {
     let graph = view.graph();
     let entity_counts = view
         .entities_by_kind()
         .into_iter()
         .map(|(kind, count)| KindCount {
-            kind: kind.to_string(),
+            kind: specforge_common::remedy::Data(kind.to_string()),
             count,
         })
         .collect();
-    let testable_count = coverage.testable_total;
-    let declared = coverage.testable_declared;
+    let counting = || {
+        view.entities()
+            .iter()
+            .map(|(_, standing)| standing)
+            .filter(|standing| standing.counts())
+    };
+    let testable_count = counting().count();
+    let declared = counting()
+        .filter(|standing| standing.declares_obligations())
+        .count();
 
     let unconnected_count = view.connectivity().unconnected().count();
 
@@ -82,13 +83,6 @@ fn tally(view: &ProjectView, coverage: &Summary, diagnostics: &[Diagnostic]) -> 
     } else {
         0.0
     };
-    let proof_pct = coverage.test_results.as_ref().map(|_| {
-        if testable_count > 0 {
-            coverage.proof_pct()
-        } else {
-            0.0
-        }
-    });
 
     Stats {
         entity_count: graph.node_count(),
@@ -98,7 +92,6 @@ fn tally(view: &ProjectView, coverage: &Summary, diagnostics: &[Diagnostic]) -> 
         testable_count,
         declared_count: declared,
         declared_pct,
-        proof_pct,
         diagnostic_summary: Counts::of(diagnostics),
     }
 }

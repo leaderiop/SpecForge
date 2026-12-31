@@ -6,9 +6,16 @@ use std::path::{Component, Path, PathBuf};
 
 /// A file of a project as a document names it: relative to the project root with `/` between components, or, for a
 /// file outside the root (only the CLI can name one, ADR 0092 D6), or a source outside it, absolute and canonical as far as it exists.
-/// It serializes as that string.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, crate::shape::Shape)]
+/// It serializes as that string, data by its type: a model reads it exact, as a program does
+/// ([`crate::remedy::for_model`], D-28(1)).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, crate::shape::Shape)]
 pub struct ProjectPath(String);
+
+impl Serialize for ProjectPath {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_newtype_struct(crate::remedy::DATA, &self.0)
+    }
+}
 
 impl ProjectPath {
     /// `path` named from `root`. A path and a root that name one place through a symbolic link (`/var` and

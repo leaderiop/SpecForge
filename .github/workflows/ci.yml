@@ -28,7 +28,8 @@ jobs:
     # `cargo gate ci`'s lint, specs and gsd shards; the `build` job below holds build, the `tests` jobs the tests.
     # `dogfood` judges every partition's nextest report.
     # The lint shard fails when `cargo gate list` holds a check no shard names.
-    name: Check list (${{ matrix.shard }})
+    # A gsd part's name carries its part and partition, so the three runs differ.
+    name: Check list (${{ matrix.shard }}${{ matrix.part && format(' {0}', matrix.part) || '' }}${{ matrix.partition && format(' {0}', matrix.partition) || '' }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -36,25 +37,61 @@ jobs:
       matrix:
         include:
           - shard: lint
-            checks: rustfmt,clippy,doctests,audit
-            budget: 1440
+            checks: rustfmt,clippy,doctests,audit,published-schemas
+            budget: 1560
             cache: lint
-          # The @gsd workspace on a runner of its own: its builds and black-box tests run beside lint and specs.
+          # The @gsd workspace in three parts, each on a runner of its own beside lint and specs (ADR 0396): the
+          # check reads the part from GATE_GSD_PART and the partition of the cli binaries from GATE_TEST_PARTITION.
+          # Each part uploads its own report, which dogfood reads as the gsd set. native saves its own key; the two
+          # cli halves build the same tree, so they share `gsd-cli`, which cli 1/2 saves and cli 2/2 only restores
+          # (`cache-restore-only`): one saver per key (ADR 0375 D1). Each shared-key names what it holds, the
+          # workspace crates too: rust-cache never saves over a key it restored whole, so a key once saved without
+          # them would never gain them.
+          # The budgets are ADR 0375 D3's reading of the parts' first three CI runs, all cold (ADR 0396 D6): the two cli parts
+          # are at the job's cap. native: both clippy runs and every test binary but the cli ones, no wasm, no specforge.
           - shard: gsd
+            part: native
             checks: gsd
-            budget: 2040
-            # Its shared-key names what it holds, the workspace crates too: rust-cache never saves over a key it
-            # restored whole, so a key once saved without them would never gain them.
-            cache: gsd-crates
+            budget: 540
+            cache: gsd-native
+            report: junit-gsd-native
+            workspaces: |
+              . -> target
+              gsd -> target/gsd
+          # cli: the three wasm, specforge on the source wasm of @gsd/core and @gsd/import (ADR 0395) and one half of
+          # the cli binaries by nextest's count partition. `target/gsd-source` (the suite's specforge) is a profile
+          # directory of `. -> target`, so these paths already cache it. 1,671 s x 1.25 = 2,089 s -> 2,100.
+          - shard: gsd
+            part: cli
+            partition: 1/2
+            checks: gsd
+            budget: 2100
+            cache: gsd-cli
+            report: junit-gsd-cli-1
+            workspaces: |
+              . -> target
+              gsd -> target/gsd
+          # The other half, on the key cli 1/2 saves. 2,024 s x 1.25 is past the cap -> 2,100.
+          - shard: gsd
+            part: cli
+            partition: 2/2
+            checks: gsd
+            budget: 2100
+            cache: gsd-cli
+            cache-restore-only: true
+            report: junit-gsd-cli-2
             workspaces: |
               . -> target
               gsd -> target/gsd
           - shard: specs
-            checks: pending-snapshots,spec-format,grammar,zero-entity,layers,file-size,blob-size,crate-map,links,doc-links,root-layout,builtins,guests,published-schemas,specs
+            checks: pending-snapshots,spec-format,grammar,zero-entity,layers,file-size,blob-size,crate-map,links,doc-links,root-layout,x3,builtins,guests,specs
             budget: 2040
             cache: specs
     env:
       BUDGET_SECONDS: ${{ matrix.budget }}
+      # Empty for an entry that names none, which the gate reads as none.
+      GATE_GSD_PART: ${{ matrix.part }}
+      GATE_TEST_PARTITION: ${{ matrix.partition }}
     steps:
       - name: Start the build-time budget clock
         shell: bash
@@ -81,8 +118,9 @@ jobs:
           # The gsd shard rebuilt every crate of the workspace (the `specforge` it drives) on each run: rust-cache
           # leaves workspace crates out by default. Kept, only what a change reaches rebuilds.
           cache-workspace-crates: ${{ matrix.shard == 'gsd' }}
-          # PRs read main's cache and write none, so they never evict it.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          # PRs read main's cache and write none, so they never evict it; an entry flagged `cache-restore-only`
+          # reads the key another entry saves.
+          save-if: ${{ github.ref == 'refs/heads/main' && !matrix.cache-restore-only }}
 
       # Prebuilt binaries: `cargo install` of these took 2–6 min on a cold cache. Versions match gate/src/run.rs.
       - name: Install nextest, cargo-audit and tree-sitter
@@ -102,7 +140,7 @@ jobs:
       - name: Every check of the list is in a shard
         if: matrix.shard == 'lint'
         run: |
-          sharded="build,tests,guests,dogfood,rustfmt,clippy,gsd,doctests,audit,pending-snapshots,spec-format,grammar,zero-entity,layers,file-size,blob-size,crate-map,links,doc-links,root-layout,builtins,published-schemas,specs"
+          sharded="build,tests,guests,dogfood,rustfmt,clippy,gsd,doctests,audit,pending-snapshots,spec-format,grammar,zero-entity,layers,file-size,blob-size,crate-map,links,doc-links,root-layout,x3,builtins,published-schemas,specs"
           listed=$(cargo gate list | awk '/^[a-z]/ && $2 != "bootstrap" {print $1}' | sort)
           missing=$(comm -23 <(echo "$listed") <(tr , '\n' <<<"$sharded" | sort))
           if [ -n "$missing" ]; then echo "checks in no shard: $missing"; exit 1; fi
@@ -120,12 +158,12 @@ jobs:
           path: target/nextest/ci/junit-guests
           if-no-files-found: error
           retention-days: 1
-      - name: Keep the gsd JUnit report for dogfood
+      - name: Keep the gsd part's JUnit report for dogfood
         if: github.event_name == 'push' && matrix.shard == 'gsd'
         uses: actions/upload-artifact@v4
         with:
-          name: junit-gsd
-          path: target/nextest/ci/junit-gsd
+          name: ${{ matrix.report }}
+          path: target/nextest/ci/${{ matrix.report }}
           if-no-files-found: error
           retention-days: 1
       - name: Build-time budget
@@ -289,7 +327,7 @@ jobs:
           - os: windows-latest
             budget: 1500
           - os: macos-latest
-            budget: 1380
+            budget: 1500
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
@@ -313,6 +351,8 @@ jobs:
         # Every adapter test, so one run names every platform failure.
         run: cargo nextest run --no-fail-fast -p specforge-effects -p specforge-process -p specforge-fs -p specforge-http -p specforge-git
       - name: The collector machine's runner tests
+        # On Windows a job of their own runs them, `windows-collector`: their build takes this leg past its budget.
+        if: runner.os != 'Windows'
         run: cargo nextest run -p specforge-ops --lib -E "test(/^analysis::collect::process::/)"
       - name: Build-time budget
         shell: bash
@@ -336,7 +376,7 @@ jobs:
           echo "$line"
 
   windows-subset:
-    # The Windows subset (ADR 0375 D4): the tracked-tree copy, the user's home, absorb. Not one of `cargo gate`'s
+    # The Windows subset (ADR 0375 D4): the tracked-tree copy and the user's home. Not one of `cargo gate`'s
     # shards; a job of its own because, on the Windows effect-plane leg, it would take that leg's cold time past 1,500 s.
     name: Windows subset
     runs-on: windows-latest
@@ -368,8 +408,53 @@ jobs:
         run: cargo nextest run --no-fail-fast -p gate -E 'test(/^checked_tree::/)'
       - name: "Windows subset: USERPROFILE beside HOME"
         run: cargo nextest run --no-fail-fast -p specforge-component --lib -E 'test(/user_compile_cache/)'
-      - name: "Windows subset: absorb"
-        run: cargo nextest run --no-fail-fast -p xtask --bin absorb --test absorb_e2e
+      - name: Build-time budget
+        shell: bash
+        run: |
+          whole='^[0-9]+$'
+          if ! [[ ${BUDGET_T0:-} =~ $whole ]]; then
+            echo "::error title=Build-time budget::no clock: the job's first step recorded no BUDGET_T0"
+            exit 1
+          fi
+          if ! [[ ${BUDGET_SECONDS:-} =~ $whole ]]; then
+            echo "::error title=Build-time budget::no budget: BUDGET_SECONDS is not a whole number of seconds"
+            exit 1
+          fi
+          took=$(( $(date +%s) - 10#$BUDGET_T0 ))
+          line="this job took $took s of its $BUDGET_SECONDS s build-time budget (ADR 0375 D3)"
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
+          if (( took > 10#$BUDGET_SECONDS )); then
+            echo "::error title=Build-time budget::$line"
+            exit 1
+          fi
+          echo "$line"
+
+  windows-collector:
+    # The effect plane's collector tests, on Windows (ADR 0375 D4): two short tests that need wasmtime and `specforge-ops`
+    # built. A job of its own because that build takes either other Windows job past its budget. It restores the
+    # subset's cache and saves none.
+    name: Effect plane (windows collector)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      BUDGET_SECONDS: 1500
+    steps:
+      - name: Start the build-time budget clock
+        shell: bash
+        run: |
+          echo "BUDGET_T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: ${{ env.CACHE_PREFIX }}
+          shared-key: windows-subset
+          save-if: false
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: nextest
+      - name: The collector machine's runner tests
+        run: cargo nextest run -p specforge-ops --lib -E "test(/^analysis::collect::process::/)"
       - name: Build-time budget
         shell: bash
         run: |
@@ -392,9 +477,9 @@ jobs:
           echo "$line"
 
   dogfood:
-    # Each tests partition's nextest JUnit report, the guests' (junit-guests) and the gsd one (junit-gsd) land in their
-    # own directories under target/nextest/ci (no merge-multiple: every partition writes junit.xml); dogfood merges
-    # them and judges the requirements' proof.
+    # Each tests partition's nextest JUnit report, the guests' (junit-guests) and each gsd part's (junit-gsd-<part>)
+    # land in their own directories under target/nextest/ci (no merge-multiple: every partition writes junit.xml);
+    # dogfood merges them and judges the requirements' proof.
     name: Check list (dogfood)
     needs: [ci, tests]
     if: github.event_name == 'push'

@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/references/loop-hook-dispatch.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/references/loop-hook-dispatch.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 # Loop Hook Dispatch Contract
 
 Generic reference for consuming the `--raw` JSON output of `loop render-hooks <point>`
@@ -30,11 +30,28 @@ when no capability has registered an active hook at this point — treat that as
 Inject `fragment.inline` verbatim into the context for the role named in `into`
 (e.g. `orchestrator`, `planner`). Do not paraphrase — the text is the product.
 
+**Where `into: code-reviewer`, `into: verifier` and `into: reviewer` are delivered (#4790, #5984).** `into` is
+validated per step, not per point, so a contribution is admitted at every point its step publishes but is
+delivered only where a landing site reads it:
+
+| `into` | Delivered at | Landing site | Not delivered at |
+|---|---|---|---|
+| `code-reviewer` | the review step's loop point, `execute:post` | `@gsd/ops`'s `code-review.md`, appended to the `gsd-code-reviewer` prompt | `execute:pre`, `execute:wave:pre`, `execute:wave:post` |
+| `verifier` | `execute:post` | `execute-phase/steps/verify-phase-goal.md` `verifier_dispatch`, appended to the `gsd-verifier` prompt after `${VERIFIER_SKILLS}` inside `<capability_verifier_rules>`; quick's and quick-batch's verifier spawns likewise | `execute:pre`, `execute:wave:pre`, `execute:wave:post` |
+| `reviewer` | `review:pre` | `review.md` `build_prompt`, appended once to the shared prompt file every external reviewer lane reads, inside `<capability_reviewer_rules>` (#3997) | (the point is wired for contributions only) |
+
+A `verifier` contribution declared at a point not listed as delivered is listed in `activeHooks` but is never
+inlined into a prompt; declare it at `execute:post`. Delivery is advisory: a failure to read the point's hooks or
+parse the envelope leaves the prompt without the fragments and never blocks verification, and a literal closing
+tag inside a fragment is escaped so it cannot end the block early. The verify step (`verify:pre` /
+`verify:post`) stays orchestrator-only.
+
 ### `step`
 
 Dispatch the referenced unit. Exactly one of `ref.skill`, `ref.agent`, or `ref.command` is set.
 
-- `ref.skill` present → dispatch via the Skill tool with skill id `gsd-<ref.skill>`.
+- `ref.skill` present → keep `activeHooks[].ref.skill` bare and dispatch it as
+  `Skill(skill="gsd-" + ref.skill)`. Never apply another prefix to it.
 - `ref.agent` present → dispatch via the Agent tool with `subagent_type` = `ref.agent`.
   Before dispatching an agent, print the canonical liveness banner so users know silence
   is expected and do not kill a healthy agent:
@@ -116,7 +133,7 @@ Evaluate `check` (one of `query`, `predicate`, or `agentVerdict`). Then honor `b
 - `blocking: false` → advisory only; surface the message but continue regardless of outcome.
 
 Honor `onError` if the check itself errors: `skip` means treat as non-blocking and continue;
-`halt` means surface the error and stop. "Errors" means a non-zero exit from `specforge check ...`,
+`halt` means surface the error and stop. "Errors" means a non-zero exit from the gate's verb (`specforge gsd <verb> <phase>`),
 and that includes `69` (`UNAVAILABLE`, #5170): a gate verb exits `69` when it **could not look** at
 its evidence, still printing the gate's usual JSON (its own fields name what could not be read, such
 as `status: "unresolvable"`, `readError`, or `unreadable`). That JSON is not a verdict — do not act
@@ -139,7 +156,7 @@ this file's `activeHooks` envelope.
 
 Instead, a capability declares task-content resolution directly in its manifest body via
 `taskContentResolver` (`trackerPrefix` + a bounded `invoke`) — see
-[Capability manifest reference](https://github.com/open-gsd/gsd-core/blob/v1.19.0/docs/reference/capability-manifest.md). `execute-plan.md`'s
+[Capability manifest reference](https://github.com/open-gsd/gsd-core/blob/v1.24.0/docs/reference/capability-manifest.md). `execute-plan.md`'s
 per-task loop calls `task resolve-content --plan <path> --task-id <tracker-id> --raw`
 directly, an unconditional, required subprocess invocation with a real, binding exit code —
 never a prose-dispatched `step`/`gate` entry chosen from an `activeHooks` array.
@@ -148,5 +165,5 @@ This point always runs — there is no `when` config gate and no autonomous-mode
 deliberate, not an oversight: the twelve points above are best-effort prose dispatch, which
 `execute:task`'s hard-halt safety property cannot be built on top of (a missed dispatch is
 indistinguishable from a legitimate resolver-empty fallback). See
-[ADR-3646](https://github.com/open-gsd/gsd-core/blob/v1.19.0/docs/adr/3646-per-task-content-resolution-seam.md) for the full rationale,
+[ADR-3646](https://github.com/open-gsd/gsd-core/blob/v1.24.0/docs/adr/3646-per-task-content-resolution-seam.md) for the full rationale,
 including why a `kind: "gate"` shape was rejected outright.

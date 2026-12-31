@@ -73,6 +73,37 @@ fn timeout_error_produces_diagnostic() {
     assert!(diag.message.contains("registry.specforge.dev"));
 }
 
+// A registry URL a timeout or a network error repeats keeps its host, its user information written `‹masked›`.
+#[test]
+fn a_registry_url_s_user_information_is_redacted_in_every_message() {
+    let timeout = RegistryError::Timeout {
+        url: "https://bob:LEAK_REGPASS@reg.example/v1/x".into(),
+    }
+    .to_diagnostic();
+    assert!(
+        !timeout.message.contains("LEAK_REGPASS"),
+        "{}",
+        timeout.message
+    );
+    assert!(
+        timeout
+            .message
+            .contains("https://‹masked›@reg.example/v1/x"),
+        "{}",
+        timeout.message
+    );
+    let network = RegistryError::NetworkError {
+        message: "error sending request for url (https://ghp_LEAKTOKEN0123456789abcd@reg.example/)"
+            .into(),
+    }
+    .to_diagnostic();
+    assert!(
+        !network.message.contains("LEAKTOKEN"),
+        "{}",
+        network.message
+    );
+}
+
 // B:registry-error-to-diagnostic — verify unit "all error variants convert to diagnostics"
 #[test]
 fn all_registry_errors_convert_to_diagnostics() {
@@ -179,7 +210,7 @@ fn a_registry_diagnostic_writes_the_registrys_text_printable() {
 
 #[specforge_test_macros::test(requirement = "FEATURE-030")]
 fn every_text_a_registry_error_carries_is_written_printable() {
-    use specforge_common::remedy::printable;
+    use specforge_common::remedy::{holds_unprintable, printable};
     use specforge_registry_wire::ErrorCode;
     let odd = || format!("{ODD}\u{202e}");
     let errors = [
@@ -225,7 +256,7 @@ fn every_text_a_registry_error_carries_is_written_printable() {
             diagnostic
                 .suggestion
                 .as_deref()
-                .is_none_or(|s| printable(s) == s),
+                .is_none_or(|s| !holds_unprintable(s)),
             "{error:?}"
         );
     }
@@ -319,5 +350,118 @@ fn a_download_address_a_registry_sends_reaches_its_diagnostic_printable() {
             "{diagnostic:?}"
         );
         assert!(diagnostic.message.contains("/dl/"), "{diagnostic:?}");
+    }
+}
+
+/// A field an error repeats masks a credential right after an escaped character (D-19(2)): the sentence is built from
+/// the raw fields and written through the door, masked first, then escaped.
+#[specforge_test_macros::test(requirement = "FEATURE-030")]
+fn an_error_masks_a_credential_right_after_an_escaped_character() {
+    for (before, written) in [
+        ("\n", r"\n"),
+        ("\u{202e}", r"\u{202e}"),
+        ("\u{1b}", r"\u{1b}"),
+    ] {
+        let diagnostic = RegistryError::NetworkError {
+            message: format!("refused at r{before}sk-21f575e1710302d99b29fac9c2b7d266"),
+        }
+        .to_diagnostic();
+        assert_eq!(
+            diagnostic.message.as_str(),
+            format!("Registry network error: refused at r{written}‹masked›")
+        );
+    }
+}
+
+/// A DeepSeek-shaped key, and a run of it no masked text keeps.
+const KEY: &str = "sk-21f575e1710302d99b29fac9c2b7d266";
+const MARK: &str = "10302d99b29fac9c";
+
+/// A registry whose root is `root`, read as `specforge.json` names it.
+fn registry_at(root: &str) -> RegistryConfig {
+    RegistryConfig {
+        alias: "a".into(),
+        url: RegistryRoot::parse(root).unwrap(),
+        scope_filter: None,
+        default_registry: true,
+    }
+}
+
+/// A registry address names its root as the user wrote it, through the door: a key right after a space, a letter
+/// wider than a byte or a right-to-left override in the root is masked in R005 (a real request, refused at
+/// 127.0.0.1:1, named as written with the class of what stopped it, never in the transport's own text, which writes
+/// the `url` crate's rewrite) and in R004 (a call whose time runs out, named as written). A control character is no
+/// root's (`RegistryRoot::parse`), so no request names one.
+#[specforge_test_macros::test(requirement = "FEATURE-030")]
+fn a_key_after_any_escape_in_a_root_is_masked_in_r005_and_r004() {
+    use specforge_package::PackageName;
+    use specforge_registry_client::HttpRegistryClient;
+    let name = PackageName::parse("@acme/x").unwrap();
+    let client = HttpRegistryClient::new(std::sync::Arc::new(specforge_http::Client::new()));
+    let escapes = [
+        ("/", "/"),
+        (" ", " "),
+        ("\u{e9}", "\u{e9}"),
+        ("\u{202e}", r"\u{202e}"),
+    ];
+    let refused = |written: &str| {
+        format!(
+            "Registry network error: error sending request for {written}/v1/packages/@acme%2Fx: no connection could be made"
+        )
+    };
+    for (before, written) in escapes {
+        let registry = registry_at(&format!("http://127.0.0.1:1/p{before}{KEY}"));
+        let diagnostic = client
+            .versions(&name, &registry, None)
+            .unwrap_err()
+            .to_diagnostic();
+        assert_eq!(diagnostic.code, "R005", "{diagnostic:?}");
+        assert!(!diagnostic.message.contains(MARK), "{before:?}");
+        assert_eq!(
+            diagnostic.message.as_str(),
+            refused(&format!("http://127.0.0.1:1/p{written}‹masked›")),
+            "{before:?}"
+        );
+    }
+    // A root the `url` crate rewrites (scheme case, a port's leading zero, a dot segment, a hex address) is named in
+    // R005 as written.
+    for written in [
+        "HTTP://127.0.0.1:1/x",
+        "http://127.0.0.1:01/x",
+        "http://127.0.0.1:1/a/../x",
+        "http://0x7f.0.0.1:1/x",
+    ] {
+        let diagnostic = client
+            .versions(&name, &registry_at(written), None)
+            .unwrap_err()
+            .to_diagnostic();
+        assert_eq!(diagnostic.code, "R005", "{diagnostic:?}");
+        assert_eq!(diagnostic.message.as_str(), refused(written), "{written}");
+    }
+
+    // A registry that takes the call and never answers: the call's time runs out.
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        let mut held = Vec::new();
+        for stream in listener.incoming() {
+            held.push(stream);
+        }
+    });
+    let client = HttpRegistryClient::new(std::sync::Arc::new(specforge_http::Client::new()))
+        .with_timeout(std::time::Duration::from_millis(300));
+    for (before, written) in escapes {
+        let registry = registry_at(&format!("http://127.0.0.1:{port}/p{before}{KEY}"));
+        let diagnostic = client
+            .versions(&name, &registry, None)
+            .unwrap_err()
+            .to_diagnostic();
+        assert_eq!(diagnostic.code, "R004", "{diagnostic:?}");
+        assert_eq!(
+            diagnostic.message.as_str(),
+            format!(
+                "Registry request timed out: http://127.0.0.1:{port}/p{written}‹masked›/v1/packages/@acme%2Fx"
+            )
+        );
     }
 }

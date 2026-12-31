@@ -318,7 +318,7 @@ pub fn read_exact(verbs: &Verbs, typed: &Path) -> Result<ReadAnswer, OpError> {
     if let Some((at, c)) = specforge_common::remedy::unprintable_in_lines(&answer.text) {
         return whole(format!(
             "holds {} at byte {at}, which the human form escapes",
-            c.escape_default()
+            specforge_common::remedy::printable(&c.to_string())
         ));
     }
     Ok(answer)
@@ -410,14 +410,18 @@ pub fn temp(verbs: Verbs, temp: &Temp) -> Result<TempAnswer, OpError> {
     {
         if part.contains(['/', '\\']) || part.contains("..") || part.chars().any(char::is_control) {
             return Err(invalid(format!(
-                "the {what} {part:?} takes no separator and no `..`"
+                "the {what} '{}' takes no separator and no `..`",
+                specforge_common::remedy::printable(part)
             )));
         }
     }
     if let Some(name) = &temp.name {
         // `.` is the temp root itself.
         if name.is_empty() || name == "." {
-            return Err(invalid(format!("{name:?} names no file in the temp root")));
+            return Err(invalid(format!(
+                "'{}' names no file in the temp root",
+                specforge_common::remedy::printable(name)
+            )));
         }
         return stable_temp(verbs, name, temp.dir);
     }

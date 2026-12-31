@@ -65,3 +65,19 @@ protocol that names a registry by something other than its root would change D1.
 The 0600 file and 0700 directory of D4 are unix modes. On Windows `write_private` sets nothing, so a kept secret relies on
 the user profile directory's default ACL, which is private to the user. No ACL is set; nothing here can verify one on
 Windows. Open until a Windows user asks for more.
+
+## Amendment (v1.8): the store names its format
+
+An older binary kept each root as the `url` crate wrote it, which drops a tab or a line feed: a root written with one
+before a key became a key glued to the word before it (`http://127.0.0.1:1/psk-…`), which no credential shape can tell
+from a path segment, and doctor showed it whole. A root holding a control character is refused when it is read now,
+so only an older store can hold one.
+
+- `credentials.json` is `{"format_version": 2, "registries": {<root>: <entry>}}`. Every store `specforge` writes carries
+  the marker; a store written by hand carries it too.
+- A store without the marker, or with another value, is refused whole as R012 by every reader (doctor, login, logout,
+  add, update, search, publish, MCP), with the suggestion to delete it and run `specforge login` again. So is a store
+  whose key this build would not write back unchanged (each key is a root as the `url` crate writes it, without a
+  trailing `/`). The refusal quotes no key, root or entry of the file.
+- No older store is read, masked wider or migrated (pre-release: no backward compatibility). D6's alias-keyed file is
+  one such store.

@@ -66,23 +66,26 @@ pub(super) fn unknown(
                     ),
                 )
                 .with_span(field.value_span.clone().unwrap_or_else(|| span.clone()));
-                diagnostic.suggestion = Some(format!(
-                    "remove '{field_name}' here and write {}",
-                    join(owners.iter().map(|owner| {
-                        let owner_kind = owner.kind_name();
-                        let on: Vec<String> = listed
-                            .iter()
-                            .filter(|l| kind_of.get(l.as_str()) == Some(&owner_kind))
-                            .map(|l| format!("'{l}'"))
-                            .collect();
-                        let on = if on.is_empty() {
-                            format!("each {owner_kind} it lists")
-                        } else {
-                            format!("{owner_kind} {}", on.join(", "))
-                        };
-                        format!("'{} [{id}]' on {on}", owner.name())
-                    }))
-                ));
+                diagnostic.suggestion = Some(
+                    format!(
+                        "remove '{field_name}' here and write {}",
+                        join(owners.iter().map(|owner| {
+                            let owner_kind = owner.kind_name();
+                            let on: Vec<String> = listed
+                                .iter()
+                                .filter(|l| kind_of.get(l.as_str()) == Some(&owner_kind))
+                                .map(|l| format!("'{l}'"))
+                                .collect();
+                            let on = if on.is_empty() {
+                                format!("each {owner_kind} it lists")
+                            } else {
+                                format!("{owner_kind} {}", on.join(", "))
+                            };
+                            format!("'{} [{id}]' on {on}", owner.name())
+                        }))
+                    )
+                    .into(),
+                );
                 diagnostics.push(diagnostic);
                 continue;
             }
@@ -100,7 +103,7 @@ pub(super) fn unknown(
                 ),
             )
             .with_span(span.clone());
-            diagnostic.suggestion = suggestion;
+            diagnostic.suggestion = suggestion.map(Into::into);
             diagnostics.push(diagnostic);
         }
     }
@@ -134,8 +137,8 @@ fn unknown_members(
             .with_span(unknown.span.clone().unwrap_or_else(|| entity.span.clone()));
             diagnostic.suggestion = Some(
                 match specforge_common::find_close_match(&unknown.key, declared.iter().copied()) {
-                    Some(close) => format!("did you mean '{close}'?"),
-                    None => format!("use one of: {}", declared.join(", ")),
+                    Some(close) => format!("did you mean '{close}'?").into(),
+                    None => format!("use one of: {}", declared.join(", ")).into(),
                 },
             );
             diagnostic

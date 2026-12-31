@@ -4,8 +4,8 @@
       {
         "hooks": [
           {
-            "command": "command -v specforge >/dev/null 2>&1 || { echo 'specforge is not on PATH: the hook t.write_guard cannot run, so it denies' >&2; exit 2; }; specforge hook t.write_guard --host codex --event pre_tool --tools write # specforge-install",
-            "commandWindows": "specforge hook t.write_guard --host codex --event pre_tool --tools write # specforge-install",
+            "command": "command -v specforge >/dev/null 2>&1 || { echo 'specforge is not on PATH: the hook t.write_guard cannot run, so it denies' >&2; exit 2; }; specforge hook t.write_guard --host codex --event pre_tool --on-failure deny --tools write # specforge-install",
+            "commandWindows": "specforge hook t.write_guard --host codex --event pre_tool --on-failure deny --tools write",
             "timeout": 10,
             "type": "command"
           }
@@ -15,8 +15,8 @@
       {
         "hooks": [
           {
-            "command": "command -v specforge >/dev/null 2>&1 || { echo 'specforge is not on PATH: the hook t.validate_commit cannot run, so it denies' >&2; exit 2; }; specforge hook t.validate_commit --host codex --event pre_commit # specforge-install",
-            "commandWindows": "specforge hook t.validate_commit --host codex --event pre_commit # specforge-install",
+            "command": "command -v specforge >/dev/null 2>&1 || { echo 'specforge is not on PATH: the hook t.validate_commit cannot run, so it denies' >&2; exit 2; }; specforge hook t.validate_commit --host codex --event pre_commit --on-failure deny # specforge-install",
+            "commandWindows": "specforge hook t.validate_commit --host codex --event pre_commit --on-failure deny",
             "timeout": 10,
             "type": "command"
           }
@@ -26,8 +26,8 @@
       {
         "hooks": [
           {
-            "command": "command -v specforge >/dev/null 2>&1 || { echo 'specforge is not on PATH: the hook core.spec_guard cannot run, so it denies' >&2; exit 2; }; specforge hook core.spec_guard --host codex --event pre_tool --tools write,edit --paths '**/*.spec' # specforge-install",
-            "commandWindows": "specforge hook core.spec_guard --host codex --event pre_tool --tools write,edit --paths '**/*.spec' # specforge-install",
+            "command": "command -v specforge >/dev/null 2>&1 || { echo 'specforge is not on PATH: the hook core.spec_guard cannot run, so it denies' >&2; exit 2; }; specforge hook core.spec_guard --host codex --event pre_tool --on-failure deny --tools 'write,edit' --paths '{spec_root}/**/*.spec' # specforge-install",
+            "commandWindows": "specforge hook core.spec_guard --host codex --event pre_tool --on-failure deny --tools write,edit --paths {spec_root}/**/*.spec",
             "timeout": 15,
             "type": "command"
           }
@@ -37,8 +37,8 @@
       {
         "hooks": [
           {
-            "command": "command -v specforge >/dev/null 2>&1 || { echo 'specforge is not on PATH: the hook core.human_guard cannot run, so it denies' >&2; exit 2; }; specforge hook core.human_guard --host codex --event pre_tool --tools shell # specforge-install",
-            "commandWindows": "specforge hook core.human_guard --host codex --event pre_tool --tools shell # specforge-install",
+            "command": "command -v specforge >/dev/null 2>&1 || { echo 'specforge is not on PATH: the hook core.human_guard cannot run, so it denies' >&2; exit 2; }; specforge hook core.human_guard --host codex --event pre_tool --on-failure deny --tools shell # specforge-install",
+            "commandWindows": "specforge hook core.human_guard --host codex --event pre_tool --on-failure deny --tools shell",
             "timeout": 15,
             "type": "command"
           }
@@ -50,7 +50,8 @@
       {
         "hooks": [
           {
-            "command": "specforge hook t.context_monitor --host codex --event post_tool # specforge-install",
+            "command": "specforge hook t.context_monitor --host codex --event post_tool --on-failure allow # specforge-install",
+            "commandWindows": "specforge hook t.context_monitor --host codex --event post_tool --on-failure allow",
             "timeout": 10,
             "type": "command"
           }
@@ -59,7 +60,8 @@
       {
         "hooks": [
           {
-            "command": "specforge hook t.record_hook --host codex --event post_tool --tools write --paths '**' # specforge-install",
+            "command": "specforge hook t.record_hook --host codex --event post_tool --on-failure allow --tools write --paths '{spec_root}/**' # specforge-install",
+            "commandWindows": "specforge hook t.record_hook --host codex --event post_tool --on-failure allow --tools write --paths {spec_root}/**",
             "timeout": 10,
             "type": "command"
           }
@@ -71,7 +73,8 @@
       {
         "hooks": [
           {
-            "command": "specforge hook t.session_cursor --host codex --event session_start # specforge-install",
+            "command": "specforge hook t.session_cursor --host codex --event session_start --on-failure allow # specforge-install",
+            "commandWindows": "specforge hook t.session_cursor --host codex --event session_start --on-failure allow",
             "timeout": 10,
             "type": "command"
           }

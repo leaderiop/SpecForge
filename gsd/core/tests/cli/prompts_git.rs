@@ -201,7 +201,7 @@ fn autonomous_bounds_stay_numbers_of_the_open_milestone() {
 /// Runs `script` with bash in `dir`, answering stdout. The built `specforge` is first on PATH: the blocks read git
 /// through `specforge git`.
 fn bash_in(dir: &std::path::Path, script: &str) -> String {
-    let real = std::path::PathBuf::from(std::env::var_os("SPECFORGE_BIN").expect("SPECFORGE_BIN"));
+    let real = crate::harness::specforge_bin();
     let out = Command::new("bash")
         .args(["-ec", script])
         .current_dir(dir)
@@ -389,5 +389,52 @@ fn pr_branch_target_is_data_not_shell() {
                 );
             }
         }
+    }
+}
+
+/// `/gsd-pr-branch origin/main` gives `gh` the bare branch (upstream #6490): the rendered lines leave `PR_BASE` at
+/// `main` while git keeps `origin/main` in `$TARGET`; a target that names no remote is its own base.
+#[test]
+fn pr_branch_gives_gh_the_bare_branch() {
+    let p = twin();
+    let repo = tempfile::tempdir().expect("a repo");
+    bash_in(
+        repo.path(),
+        "git init -q -b main . && git config user.email t@t && git config user.name t \
+         && echo '{\"name\":\"d\",\"version\":\"0.1.0\",\"spec_root\":\"spec\"}' > specforge.json \
+         && git commit -q --allow-empty -m x && git remote add origin https://example.com/acme/w.git",
+    );
+    for (target, base) in [
+        ("origin/main", "main"),
+        ("main", "main"),
+        ("feature/x", "feature/x"),
+    ] {
+        let text = text_of(&payload(&prompt(
+            &p,
+            "pr_branch",
+            &["--target", target],
+            "claude-code",
+        )));
+        let line = |marker: &str| {
+            let at = text
+                .find(marker)
+                .unwrap_or_else(|| panic!("{target}: no {marker}"));
+            let end = text[at..].find('\n').map_or(text.len(), |n| at + n);
+            text[at..end].to_string()
+        };
+        assert!(
+            text.contains("gh pr create --base '{PR_BASE}'"),
+            "{target}: the hint does not pass PR_BASE"
+        );
+        let script = format!(
+            "{}\n{}\necho \"$TARGET $PR_BASE\"",
+            line("TARGET=\""),
+            line("PR_BASE=$(")
+        );
+        assert_eq!(
+            bash_in(repo.path(), &script),
+            format!("{target} {base}"),
+            "{target}"
+        );
     }
 }

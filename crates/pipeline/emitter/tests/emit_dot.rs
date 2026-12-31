@@ -160,12 +160,8 @@ fn dot_kind_filter_drops_nodes_and_edges() {
 fn dot_cluster_by_extension_groups_nodes() {
     use crate::support::{declaration, kind};
     let registries = specforge_registry::build_registries(vec![
-        declaration(
-            "@specforge/software",
-            vec![kind("behavior", vec![])],
-            vec![],
-        ),
-        declaration("@specforge/product", vec![kind("term", vec![])], vec![]),
+        declaration("@test/software", vec![kind("behavior", vec![])], vec![]),
+        declaration("@test/product", vec![kind("term", vec![])], vec![]),
     ]);
     let mut graph = Graph::new();
     graph.add_node(node("beh_b", "behavior", None));
@@ -180,16 +176,16 @@ fn dot_cluster_by_extension_groups_nodes() {
         },
     );
     assert!(
-        dot.contains("subgraph cluster_specforge_software"),
+        dot.contains("subgraph cluster_test_software"),
         "software cluster present: {dot}"
     );
     assert!(
-        dot.contains("subgraph cluster_specforge_product"),
+        dot.contains("subgraph cluster_test_product"),
         "product cluster present: {dot}"
     );
-    // Clusters iterate in extension-name order: @specforge/product first.
-    let product = dot.find("cluster_specforge_product").unwrap();
-    let software = dot.find("cluster_specforge_software").unwrap();
+    // Clusters iterate in extension-name order: @test/product first.
+    let product = dot.find("cluster_test_product").unwrap();
+    let software = dot.find("cluster_test_software").unwrap();
     let term = dot.find("\"term_t\"").unwrap();
     let beh = dot.find("\"beh_b\"").unwrap();
     assert!(product < software, "clusters sorted by extension: {dot}");
@@ -288,5 +284,55 @@ fn an_edge_type_without_a_style_is_drawn_by_default() {
     assert!(
         dot.contains("\"b\" -> \"e\" [label=\"unwritten\"];"),
         "{dot}"
+    );
+}
+
+/// For a model (D-28(4)): each entity is drawn under an id generated in the graph's order, which its edges use, and
+/// each label is masked, so two ids a mask writes the same stay two nodes and no key reaches the model; for a program,
+/// every id as written.
+#[specforge_test(requirement = "FEATURE-057")]
+fn a_model_s_dot_numbers_its_nodes_and_masks_their_labels() {
+    let one = "ghp_IDENT4vUCsMehGAkWvj7FAc9QeWJKY40uvSw";
+    let two = "ghp_OTHER4vUCsMehGAkWvj7FAc9QeWJKY40uvSw";
+    let mut graph = Graph::new();
+    graph.add_node(node(one, "type", Some("Tok")));
+    graph.add_node(node(two, "type", None));
+    graph.add_node(node("bar", "behavior", Some(&format!("Bar {one}"))));
+    for target in [one, two] {
+        graph.add_edge(Edge {
+            source: Sym::new("bar"),
+            target: Sym::new(target),
+            label: Sym::new("types"),
+        });
+    }
+    let model = specforge_emitter::DotOptions {
+        reader: specforge_common::remedy::Reader::Model,
+        ..specforge_emitter::DotOptions::default()
+    };
+    let dot = specforge_emitter::dot::emit_dot(&graph, &model);
+    assert!(!dot.contains(one) && !dot.contains(two), "{dot}");
+    let nodes: Vec<&str> = dot
+        .lines()
+        .filter(|line| line.contains("[label=") && !line.contains("->"))
+        .collect();
+    assert_eq!(nodes.len(), 3, "{dot}");
+    let ids: Vec<&str> = nodes
+        .iter()
+        .map(|line| line.trim_start().split('"').nth(1).unwrap())
+        .collect();
+    let mut sorted = ids.clone();
+    sorted.sort_unstable();
+    sorted.dedup();
+    assert_eq!(sorted.len(), 3, "two nodes merged: {dot}");
+    assert!(ids.iter().all(|id| id.starts_with('n')), "{dot}");
+    assert!(dot.contains("label=\"bar\\nBar ‹masked›\""), "{dot}");
+    let edges = dot.lines().filter(|line| line.contains(" -> ")).count();
+    assert_eq!(edges, 2, "{dot}");
+    let program =
+        specforge_emitter::dot::emit_dot(&graph, &specforge_emitter::DotOptions::default());
+    assert!(
+        program.contains(&format!("\"{one}\" [label="))
+            && program.contains(&format!("\"bar\" -> \"{two}\"")),
+        "{program}"
     );
 }

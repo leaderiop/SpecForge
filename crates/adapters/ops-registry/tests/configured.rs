@@ -59,7 +59,7 @@ fn a_usable_config_without_registries_is_e063_and_an_unreadable_entry_is_e067() 
     );
 
     let good = project(
-        r#"{"registries": [{"alias": "main", "url": "https://r.example", "default": true}]}"#,
+        r#"{"registries": [{"alias": "main", "url": "https://r.example", "default_registry": true}]}"#,
     );
     let found = configured(&good.project_root(), "search").unwrap();
     assert_eq!(found.registries.len(), 1);
@@ -261,7 +261,7 @@ fn opening_reads_the_configuration_and_the_store_once_before_any_request() {
     let registry = open(&good, &client);
     let error = registry.open().unwrap_err();
     assert_eq!(error.code, "R012");
-    std::fs::write(&store, r#"{"registries":{}}"#).unwrap();
+    std::fs::write(&store, r#"{"format_version":2,"registries":{}}"#).unwrap();
     assert_eq!(registry.versions(&sdk).unwrap_err(), error);
 
     // Both readable: Ok, and the configuration's diagnostics are reported.

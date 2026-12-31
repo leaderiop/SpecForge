@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/workflows/undo.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/workflows/undo.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 <purpose>
 Safe git revert workflow. Rolls back GSD phase or plan commits selected within the phase directory's own commit window with dependency checks and a confirmation gate. Uses git revert --no-commit (NEVER git reset) to preserve history.
 </purpose>
@@ -485,7 +485,7 @@ Store the response as REVERT_REASON. Continue to execute_revert.
 
 **Dirty-tree guard (run first, before any revert):**
 
-Run `git status --porcelain`. If the output is non-empty, display the dirty files and abort:
+Run `specforge git status --pick '.entries[].path'`. If the output is non-empty, display the dirty files and abort:
 ```
 Working tree has uncommitted changes. Commit or stash them before running /gsd:undo.
 ```

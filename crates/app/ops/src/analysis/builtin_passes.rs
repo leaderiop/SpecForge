@@ -1,6 +1,6 @@
 //! The analysis passes the host runs itself under `specforge analyze`.
-//! Every other pass is an extension's (`specforge_project::passes`);
-//! coverage is `@specforge/testing`'s (ADR 0002).
+//! Every other pass is an extension's (`specforge_project::passes`), named in
+//! full as `<extension>:<pass>` (ADR 0002, as amended by ADR 0394).
 
 use std::collections::HashMap;
 
@@ -16,21 +16,18 @@ pub struct PassReport {
     pub summary: serde_json::Value,
 }
 
-/// Built-in passes. Coverage is owned by `@specforge/testing`
-/// (`@specforge/testing:coverage`, ADR 0002).
+/// Built-in passes: the host runs `contracts`; every other pass is an
+/// extension's.
 pub const PASS_NAMES: &[&str] = &["contracts"];
-
-/// The extension pass that owns proof coverage (and the `--min` gate).
-pub const COVERAGE_PASS: &str = "@specforge/testing:coverage";
 
 // ── contracts ───────────────────────────────────────────────────────────────
 
-/// `contracts` — requires/ensures/maintains contract coverage (RES-25).
+/// `contracts` — contract coverage (RES-25).
 ///
-/// A contract-bearing kind (any kind with registered reference fields such as
-/// `requires`/`ensures`/`maintains`) whose entities declare none of them is
-/// reported as unconstrained. Reference existence is already checked by the
-/// compiler (E003) and is not repeated here.
+/// An entity of a kind whose reference fields point at a kind an extension
+/// declares a contract target (`contract_target`), and that holds none of
+/// them, is reported as unconstrained. Reference existence is already checked
+/// by the compiler (E003) and is not repeated here.
 pub fn pass_contracts(
     graph: &Graph,
     kinds: &KindRegistry,
@@ -42,8 +39,7 @@ pub fn pass_contracts(
             continue;
         }
         // A reference to a contract kind (an extension declares which:
-        // `contract_target`, e.g. invariants and formal properties) is a
-        // contract obligation.
+        // `contract_target`) is a contract obligation.
         if entry
             .declared()
             .target_kind
@@ -100,7 +96,7 @@ pub fn pass_contracts(
                 )
                 .with_span(node.source_span.clone())
                 .with_suggestion(format!(
-                    "add requires/ensures/maintains references (registered for '{}': {})",
+                    "add a reference in one of its contract fields, those pointing at a kind marked `contract_target` (registered for '{}': {})",
                     node.kind.raw,
                     fields
                         .iter()
@@ -128,7 +124,7 @@ pub fn run_pass(graph: &Graph, registries: &RegistryBuild, pass: &str) -> Option
                 pass_contracts(graph, registries.kinds(), registries.fields());
             (
                 "contracts",
-                "entities of contract-bearing kinds without requires/ensures/maintains obligations",
+                "entities of a kind whose reference fields point at a kind an extension declares a contract target, holding none of them",
                 findings,
                 summary,
             )

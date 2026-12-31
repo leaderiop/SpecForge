@@ -204,7 +204,7 @@ pub struct UnknownKey {
 }
 
 /// The last segment of an extension name, its default short name
-/// (`@specforge/product` is `product`).
+/// (`@rust/test` is `test`).
 pub(crate) fn default_short(name: &str) -> &str {
     name.rsplit('/')
         .next()
@@ -231,7 +231,7 @@ impl ExtensionDeclaration {
     }
 
     /// Declared `ext_short`, else the name's last segment
-    /// (`@specforge/product` is `product`).
+    /// (`@rust/test` is `test`).
     pub fn short(&self) -> Cow<'_, str> {
         match &self.handshake.ext_short {
             Some(short) => Cow::Borrowed(short.as_str()),

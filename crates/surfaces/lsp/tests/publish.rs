@@ -39,23 +39,18 @@ fn codes(file: Option<&FilePublication>) -> Vec<String> {
     .unwrap_or_default()
 }
 
-const SOFTWARE: &[&str] = &["@specforge/software"];
+/// `@gsd/core` and its required peer.
+const GSD: &[&str] = &["@specforge/checks", "@gsd/core"];
 
 /// A file the project reports nothing about.
-const CLEAN: &str = "behavior beta \"B\" {\n  contract \"y\"\n  category command\n}\n";
+const CLEAN: &str = "milestone v1.0 \"M\" {\n}\n";
+
+/// A phase of milestone `v1.0` that lists the missing requirement `ghost` (E003) on line 2, columns 16-21.
+const GHOST: &str = "phase 01 \"A\" {\n  milestone v1.0\n  requirements [ghost]\n}\n";
 
 #[spec(requirement = "FEATURE-059")]
 fn each_diagnostic_goes_on_the_file_its_span_names() {
-    let (dir, mut state) = project(
-        SOFTWARE,
-        &[
-            (
-                "a.spec",
-                "behavior a \"A\" {\n  contract \"x\"\n  features [ghost]\n}\n",
-            ),
-            ("b.spec", CLEAN),
-        ],
-    );
+    let (dir, mut state) = project(GSD, &[("a.spec", GHOST), ("b.spec", CLEAN)]);
     let b = uri(dir.root(), "b.spec");
     state.open_document(&b, CLEAN, 1);
     let publication = Publication::of(&state, Some("b.spec"), &[]);
@@ -73,7 +68,7 @@ fn each_diagnostic_goes_on_the_file_its_span_names() {
             unresolved.range.start.line,
             unresolved.range.start.character
         ),
-        (2, 12),
+        (2, 16),
         "the reference's token"
     );
     assert_eq!(on_a.placed.len(), on_a.diagnostics.len());
@@ -82,21 +77,15 @@ fn each_diagnostic_goes_on_the_file_its_span_names() {
     assert!(publication.files.contains_key("b.spec"));
 }
 
-/// Two behaviors that depend on each other (W061, a spanless cycle).
-const CYCLE: &str = "behavior alpha \"A\" {\n  depends_on [beta]\n}\nbehavior beta \"B\" {\n  depends_on [alpha]\n}\n";
+/// Two phases that depend on each other (W061, a spanless cycle); their milestone is in `other.spec`.
+const CYCLE: &str = "phase 01 \"A\" {\n  milestone v1.0\n  depends_on [02]\n}\nphase 02 \"B\" {\n  milestone v1.0\n  depends_on [01]\n}\n";
 
 #[spec(requirement = "FEATURE-059")]
 fn a_spanless_cycle_goes_on_the_first_entitys_block() {
-    let (dir, mut state) = project(
-        SOFTWARE,
-        &[
-            ("cycle.spec", CYCLE),
-            ("other.spec", "behavior gamma \"G\" {\n}\n"),
-        ],
-    );
+    let (dir, mut state) = project(GSD, &[("cycle.spec", CYCLE), ("other.spec", CLEAN)]);
     let cycle = uri(dir.root(), "cycle.spec");
     let other = uri(dir.root(), "other.spec");
-    state.open_document(&other, "behavior gamma \"G\" {\n}\n", 1);
+    state.open_document(&other, CLEAN, 1);
     let publication = Publication::of(&state, Some("other.spec"), &[]);
     let w061 = publication.files["cycle.spec"]
         .diagnostics
@@ -106,11 +95,15 @@ fn a_spanless_cycle_goes_on_the_first_entitys_block() {
     let at = |r: &tower_lsp::lsp_types::Range| {
         (r.start.line, r.start.character, r.end.line, r.end.character)
     };
-    assert_eq!(at(&w061.range), (0, 0, 2, 1), "alpha's block");
+    assert_eq!(at(&w061.range), (0, 0, 3, 1), "phase 01's block");
     let related = w061.related_information.as_ref().expect("the others");
     assert_eq!(related.len(), 1);
     assert_eq!(related[0].location.uri, cycle);
-    assert_eq!(at(&related[0].location.range), (3, 9, 3, 13), "beta's name");
+    assert_eq!(
+        at(&related[0].location.range),
+        (4, 6, 4, 8),
+        "phase 02's name"
+    );
     // What code actions read back carries the placed span.
     let placed = publication.files["cycle.spec"]
         .placed
@@ -159,17 +152,60 @@ fn a_diagnostic_about_nothing_goes_on_the_edited_document_else_the_anchor_else_t
 }
 
 #[spec(requirement = "FEATURE-059")]
+fn a_diagnostic_about_nothing_goes_on_none_of_a_nested_projects_documents() {
+    // I002 again; `sub/` is a project of its own, so `sub/b.spec` is not one of this project's documents.
+    let (dir, mut state) = project(
+        &[],
+        &[
+            ("a.spec", "\n"),
+            ("sub/specforge.json", r#"{"extensions":[]}"#),
+            ("sub/b.spec", "\n"),
+        ],
+    );
+    let a = uri(dir.root(), "a.spec");
+    let b = uri(dir.root(), "sub/b.spec");
+    state.open_document(&b, "\n", 1);
+    let about_nothing = |publication: &Publication, file: &str| {
+        codes(publication.files.get(file)).contains(&"I002".to_string())
+    };
+
+    // Edited, the anchor or the only open document: the nested one gets nothing.
+    let publication = Publication::of(&state, Some("sub/b.spec"), &[]);
+    assert!(
+        !about_nothing(&publication, "sub/b.spec"),
+        "{:?}",
+        publication.files
+    );
+    assert_eq!(publication.anchor, None);
+    let publication = Publication::of(&state, None, &[]);
+    assert!(!about_nothing(&publication, "sub/b.spec"));
+
+    // One of the project's own documents open: it goes there, even with the nested one edited.
+    state.open_document(&a, "\n", 1);
+    let publication = Publication::of(&state, Some("sub/b.spec"), &[]);
+    assert!(
+        about_nothing(&publication, "a.spec"),
+        "{:?}",
+        publication.files
+    );
+    assert!(!about_nothing(&publication, "sub/b.spec"));
+}
+
+#[spec(requirement = "FEATURE-059")]
 fn a_publish_clears_files_whose_diagnostics_are_gone() {
-    let broken =
-        "behavior alpha \"A\" {\n  contract \"x\"\n  category command\n  features [ghost]\n}\n";
-    let (dir, mut state) = project(SOFTWARE, &[("a.spec", broken)]);
+    let fixed = "milestone v1.0 \"M\" {\n}\nphase 01 \"A\" {\n  milestone        v1.0\n  slug             \"a\"\n  goal             \"g\"\n  success_criteria [\"a\", \"b\"]\n}\n";
+    let broken = fixed.replacen(
+        "  success_criteria",
+        "  requirements     [ghost]\n  success_criteria",
+        1,
+    );
+    let (dir, mut state) = project(GSD, &[("a.spec", broken.as_str())]);
     let publication = Publication::of(&state, None, &[]);
     assert!(!codes(publication.files.get("a.spec")).is_empty());
     state.publish(publication.clone());
     assert!(!state.files().compile_diagnostics("a.spec").is_empty());
 
     // The reference is fixed: the file is sent an empty list, once.
-    let fixed = "behavior alpha \"A\" {\n  contract \"x\"\n  category command\n}\n";
     state.session_mut().unwrap().hold_with(
         &[Buffer::new(dir.root().join("a.spec"), fixed)],
         CheckMode::Full,
@@ -189,10 +225,10 @@ fn a_publish_clears_files_whose_diagnostics_are_gone() {
 #[spec(requirement = "FEATURE-059")]
 fn a_define_block_is_published_as_unnecessary() {
     let (_dir, state) = project(
-        SOFTWARE,
+        GSD,
         &[(
             "a.spec",
-            "define widget {\n  x \"y\"\n}\n\nbehavior b \"B\" {\n  features [ghost]\n}\n",
+            format!("define widget {{\n  x \"y\"\n}}\n\n{GHOST}").as_str(),
         )],
     );
     let publication = Publication::of(&state, None, &[]);

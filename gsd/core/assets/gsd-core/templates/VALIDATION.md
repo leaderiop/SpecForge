@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/templates/VALIDATION.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/templates/VALIDATION.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 # Phase {phase_number} — Validation Strategy
 
 > Per-phase validation contract for feedback sampling during execution.

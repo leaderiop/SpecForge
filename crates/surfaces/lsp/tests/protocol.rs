@@ -230,8 +230,10 @@ async fn the_editor_adapters_send_the_same_open_sequence() {
             .unwrap();
     let (wire, recorded) = (shapes_of_wire(&wire), shapes_of_sent(&recorded));
     assert!(
-        wire.iter().any(|s| matches!(s, Shape::Published(..))),
-        "the project has a diagnostic to publish: {wire:?}"
+        wire.iter().any(
+            |s| matches!(s, Shape::Published(_, codes, _) if codes.iter().any(|c| c == "E016"))
+        ),
+        "the guide the gadget names is missing (E016): {wire:?}"
     );
     assert_eq!(wire, recorded);
 }

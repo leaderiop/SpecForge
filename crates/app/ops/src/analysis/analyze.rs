@@ -9,6 +9,7 @@
 //! Surfaces keep rendering, exit-code or error-channel mapping, and the
 //! choice of which project to analyse.
 
+use specforge_common::remedy::Data;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -16,17 +17,16 @@ use serde::Serialize;
 use serde_json::Value;
 use specforge_common::shape::Shape;
 
-use crate::analysis::builtin_passes::{COVERAGE_PASS, PASS_NAMES};
-use specforge_common::{Codebook, Diagnostic, DiagnosticList, Severity, codes};
+use crate::analysis::builtin_passes::PASS_NAMES;
+use specforge_common::{Codebook, Diagnostic, DiagnosticList, Severity};
 use specforge_graph::Graph;
-use specforge_project::coverage;
-use specforge_project::coverage::TestReport;
 use specforge_project::passes::{self, PassContext};
+use specforge_project::report::TestReport;
 use specforge_registry::DeclaredPass;
 
 use crate::Containment;
 use crate::solver::Solver;
-use crate::{OpError, OpErrorKind, Refusal, RunVerdict};
+use crate::{OpError, OpErrorKind, Refusal};
 
 use crate::view::ProjectView;
 
@@ -53,20 +53,14 @@ pub enum ReportSource {
 pub const EVERY_PASS: &str = "all";
 /// A pass name no pass answers to (`InvalidInput`).
 pub const UNKNOWN_PASS: &str = "unknown_pass";
-/// A coverage minimum outside 0 to 100 (`InvalidInput`).
-pub const INVALID_MIN: &str = "invalid_min";
-/// A minimum with no test results to score (`PreconditionFailed`).
-pub const NO_TEST_RESULTS: &str = "no_test_results";
 
 /// What to run. `Default` is a plain `analyze all`.
 #[derive(Clone)]
 pub struct AnalyzeOptions<'s> {
-    /// `all`, `coverage`, a built-in pass, or a declared `<extension>:<pass>`.
+    /// `all`, a built-in pass, or a declared `<extension>:<pass>`.
     pub pass: String,
     pub strict: bool,
     pub report: ReportSource,
-    /// The proof-coverage threshold the caller will gate on; it needs a report.
-    pub min: Option<f64>,
     /// The solver to run the prove step with (`specforge analyze --prove`);
     /// `None` runs no prove step, and the extension passes receive no proved
     /// claims.
@@ -79,7 +73,6 @@ impl std::fmt::Debug for AnalyzeOptions<'_> {
             .field("pass", &self.pass)
             .field("strict", &self.strict)
             .field("report", &self.report)
-            .field("min", &self.min)
             .field("prove", &self.prove.is_some())
             .finish()
     }
@@ -91,7 +84,6 @@ impl Default for AnalyzeOptions<'_> {
             pass: EVERY_PASS.to_string(),
             strict: false,
             report: ReportSource::default(),
-            min: None,
             prove: None,
         }
     }
@@ -112,9 +104,9 @@ pub struct PassOutcome {
 /// it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 pub struct StrayRecord {
-    pub entity_id: String,
+    pub entity_id: Data<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub near: Option<String>,
+    pub near: Option<Data<String>>,
 }
 
 /// What an analysis found. Strictness is already applied.
@@ -122,138 +114,24 @@ pub struct StrayRecord {
 pub struct AnalyzeOutcome {
     /// Built-in passes, extension passes in their declared order, `prove` last.
     pub passes: Vec<PassOutcome>,
-    /// The `min` proof-coverage gate, `None` when `min` was not set: part of
-    /// the run's verdict.
-    pub gate: Option<Gate>,
     /// Stray test records, outside the pass reports.
     pub stray_records: Vec<StrayRecord>,
     /// The project's code book: it titles an extension's finding in the document.
     pub codes: Codebook,
 }
 
-/// Where the proof-coverage gate landed, when `min` was set: part of the
-/// run's verdict, and the document's `gate` (`McpAnalyzeGate`).
-#[derive(Debug, Clone, PartialEq, Serialize, Shape)]
-#[serde(tag = "status", rename_all = "lowercase")]
-pub enum Gate {
-    /// Proof coverage is at or above `min` (nothing testable always is).
-    Met {
-        min: f64,
-        pct: f64,
-        proven: usize,
-        total: usize,
-    },
-    /// Proof coverage is under `min`: the run fails (E048).
-    Below {
-        min: f64,
-        pct: f64,
-        proven: usize,
-        total: usize,
-    },
-    /// The coverage pass gave no figure the gate reads (it did not run, or
-    /// its summary is not the shape this specforge reads); carries why. The
-    /// run is unjudged (E068).
-    Unjudged { min: f64, reason: String },
-}
-
-impl Gate {
-    /// The gate at `min` over `passes`; `None` without a minimum.
-    fn of(min: Option<f64>, passes: &[PassOutcome]) -> Option<Gate> {
-        let min = min?;
-        let Some(pass) = passes.iter().find(|r| r.name == COVERAGE_PASS) else {
-            return Some(Gate::Unjudged {
-                min,
-                reason: "the coverage pass did not run".to_string(),
-            });
-        };
-        // A missing or renamed key is an error, never a silent 0.
-        let summary: coverage::Summary = match serde_json::from_value(pass.summary.clone()) {
-            Ok(summary) => summary,
-            Err(e) => {
-                return Some(Gate::Unjudged {
-                    min,
-                    reason: format!("the summary is not the shape this specforge reads ({e})"),
-                });
-            }
-        };
-        let pct = summary.proof_pct();
-        let (proven, total) = (summary.testable_proven, summary.testable_total);
-        Some(if pct + f64::EPSILON < min {
-            Gate::Below {
-                min,
-                pct,
-                proven,
-                total,
-            }
-        } else {
-            Gate::Met {
-                min,
-                pct,
-                proven,
-                total,
-            }
-        })
-    }
-}
-
 impl AnalyzeOutcome {
-    /// No finding is an error, after strict promotion.
-    pub fn findings_ok(&self) -> bool {
+    /// The run's verdict: no finding is an error, after strict promotion.
+    /// `specforge analyze` exits by it (0 or 1); `specforge.analyze` returns
+    /// it as `ok`.
+    pub fn ok(&self) -> bool {
         self.passes
             .iter()
             .all(|p| p.findings.iter().all(|d| d.severity != Severity::Error))
     }
 
-    /// The run's verdict: `Unjudged` when the gate has no figure, `Failed`
-    /// when a finding is an error or the gate is below its minimum, else
-    /// `Passed`. `specforge analyze` exits by it; `specforge.analyze`
-    /// returns `ok` (`verdict() == Passed`) and the gate.
-    pub fn verdict(&self) -> RunVerdict {
-        match &self.gate {
-            Some(Gate::Unjudged { .. }) => RunVerdict::Unjudged,
-            Some(Gate::Below { .. }) => RunVerdict::Failed,
-            None | Some(Gate::Met { .. }) => RunVerdict::of(self.findings_ok()),
-        }
-    }
-
-    /// `verdict() == RunVerdict::Passed`.
-    pub fn ok(&self) -> bool {
-        self.verdict() == RunVerdict::Passed
-    }
-
-    /// Why the gate failed or could not judge the run, as every operation
-    /// reports a failure (the CLI prints it; MCP returns the outcome): E048
-    /// when below, E068 when unjudged; `None` otherwise.
-    pub fn gate_failure(&self) -> Option<OpError> {
-        match &self.gate {
-            None | Some(Gate::Met { .. }) => None,
-            // The kind is never mapped: MCP returns the outcome, not an
-            // error, and the CLI prints the lines only (ADR 0029 D3a).
-            Some(Gate::Below {
-                pct,
-                min,
-                proven,
-                total,
-            }) => Some(OpError::coded(
-                OpErrorKind::InvalidInput,
-                codes::E048,
-                format!(
-                    "proof coverage {pct:.1}% is below the required minimum {min:.1}% ({proven}/{total} testable entities proven)"
-                ),
-            )),
-            Some(Gate::Unjudged { reason, .. }) => Some(
-                OpError::coded(
-                    OpErrorKind::SchemaMismatch,
-                    codes::E068,
-                    format!("the coverage pass gave no proof-coverage figure: {reason}"),
-                )
-                .with_suggestion("update @specforge/testing, or run without a minimum"),
-            ),
-        }
-    }
-
     /// The JSON document `{ok, passes: [{pass, findings, summary}]}`, plus
-    /// `gate` when `min` was set and `stray_records` when there are any.
+    /// `stray_records` when there are any.
     pub fn document(&self) -> AnalyzeDocument {
         AnalyzeDocument {
             ok: self.ok(),
@@ -261,12 +139,11 @@ impl AnalyzeOutcome {
                 .passes
                 .iter()
                 .map(|r| PassDocument {
-                    pass: r.name.clone(),
+                    pass: specforge_common::remedy::Data(r.name.clone()),
                     findings: DiagnosticList::new(r.findings.clone(), &self.codes),
                     summary: r.summary.clone(),
                 })
                 .collect(),
-            gate: self.gate.clone(),
             stray_records: self.stray_records.clone(),
         }
     }
@@ -276,12 +153,9 @@ impl AnalyzeOutcome {
 /// `specforge.analyze`).
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct AnalyzeDocument {
-    /// The run's verdict is `Passed`.
+    /// The run's verdict: no finding is an error ([`AnalyzeOutcome::ok`]).
     pub ok: bool,
     pub passes: Vec<PassDocument>,
-    /// Where the `min` proof-coverage gate landed; absent without `min`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub gate: Option<Gate>,
     /// Stray test records; absent when there are none.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub stray_records: Vec<StrayRecord>,
@@ -290,7 +164,7 @@ pub struct AnalyzeDocument {
 /// One pass of an analysis.
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct PassDocument {
-    pub pass: String,
+    pub pass: Data<String>,
     pub findings: DiagnosticList,
     /// What the pass summarizes: an open value, the pass's own.
     pub summary: Value,
@@ -301,8 +175,6 @@ pub struct PassDocument {
 pub enum AnalyzeField {
     /// `AnalyzeOptions::pass`.
     Pass,
-    /// `AnalyzeOptions::min`.
-    Min,
     /// `AnalyzeOptions::report`, when it names a file.
     Report,
 }
@@ -312,55 +184,22 @@ pub enum AnalyzeField {
 /// first, over that solver.
 ///
 /// Refused before any pass runs, in this order: an unknown pass
-/// ([`UNKNOWN_PASS`], about `pass`), a minimum outside 0 to 100
-/// ([`INVALID_MIN`], about `min`), a minimum the coverage pass will not answer
-/// (E068), a report that cannot be used (E045; a named file that is not there
-/// is about `report`), a minimum with no report ([`NO_TEST_RESULTS`]).
+/// ([`UNKNOWN_PASS`], about `pass`), a report that cannot be used (E045; a
+/// named file that is not there is about `report`).
 pub fn analyze(
     view: &ProjectView,
     options: &AnalyzeOptions<'_>,
 ) -> Result<AnalyzeOutcome, Refusal<AnalyzeField>> {
     let selection = select(view, &options.pass)?;
-    if let Some(min) = options.min {
-        if !(0.0..=100.0).contains(&min) {
-            return Err(OpError::new(
-                OpErrorKind::InvalidInput,
-                INVALID_MIN,
-                format!("min must be a percentage between 0 and 100, got {min}"),
-            )
-            .about(AnalyzeField::Min));
-        }
-        let coverage_runs = selection.runs(COVERAGE_PASS)
-            && declared_pass_names(view).iter().any(|n| n == COVERAGE_PASS)
-            && view.runtime().is_some();
-        if !coverage_runs {
-            return Err(OpError::coded(
-                OpErrorKind::PreconditionFailed,
-                codes::E068,
-                "a proof-coverage minimum needs the coverage pass of @specforge/testing (pass coverage or all)",
-            )
-            .with_suggestion("enable it with `specforge add @specforge/testing`")
-            .into());
-        }
-    }
     let report = read_report(view, &options.report)?;
-    if options.min.is_some() && report.is_none() {
-        return Err(OpError::new(
-            OpErrorKind::PreconditionFailed,
-            NO_TEST_RESULTS,
-            "a proof-coverage minimum needs test results: run `specforge collect`, or name a test results file",
-        )
-        .into());
-    }
 
     let stray_records = stray_records(view.graph(), report.as_deref());
 
     let graph = view.graph();
     let registries = view.registries();
 
-    // The proof pass runs first: its entailment verdicts feed the coverage
-    // discharge funnel (a proved claim discharges `verify property`
-    // obligations without executable tests).
+    // The proof pass runs first: its proved claims are handed to the
+    // extension passes (`PassContext::proved_claims`).
     let proved = options
         .prove
         .map(|solver| crate::analysis::prove::run(graph, registries.fields(), solver));
@@ -416,7 +255,7 @@ pub fn analyze(
     if let Some(r) = proved {
         passes_run.push(PassOutcome {
             name: "prove".to_string(),
-            description: "declared bounds and claims verified with an SMT solver".to_string(),
+            description: "the fields an extension gives a proof role, checked with the SMT solver z3: the bounds agree and imply the claims".to_string(),
             findings: r.findings,
             summary: r.summary,
         });
@@ -433,10 +272,8 @@ pub fn analyze(
             .collect();
         policy.promote(&mut r.findings);
     }
-    let gate = Gate::of(options.min, &passes_run);
     Ok(AnalyzeOutcome {
         passes: passes_run,
-        gate,
         stray_records,
         codes: registries.codes().clone(),
     })
@@ -454,7 +291,7 @@ fn stray_records(graph: &Graph, report: Option<&TestReport>) -> Vec<StrayRecord>
         .keys()
         .filter(|id| !matches!(graph.find(id), specforge_graph::Found::One(_)))
         .map(|id| StrayRecord {
-            entity_id: id.clone(),
+            entity_id: specforge_common::remedy::Data(id.clone()),
             near: match graph.find(id) {
                 specforge_graph::Found::Ambiguous(paths) => paths.first().map(|p| p.to_string()),
                 _ => None,
@@ -465,7 +302,8 @@ fn stray_records(graph: &Graph, report: Option<&TestReport>) -> Vec<StrayRecord>
                     graph.nodes().iter().map(|n| n.id.raw.as_str()),
                 )
                 .map(str::to_string)
-            }),
+            })
+            .map(Data),
         })
         .collect()
 }
@@ -503,13 +341,6 @@ fn select(view: &ProjectView, requested: &str) -> Result<Selection, Refusal<Anal
             extensions: ExtensionPasses::Every,
         });
     }
-    // Coverage is an extension pass (ADR 0002).
-    if requested == "coverage" {
-        return Ok(Selection {
-            builtins: Vec::new(),
-            extensions: ExtensionPasses::One(COVERAGE_PASS.to_string()),
-        });
-    }
     if let Some(name) = PASS_NAMES.iter().find(|n| **n == requested) {
         return Ok(Selection {
             builtins: vec![name],
@@ -523,7 +354,7 @@ fn select(view: &ProjectView, requested: &str) -> Result<Selection, Refusal<Anal
             extensions: ExtensionPasses::One(requested.to_string()),
         });
     }
-    let mut available: Vec<String> = [EVERY_PASS, "coverage"].map(String::from).to_vec();
+    let mut available = vec![EVERY_PASS.to_string()];
     available.extend(PASS_NAMES.iter().map(|n| n.to_string()));
     available.extend(declared);
     let error = OpError::new(

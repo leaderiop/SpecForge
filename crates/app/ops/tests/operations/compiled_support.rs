@@ -13,14 +13,22 @@ use specforge_ops::read::query::{QueryRequest, query};
 use specforge_ops::read::schema::{self, SchemaRequest};
 use specforge_ops::read::stats::{self, Stats};
 use specforge_ops::read::trace::{self, Follow, Target, TraceOutcome};
+pub use specforge_ops::testing::specs;
 use specforge_ops::view::ProjectView;
 use specforge_project::CompiledProject;
-pub use specforge_project::testing::{TestProject, specs};
+pub use specforge_project::testing::TestProject;
 
 /// A project holding `files` (paths under the root), compiled. The project is returned with it: it owns the
 /// directory the export's schema cache is written in.
 pub fn built(files: &[(&str, &str)]) -> (TestProject, CompiledProject) {
     let project = TestProject::new().files(files);
+    let compiled = project.compile();
+    (project, compiled)
+}
+
+/// [`built`] with [`specs::GSD`] enabled, so the roadmap texts' kinds are typed by `@gsd/core`.
+pub fn built_on_gsd(files: &[(&str, &str)]) -> (TestProject, CompiledProject) {
+    let project = TestProject::new().enabling(&specs::GSD).files(files);
     let compiled = project.compile();
     (project, compiled)
 }
@@ -134,7 +142,7 @@ pub fn trace_document(project: &CompiledProject, entity: &str) -> Value {
 
 /// `specforge stats` (`cli/src/stats.rs`).
 pub fn stats_of(project: &CompiledProject) -> Stats {
-    stats::stats(&ProjectView::of(project)).expect("stats of a compiled project")
+    stats::stats(&ProjectView::of(project))
 }
 
 /// `specforge analyze --format json` with `options`: the document it prints.
@@ -146,31 +154,4 @@ pub fn analyzed(project: &CompiledProject, options: &AnalyzeOptions<'_>) -> Valu
 
 fn parse(text: &str) -> Value {
     serde_json::from_str(text).unwrap_or_else(|e| panic!("not JSON ({e}): {text}"))
-}
-
-/// `specforge <short> <id> --<arg> <value> --format json` (`cli/src/extension_command.rs`): the extension command
-/// `id` of the extension routed as `short`, run over `given` (the args as the operation normalizes them). Returns
-/// the exit code the command gives and its stdout, parsed.
-pub fn command_document(
-    project: &CompiledProject,
-    short: &str,
-    id: &str,
-    given: Value,
-) -> (i32, Value) {
-    let view = ProjectView::of(project);
-    let commands = specforge_ops::extension::command::ExtensionCommands::build(view.registries());
-    let command = commands
-        .of(short)
-        .find(|command| command.id() == id)
-        .unwrap_or_else(|| panic!("no command {short} {id}"));
-    let output = specforge_ops::extension::command::run(
-        &view,
-        command,
-        given.as_object().expect("args are an object"),
-        specforge_ops::extension::command::CommandFormat::Json,
-        None,
-        specforge_ops::testing::caller(),
-    )
-    .unwrap_or_else(|e| panic!("{short} {id} refused: {e:?}"));
-    (output.exit_code, parse(&output.stdout))
 }

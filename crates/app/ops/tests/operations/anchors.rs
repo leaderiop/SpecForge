@@ -3,6 +3,7 @@
 //! `task`, whose `items` cites items), served in process with a `rust-source` store.
 
 use serde_json::Value;
+use specforge_common::remedy::Data;
 use specforge_ops::read::navigate::{FileMatch, anchors_of_entity, anchors_of_file};
 use specforge_ops::view::ProjectView;
 use specforge_project::testing::{
@@ -42,7 +43,7 @@ fn rows(project: &TestProject, entity: &str) -> Vec<(String, usize, String, Stri
         .0
         .implementations
         .into_iter()
-        .map(|a| (a.file, a.line, a.fact_id, a.via))
+        .map(|a| (a.file.into(), a.line, a.fact_id.into(), a.via.into()))
         .collect()
 }
 
@@ -204,6 +205,7 @@ fn the_tightest_match_wins() {
             .entities
             .iter()
             .map(|e| e.anchor.fact_id.clone())
+            .map(Data::into_inner)
             .collect();
         (found.match_mode, ids)
     };
@@ -211,9 +213,11 @@ fn the_tightest_match_wins() {
         found("a.rs"),
         (FileMatch::Exact, vec!["rust:p::top".into()])
     );
-    for spelling in ["./a.rs", "a.rs", ".\\a.rs"] {
+    for spelling in ["./a.rs", "a.rs", "sub/.././a.rs"] {
         assert_eq!(found(spelling).1, ["rust:p::top"], "{spelling}");
     }
+    // a separator on Windows, a character of a name elsewhere
+    assert_eq!(found(".\\a.rs").1.is_empty(), cfg!(not(windows)));
     assert_eq!(
         found("./sub"),
         (

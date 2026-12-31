@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/references/prohibition-probe.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/references/prohibition-probe.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 # Prohibition-Probe — Spec-Completeness Must-NOT Reference
 
 Shared reference for the spec/requirements phase. Companion to
@@ -115,7 +115,7 @@ lifecycle is identical to the edge-probe, the verification tiers differ):
   - A **test**-tier prohibition is enforced + hard-gates via the deterministic
     `check prohibition-enforcement` sub-command (#1259 + #1279, ADR-550 D5d): it locates the wired
     mechanical check (a negative test `@javascript/node-test` collects OR a lint/AST rule run as
-    `eslint --format json` and filtered by `ruleId`), **machine-proves it is fail-first** against a
+    eslint with JSON output and filtered by `ruleId`), **machine-proves it is fail-first** against a
     known violation, runs it for a genuine **non-vacuous** pass, and emits the
     `dispositionForProhibition()` verdict. A passing, fail-first-proven wired check disposes **green**
     (satisfiable → can reach `passed`); a missing, un-provable, or genuinely-non-passing check
@@ -329,5 +329,5 @@ while `fairness` and `transparency` are `judgment`-tier. The byVerification roll
 `{ test: 1, judgment: 2 }` is the count-preserved breakdown of the three `resolved`-status
 items. Each worked-example block above is kept byte-for-byte (parsed-JSON) identical to its
 fixture under `gsd-core/references/prohibition-probe-fixtures/` by
-`tests/prohibition-probe.docs-fixtures.test.cjs`, so the doc and the reference data cannot
+the `prohibition-probe.docs-fixtures` text contract (`scripts/static-checks/text-contracts/prohibition-probe.docs-fixtures.cjs`), so the doc and the reference data cannot
 silently drift.

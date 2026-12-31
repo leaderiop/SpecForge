@@ -57,7 +57,7 @@ fn compiled(root: &Path) -> (Vec<String>, Vec<String>) {
     let e070 = all
         .iter()
         .filter(|d| d.code == "E070")
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect();
     (codes, e070)
 }
@@ -71,9 +71,9 @@ fn the_lock_plan_judges_a_locked_module_by_what_it_declares() {
         dir.path(),
         "@probe/base",
         "2.0.0",
-        &[("@specforge/software", "^9.0")],
+        &[("@code/core", "^9.0")],
     );
-    add(dir.path(), "@specforge/software")
+    add(dir.path(), "@code/core")
         .unwrap_or_else(|error| panic!("forward: the copy steers the gate: {error:?}"));
     let (codes, e070) = compiled(dir.path());
     assert!(
@@ -125,7 +125,7 @@ fn an_add_rewrites_a_lock_entry_its_module_does_not_declare() {
         dir.path(),
         "@probe/base",
         "2.0.0",
-        &[("@specforge/software", "^9.0")],
+        &[("@code/core", "^9.0")],
     );
 
     let again = add(dir.path(), &source).unwrap();

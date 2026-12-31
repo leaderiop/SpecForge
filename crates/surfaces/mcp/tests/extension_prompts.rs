@@ -15,21 +15,34 @@ const CORE: [&str; 5] = ["context", "review", "trace", "explore", "infer"];
 
 #[specforge_test_macros::test(requirement = "FEATURE-071")]
 fn a_project_without_extension_prompts_lists_the_core_prompts_unchanged() {
-    let dir = project();
-    let mut server = server(&dir);
-    let listed = send(&mut server, "prompts/list", json!({}));
-    let names: Vec<&str> = listed["result"]["prompts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|p| p["name"].as_str().unwrap())
-        .collect();
+    let names = |listed: &Value| -> Vec<String> {
+        listed["result"]["prompts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["name"].as_str().unwrap().to_string())
+            .collect()
+    };
     let core: Vec<String> = CORE
         .iter()
         .map(|name| format!("specforge://prompts/{name}"))
         .collect();
-    assert_eq!(names, core, "the core five and nothing after them");
-    // The listing is the one `prompt_golden` pins, byte for byte.
+    // Positive control: the `prompt_golden` project loads `@gsd/core`, whose prompts follow the core five.
+    let gsd = project();
+    let with_prompts = names(&send(&mut server(&gsd), "prompts/list", json!({})));
+    assert!(with_prompts.len() > CORE.len(), "{with_prompts:?}");
+    assert_eq!(with_prompts[..CORE.len()], core[..]);
+    // `@code/core` contributes no prompt.
+    let dir = tempfile::TempDir::new().unwrap();
+    std::fs::write(
+        dir.path().join("specforge.json"),
+        json!({"name": "probe", "version": "0.1.0", "extensions": ["@code/core"]}).to_string(),
+    )
+    .unwrap();
+    let mut server = server(&dir);
+    let listed = send(&mut server, "prompts/list", json!({}));
+    assert_eq!(names(&listed), core, "the core five and nothing after them");
+    // The core five's entries are the head of the listing `prompt_golden` pins (01_list).
     insta::assert_json_snapshot!(
         "core_prompts_listing_without_extension_prompts",
         listed["result"]

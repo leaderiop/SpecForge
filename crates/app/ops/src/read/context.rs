@@ -5,6 +5,7 @@
 //! what was served.
 
 use specforge_common::Sym;
+use specforge_common::remedy::Reader;
 use specforge_emitter::EmitterError;
 use specforge_emitter::pack::{self, Budget};
 use specforge_project::context;
@@ -38,6 +39,9 @@ pub struct ContextRequest<'a> {
     pub max_tokens: Option<usize>,
     /// The format of the pack's `graph` member: one of [`PACK_FORMAT`].
     pub format: Format,
+    /// Who reads the pack (D-28(1)): a program, every value as written; a model, its prose masked and its ids, paths
+    /// and digests exact.
+    pub reader: Reader,
 }
 
 /// The field of a context request a refusal can be about (ADR 0072).
@@ -89,7 +93,15 @@ pub fn context(
         Some(cap) => Budget::Cap(cap),
         None => Budget::Allowance(route.budget as usize),
     };
-    seal(view, route, subject.id.raw, budget, request.format).map_err(failure)
+    seal(
+        view,
+        route,
+        subject.id.raw,
+        budget,
+        request.format,
+        request.reader,
+    )
+    .map_err(failure)
 }
 
 /// The route of the qualified `name`: refused, listing the routes, when no loaded extension declares it.
@@ -121,6 +133,7 @@ fn seal(
     subject: Sym,
     budget: Budget,
     format: Format,
+    reader: Reader,
 ) -> Result<Pack, EmitterError> {
     let schema = view.schema();
     let packed = context::pack(
@@ -132,7 +145,13 @@ fn seal(
         format.emit_format(),
         &schema,
     )?;
-    let text = pack::render(view.graph(), &packed.plan, &packed.cut, &packed.sealed)?;
+    let text = pack::render(
+        view.graph(),
+        &packed.plan,
+        &packed.cut,
+        &packed.sealed,
+        reader,
+    )?;
     Ok(Pack {
         route: route.name.clone(),
         subject: subject.as_str().to_string(),

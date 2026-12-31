@@ -2,6 +2,7 @@
 //! over the project view (ADR 0015, "Prompt read views"). The explore
 //! prompt and `specforge explore` render it.
 
+use specforge_common::remedy::Data;
 use std::cmp::Reverse;
 use std::collections::BTreeSet;
 
@@ -70,20 +71,35 @@ impl Noticed<Exploration> {
         let exploration = self.value();
         let from = exploration.from.clone().unwrap_or_default();
         ExplorationDocument {
-            matching_entities: exploration.selected.clone(),
+            matching_entities: exploration.selected.clone().into_iter().map(Data).collect(),
             relationship_paths: exploration
                 .paths
                 .iter()
                 .map(|path| PathDocument {
-                    from_entity: from.clone(),
-                    to_entity: path.to.clone(),
-                    edge_types: path.labels.clone(),
+                    from_entity: Data(from.clone()),
+                    to_entity: Data(path.to.clone()),
+                    edge_types: path.labels.clone().into_iter().map(Data).collect(),
                     path_length: path.labels.len(),
                 })
                 .collect(),
-            starting_points: exploration.starting_points.clone(),
-            high_connectivity: exploration.most_connected.clone(),
-            unconnected: exploration.unconnected.clone(),
+            starting_points: exploration
+                .starting_points
+                .clone()
+                .into_iter()
+                .map(Data)
+                .collect(),
+            high_connectivity: exploration
+                .most_connected
+                .clone()
+                .into_iter()
+                .map(Data)
+                .collect(),
+            unconnected: exploration
+                .unconnected
+                .clone()
+                .into_iter()
+                .map(Data)
+                .collect(),
             notices: DiagnosticList::from(self.notices().to_vec()),
         }
     }
@@ -93,11 +109,11 @@ impl Noticed<Exploration> {
 /// prompt print it (`McpExplorePromptResult`).
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct ExplorationDocument {
-    pub matching_entities: Vec<String>,
+    pub matching_entities: Vec<Data<String>>,
     pub relationship_paths: Vec<PathDocument>,
-    pub starting_points: Vec<String>,
-    pub high_connectivity: Vec<String>,
-    pub unconnected: Vec<String>,
+    pub starting_points: Vec<Data<String>>,
+    pub high_connectivity: Vec<Data<String>>,
+    pub unconnected: Vec<Data<String>>,
     /// I020 for a kind the project does not know.
     pub notices: DiagnosticList,
 }
@@ -105,9 +121,9 @@ pub struct ExplorationDocument {
 /// One relationship path of an exploration.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 pub struct PathDocument {
-    pub from_entity: String,
-    pub to_entity: String,
-    pub edge_types: Vec<String>,
+    pub from_entity: Data<String>,
+    pub to_entity: Data<String>,
+    pub edge_types: Vec<Data<String>>,
     pub path_length: usize,
 }
 

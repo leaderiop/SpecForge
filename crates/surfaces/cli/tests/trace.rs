@@ -1,5 +1,5 @@
 use crate::support::{Cli, TestProject};
-use specforge_project::testing::specs;
+use specforge_ops::testing::specs;
 use specforge_test_macros::test as specforge_test;
 
 const SPEC_CONTENT: &str = r#"
@@ -100,18 +100,27 @@ behavior beta "B" { contract "first" features [alpha] }
 }
 
 #[specforge_test(requirement = "FEATURE-130")]
-fn trace_plan_passes_two_mutually_recursive_types_in_either_order() {
-    let dir = TestProject::new().enabling(&["@specforge/software"]).file(
+fn trace_plan_passes_two_mutually_dependent_phases_in_either_order() {
+    let dir = TestProject::new().enabling(&specs::GSD).file(
         "main.spec",
         r#"
-type Order "An order" {
-  id    string
-  items OrderItem[]
+milestone v1 "First release" {
 }
 
-type OrderItem "A line of an order" {
-  order Order
-  qty   int
+phase 01 "Orders" {
+    milestone        v1
+    slug             "orders"
+    goal             "Orders hold items"
+    depends_on       [02]
+    success_criteria ["An order lists its items", "An empty order is refused"]
+}
+
+phase 02 "Items" {
+    milestone        v1
+    slug             "items"
+    goal             "Items name their order"
+    depends_on       [01]
+    success_criteria ["An item names its order", "A quantity is counted"]
 }
 "#,
     );
@@ -123,48 +132,40 @@ type OrderItem "A line of an order" {
         format!(r#"{{"plan_id":"p","entries":[{}]}}"#, entries.join(","))
     };
 
-    assert_eq!(
-        trace_plan(&dir, &plan(["Order", "OrderItem"]), &[]).0,
-        Some(0)
-    );
-    assert_eq!(
-        trace_plan(&dir, &plan(["OrderItem", "Order"]), &[]).0,
-        Some(0)
-    );
+    assert_eq!(trace_plan(&dir, &plan(["v1/01", "v1/02"]), &[]).0, Some(0));
+    assert_eq!(trace_plan(&dir, &plan(["v1/02", "v1/01"]), &[]).0, Some(0));
 }
 
 #[specforge_test(requirement = "FEATURE-130")]
 fn trace_human_marks_missing_links() {
     let dir = TestProject::new()
-        .enabling(&["@specforge/software", "@specforge/product"])
-        .file("main.spec", specs::TRACE_GAPS);
+        .enabling(&specs::GSD)
+        .file("main.spec", specs::UNLINKED);
 
     let output = Cli::on(&dir)
-        .run(&["trace", "pay", "--format", "human"])
+        .run(&["trace", "pay_once", "--format", "human"])
         .exits(0);
     assert_eq!(
         output.stdout,
         concat!(
-            "pay [behavior]\n",
+            "v1/01/pay_once [decision]\n",
             "  upstream:\n",
             "    (none)\n",
             "  downstream:\n",
-            "    -features-> checkout [feature] (depth 1)\n",
-            "    -invariants-> paid_once [invariant] (depth 1)\n",
+            "    -phase-> v1/01 [phase] (depth 1)\n",
+            "    -requirements-> PAY-01 [requirement] (depth 2)\n",
+            "    -milestone-> v1 [milestone] (depth 2)\n",
             "  missing:\n",
-            "    MISSING pay -consumes-> [event] (depth 1)\n",
-            "    MISSING pay -ports-> [port] (depth 1)\n",
-            "    MISSING pay -produces-> [event] (depth 1)\n",
-            "    MISSING pay -types-> [type] (depth 1)\n",
+            "    MISSING v1/01/pay_once -plan-> [plan] (depth 1)\n",
         )
     );
 
     // A chain with nothing missing has no missing section.
     let output = Cli::on(&dir)
-        .run(&["trace", "checkout", "--format", "human"])
+        .run(&["trace", "v1/01", "--format", "human"])
         .exits(0);
     let text = &output.stdout;
-    assert!(text.starts_with("checkout [feature]\n"), "{text}");
+    assert!(text.starts_with("v1/01 [phase]\n"), "{text}");
     assert!(!text.contains("MISSING"), "{text}");
 }
 

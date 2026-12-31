@@ -162,8 +162,8 @@ fn a_resolving_client_is_listed_nothing_over_a_buffer_typed_since() {
     assert_eq!(titles(&listed(&served)), Vec::<&str>::new());
 }
 
-/// A check-phase error in `b.spec` (E006) and a dangling feature in `c.spec` (E003): while `a.spec` does not parse the
-/// session skips its checks, and the stub for `c.spec` is still offered (ADR 0167).
+/// A check-phase error in `b.spec` (E006, a requirement with no text) and a dangling milestone in `c.spec` (E003):
+/// while `a.spec` does not parse the session skips its checks, and the stub for `c.spec` is still offered (ADR 0167).
 #[specforge_test_macros::test(requirement = "FEATURE-008")]
 #[specforge_test_macros::test(requirement = "FEATURE-024")]
 fn a_stub_is_offered_while_another_buffer_does_not_parse() {
@@ -171,16 +171,19 @@ fn a_stub_is_offered_while_another_buffer_does_not_parse() {
     let files = [
         (
             "specforge.json",
-            "{\"name\": \"t\", \"extensions\": [\"@specforge/software\", \"@specforge/product\"]}",
+            "{\"name\": \"t\", \"extensions\": [\"@specforge/checks\", \"@gsd/core\"]}",
         ),
         (
             "a.spec",
-            "behavior alpha \"A\" {\n  contract \"The system MUST a\"\n  category command\n}\n",
+            "requirement AUTH-01 \"A\" {\n  text \"t\"\n  category \"Auth\"\n  tier v1\n}\n",
         ),
-        ("b.spec", "term beta \"B\" {\n}\n"),
+        (
+            "b.spec",
+            "requirement AUTH-02 \"B\" {\n  category \"Auth\"\n  tier v1\n}\n",
+        ),
         (
             "c.spec",
-            "behavior gamma \"G\" {\n  contract \"The system MUST g\"\n  category command\n  features [nope_feature]\n}\n",
+            "phase 01 \"G\" {\n  milestone v1.0\n  slug \"g\"\n  goal \"g\"\n  success_criteria [\"a\", \"b\"]\n}\n",
         ),
     ];
     for (name, text) in files {
@@ -189,22 +192,19 @@ fn a_stub_is_offered_while_another_buffer_does_not_parse() {
     let mut served = Served::at(dir)
         .client(ClientSupport::default())
         .open(&["a.spec", "c.spec"]);
-    served.edit(
-        "a.spec",
-        "behavior alpha \"A\" {\n  contract \"The system MUST a\"\n",
-    );
+    served.edit("a.spec", "requirement AUTH-01 \"A\" {\n  text \"t\"\n");
     let whole = Range::new(Position::new(0, 0), Position::new(10, 0));
     let actions =
         answers::code_actions(&served.state(), &served.uri("c.spec"), whole).unwrap_or_default();
-    let titles: Vec<String> = actions
+    let stub = actions
         .into_iter()
-        .filter_map(|a| match a {
-            CodeActionOrCommand::CodeAction(a) => Some(a.title),
+        .find_map(|a| match a {
+            CodeActionOrCommand::CodeAction(a) if a.title == "Create milestone stub for v1.0" => {
+                Some(a)
+            }
             _ => None,
         })
-        .collect();
-    assert!(
-        titles.contains(&"Create feature stub for nope_feature".to_string()),
-        "{titles:?}"
-    );
+        .expect("the milestone stub is offered");
+    // A client that does not resolve gets the stub's edit with it.
+    assert!(stub.edit.is_some(), "{stub:?}");
 }

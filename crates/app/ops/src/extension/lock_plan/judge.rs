@@ -1,6 +1,7 @@
 //! The peer rule over the project peer set as the change leaves it, why it refuses, and a version diamond
 //! unified against the registry an install came from (ADR 0041, ADR 0001).
 
+use specforge_common::remedy::Data;
 use specforge_common::{Diagnostic, codes};
 use specforge_package::peers::{PeerRequirement, Verdict};
 use specforge_package::{PackageName, Version, highest_matching};
@@ -261,7 +262,10 @@ fn loaded_from_a_file(name: &str, path: &str) -> OpError {
         "remove that entry first: {}",
         specforge_common::remedy::command("specforge remove {}", &[path])
     ))
-    .with_data(serde_json::json!({ "extension": name, "file": path }))
+    .with_data(&std::collections::BTreeMap::from([
+        ("extension", Data(name)),
+        ("file", Data(path)),
+    ]))
 }
 
 /// Why `edge` refuses the touched package at `owner`.
@@ -390,6 +394,21 @@ fn removal_refusal(changing: &Changing, owner: usize, edge: &Edge, edges: &[Edge
 /// (E073) when none does (ADR 0001).
 fn diamond(registry: &dyn Registry, set: &ProjectPeers, edge: &Edge, locked: &str) -> OpError {
     let peer = edge.declared.name.as_str();
+    // A peer v1.8 retired (ADR 0394) is answered before any registry is asked: none holds it.
+    if let Some(retired) = specforge_common::retired::retired_extension(peer) {
+        return OpError::coded(
+            OpErrorKind::Conflict,
+            codes::R_RES_006,
+            format!(
+                "version diamond: '{}' requires peer '{peer}' {} but {locked}",
+                edge.dependent, edge.declared.version
+            ),
+        )
+        .with_suggestion(specforge_common::peers::retired_peer_help(
+            edge.dependent,
+            retired,
+        ));
+    }
     let versions = match published_versions(registry, peer) {
         Ok(versions) => versions,
         Err(error) => return error,
@@ -418,7 +437,7 @@ fn published_versions(registry: &dyn Registry, peer: &str) -> Result<Vec<Version
     let name = PackageName::parse(peer).map_err(|why| {
         OpError::of(
             OpErrorKind::SchemaMismatch,
-            specforge_common::package::invalid(&why),
+            specforge_common::package::invalid(&why.to_string()),
         )
     })?;
     super::super::resolve::published(registry, &name)

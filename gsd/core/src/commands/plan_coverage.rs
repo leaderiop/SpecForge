@@ -1,7 +1,7 @@
 //! `plan_coverage <phase> --review <text>`: whether a reviewer's answer names every plan of the phase, the check
 //! `/gsd-review` runs on each lane's report before it trusts it.
 //!
-//! A port of review.md's plan-coverage script (`gsd-core/workflows/review.md`, gsd-core v1.19.0, MIT, `LICENSE-GSD`):
+//! A port of review.md's plan-coverage script (`gsd-core/workflows/review.md`, gsd-core v1.24.0, MIT, `LICENSE-GSD`):
 //! a plan counts when its id (the last segment, `01-02`) stands alone in the text, with no word character and no `-`
 //! on either side (upstream's `(?<![\w-])<escaped id>(?![\w-])`, where `\w` is ASCII), so `T-04-07` does not cover
 //! `04-07` and `12X6-01` does not cover `12.6-01`. The plans are the phase's own (those naming it in `phase`), not a

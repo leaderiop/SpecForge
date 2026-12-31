@@ -9,7 +9,7 @@ use crate::support::Cli;
 
 /// A hook `name` of `repo` that runs `body` under `/bin/sh`.
 #[cfg(unix)]
-fn hook(repo: &Repo, name: &str, body: &str) {
+pub(super) fn hook(repo: &Repo, name: &str, body: &str) {
     use std::os::unix::fs::PermissionsExt as _;
     let at = repo.git_dir().join("hooks").join(name);
     std::fs::create_dir_all(at.parent().unwrap()).unwrap();
@@ -35,13 +35,12 @@ fn a_failing_pre_commit_hook_refuses_and_nothing_is_committed() {
     );
     assert!(refused.stderr.contains("lint failed"), "{}", refused.stderr);
     assert_eq!(repo.sha("HEAD"), first, "no commit");
-    // as git leaves it: the change is staged
+    // as git leaves it: what the commit staged itself is not staged
     let staged = git(&project, &["diff", "--staged", "--pick", ".files[].path"]).exits(0);
-    assert_eq!(staged.stdout, "a.txt\n");
+    assert_eq!(staged.stdout, "");
     // --no-verify runs no hook
-    let answer = git(&project, &["commit", "--no-verify", "-m", "change"])
-        .exits(0)
-        .answer();
+    let again = &["commit", "--no-verify", "--add", "a.txt", "-m", "change"];
+    let answer = git(&project, again).exits(0).answer();
     assert_eq!(answer["files"], json!(["a.txt"]));
 }
 
@@ -143,6 +142,22 @@ fn hooks_path_reads_from_the_home_directory_as_git_does() {
         .run(&["git", "commit", "--allow-empty", "-m", "subject"])
         .exits(1);
     assert!(refused.stdout.contains("pre-commit"), "{}", refused.stdout);
+}
+
+/// As git: `core.hooksPath` set to nothing names the root of the file system, so no hook of the repository runs.
+#[cfg(unix)]
+#[test]
+fn a_hooks_path_set_to_nothing_runs_no_hook() {
+    let (project, repo, _) = committed();
+    hook(&repo, "pre-commit", "exit 1");
+    // nor one that lies at the worktree's own top
+    repo.write("pre-commit", "#!/bin/sh\nexit 1\n");
+    let at = project.root().join("pre-commit");
+    std::fs::copy(repo.git_dir().join("hooks/pre-commit"), at).unwrap();
+    let commit = ["commit", "--allow-empty", "-m", "x"];
+    git(&project, &commit).exits(1);
+    repo.config("[core]\n\thooksPath =");
+    git(&project, &commit).exits(0);
 }
 
 #[cfg(unix)]

@@ -4,6 +4,7 @@
 //! environment or the wall clock.
 
 mod checked_once;
+mod convention;
 mod facts;
 mod facts_input;
 mod filter;
@@ -398,12 +399,8 @@ impl Fixture {
     /// Where runner `name`'s report is, as the project spells it.
     pub fn report_of(&self, name: &str) -> PathBuf {
         let collector = self.collectors.iter().find(|c| c.name == name).unwrap();
-        self.root().join(
-            collector
-                .report
-                .as_deref()
-                .expect("a collector with a report"),
-        )
+        self.root()
+            .join(collector.report().expect("a collector with a report"))
     }
 
     /// Collect in `mode` with `runner` named (or detected), reaching `containment`, asking `asking`.

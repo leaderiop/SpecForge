@@ -6,6 +6,7 @@
 //! kind a runnable collector still answers is not named. An info note, never a failure; a program that is found says
 //! nothing. Nothing is run.
 
+use specforge_common::remedy::Data;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -49,7 +50,7 @@ pub(super) fn probe(view: &ProjectView, process: &dyn Process) -> Vec<Finding> {
     let mut answered: Vec<String> = Vec::new();
     for collector in detected_here(view.registries().declarations(), root, git.as_deref()) {
         let lacking: Vec<String> = lookup
-            .program(&collector.run)
+            .program(collector.run.exact())
             .into_iter()
             .chain(lookup.required(&collector.requires))
             .collect();
@@ -58,7 +59,7 @@ pub(super) fn probe(view: &ProjectView, process: &dyn Process) -> Vec<Finding> {
             continue;
         }
         for program in lacking {
-            let entry = missing.entry(printable(&program).into_owned()).or_default();
+            let entry = missing.entry(printable(&program).to_string()).or_default();
             entry.collectors.insert(format!(
                 "{} ({})",
                 printable(&collector.name),
@@ -66,7 +67,7 @@ pub(super) fn probe(view: &ProjectView, process: &dyn Process) -> Vec<Finding> {
             ));
             entry.kinds.extend(collector.answers.iter().cloned());
             if let Some(line) = collector.install.as_deref().filter(|l| is_install_line(l)) {
-                let line = printable(line).into_owned();
+                let line = printable(line).to_string();
                 if !entry.installs.contains(&line) {
                     entry.installs.push(line);
                 }
@@ -172,7 +173,7 @@ fn bin_dirs(root: &Path, containment: &Containment) -> Vec<String> {
     let Ok((_, bytes)) = containment.read(&root.join("package.json")) else {
         return dirs;
     };
-    let Ok(manifest) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+    let Ok(manifest) = specforge_common::written_json::ordinary(&bytes) else {
         return dirs;
     };
     let workspaces = manifest.get("workspaces");
@@ -234,9 +235,9 @@ fn finding(program: String, missing: Missing, codes: Vec<String>) -> Finding {
     };
     Finding {
         about: About::Tools {
-            program,
-            collectors,
-            codes,
+            program: Data(program),
+            collectors: collectors.into_iter().map(Data).collect(),
+            codes: codes.into_iter().map(Data).collect(),
         },
         check,
         status: FindingStatus::Info,

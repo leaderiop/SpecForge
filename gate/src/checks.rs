@@ -234,6 +234,16 @@ pub static CHECKS: &[Check] = &[
         run: steps::root_layout,
     },
     Check {
+        name: "x3",
+        proves: "no tracked text file outside `x3::EXCLUDED` names one of the seven retired extensions as `@specforge/<name>` or `extensions/<name>` (X3 = 0, ADR 0394 D11), and the same count over the tree plus one planted file, served in memory, reads exactly one pair more (its negative control, as ADR 0393 D8's for X2); the hook reads the staged blobs",
+        reach: Reach::Hook,
+        trigger: Trigger::Always,
+        compiles: false,
+        after: &[],
+        fix: "<target>/gate/x3.log lists each file:line extension: name what replaced it (the builtin or pack ADR 0394 names) or drop the line; a control failure means the count is broken (gate/src/x3.rs); an exclusion is a reviewed EXCLUDED entry with its reason, never a fix",
+        run: steps::x3,
+    },
+    Check {
         name: "builtins",
         proves: "every committed blob was built from the sources it recorded",
         reach: Reach::Quick,
@@ -262,7 +272,7 @@ pub static CHECKS: &[Check] = &[
     },
     Check {
         name: "gsd",
-        proves: "the @gsd workspace is clippy-clean for native and wasm, @gsd/core and @gsd/security build to wasm32-wasip2, and their unit, declaration and black-box tests pass against the specforge binary",
+        proves: "the @gsd workspace is clippy-clean for native and wasm, @gsd/core, @gsd/import and @gsd/security build to wasm32-wasip2, and their unit, declaration and black-box tests pass against the specforge built on the first two (ADR 0395)",
         reach: Reach::Quick,
         trigger: Trigger::Paths(crate::gsd::TRIGGER),
         compiles: true,
@@ -318,6 +328,8 @@ pub static CHECKS: &[Check] = &[
             "Cargo.toml",
             "Cargo.lock",
             "clippy.toml",
+            "gsd/core/src/hooks/secrets/grammar.rs",
+            "gsd/core/src/hooks/secrets/wrappers.rs",
         ]),
         compiles: true,
         after: &[],
@@ -519,18 +531,32 @@ fn blobs_fed(repo: &Repo, changes: &ChangeSet) -> Result<Selection, String> {
 }
 
 /// Paths that tests of a member read and `member_of` does not map to it, each a file or a `<dir>/**` pattern with the
-/// members whose tests read it. Most lie outside every member (`gsd/` is a workspace of its own): a change there is
-/// no change to any member. The root spec is read by the corpus (`specforge_parser::testing`), the CLI's self-check
-/// and format corpus and the published-schema test, the root's project file by the last three; the frozen pre-swap
-/// spec (ADR 0374 D8) by the corpus and the tests that need the old kinds. `xtask`'s `requirement-links` fixture is
-/// `xtask`'s, yet the CLI's proof test and the gate's JUnit merge read it too (ADR 0374 D5). The gate's tests read
-/// the workflows, whose jobs' timeouts and build-time budgets they hold (ADR 0375 D3).
+/// members whose tests read it. Most lie outside every member (`gsd/` is a workspace of its own): a change there is no
+/// change to any member. The root spec is read by the corpus (`specforge_parser::testing`), the CLI's self-check and
+/// format corpus and the published-schema test, the root's project file by the last three; the frozen pre-swap spec,
+/// text only since ADR 0394 D3, by the corpus suites and the scopes and guard tests. `xtask`'s `requirement-links`
+/// fixture is `xtask`'s, yet the CLI's proof test and the gate's JUnit merge read it too (ADR 0374 D5). The gate's
+/// tests read the workflows, whose jobs' timeouts and build-time budgets they hold (ADR 0375 D3). The example projects are read by the CLI's
+/// example goldens, format corpus, typed-edit tests and todo-app proof loop (its `junit.xml` too), the parser's,
+/// grammar's and LSP's spec corpora, the ops published-schema and format tests, and the component test that lists the
+/// examples' extensions; the Rust integration's spec and manifest, beside its member crates, by the same corpora and
+/// the published-schema test. The VS Code extension's sample project is checked by the CLI's example tests.
 const READ_FROM_OUTSIDE: &[(&str, &[&str])] = &[
     (".github/workflows/**", &["gate"]),
     (
+        "examples/**",
+        &[
+            "specforge-cli",
+            "specforge-component",
+            "specforge-lsp",
+            "specforge-ops",
+            "specforge-parser",
+            "tree-sitter-specforge",
+        ],
+    ),
+    (
         "fixtures/old-spec/**",
         &[
-            "specforge-component",
             "specforge-formatter",
             "specforge-lsp",
             "specforge-ops",
@@ -539,9 +565,27 @@ const READ_FROM_OUTSIDE: &[(&str, &[&str])] = &[
             "tree-sitter-specforge",
         ],
     ),
+    // the secret guard's grammar, which the commit fact compiles as its own (`#[path]`)
+    ("gsd/core/src/hooks/secrets/grammar.rs", &["specforge-ops"]),
+    ("gsd/core/src/hooks/secrets/wrappers.rs", &["specforge-ops"]),
     (
         "gsd/core/tests/golden/kinds.json",
         &["specforge-component", "xtask"],
+    ),
+    (
+        "integrations/rust/spec/**",
+        &[
+            "specforge-cli",
+            "specforge-lsp",
+            "specforge-ops",
+            "specforge-parser",
+            "tree-sitter-specforge",
+        ],
+    ),
+    ("integrations/rust/specforge.json", &["specforge-ops"]),
+    (
+        "integrations/vscode/test/fixtures/sample-project/**",
+        &["specforge-cli"],
     ),
     (
         "spec/**",
@@ -623,7 +667,26 @@ pub(crate) fn doctest_members(repo: &Repo) -> Vec<String> {
 pub(crate) fn member_has_doctest(repo: &Repo, dir: &str) -> bool {
     let mut sources = Vec::new();
     collect_rust_sources(&repo.root.join(dir).join("src"), &mut sources);
-    judge::has_runnable_doctest(&sources.iter().map(String::as_str).collect::<Vec<_>>())
+    judge::has_runnable_doctest(
+        &sources.iter().map(String::as_str).collect::<Vec<_>>(),
+        host_triple(),
+    )
+}
+
+/// The target triple of the host the doctests run on, as `rustc -vV` names it (`$RUSTC` when set): rustdoc leaves a
+/// block an `ignore-<target>` names untested where the triple holds `<target>`. `None` when rustc cannot say; the
+/// judge then counts such a block as run.
+fn host_triple() -> Option<&'static str> {
+    static HOST: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    HOST.get_or_init(|| {
+        let rustc = std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
+        let out = std::process::Command::new(rustc).arg("-vV").output().ok()?;
+        String::from_utf8(out.stdout)
+            .ok()?
+            .lines()
+            .find_map(|line| line.strip_prefix("host: ").map(str::to_string))
+    })
+    .as_deref()
 }
 
 fn collect_rust_sources(dir: &Path, out: &mut Vec<String>) {

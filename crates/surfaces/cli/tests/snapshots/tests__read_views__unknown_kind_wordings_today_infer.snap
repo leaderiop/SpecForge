@@ -8,10 +8,10 @@ expression: "normalized(&answer, root).to_string()"
     "argument": "scope",
     "code": "invalid_input",
     "data": {
-      "suggestion": "did you mean 'behavior'?"
+      "suggestion": "did you mean 'requirement'?"
     },
-    "message": "unknown entity kind 'behaviour'",
+    "message": "unknown entity kind 'requirment'",
     "prompt": "specforge://prompts/infer"
   },
-  "message": "unknown entity kind 'behaviour'"
+  "message": "unknown entity kind 'requirment'"
 }

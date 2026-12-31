@@ -10,14 +10,14 @@ mod judged;
 
 use serde::Serialize;
 use serde_json::Value;
+use specforge_common::remedy::Data;
 use specforge_package::Sha256;
 use specforge_protocol_types::Operation;
 use specforge_protocol_types::command_args::option_name;
 use specforge_protocol_types::{
-    Attribution, PromptArgDescriptor, PromptDescriptor, PromptInput, PromptMessage, PromptStep,
-    RawGraph,
+    Attribution, PromptArgDescriptor, PromptDescriptor, PromptInput, PromptStep, RawGraph,
 };
-use specforge_wasm::{CallError, CallFailure, ExtensionCalls};
+use specforge_wasm::{CallError, CallFailure, ExtensionCalls, Said};
 
 pub use args::{PromptArgs, words};
 pub use judged::JudgedRuleRef;
@@ -153,14 +153,14 @@ pub struct RenderedStep {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ExtensionPromptPayload {
     /// `@ext@version:id`.
-    pub prompt: String,
-    /// `sha256:` of the export's message texts, in order.
-    pub digest: String,
+    pub prompt: Data<String>,
+    /// `sha256:` of the export's message texts as the display door writes them ([`Said`]), in order.
+    pub digest: Data<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attribution: Option<Attribution>,
     /// The entity the gates were scoped to, as its full path.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub subject: Option<String>,
+    pub subject: Option<Data<String>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub steps: Vec<RenderedStep>,
     /// The judged rules whose judge is this prompt (`prompt:<id>`, ADR 0295).
@@ -168,19 +168,30 @@ pub struct ExtensionPromptPayload {
     pub judged: Vec<JudgedRuleRef>,
 }
 
-/// A rendered prompt: the export's messages, and what the host says about them.
+/// A rendered prompt: the export's messages, each text prose that every surface writes through its own display door
+/// (D-31), and what the host says about them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RenderedPrompt {
-    pub messages: Vec<PromptMessage>,
+    pub messages: Vec<Said>,
     pub payload: ExtensionPromptPayload,
 }
 
 impl RenderedPrompt {
-    /// The prompt as `specforge prompt --format json` and `specforge.prompt` write it: `{messages: [{role, text}],
-    /// payload}`.
+    /// The prompt as `specforge prompt --format json` writes it: `{messages: [{role, text}], payload}`, each text
+    /// through the display door with its lines.
     pub fn document(&self) -> Value {
+        let messages: Vec<Value> = self
+            .messages
+            .iter()
+            .map(|message| {
+                serde_json::json!({
+                    "role": message.role,
+                    "text": String::from(message.text.printable_lines()),
+                })
+            })
+            .collect();
         serde_json::json!({
-            "messages": self.messages,
+            "messages": messages,
             "payload": self.payload,
         })
     }
@@ -294,14 +305,17 @@ pub fn render(
         None => call()?,
     }
     .messages;
-    let texts: String = messages.iter().map(|m| m.text.as_str()).collect();
+    let texts: String = messages
+        .iter()
+        .map(|m| String::from(m.text.printable_lines()))
+        .collect();
     let payload = ExtensionPromptPayload {
-        prompt: prompt.qualified(),
-        digest: format!("sha256:{}", Sha256::of(texts.as_bytes())),
+        prompt: Data(prompt.qualified()),
+        digest: format!("sha256:{}", Sha256::of(texts.as_bytes())).into(),
         attribution: declared.attribution.clone(),
         steps: steps(view, prompt, subject.as_deref(), host),
         judged: judged::of(view, prompt),
-        subject,
+        subject: subject.map(Data),
     };
     Ok(RenderedPrompt { messages, payload })
 }

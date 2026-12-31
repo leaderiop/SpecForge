@@ -39,7 +39,7 @@ pub(crate) fn refused(number: usize, reason: &str, message: impl std::fmt::Displ
         RECORD_REFUSED,
         format!("operation {number}: {message}"),
     )
-    .with_data(json!({"op": number, "reason": reason}))
+    .with_data(&json!({"op": number, "reason": reason}))
 }
 
 /// A pack read for a record, its error as the record reports it: a stated cap below the route's core sections (E062)
@@ -160,6 +160,7 @@ pub(crate) fn check(
         subject: &subject,
         max_tokens: op.max_tokens.map(|cap| cap as usize),
         format: Format::Context,
+        reader: specforge_common::remedy::Reader::Program,
     };
     let pack = context(view, &request)
         .map_err(|refusal| record_read_error(op.number, refusal.into_error()))?;

@@ -1,6 +1,7 @@
 use crate::protocol::{JsonRpcError, error_codes};
 use serde::Serialize;
 use serde_json::{Value, json};
+use specforge_common::remedy::data;
 use specforge_common::shape::Shape;
 use specforge_common::{Codebook, Diagnostic, DiagnosticDocument, Severity};
 use specforge_graph::Graph;
@@ -84,38 +85,73 @@ impl From<OpErrorKind> for ErrorCode {
     }
 }
 
+/// What a failure is about, as the request, or an extension's answer, spelled it: prose to a model, as the message that
+/// quotes it is, until the call's project is found to hold it ([`McpError::held_in`], D-33(4)).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Named {
+    name: String,
+    held: bool,
+}
+
+impl Named {
+    /// The name.
+    pub fn as_str(&self) -> &str {
+        &self.name
+    }
+}
+
+impl Serialize for Named {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self.held {
+            true => data(&self.name, serializer),
+            false => serializer.serialize_str(&self.name),
+        }
+    }
+}
+
 /// A failed call or read: the spec's `McpError`. It is the text of an
 /// `isError` tool result (never its structuredContent), and the
 /// `data` of a prompt's or a resource read's JSON-RPC error; serialized from
 /// this one definition everywhere. The diagnostic code, when there is one,
-/// is `diagnostic.code`, never only message text.
+/// is `diagnostic.code`, never only message text. A model reads its message as prose (masked where it is made,
+/// [`McpError::new`]) and every other member as data, exact ([`Written`], D-28(1)): the tool, prompt, URI and
+/// argument a later call names, the entity and the file when the project holds them ([`Named`], D-33(4)), and `data`, written for a model from its typed value where it is put there
+/// ([`McpError::with_data`], D-29(3)): its data exact, its prose (a suggestion, a schema's violations, a command's
+/// output, a failed migration's results) masked.
 #[derive(Debug, Clone, Serialize, Shape)]
 pub struct McpError {
     pub code: ErrorCode,
     pub message: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "data")]
+    #[shape(as = Option<String>)]
     pub tool: Option<String>,
     /// The prompt that refused: a `prompts/get` answered with an error.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "data")]
+    #[shape(as = Option<String>)]
     pub prompt: Option<String>,
     /// The URI of the resource whose read failed: a `resources/read`
     /// answered with an error (the URI read).
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "data")]
+    #[shape(as = Option<String>)]
     pub uri: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub entity_id: Option<String>,
+    #[shape(as = Option<String>)]
+    pub entity_id: Option<Named>,
     /// The spec file the failure is about, as the request spelled it
     /// (`file_not_found`, `not_a_source`): what the no-project refusal names,
     /// rather than reading it back out of the message.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub file: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[shape(as = Option<String>)]
+    pub file: Option<Named>,
+    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "data")]
+    #[shape(as = Option<String>)]
     pub argument: Option<String>,
     /// The diagnostic behind the failure, as every surface presents one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub diagnostic: Option<DiagnosticDocument>,
-    /// More about the failure: the open value `McpError` reserves.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// More about the failure: the open value `McpError` reserves, as a model reads it ([`McpError::with_data`]).
+    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "data")]
+    #[shape(as = Option<Value>)]
     pub data: Option<Value>,
     /// Other diagnostics the call reported on its way to failing; they
     /// ride in `_meta.diagnostics`, as a successful call's do.
@@ -124,10 +160,12 @@ pub struct McpError {
 }
 
 impl McpError {
+    /// An error with `message`, text the agent shows a person: through the display door (masked, then escaped, D-26),
+    /// whoever wrote what it quotes.
     pub fn new(code: ErrorCode, message: impl Into<String>) -> Self {
         Self {
             code,
-            message: message.into(),
+            message: specforge_common::remedy::printable_lines(&message.into()).to_string(),
             tool: None,
             prompt: None,
             uri: None,
@@ -145,14 +183,44 @@ impl McpError {
         McpError::new(ErrorCode::InvalidInput, message).with_argument(argument)
     }
 
+    /// A writing call refused before it runs (E125, D-27(1)): its argument `argument` (a path into the call's
+    /// arguments, `edits[0].text`) holds the mask a reply writes for a credential, so the write would put the mask
+    /// where the credential stood. The message names the argument.
+    pub fn masked_argument(argument: &str) -> Self {
+        let message = format!(
+            "the argument `{argument}` holds `{}`, the mask a reply writes for a credential: written, the mask would \
+             replace what the project holds; send the value itself",
+            specforge_common::credential_shape::MASK
+        );
+        let diagnostic = Diagnostic::new(specforge_common::codes::E125, message.clone());
+        McpError::invalid_input(argument, message).with_diagnostic(&diagnostic)
+    }
+
     pub fn with_entity(mut self, entity_id: impl Into<String>) -> Self {
-        self.entity_id = Some(entity_id.into());
+        self.entity_id = Some(Named {
+            name: entity_id.into(),
+            held: false,
+        });
         self
     }
 
     pub fn with_file(mut self, file: impl Into<String>) -> Self {
-        self.file = Some(file.into());
+        self.file = Some(Named {
+            name: file.into(),
+            held: false,
+        });
         self
+    }
+
+    /// The entity and the file it names that `view`'s project holds, read exact. The request pipeline asks it once, of
+    /// every refusal ([`crate::surface_call`]).
+    pub(crate) fn held_in(&mut self, view: &specforge_ops::view::ProjectView<'_>) {
+        if let Some(entity) = &mut self.entity_id {
+            entity.held = view.graph().node(&entity.name).is_some();
+        }
+        if let Some(file) = &mut self.file {
+            file.held = view.project().source_keys().contains(file.name.as_str());
+        }
     }
 
     pub fn with_argument(mut self, argument: impl Into<String>) -> Self {
@@ -168,22 +236,23 @@ impl McpError {
         self
     }
 
-    pub fn with_data(mut self, data: Value) -> Self {
-        self.data = Some(data);
+    /// The same error with `data`, typed where it is made, written as a model reads it ([`crate::for_model`]: a
+    /// [`specforge_common::remedy::Data`] member exact, every other text masked, D-29(3)).
+    pub fn with_data<T: Serialize + ?Sized>(mut self, data: &T) -> Self {
+        self.data = Some(crate::for_model(data));
         self
     }
 
-    /// The same error with `value` under `key` in its `data` object
-    /// (created when it has none; a `data` that is no object is left as
-    /// it is).
-    pub fn with_data_field(mut self, key: &str, value: Value) -> Self {
+    /// The same error with `value` under `key` in its `data` object, written as a model reads it ([`Self::with_data`])
+    /// (created when it has none; a `data` that is no object is left as it is).
+    pub fn with_data_field<T: Serialize + ?Sized>(mut self, key: &str, value: &T) -> Self {
         self.set_data_field(key, value);
         self
     }
 
-    pub(crate) fn set_data_field(&mut self, key: &str, value: Value) {
+    pub(crate) fn set_data_field<T: Serialize + ?Sized>(&mut self, key: &str, value: &T) {
         if let Value::Object(data) = self.data.get_or_insert_with(|| json!({})) {
-            data.insert(key.to_string(), value);
+            data.insert(key.to_string(), crate::for_model(value));
         }
     }
 
@@ -212,7 +281,8 @@ impl From<OpError> for McpError {
         let entity = error.entity().map(str::to_owned);
         let file = error.file().map(str::to_owned);
         let mut mcp_error = McpError::new(error.kind.into(), error.message.clone());
-        let mut data = error.data.map_or_else(|| json!({}), |data| *data);
+        // The operation's data as a model reads it, typed where it was made (D-29(3)).
+        let mut data = error.model_data().cloned().unwrap_or_else(|| json!({}));
         if is_diagnostic_code(&error.code) {
             let mut diagnostic =
                 Diagnostic::untyped(error.code.as_ref(), Severity::Error, error.message);
@@ -221,7 +291,8 @@ impl From<OpError> for McpError {
             }
             mcp_error = mcp_error.with_diagnostic(&diagnostic);
         } else if let Some(suggestion) = error.suggestion {
-            data["suggestion"] = Value::from(suggestion);
+            // Text a person reads: the display door, as the message.
+            data["suggestion"] = crate::for_model(&suggestion);
         }
         // A write the host refused an agent, or a gate it refused, keeps its slug: it is what the agent acts on
         // (ADR 0289, ADR 0291).
@@ -231,7 +302,7 @@ impl From<OpError> for McpError {
             data["code"] = Value::from(error.code.as_ref());
         }
         if data.as_object().is_some_and(|d| !d.is_empty()) {
-            mcp_error = mcp_error.with_data(data);
+            mcp_error.data = Some(data);
         }
         if let Some(file) = file {
             mcp_error = mcp_error.with_file(file);

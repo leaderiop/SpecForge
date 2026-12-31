@@ -10,48 +10,60 @@ fn scratch() -> TestProject {
     TestProject::new().without_config()
 }
 
-/// A Rust project collected by `@specforge/cargo-test`, a fake `cargo` on
-/// `PATH` that writes a report the way `specforge-test` does (and leaves a
-/// marker so tests can tell whether it ran). The consent store is the project's own HOME.
-/// The flow itself is tested in process (`specforge-ops`, `collect::*`); these tests are the CLI's wiring.
+/// A project and the fake tools on its `PATH`, each leaving a marker so tests can tell whether it ran. The
+/// consent store is the project's own HOME. The flow itself is tested in process (`specforge-ops`, `collect::*`);
+/// these tests are the CLI's wiring.
 struct Fixture {
     project: TestProject,
-    /// The directory holding the fake `cargo`, beside the project.
+    /// The directory holding the fake tools, beside the project.
     tools: TempDir,
 }
 
 impl Fixture {
-    fn new() -> Self {
+    /// A Rust project collected by `@rust/test` with its real peers, a fake `cargo-nextest` on `PATH` that writes
+    /// the JUnit report the run's config file names: one passing case, `demo#tests::accepts`, which the source marks
+    /// with the requirement `login`.
+    fn rust() -> Self {
         let project = TestProject::new()
             .raw_config(
-                r#"{"name":"demo","version":"0.1.0","extensions":["@specforge/software","@specforge/testing","@specforge/cargo-test"]}"#,
+                r#"{"name":"demo","version":"0.1.0","extensions":["@specforge/checks","@gsd/core","@code/core","@rust/cargo","@rust/source","@rust/test"]}"#,
             )
             .file(
-                "app.spec",
-                "behavior login \"Login\" {\n  verify unit \"accepts valid credentials\"\n}\n",
+                "main.spec",
+                concat!(
+                    "requirement login \"Login\" {\n  text \"Users can log in\"\n  category \"c\"\n  tier v1\n}\n\n",
+                    "milestone v1.0 \"One\" {\n}\n\n",
+                    "phase 01 \"Login\" {\n  milestone v1.0\n  slug \"login\"\n  goal \"Login works\"\n",
+                    "  requirements [login]\n  success_criteria [\"Valid credentials pass\", \"Bad ones fail\"]\n}\n",
+                ),
             )
-            .file("Cargo.toml", "");
+            .file(
+                "Cargo.toml",
+                "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+            )
+            .file(
+                "src/lib.rs",
+                "#[cfg(test)]\nmod tests {\n    use specforge_test::prelude::*;\n\n    #[specforge_test(requirement = \"login\")]\n    fn accepts() {}\n}\n",
+            );
 
         let tools = TempDir::new().unwrap();
         let bin = tools.path().join("bin");
         std::fs::create_dir_all(&bin).unwrap();
-        let cargo = bin.join("cargo");
+        let nextest = bin.join("cargo-nextest");
         std::fs::write(
-            &cargo,
+            &nextest,
             r#"#!/bin/sh
 touch "$(dirname "$0")/ran"
-mkdir -p "$SPECFORGE_REPORT"
-cat > "$SPECFORGE_REPORT/demo.json" <<'EOF'
-{"entries":[{"entity_id":"login","test_name":"accepts","verify":"accepts valid credentials","status":"passed"}]}
-EOF
-exit 0
+for a; do case "$a" in specforge:*) config="${a#specforge:}";; esac; done
+report=$(sed -n 's/^path = "\(.*\)"$/\1/p' "$config")
+printf '<testsuites><testsuite name="demo" tests="1"><testcase name="tests::accepts" classname="demo"/></testsuite></testsuites>' > "$report"
 "#,
         )
         .unwrap();
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&cargo, std::fs::Permissions::from_mode(0o755)).unwrap();
+            std::fs::set_permissions(&nextest, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
         Fixture { project, tools }
     }
@@ -75,24 +87,6 @@ exit 0
         cmd.write_stdin("");
         cmd
     }
-
-    fn report(&self) -> serde_json::Value {
-        let raw = std::fs::read_to_string(self.root().join("specforge-report.json")).unwrap();
-        serde_json::from_str(&raw).unwrap()
-    }
-}
-
-fn write_report(root: &Path, entries: &str) {
-    let dir = root.join("target/specforge");
-    std::fs::create_dir_all(&dir).unwrap();
-    let file = std::fs::File::create(dir.join("old.json")).unwrap();
-    std::io::Write::write_all(&mut &file, format!(r#"{{"entries":{entries}}}"#).as_bytes())
-        .unwrap();
-    // Backdate it: collect keeps a report whose time is within 100 ms of the
-    // run's start (the kernel's coarse file clock), so a report written just
-    // before the run would read as the run's own.
-    let long_ago = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000);
-    file.set_modified(long_ago).unwrap();
 }
 
 #[test]
@@ -127,13 +121,13 @@ fn test_collect_json_format_in_empty_dir() {
 
 #[specforge_test(requirement = "FEATURE-128")]
 fn unapproved_command_without_a_terminal_is_refused() {
-    let fx = Fixture::new();
+    let fx = Fixture::rust();
     fx.cmd(&["collect"])
         .assert()
         .failure()
         .stderr(predicate::str::contains("error[E059]"))
         .stderr(predicate::str::contains(
-            "cargo test --workspace --no-fail-fast",
+            "cargo-nextest nextest run --workspace",
         ));
     assert!(!fx.ran(), "the command must not run without approval");
     assert!(!fx.root().join("specforge-report.json").exists());
@@ -142,125 +136,111 @@ fn unapproved_command_without_a_terminal_is_refused() {
 #[cfg(unix)]
 #[specforge_test(requirement = "FEATURE-128")]
 fn yes_runs_the_declared_command() {
-    let fx = Fixture::new();
-    // A stale report from an earlier run must not survive the new one.
-    write_report(
-        fx.root(),
-        r#"[{"entity_id":"login","test_name":"old","status":"failed"}]"#,
-    );
+    let fx = Fixture::rust();
     fx.cmd(&["collect", "--yes"])
         .assert()
         .success()
         .stderr(predicate::str::contains(
-            "running cargo-test (@specforge/cargo-test): cargo test --workspace --no-fail-fast",
+            "running rust-test (@rust/test): cargo-nextest nextest run --workspace --no-tests=warn",
         ))
+        // A runner that merged no test results says what it stored, never zero test counts.
         .stdout(predicate::str::contains(
-            "cargo-test: 1 entities, 1 passed, 0 failed, 0 skipped",
-        ));
+            "rust-test: 2 fact(s) stored, no test results (1 report file(s) read)\n",
+        ))
+        .stdout(predicate::str::contains("  facts:").not())
+        .stdout(predicate::str::contains("0 entities").not())
+        // Nothing was merged, so no report was written: `report unchanged` is what the disk says.
+        .stdout(predicate::str::contains("report unchanged"));
     assert!(fx.ran());
-    let tests = &fx.report()["results"]["login"]["tests"];
-    assert_eq!(tests.as_array().unwrap().len(), 1);
-    assert_eq!(tests[0]["name"], "accepts");
-    assert_eq!(tests[0]["verify"], "accepts valid credentials");
-    assert_eq!(tests[0]["runner"], "cargo-test");
+    assert!(!fx.root().join("specforge-report.json").exists());
+    // The recorded case is the requirement's test: its anchor is the test fact the run answered.
+    let anchors = Cli::on(&fx.project).run(&["anchors", "login"]);
+    assert_eq!(
+        (anchors.code, anchors.stdout.as_str()),
+        (
+            0,
+            "src/lib.rs:6-6  test rust:demo#tests::accepts  via test.names\n\
+             src/lib.rs:6-6  function rust:demo::tests::accepts  via item.names\n"
+        ),
+        "{}",
+        anchors.stderr
+    );
 }
 
+/// The JSON of the same facts-only run carries what the text says: the facts and the files, and no test counts.
+#[cfg(unix)]
 #[specforge_test(requirement = "FEATURE-128")]
-fn collect_then_analyze_scores_the_recorded_tests() {
-    let fx = Fixture::new();
-    // No process: collect reads the report it is given, and analyze reads what collect wrote.
-    let report = fx.tools.path().join("report.json");
-    std::fs::write(
-        &report,
-        r#"{"entries":[{"entity_id":"login","test_name":"accepts","verify":"accepts valid credentials","status":"passed"}]}"#,
-    )
-    .unwrap();
-    fx.cmd(&[
-        "collect",
-        "--runner",
-        "cargo-test",
-        &format!("--report={}", report.display()),
-    ])
-    .assert()
-    .success();
-    let out = Cli::on(&fx.project)
-        .command(&["analyze", "coverage", "--format", "json"])
+fn a_facts_only_runner_says_the_same_in_json_and_text() {
+    let fx = Fixture::rust();
+    let out = fx
+        .cmd(&["collect", "--yes", "--format", "json"])
         .assert()
         .success()
         .get_output()
         .stdout
         .clone();
-    let text = String::from_utf8(out).unwrap();
-    assert!(
-        text.contains(r#""entities_proven": 1"#) || text.contains(r#""entities_proven":1"#),
-        "analyze should read specforge-report.json by default: {text}"
+    let document: serde_json::Value = serde_json::from_slice(&out).unwrap();
+    let runner = document["runners"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["name"] == "rust-test")
+        .unwrap_or_else(|| panic!("no rust-test runner: {document}"));
+    assert_eq!(
+        (runner["facts"].as_u64(), runner["files"].as_u64()),
+        (Some(2), Some(1)),
+        "{runner}"
     );
-}
-
-#[specforge_test(requirement = "FEATURE-128")]
-fn a_plain_cargo_test_proves_obligations_by_naming_convention() {
-    let project = TestProject::new()
-        .raw_config(
-            r#"{"name":"shop","version":"0.1.0","extensions":["@specforge/software","@specforge/testing","@specforge/cargo-test"]}"#,
-        )
-        .file(
-            "cart.spec",
-            "behavior add_item \"Add an item\" {\n  verify unit \"rejects an empty name\"\n  verify unit \"rejects a duplicate item\"\n}\n",
-        )
-        // No specforge-test dependency: only the names link the tests.
-        .file(
-            "Cargo.toml",
-            "[package]\nname = \"shop\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n",
-        )
-        .file(
-            "src/lib.rs",
-            r#"#[cfg(test)]
-mod tests {
-    #[test]
-    #[allow(non_snake_case)]
-    fn add_item__rejects_an_empty_name() {}
-
-    mod add_item {
-        #[test]
-        fn rejects_a_duplicate_item() {}
+    for key in [
+        "tests",
+        "entities",
+        "passed",
+        "failed",
+        "skipped",
+        "by_convention",
+    ] {
+        assert!(runner.get(key).is_none(), "{key} in {runner}");
     }
-
-    #[test]
-    fn unrelated() {}
+    assert!(document["report"].is_null(), "{document}");
+    assert!(!fx.root().join("specforge-report.json").exists());
 }
-"#,
-        );
-    let root = project.root();
 
-    Cli::on(&project)
-        .with_toolchain()
-        .env("CARGO_TARGET_DIR", root.join("target"))
-        .command(&["collect", "--yes"])
-        .write_stdin("")
+/// A dry run stores no fact: the text says the facts were collected and none stored, the JSON says it was a dry run,
+/// and no anchor reads a stored fact.
+#[cfg(unix)]
+#[specforge_test(requirement = "FEATURE-128")]
+fn a_dry_run_says_its_facts_were_not_stored() {
+    let fx = Fixture::rust();
+    fx.cmd(&["collect", "--yes", "--dry-run"])
         .assert()
         .success()
-        .stdout(predicate::str::contains("2 linked by naming convention"));
-
-    let out = Cli::on(&project)
-        .command(&["analyze", "coverage", "--format", "json"])
+        .stdout(predicate::str::contains(
+            "rust-test: 2 fact(s) collected, none stored (dry run), no test results (1 report file(s) read)\n",
+        ))
+        .stdout(predicate::str::contains("fact(s) stored").not());
+    let out = fx
+        .cmd(&["collect", "--yes", "--dry-run", "--format", "json"])
         .assert()
+        .success()
         .get_output()
         .stdout
         .clone();
-    let text = String::from_utf8(out).unwrap();
-    assert!(
-        !text.contains("A015"),
-        "both obligations are proven: {text}"
-    );
-    assert!(
-        text.contains(r#""obligations_proven": 2"#) || text.contains(r#""obligations_proven":2"#),
-        "{text}"
-    );
+    let document: serde_json::Value = serde_json::from_slice(&out).unwrap();
+    assert_eq!(document["dry_run"], true, "{document}");
+    let runner = document["runners"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["name"] == "rust-test")
+        .unwrap_or_else(|| panic!("no rust-test runner: {document}"));
+    assert_eq!(runner["facts"].as_u64(), Some(2), "{runner}");
+    let anchors = Cli::on(&fx.project).run(&["anchors", "login"]);
+    assert!(!anchors.stdout.contains("rust:demo"), "{}", anchors.stdout);
 }
 
 #[test]
 fn collect_takes_an_effects_mode() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::rust();
     fixture
         .cmd(&["collect", "--yes", "--effects", "cached"])
         .assert()
@@ -283,15 +263,31 @@ fn collect_help_names_the_filter() {
         .stdout(predicate::str::contains("a nextest filterset"));
 }
 
+/// `@rust/test` declares a filter, so the refusals left are about the run: three collectors apply and none is named,
+/// a text its command would read as an option, a collect that runs nothing. (A runner declaring no filter is refused in
+/// ops, `collect::filter`.)
 #[test]
-fn a_filter_for_a_runner_declaring_none_is_refused_before_it_runs() {
-    let fx = Fixture::new();
-    for text in ["api", "-x"] {
-        fx.cmd(&["collect", "--yes", "--filter", text])
+fn a_filter_the_run_cannot_take_is_refused_before_it_runs() {
+    let fx = Fixture::rust();
+    for (args, why) in [
+        (
+            &["--yes", "--filter", "api"][..],
+            "rust-cargo, rust-source, rust-test apply here",
+        ),
+        (
+            &["--yes", "--runner", "rust-test", "--filter", "-x"],
+            "starts with '-'",
+        ),
+        (
+            &["--no-run", "--filter", "api"],
+            "reads a report without running",
+        ),
+    ] {
+        fx.cmd(&[&["collect"][..], args].concat())
             .assert()
             .failure()
             .stderr(predicate::str::contains("error[E058]"))
-            .stderr(predicate::str::contains("declares no filter"));
+            .stderr(predicate::str::contains(why));
     }
     assert!(!fx.ran(), "nothing runs");
     assert!(!fx.root().join("specforge-report.json").exists());

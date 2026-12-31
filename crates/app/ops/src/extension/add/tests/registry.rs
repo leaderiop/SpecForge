@@ -44,19 +44,19 @@ fn package(name: &str) -> Source {
 fn an_install_requiring_a_builtin_out_of_range_is_refused_from_any_source() {
     use crate::config::testing::files_under;
     let files = tempfile::tempdir().unwrap();
-    let config = r#"{"name": "p", "version": "0.1.0", "extensions": ["@specforge/software"]}"#;
+    let config = r#"{"name": "p", "version": "0.1.0", "extensions": ["@code/core"]}"#;
     let local = Source::Local(wasm_file(
         files.path(),
         "needs.wasm",
-        testing::NEEDS_SOFTWARE_9,
+        testing::NEEDS_CODE_CORE_9,
     ));
-    let registry = registry_publishing(testing::NEEDS_SOFTWARE_9);
+    let registry = registry_publishing(testing::NEEDS_CODE_CORE_9);
     for (source, registry) in [
         (
             local,
             &crate::registry::Unconfigured("add") as &dyn Registry,
         ),
-        (package("@probe/needs-software"), &registry),
+        (package("@probe/needs-code-core"), &registry),
     ] {
         let dir = project_with(config);
         let before = files_under(dir.path());
@@ -66,21 +66,21 @@ fn an_install_requiring_a_builtin_out_of_range_is_refused_from_any_source() {
         assert_eq!(error.error.code, "E027", "{error:?}");
         assert_eq!(
             error.error.message,
-            "extension '@probe/needs-software' requires peer dependency '@specforge/software' ^9.0 but version 1.0.0 is installed"
+            "extension '@probe/needs-code-core' requires peer dependency '@code/core' ^9.0 but version 1.0.0 is installed"
         );
         assert_eq!(
             error.error.suggestion.as_deref(),
             Some(
-                "'@specforge/software' is the builtin this specforge embeds, at 1.0.0: install a version of '@probe/needs-software' that accepts it"
+                "'@code/core' is the builtin this specforge embeds, at 1.0.0: install a version of '@probe/needs-code-core' that accepts it"
             )
         );
         assert_eq!(files_under(dir.path()), before);
     }
-    let software = PackageName::parse("@specforge/software").unwrap();
+    let code_core = PackageName::parse("@code/core").unwrap();
     assert!(
         !registry
             .asked()
-            .contains(&crate::registry::testing::Asked::Versions(software)),
+            .contains(&crate::registry::testing::Asked::Versions(code_core)),
         "a builtin is never unified: {:?}",
         registry.asked()
     );
@@ -143,30 +143,30 @@ fn an_install_whose_required_peer_has_no_module_is_refused() {
 #[specforge_test(requirement = "FEATURE-106")]
 fn enabling_a_builtin_an_enabled_extension_rejects_is_refused() {
     use crate::config::testing::files_under;
-    // `@probe/needs-software` installed by hand, requiring software ^9.
-    let mut locked = entry("@probe/needs-software", "1.0.0", "local:needs.wasm", &[]);
-    locked.wasm_hash = specforge_installed::hex_sha256(testing::NEEDS_SOFTWARE_9);
+    // `@probe/needs-code-core` installed by hand, requiring `@code/core` ^9.
+    let mut locked = entry("@probe/needs-code-core", "1.0.0", "local:needs.wasm", &[]);
+    locked.wasm_hash = specforge_installed::hex_sha256(testing::NEEDS_CODE_CORE_9);
     locked.peer_dependencies = vec![PeerDependency {
-        name: "@specforge/software".to_string(),
+        name: "@code/core".to_string(),
         version: "^9.0".to_string(),
         optional: false,
     }];
     let dir = project(vec![locked]);
     std::fs::write(
-        installed(dir.path(), "@probe/needs-software"),
-        testing::NEEDS_SOFTWARE_9,
+        installed(dir.path(), "@probe/needs-code-core"),
+        testing::NEEDS_CODE_CORE_9,
     )
     .unwrap();
     std::fs::write(
         dir.path().join("specforge.json"),
-        r#"{"name": "p", "version": "0.1.0", "extensions": ["@probe/needs-software"]}"#,
+        r#"{"name": "p", "version": "0.1.0", "extensions": ["@probe/needs-code-core"]}"#,
     )
     .unwrap();
     let before = files_under(dir.path());
 
     let error = add_one(
         dir.path(),
-        Source::builtin("@specforge/software"),
+        Source::builtin("@code/core"),
         &crate::registry::Unconfigured("add"),
     )
     .unwrap_err();
@@ -176,7 +176,7 @@ fn enabling_a_builtin_an_enabled_extension_rejects_is_refused() {
         error
             .error
             .message
-            .starts_with("enabling '@specforge/software' 1.0.0 breaks '@probe/needs-software': "),
+            .starts_with("enabling '@code/core' 1.0.0 breaks '@probe/needs-code-core': "),
         "{}",
         error.error.message
     );
@@ -226,15 +226,15 @@ fn an_install_enables_the_builtins_it_requires_first() {
     let local = Source::Local(wasm_file(
         files.path(),
         "needs.wasm",
-        testing::NEEDS_SOFTWARE_1,
+        testing::NEEDS_CODE_CORE_1,
     ));
-    let registry = registry_publishing(testing::NEEDS_SOFTWARE_1);
+    let registry = registry_publishing(testing::NEEDS_CODE_CORE_1);
     for (source, registry) in [
         (
             local,
             &crate::registry::Unconfigured("add") as &dyn Registry,
         ),
-        (package("@probe/needs-software"), &registry),
+        (package("@probe/needs-code-core"), &registry),
     ] {
         let dir = project_with(EMPTY_PROJECT);
 
@@ -244,16 +244,13 @@ fn an_install_enables_the_builtins_it_requires_first() {
             matches!(
                 &added.added[0].outcome,
                 AddOutcome::Installed { peers_enabled, .. }
-                    if peers_enabled == &["@specforge/software"]
+                    if peers_enabled == &["@code/core"]
             ),
             "{:?}",
             added.added[0].outcome
         );
         let config = specforge_common::read_project_config(dir.path()).config;
-        assert_eq!(
-            config.extensions,
-            ["@specforge/software", "@probe/needs-software"]
-        );
+        assert_eq!(config.extensions, ["@code/core", "@probe/needs-code-core"]);
         assert!(
             added
                 .writes

@@ -1,5 +1,6 @@
-//! The ported `gsd-security-auditor`'s descriptor against the vendored upstream files (gsd-core v1.19.0), and the two
-//! cases of upstream's `secure-phase-single-writer.test.cjs`. Core's port lock maps both bodies and the three
+//! The ported `gsd-security-auditor`'s descriptor against the vendored upstream files (gsd-core v1.24.0), and the two
+//! cases of upstream's `secure-phase-single-writer.test.cjs` (#2119; v1.24.0 folds them into
+//! `tests/text-contracts.batch8.test.cjs`, which the snapshot does not vendor). Core's port lock maps both bodies and the three
 //! workflow-tree assets span by span (`gsd/core/tests/port.lock`, ADR 0332).
 
 use std::path::{Path, PathBuf};
@@ -62,7 +63,8 @@ fn the_descriptor_is_upstreams_with_the_compact_variant() {
     );
 }
 
-// Upstream `tests/secure-phase-single-writer.test.cjs` (#2119), 2 cases, both ported here.
+// Upstream `tests/secure-phase-single-writer.test.cjs` (#2119), 2 cases, both ported here; v1.24.0 deleted
+// the file and keeps the two cases in `tests/text-contracts.batch8.test.cjs`.
 
 #[test]
 fn single_writer_the_auditor_tools_hold_no_write_or_edit() {

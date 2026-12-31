@@ -86,11 +86,12 @@ fn print_human(terminal: &Terminal, entries: &[extension::ExtensionInfo]) {
             extension::Status::Loaded => String::new(),
             other => format!(" [{}]", other.as_str()),
         };
+        // An entry's name and a file entry's source (its path) are as specforge.json writes them: on one line.
         outln!(
             terminal,
             "  {}{version} ({}){status}{provides}",
-            entry.name,
-            entry.source
+            crate::shown::line(&entry.name),
+            crate::shown::line(&entry.source)
         );
         for read in &entry.inputs {
             outln!(terminal, "      reads {}", read.line());

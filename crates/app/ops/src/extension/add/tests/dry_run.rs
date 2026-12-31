@@ -78,8 +78,8 @@ fn a_dry_run_of_a_present_extension_answers_as_the_add_would() {
     );
 
     // A builtin, enabled: the no-op the real add returns.
-    let dir = project_with(r#"{"name":"p","version":"0.1.0","extensions":["@specforge/product"]}"#);
-    let source = Source::builtin("@specforge/product");
+    let dir = project_with(r#"{"name":"p","version":"0.1.0","extensions":["@code/core"]}"#);
+    let source = Source::builtin("@code/core");
     let before = crate::config::testing::files_under(dir.path());
     let added = add(
         &dry(
@@ -93,7 +93,7 @@ fn a_dry_run_of_a_present_extension_answers_as_the_add_would() {
     assert_eq!(
         added.added[0].outcome,
         AddOutcome::Builtin {
-            name: "@specforge/product",
+            name: "@code/core",
             changed: false,
             peers_enabled: Vec::new()
         }
@@ -109,9 +109,9 @@ fn a_dry_run_of_several_specifiers_previews_each() {
     let (_files, wasm) = greet_file();
     let before = files_under(dir.path());
     let extensions = vec![
-        Source::builtin("@specforge/product").into(),
+        Source::builtin("@gsd/core").into(),
         Source::Local(wasm.clone()).into(),
-        Source::builtin("@specforge/product").into(),
+        Source::builtin("@gsd/core").into(),
     ];
 
     let added = add(
@@ -121,7 +121,7 @@ fn a_dry_run_of_several_specifiers_previews_each() {
             true,
         ),
         &crate::registry::Unconfigured("add"),
-        &runtime_with_product(),
+        &runtime_with_gsd_core(),
     )
     .unwrap();
 
@@ -129,10 +129,10 @@ fn a_dry_run_of_several_specifiers_previews_each() {
     assert_eq!(
         outcomes[0],
         AddOutcome::Planned {
-            name: "@specforge/product".into(),
+            name: "@gsd/core".into(),
             version: None,
             origin: Origin::Builtin,
-            peers_enabled: vec![],
+            peers_enabled: vec!["@specforge/checks"],
         }
     );
     assert!(
@@ -147,7 +147,7 @@ fn a_dry_run_of_several_specifiers_previews_each() {
     // A dry run refuses what the add would refuse, naming it.
     let missing = dir.path().join("missing.wasm");
     let extensions = vec![
-        Source::builtin("@specforge/product").into(),
+        Source::builtin("@gsd/core").into(),
         Source::Local(missing).into(),
     ];
     let error = add(
@@ -157,7 +157,7 @@ fn a_dry_run_of_several_specifiers_previews_each() {
             true,
         ),
         &crate::registry::Unconfigured("add"),
-        &runtime_with_product(),
+        &runtime_with_gsd_core(),
     )
     .unwrap_err();
     assert_eq!(error.error.code, "E040");
@@ -168,28 +168,14 @@ fn a_dry_run_of_several_specifiers_previews_each() {
 #[specforge_test(requirement = "FEATURE-106")]
 fn a_dry_run_reports_the_builtins_it_would_enable() {
     let dir = project_with(EMPTY_PROJECT);
-    let chain = serving_builtin(
-        serving_builtin(
-            runtime_with_product(),
-            "@specforge/formal",
-            declaring(
-                "@specforge/formal",
-                "1.0.0",
-                &[("@specforge/software", "^1.0", false)],
-            ),
-        ),
-        "@specforge/software",
-        declaring("@specforge/software", "1.0.0", &[]),
-    );
-
     let added = add(
         &several(
             &specforge_common::ProjectRoot::of(dir.path()).unwrap(),
-            vec![Source::builtin("@specforge/formal").into()],
+            vec![Source::builtin("@gsd/core").into()],
             true,
         ),
         &crate::registry::Unconfigured("add"),
-        &chain,
+        &runtime_with_gsd_core(),
     )
     .unwrap();
 
@@ -198,7 +184,7 @@ fn a_dry_run_reports_the_builtins_it_would_enable() {
     assert_eq!(document["added"][0]["action"], "planned");
     assert_eq!(
         document["added"][0]["peers_enabled"],
-        serde_json::json!(["@specforge/software"]),
+        serde_json::json!(["@specforge/checks"]),
         "{document}"
     );
 }

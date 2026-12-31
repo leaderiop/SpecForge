@@ -1,6 +1,7 @@
 //! A typed edit's graph change is what its edits declare (ADR 0198): no verb over a real project is refused as
 //! undeclared_change.
 
+use super::typed_todo::{todo_example, typed_todo};
 use super::*;
 use specforge_project::testing::TestProject;
 
@@ -71,27 +72,54 @@ fn every_verb_over_the_tasks_project_is_accepted() {
 
 #[test]
 fn every_block_of_the_todo_app_is_retitled_and_given_a_verify_line_without_a_stray_change() {
-    let todo = TestProject::copy_of(specforge_repo_root::repo_root().join("examples/todo-app"));
+    retitled_and_verified(&todo_example(), &[]);
+}
+
+#[test]
+fn every_block_of_the_typed_todo_app_is_retitled_and_given_a_verify_line_without_a_stray_change() {
+    // A union's body holds only its variants: it takes no verify line.
+    retitled_and_verified(&typed_todo(), &[("TaskStatus", "not_editable")]);
+}
+
+/// Every block of `todo` plans a retitle and a verify line, each a change, but for the `refused_as` ones (an id and
+/// the code), and none is refused as an undeclared change.
+fn retitled_and_verified(todo: &TestProject, refused_as: &[(&str, &str)]) {
     let compiled = todo.compile();
     let view = ProjectView::of(&compiled);
+    let (mut blocks, mut planned, mut refused) = (0, 0, Vec::new());
     for node in compiled.graph().nodes() {
         let id = node.id.raw.to_string();
         if node.kind.raw == "spec" {
             continue;
         }
+        blocks += 1;
         let title = format!("{} again", node.title.clone().unwrap_or_default());
         let (add, _) = verify(&id, "the obligation holds");
         for edit in [retitle(&id, &title), add] {
-            if let Err(refusal) = edit::plan(&view, std::slice::from_ref(&edit)) {
-                assert_ne!(
-                    refusal.error.code.to_string(),
-                    "undeclared_change",
-                    "{edit:?}: {}",
-                    refusal.error.message
-                );
+            match edit::plan(&view, std::slice::from_ref(&edit)) {
+                Ok(plan) => {
+                    assert!(!plan.change().is_empty(), "{edit:?} changes something");
+                    planned += 1;
+                }
+                Err(refusal) => {
+                    let code = refusal.error.code.to_string();
+                    assert_ne!(
+                        code, "undeclared_change",
+                        "{edit:?}: {}",
+                        refusal.error.message
+                    );
+                    refused.push((id.clone(), code));
+                }
             }
         }
     }
+    let expected: Vec<(String, String)> = refused_as
+        .iter()
+        .map(|(id, code)| (id.to_string(), code.to_string()))
+        .collect();
+    assert_eq!(refused, expected);
+    assert_eq!(planned, 2 * blocks - refused.len());
+    assert!(blocks > 1, "the project holds blocks: {blocks}");
 }
 
 /// A block holding a padded value, which format keeps, takes every verb.

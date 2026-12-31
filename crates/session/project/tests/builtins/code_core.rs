@@ -103,7 +103,7 @@ fn about(p: &CompiledProject) -> Vec<(String, String, String)> {
         .filter(|d| d.code.as_str().starts_with("code/"))
         .map(|d| {
             let entity = d.subject().map(str::to_string).unwrap_or_default();
-            (d.code.to_string(), entity, d.message.clone())
+            (d.code.to_string(), entity, d.message.to_string())
         })
         .collect()
 }
@@ -117,7 +117,7 @@ fn found(p: &CompiledProject) -> Vec<(String, usize, Option<String>)> {
             (
                 d.code.to_string(),
                 d.span.as_ref().map_or(0, |s| s.start_line),
-                d.suggestion.clone(),
+                d.suggestion.clone().map(String::from),
             )
         })
         .collect()

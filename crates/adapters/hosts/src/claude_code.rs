@@ -4,8 +4,9 @@
 use serde_json::{Value, json};
 use specforge_ops::host::marker::{PLACEHOLDER, stamp};
 use specforge_ops::host::{
-    HookAnswer, HookReadError, Host, HostHookEvent, HostRenderer, HostReply, HostTree, Merged,
-    MergedEntry, MergedFile, ModelChoice, OwnedFile, Rendered, RenderedHook, SlashCall, Source,
+    HookAnswer, HookFiles, HookReadError, Host, HostHookEvent, HostRenderer, HostReply, HostTree,
+    Merged, MergedEntry, MergedFile, ModelChoice, OwnedFile, Rendered, RenderedHook, SlashCall,
+    Source,
 };
 use specforge_protocol_types::HookEvent;
 
@@ -17,6 +18,14 @@ use crate::trampoline;
 
 const SETTINGS: &str = ".claude/settings.json";
 const MCP: &str = ".mcp.json";
+/// The settings an administrator keeps for every project of the machine.
+const MACHINE: &[&str] = if cfg!(target_os = "macos") {
+    &["/Library/Application Support/ClaudeCode/managed-settings.json"]
+} else if cfg!(windows) {
+    &[r"C:\Program Files\ClaudeCode\managed-settings.json"]
+} else {
+    &["/etc/claude-code/managed-settings.json"]
+};
 
 pub struct ClaudeCode;
 
@@ -198,6 +207,16 @@ impl HostRenderer for ClaudeCode {
 
     fn merged_paths(&self) -> Vec<String> {
         vec![SETTINGS.into(), MCP.into()]
+    }
+
+    fn hook_files(&self) -> HookFiles {
+        HookFiles {
+            project: &[SETTINGS, ".claude/settings.local.json"],
+            folder: ".claude",
+            moved_by: Some("CLAUDE_CONFIG_DIR"),
+            own: &["settings.json"],
+            machine: MACHINE,
+        }
     }
 
     fn merge(

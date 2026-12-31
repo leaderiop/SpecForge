@@ -93,6 +93,11 @@ pub(crate) trait Surface {
     fn extension(state: &McpState, name: &str) -> Option<Self::Extension>;
     /// How the entry reaches its project.
     fn target(found: &Found<Self::Core, Self::Extension>) -> TargetSpec;
+    /// Whether the entry writes (a core tool whose effect is not a read, an extension command that writes): a call of
+    /// one whose arguments hold the mask a reply writes for a credential is refused before it runs (E125, D-27(1)).
+    fn writes(_: &Found<Self::Core, Self::Extension>) -> bool {
+        false
+    }
     /// Whether the entry declares a `path` argument of its own: the call then resolves its project from the server's
     /// root and hands the entry the `path` whole (ADR 0314).
     fn owns_path(_: &Found<Self::Core, Self::Extension>) -> bool {
@@ -126,7 +131,11 @@ pub(crate) trait Surface {
     fn unknown(_revision: Revision, name: &str) -> JsonRpcError {
         JsonRpcError::new(
             error_codes::INVALID_PARAMS,
-            format!("{}: {name}", Self::UNKNOWN),
+            format!(
+                "{}: {}",
+                Self::UNKNOWN,
+                specforge_common::remedy::printable(name)
+            ),
         )
     }
     /// The refusal an outcome is, if it is one: the pipeline makes it the
@@ -163,7 +172,11 @@ pub(crate) fn serve<S: Surface>(
         Err(error) => return JsonRpcResponse::from_error(id, error),
     };
     let Some(found) = find::<S>(state, &invocation.name) else {
-        return JsonRpcResponse::from_error(id, S::unknown(revision, &invocation.name));
+        let mut unknown = S::unknown(revision, &invocation.name);
+        if let Some(why) = state.undeclared() {
+            unknown.message = format!("{} ({why})", unknown.message);
+        }
+        return JsonRpcResponse::from_error(id, unknown);
     };
     if let Some(event) = S::invoked(&found, &invocation) {
         state.events.record(event);
@@ -188,21 +201,37 @@ pub(crate) fn serve<S: Surface>(
         arguments: handed_arguments,
     };
     let mut codes = Codebook::default();
-    let outcome = match target::resolve(state, revision, spec, &resolving) {
-        Ok(target) => {
-            let mut call = Call::new(state, target);
-            // The handler records its own events through `call.events()`.
-            let mut outcome = S::run(&mut call, &found, &handed);
-            // With nothing served, a refusal that names a file or an
-            // entity is the no-project refusal, whichever kind of request
-            // it is.
-            if let Some(refusal) = S::refusal_mut(&mut outcome) {
-                target::refuse_without_project(call.target(), refusal);
+    // A write never puts the mask a reply wrote for a credential into a file: such a call is refused before it runs.
+    let masked = S::writes(&found)
+        .then(|| crate::masked_argument(&invocation.arguments))
+        .flatten();
+    let outcome = if let Some(argument) = masked {
+        S::refused(
+            &found,
+            &handed,
+            McpError::masked_argument(&argument),
+            &mut *state.events,
+        )
+    } else {
+        match target::resolve(state, revision, spec, &resolving) {
+            Ok(target) => {
+                let mut call = Call::new(state, target);
+                // The handler records its own events through `call.events()`.
+                let mut outcome = S::run(&mut call, &found, &handed);
+                // With nothing served, a refusal that names a file or an
+                // entity is the no-project refusal, whichever kind of request
+                // it is.
+                if let Some(refusal) = S::refusal_mut(&mut outcome) {
+                    target::refuse_without_project(call.target(), refusal);
+                    refusal.held_in(&call.view());
+                }
+                codes = call.view().registries().codes().clone();
+                outcome
             }
-            codes = call.view().registries().codes().clone();
-            outcome
+            Err(refused) => {
+                S::refused(&found, &handed, McpError::from(refused), &mut *state.events)
+            }
         }
-        Err(refused) => S::refused(&found, &handed, McpError::from(refused), &mut *state.events),
     };
     if let Some(event) = S::completed(&found, &invocation, &outcome) {
         state.events.record(event);

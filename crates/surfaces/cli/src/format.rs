@@ -1,5 +1,5 @@
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal, Written};
-use crate::terminal::{Terminal, errln, out, outln};
+use crate::terminal::{Stream, Terminal, errln};
 use specforge_common::{Diagnostic, ProjectPath, ProjectRoot};
 use specforge_formatter::unified_diff;
 use specforge_ops::authoring::format::{self, Mode, Request};
@@ -101,27 +101,28 @@ impl Args {
         // A failed file is reported as every operation's failure is
         // (`error[CODE]: …`), its code and kind the OS-given ones.
         // The run's exit is its verdict (`outcome.ok()`), not this report's.
-        // A file the user typed is shown as typed; one the run found, from the project root as
-        // the document names it (ADR 0102 D4, ADR 0242).
-        let shown = |path: &Path| match self.paths.is_empty() {
+        // A file the user typed is named as typed; one the run found, from the project root as the document names it
+        // (ADR 0102 D4, ADR 0242). Either way on one line: a name is the project's, and may hold ESC or a line feed.
+        let name = |path: &Path| match self.paths.is_empty() {
             true => ProjectPath::of(project_root.dir(), path).to_string(),
             false => path.display().to_string(),
         };
         for failure in &outcome.failures {
-            let _ =
-                Refusal::of(format).report(terminal, &failure.to_op_error(shown(failure.path())));
+            // A refusal is a line a person reads on stderr: the display door.
+            let shown = crate::shown::line(&name(failure.path())).to_string();
+            let _ = Refusal::of(format).report(terminal, &failure.to_op_error(shown));
         }
 
+        // The names a check lists and a diff are what stdout's reader acts on (`patch`, a script): into a pipe data,
+        // exact; before a terminal a person reads them, masked (D-26).
         for change in &outcome.changes {
-            let shown = shown(&change.path);
+            let named = terminal.out_line(&name(&change.path));
             if self.diff {
-                out!(
-                    terminal,
-                    "{}",
-                    unified_diff(&shown, &change.before, &change.after).diff_text
-                );
+                // The file's own text: its lines kept, every other control character escaped.
+                let diff = unified_diff(&named, &change.before, &change.after).diff_text;
+                terminal.write_document(Stream::Out, &terminal.out_text(&diff));
             } else if change.written || !mode.writes() {
-                outln!(terminal, "{shown}");
+                terminal.write_document(Stream::Out, &format!("{named}\n"));
             }
         }
 
@@ -143,12 +144,17 @@ impl Args {
 /// `<severity>[<code>]: <message>` (a configuration file's W141 or E069
 /// names its file itself).
 fn print_diagnostic(d: &Diagnostic, terminal: &Terminal) {
+    let message = &d.message;
     match &d.span {
         Some(span) if !span.file.as_str().is_empty() => {
-            errln!(terminal, "{}: {}", span.file.as_str(), d.message);
+            errln!(
+                terminal,
+                "{}: {message}",
+                crate::shown::line(span.file.as_str())
+            );
         }
-        Some(_) => errln!(terminal, "{}", d.message),
-        None => errln!(terminal, "{}[{}]: {}", d.severity, d.code, d.message),
+        Some(_) => errln!(terminal, "{message}"),
+        None => errln!(terminal, "{}[{}]: {message}", d.severity, d.code),
     }
 }
 
@@ -183,7 +189,7 @@ fn run_stdin(root: &ProjectRoot, dir: &Path, runtime: SharedRuntime, terminal: &
         print_diagnostic(d, terminal);
     }
 
-    out!(terminal, "{}", result.formatted);
+    terminal.write_document(Stream::Out, &result.formatted);
     terminal.flush();
 
     Exit::of_verdict(result.complete())

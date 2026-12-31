@@ -16,13 +16,13 @@ the version matrix live here.
 
 | Path | What |
 |---|---|
-| `upstream/v1.19.0/` | the tracked release's configuration roster, frozen so the roster check runs offline ([SOURCE.md](upstream/v1.19.0/SOURCE.md)); `core/tests/settings_roster.rs` reads it |
+| `upstream/v1.24.0/` | the tracked release's configuration roster, frozen so the roster check runs offline ([SOURCE.md](upstream/v1.24.0/SOURCE.md)); `core/tests/settings_roster.rs` reads it |
 | `fixtures/taskboard/` | a small Node CLI with a GSD 1.18.0 `.planning/`: three phases and an inserted `02.1`, phase 1 executed, verified and run through UAT, phase 2 discussed, researched and planned; its three plans and the two summaries of phase 1 are in the twin's `spec/plans.spec` |
 | `goldens/taskboard/` | what `gsd-tools` answers over that fixture: `roadmap analyze`, `phase-plan-index 1` and `2`, `state json`, `progress json`, `validate health`, `check.verify-context-drift 2` and `check.decision-coverage-plan` of phase 2; the plan verdicts of r37: `verify.plan-structure` of each plan, `check.verify-command-paths` and `check.verify-failure-directions` of phases 1 and 2, `check.gap-analysis-plan-post` of phases 1 and 2; `audit-uat` (r39), and `junit.xml`, what the fixture's own `npm test` reports (r38), with the machine's paths and timings normalised |
 | `fixtures/vault/`, `goldens/vault/` | the hand-written security fixture: a phase with a threat model, an audit and an accepted risk, its `specforge-harness` ledger for the hand-written H fields, what gsd-tools answered over it (hooks, config, threat IDs, the gate) and `junit.xml`, what its own `node --test` reports; `security/tests/cli/parity_scenario.rs` compares the twin with them and with `.planning/` (its truths and summaries) |
 | `record.sh` | re-records the goldens |
-| `fixtures/ledger/`, `goldens/ledger/` | the GSD A/B's Rust fixture, whose CI is red: phase 1 verified, then a quick task that breaks the test of one truth; `rust-test.xml` (the red nextest run) and `rust-test-before-quick.xml` (the run the verifier saw), recorded by `record-ledger.sh`, which also records `roadmap analyze`, `progress json`, `state json` and `validate health` when `GSD_CORE_DIR` names a built gsd-core; `core/tests/cli/parity_ledger.rs` holds the twin to `.planning/`, its eight verdicts fresh over the run before the quick task and over the red run too (no truth names a test), where `gsd/W408` reports the failing test on `01-02-SUMMARY`'s deliverable |
-| `upstream/v1.19.0/gate-cutover/` | 171 verdicts of gsd-core's own gate-cutover fixtures (decision coverage, verify command paths, failing directions, post-planning gaps), copied unchanged; `core/tests/projects/gate_cutover/` is their SpecForge twin |
+| `fixtures/ledger/`, `goldens/ledger/` | the GSD A/B's Rust fixture, whose CI is red: phase 1 verified, then a quick task that breaks the test of one truth; `rust-test.xml` (the red nextest run) and `rust-test-before-quick.xml` (the run the verifier saw), recorded by `record-ledger.sh`, which also records `roadmap analyze`, `progress json`, `state json` and `validate health` when `GSD_CORE_DIR` names a built gsd-core; `core/tests/cli/parity_ledger.rs` compares the twin with those four gsd-tools 1.24.0 goldens field by field (each field compared or named with the reason the twin does not carry it) and holds it to `.planning/`, its eight verdicts fresh over the run before the quick task and over the red run too (no truth names a test), where `gsd/W408` reports the failing test on `01-02-SUMMARY`'s deliverable |
+| `upstream/v1.24.0/gate-cutover/` | 171 verdicts of gsd-core's own gate-cutover fixtures (decision coverage, verify command paths, failing directions, post-planning gaps), copied unchanged; `core/tests/projects/gate_cutover/` is their SpecForge twin |
 
 The taskboard's `verify-command-paths` and `verify-failure-directions` goldens are intentionally empty: every taskboard task has a bare `<verify>`, so there is no `<automated>` command to probe, and the comparison proves only that no blocker is reported. The E320 and E507 proof is the gate-cutover verdicts (`gate_cutover_plan_verdicts_reproduce`), whose blocker and missing rows are matched one for one. Adding an `<automated>` task to the taskboard would move other goldens, so it is not done.
 
@@ -43,18 +43,18 @@ milestone to sit in; the test asserts both so a change to either is noticed.
 
 `core/tests/cli/parity_thread.rs` (build-plan R1) is the requirement thread, SpecForge's own: gsd-tools has no such command, so its golden is `core/tests/golden/trace/taskboard-TASK-01.txt` and `parity_scenario` does not list it. On a copy of the twin it commits `package.json` and `src/tasks.js` under a subject that names no plan, with the trailer `Gsd-Task: 01-01/T1`, then runs the exit, `specforge collect --yes && specforge trace TASK-01` (or, where node does not run, collects the recorded `junit.xml` through `collect --runner node-test --no-run` and the commit through `--runner gsd-git`), and compares the one line `trace` prints with the golden. The commit's sha is the one varying part: its 12-digit name is replaced by `<sha>`, and no other run of 12 hex digits may be left. The same file pins the rest of the thread: the bare twin checks green (`check_exact(&[])`, with no `code/W102`: no truth names a test), a failing test that the coverage item's check names prints the requirement `(failed)` and is reported by `gsd/W408` while TR1's verdict stays fresh, and the commit's `linked_by` is `Gsd-Task`.
 
-`upgrade.sh <gsd-core-dir> <tag> [<from-tag>]` (r44) is the upgrade check. It extracts the inventory manifest, capability ids and config manifest of `<tag>` and of `<from-tag>` (default: the tracked tag; name the previous one to re-write a backlog after `tracks` has moved), the list of files changed between them (`git diff --name-status`) under the watched paths and the suites the snapshot copies (`upstream/<tracked>/tests/*.test.cjs`), and both tags' copies of each changed or deleted prompt under `agents/`, `commands/` and `gsd-core/`, then runs `core/tests/upgrade.rs`'s `write_the_backlog`, which writes `backlog/<tag>.md`: one row per change, with its family, the upstream path and the table of `@gsd/core` it lands in (`ROSTER`, `AGENTS`, `HOOK_ROSTER`, the asset table, `NOT_EMBEDDED`, `MODULES`, the README capability table, `spec/settings.md`, `GATE_CUTOVER`, and `upgrade.rs`'s `NOT_IN_MANIFEST` for the router, the config manifests, the hook registration, the section manifest and the unembedded templates), the files of `gsd/core/src` whose header cites the path, the files of `gsd/` that port a copied suite, or `unowned`; and the `core/tests/port.lock` spans each changed prompt touches. A `src/**/*.cts` and its built `gsd-core/bin/lib/**/*.cjs` are the same `MODULES` item. It needs git and cargo, not the network, and reads the checkout without writing to it. Its other tests run offline on the vendored snapshot: the diff of the tracked tag against itself is empty, every path a header cites is in the snapshot, and `core/tests/declaration.rs` requires `tracks` to name the one vendored directory, so moving it fails the build until every check reads the new snapshot.
+`upgrade.sh <gsd-core-dir> <tag> [<from-tag>]` (r44) is the upgrade check. It extracts the inventory manifest, capability ids and config manifest of `<tag>` and of `<from-tag>` (default: the tracked tag; name the previous one to re-write a backlog after `tracks` has moved: a `<from-tag>` equal to `<tag>` is refused), the list of files changed between them (`git diff --name-status`) under the watched paths and the suites the snapshot copies (`upstream/<tracked>/tests/*.test.cjs`), and both tags' copies of each changed or deleted prompt under `agents/`, `commands/` and `gsd-core/`, then runs `core/tests/upgrade.rs`'s `write_the_backlog`, which writes `backlog/<tag>.md`: one row per change, with its family, the upstream path and the table of `@gsd/core` it lands in (`ROSTER`, `AGENTS`, `HOOK_ROSTER`, the asset table, `NOT_EMBEDDED`, `MODULES`, the README capability table, `spec/settings.md`, `GATE_CUTOVER`, and `upgrade.rs`'s `NOT_IN_MANIFEST` for the router, the config manifests, the hook registration, the section manifest and the unembedded templates), the files of `gsd/core/src` whose header cites the path, the files of `gsd/` that port a copied suite, or `unowned`; and the `core/tests/port.lock` spans each changed prompt touches. A `src/**/*.cts` and its built `gsd-core/bin/lib/**/*.cjs` are the same `MODULES` item. It needs git and cargo, not the network, and reads the checkout without writing to it. Its other tests run offline on the vendored snapshot: the diff of the tracked tag against itself is empty, every path a header cites is in the snapshot, and `core/tests/declaration.rs` requires `tracks` to name the one vendored directory, so moving it fails the build until every check reads the new snapshot.
 
 ### Re-recording
 
 ```sh
-(cd ~/Projects/OpenSource/gsd-core && git archive v1.19.0 | tar -x -C /tmp/gsd-core-1.19.0)
-(cd /tmp/gsd-core-1.19.0 && npm ci --ignore-scripts && npm run build:lib)
-GSD_CORE_DIR=/tmp/gsd-core-1.19.0 gsd/parity/record.sh
+(cd ~/Projects/OpenSource/gsd-core && git archive v1.24.0 | tar -x -C /tmp/gsd-core-1.24.0)
+(cd /tmp/gsd-core-1.24.0 && npm ci --ignore-scripts && npm run build:lib)
+GSD_CORE_DIR=/tmp/gsd-core-1.24.0 gsd/parity/record.sh
 git diff --exit-code gsd/parity/goldens
 ```
 
-The recipe needs node 24 or later (the tag's `engines.node`). The script refuses a `GSD_CORE_DIR` that is not 1.19.0, runs the verbs on a copy of the fixture that is its own git
+The recipe needs node 24 or later (the tag's `engines.node`). The script refuses a `GSD_CORE_DIR` that is not 1.24.0, runs the verbs on a copy of the fixture that is its own git
 repository (so `validate health` does not report the machine's worktrees), runs the fixture's `npm test` (node's JUnit
 reporter) for `junit.xml`, and normalises timestamps, hashes, paths and timings, so a second run changes nothing.
 
@@ -90,7 +90,7 @@ twice and compared). `scenario`'s count skips `goldens/taskboard/reports/`.
 
 ### To track a newer release
 
-As the move from 1.18.0 to 1.19.0 did it (round `gsd-upgrade-1.19.0`):
+As the earlier moves did it, the latest to 1.24.0 (round R7, `backlog/v1.24.0.md`):
 
 1. **The backlog first.** `upgrade.sh ~/Projects/OpenSource/gsd-core <tag>` writes `backlog/<tag>.md` against the
    tracked tag; every `unowned` row is new work (a missing roster row, an upstream path `locate` cannot place). Its
@@ -114,10 +114,14 @@ As the move from 1.18.0 to 1.19.0 did it (round `gsd-upgrade-1.19.0`):
 5. **Re-record** the taskboard goldens (above), the security goldens (`record-security.sh`), the ledger goldens (`record-ledger.sh`) and the hook cases
    (`record-hook-cases.cjs`) on the new tag. These run upstream under node; review the diff of the goldens.
 6. **Close the backlog.** `upgrade.sh <dir> <tag> <old-tag>` (the optional third argument is the tag to diff from,
-   needed once `tracks` names the new tag) re-writes `backlog/<tag>.md`; it must have no `unowned` row. Its port-span
-   section reads the lock in the old tag's line numbers, so keep step 1's and record against it how the re-ports
-   worked through each span. Append by hand what each upstream change meant and where it landed, and what stays open
-   (`backlog/v1.19.0.md`).
+   needed once `tracks` names the new tag) re-writes `backlog/<tag>.md`; it must have no `unowned` row. A re-write
+   keeps what the file holds from `## Beyond the manifest` to its end and, once `tracks` names the new tag, step 1's
+   port spans in place of the new ones, whose lock lines no longer match the diff (`write_the_backlog`, `diff::kept`),
+   so a re-run loses neither. It renders their last column from the lock as it is at the run: the rows that hold the
+   lines each span became at the new tag, through a patience diff of the two tags' files (`spans::section`), read as
+   `holds` (all kept), `ported` (with each own row's group) or `waits` (a `resync` row is left); after the re-ports
+   no span waits. Append by hand what each upstream change meant and where it landed, and what stays open
+   (`backlog/v1.24.0.md`, from "Beyond the manifest").
 
 ### How the taskboard was made
 

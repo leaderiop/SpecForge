@@ -198,7 +198,7 @@ fn the_providers_listing_reports_what_the_environment_registered() {
         diagnostics
             .iter()
             .filter(|d| d.code == "W118")
-            .map(|d| (d.code.clone(), d.message.clone()))
+            .map(|d| (d.code.clone(), d.message.to_string()))
             .collect()
     };
     assert_eq!(w118(&listing.diagnostics.0).len(), 2, "{listing:?}");

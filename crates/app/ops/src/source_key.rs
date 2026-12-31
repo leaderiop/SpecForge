@@ -2,7 +2,7 @@
 //! inference manifest records and a request's path is read into (ADR 0253). One reader, [`SourceKey::read`], reads
 //! a path from the project root, whoever wrote it: a request or a manifest (ADR 0271).
 
-use std::path::{Component, Path};
+use std::path::{Component, Path, is_separator};
 
 use specforge_common::ProjectPath;
 
@@ -34,7 +34,7 @@ pub(crate) struct SourceKey(String);
 
 impl SourceKey {
     /// The source path rule: `given` as the root-relative, `/`-separated path the manifest
-    /// records. Separators `/` and `\` are both accepted; empty and `.` components are dropped.
+    /// records. On Windows `\` separates too; empty and `.` components are dropped.
     /// A path that is absolute, has a drive prefix, has a `..` component, or names nothing is
     /// outside the root.
     fn of(given: &str) -> Result<SourceKey, OutsideRoot> {
@@ -92,7 +92,7 @@ impl SourceKey {
         // What stays refuses only when the rule finds nothing in it: a drive path or a leading `\` lies outside.
         let nothing = !climbs
             && key
-                .split(['/', '\\'])
+                .split(is_separator)
                 .all(|part| part.is_empty() || part == ".");
         Err(if nothing {
             Unkeyed::Nothing
@@ -106,18 +106,18 @@ impl SourceKey {
     }
 }
 
-/// The components of `query` under the source path rule's separators (`/` and `\`), without the
+/// The components of `query` under the source path rule's separator (`/`, and `\` on Windows), without the
 /// empty and `.` ones. A path that is absolute, has a drive prefix or has a `..` component is
 /// outside the root.
 fn components(query: &str) -> Result<Vec<&str>, OutsideRoot> {
     let bytes = query.as_bytes();
-    let absolute = query.starts_with(['/', '\\']);
+    let absolute = query.starts_with(is_separator);
     let drive = bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':';
     if absolute || drive {
         return Err(OutsideRoot);
     }
     let parts: Vec<&str> = query
-        .split(['/', '\\'])
+        .split(is_separator)
         .filter(|part| !part.is_empty() && *part != ".")
         .collect();
     if parts.contains(&"..") {
@@ -139,7 +139,6 @@ mod tests {
         for named in [
             "src/a.rs",
             "./src//a.rs",
-            "src\\a.rs",
             "src/./a.rs",
             "src/../src/a.rs",
             &at(root, "src/a.rs"),
@@ -151,7 +150,16 @@ mod tests {
                 "{named}"
             );
         }
-        for named in ["../x", "/x", "\\x", "C:\\x", &at(root, "../x")] {
+        // a separator on Windows, a character of a name elsewhere
+        for (named, key) in [("src\\a.rs", "src/a.rs"), ("\\x\\", "x")] {
+            let read = SourceKey::read(root, named);
+            match cfg!(windows) {
+                true if named.starts_with('\\') => assert_eq!(read, Err(Unkeyed::Outside)),
+                true => assert_eq!(read.unwrap().as_str(), key),
+                false => assert_eq!(read.unwrap().as_str(), named),
+            }
+        }
+        for named in ["../x", "/x", "C:\\x", &at(root, "../x")] {
             assert_eq!(
                 SourceKey::read(root, named),
                 Err(Unkeyed::Outside),
@@ -184,7 +192,6 @@ mod tests {
         for (given, recorded) in [
             ("a.rs", "a.rs"),
             ("./a.rs", "a.rs"),
-            ("src\\a.rs", "src/a.rs"),
             ("src//a.rs", "src/a.rs"),
             ("src/./a.rs", "src/a.rs"),
             ("src/", "src"),
@@ -196,7 +203,7 @@ mod tests {
                 "{given}"
             );
         }
-        for outside in ["/x", "\\x", "C:\\x", "c:/x", "../x", "a/../../x"] {
+        for outside in ["/x", "C:\\x", "c:/x", "../x", "a/../../x"] {
             assert_eq!(
                 SourceKey::read(root, outside),
                 Err(Unkeyed::Outside),

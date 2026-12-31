@@ -151,6 +151,6 @@ fn a_trap_keeps_the_settings_the_next_call_carries() {
     let echoed = ExtensionCalls::new(&runtime)
         .call_mcp_tool("@test/component", "__echo", &json!({"q": 1}))
         .unwrap();
-    assert_eq!(echoed, json!({"q": 1, "settings": {"level": 2}}));
+    assert_eq!(echoed.to_value(), json!({"q": 1, "settings": {"level": 2}}));
     assert_eq!(runtime.settings_of("@no/such"), None);
 }

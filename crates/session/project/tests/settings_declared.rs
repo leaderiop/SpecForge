@@ -32,7 +32,7 @@ fn faults(build: &specforge_registry::RegistryBuild) -> Vec<String> {
     build
         .diagnostics()
         .filter(|d| matches!(d.code.as_str(), "W019" | "W021"))
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect()
 }
 

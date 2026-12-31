@@ -13,7 +13,7 @@ use specforge_project::testing::Assembled;
 use specforge_test_macros::test as spec;
 use tower_lsp::lsp_types::Position;
 
-use crate::registries::{kind, obligating, registries};
+use crate::registries::{OBLIGATED, kind, obligating, registries};
 use crate::served::Served;
 use specforge_extension_sdk::prelude::{ContributionsBuilder, FieldType, Vocabulary};
 
@@ -84,7 +84,7 @@ fn hover_renders_markdown() {
 #[spec(requirement = "FEATURE-049")]
 fn hover_shows_the_kind_and_its_extension() {
     let served = Served::new(&[("main.spec", "behavior login \"User Login\" {}\n")])
-        .extension("@specforge/software", |c| {
+        .extension("@test/kinds", |c| {
             c.kind("behavior", |k| {
                 k.testable(true)
                     .supports_verify(true)
@@ -103,7 +103,7 @@ fn hover_shows_the_kind_and_its_extension() {
         header,
         "**behavior** `login` — User Login\n\n\
          A testable unit of system functionality\n\
-         *@specforge/software* · `testable` · `verify`"
+         *@test/kinds* · `testable` · `verify`"
     );
 }
 
@@ -114,8 +114,8 @@ fn hover_shows_testability_from_the_standing() {
         "main.spec",
         "behavior login \"Login\" {}\nfeature auth \"Auth\" {}\n",
     )])
-    .extension("@specforge/software", |c| kind(c, "behavior", true))
-    .extension("@specforge/product", |c| kind(c, "feature", false))
+    .extension("@test/kinds", |c| kind(c, "behavior", true))
+    .extension("@test/features", |c| kind(c, "feature", false))
     .open(&["main.spec"]);
 
     for (id, testable) in [("login", true), ("auth", false)] {
@@ -129,7 +129,7 @@ fn hover_shows_testability_from_the_standing() {
         served
             .hover_on("main.spec", "auth")
             .unwrap()
-            .contains("*@specforge/product*")
+            .contains("*@test/features*")
     );
 }
 
@@ -294,17 +294,16 @@ constraint free \"Free\" {\n}\n\
 note doc \"Doc\" {\n  verify unit \"read\"\n}\n\
 note plain \"Plain\" {\n}\n";
 
+/// The hover's Coverage line for each status the host writes: `uncovered` (whatever the tests say: `done`
+/// passes, `half` fails one), `exempt` and `not_testable`, each with why.
 #[spec(requirement = "FEATURE-026")]
 #[spec(requirement = "FEATURE-049")]
-fn hover_shows_each_coverage_case() {
+fn hover_shows_each_coverage_status_the_host_writes() {
     let project = coverage_project(COVERAGE);
     let line = |id: &str| coverage(&project.hover_on("main.spec", id).unwrap());
 
     // No report recorded.
-    assert_eq!(
-        line("done").as_deref(),
-        Some("**Coverage** · `uncovered` · 0/1 obligations proven · no test report recorded")
-    );
+    assert_eq!(line("done").as_deref(), Some("**Coverage** · `uncovered`"));
 
     project.write(
         "specforge-report.json",
@@ -316,15 +315,10 @@ fn hover_shows_each_coverage_case() {
             "doc": {"tests": []}
         }}"#,
     );
+    // A passing or failing test proves nothing on the host (ADR 0394 D5).
     let rows = [
-        (
-            "done",
-            Some("**Coverage** · `covered` · 1/1 obligations proven · 1 test"),
-        ),
-        (
-            "half",
-            Some("**Coverage** · `partial` · 1/2 obligations proven · 2 tests · 1 failing"),
-        ),
+        ("done", Some("**Coverage** · `uncovered`")),
+        ("half", Some("**Coverage** · `uncovered`")),
         (
             "U",
             Some("**Coverage** · `exempt` · it owes none (a union or an exempting field)"),
@@ -335,10 +329,7 @@ fn hover_shows_each_coverage_case() {
         ),
         (
             "doc",
-            Some(
-                "**Coverage** · `not_testable` · its kind is not testable, so it does not count \
-                 · 0/1 obligations proven · 0 tests",
-            ),
+            Some("**Coverage** · `not_testable` · its kind is not testable, so it does not count"),
         ),
         (
             "plain",
@@ -351,29 +342,18 @@ fn hover_shows_each_coverage_case() {
         let state = project.state();
         let facts = specforge_ops::read::inspect::inspect(&state.view(), id).unwrap();
         if let Some(expected) = expected {
-            let status = specforge_ops::read::coverage::STATUS.name_of(
-                specforge_ops::read::inspect::coverage(&state.view(), &facts)
-                    .unwrap()
-                    .status,
-            );
+            let status = specforge_ops::read::coverage::STATUS
+                .name_of(specforge_ops::read::inspect::coverage(&facts).status);
             assert!(expected.contains(&format!("`{status}`")), "{id}");
         }
     }
 
-    // A report that cannot be read is shown, not a failed hover.
+    // The host proves nothing from the report (ADR 0394 D5): one that
+    // cannot be read changes no line.
     project.write("specforge-report.json", "{not json");
-    let unreadable = line("done").unwrap();
-    assert!(
-        unreadable.starts_with("**Coverage** · the recorded test report cannot be read (E045): "),
-        "{unreadable}"
-    );
-    // Every entity's coverage is the report's error, as MCP inspect fails
-    // (ADR 0004 D2-e); the header's badge still shows the standing.
-    assert!(
-        line("U")
-            .unwrap()
-            .starts_with("**Coverage** · the recorded test report cannot be read (E045): ")
-    );
+    for (id, expected) in rows {
+        assert_eq!(line(id).as_deref(), expected, "{id}");
+    }
 }
 
 #[spec(requirement = "FEATURE-026")]
@@ -463,7 +443,7 @@ fn hover_lists_the_diagnostics_not_already_shown() {
     let view = ProjectView::of(project.detached()).reporting(&reported);
     let facts = specforge_ops::read::inspect::inspect(&view, "beta").unwrap();
 
-    let coverage = specforge_ops::read::inspect::coverage(&view, &facts);
+    let coverage = specforge_ops::read::inspect::coverage(&facts);
     let text =
         specforge_lsp::hover::entity(&facts, &coverage, None, &[], &Codebook::default(), &|_| {
             None
@@ -503,7 +483,7 @@ fn hover_lists_the_diagnostics_not_already_shown() {
 
 #[test]
 fn hover_shows_field_description() {
-    let build = registries("@specforge/software", |c| {
+    let build = registries("@test/kinds", |c| {
         c.kind("behavior", |k| {
             k.field("contract", |f| {
                 f.field_type(FieldType::String)
@@ -523,7 +503,7 @@ fn hover_shows_field_description() {
 // -- hover_field_info --------------------------------------------------------
 
 fn make_field_registry() -> specforge_registry::RegistryBuild {
-    registries("@specforge/software", |c| {
+    registries("@test/kinds", |c| {
         c.kind("behavior", |k| {
             k.field("contract", |f| {
                 f.field_type(FieldType::String);
@@ -549,7 +529,7 @@ fn field_hover_shows_type_and_extension() {
     );
     assert!(text.contains("string"), "should show type:\n{text}");
     assert!(
-        text.contains("*@specforge/software*"),
+        text.contains("*@test/kinds*"),
         "should show extension:\n{text}"
     );
 }
@@ -656,9 +636,19 @@ fn diagnostic_hover(
     index: &LineIndex,
     position: Position,
 ) -> Option<String> {
+    described_hover(published, index, position, &Codebook::default())
+}
+
+/// [`diagnostic_hover`] with the code book `codes`.
+fn described_hover(
+    published: &[specforge_common::Diagnostic],
+    index: &LineIndex,
+    position: Position,
+    codes: &Codebook,
+) -> Option<String> {
     specforge_lsp::hover::diagnostics(
         &specforge_lsp::hover::diagnostics_at(published, |span| Some(index.range(span)), position),
-        &Codebook::default(),
+        codes,
     )
 }
 
@@ -670,9 +660,10 @@ fn hover_names_the_extension_of_a_squatted_code() {
     let content = "behavior login \"Login\" {\n  types [ghost]\n}\n";
     let mut squatted = diagnostic_at("E001", "an extension's finding", 2, 10, 15);
     squatted.origin = Some("@acme/squat".to_string());
-    // The same extension's own owner would be described: W004 is testing's.
-    let mut owned = diagnostic_at("W004", "untested", 2, 10, 15);
-    owned.origin = Some("@specforge/testing".to_string());
+    // An extension's own code is described by its own catalog.
+    let build = registries("@test/kinds", |c| obligating(c, "behavior"));
+    let mut owned = diagnostic_at(&format!("test.kinds/{OBLIGATED}"), "untested", 2, 10, 15);
+    owned.origin = Some("@test/kinds".to_string());
 
     let index = LineIndex::new(content);
     let md = diagnostic_hover(&[squatted], &index, Position::new(1, 11)).unwrap();
@@ -683,12 +674,11 @@ fn hover_names_the_extension_of_a_squatted_code() {
     assert!(!md.contains("Parse error"), "{md}");
     assert!(!md.contains("Documentation"), "{md}");
 
-    let md = diagnostic_hover(&[owned], &index, Position::new(1, 11)).unwrap();
-    assert!(
-        md.starts_with("**W004** \u{b7} Untested testable entity"),
-        "{md}"
+    let md = described_hover(&[owned], &index, Position::new(1, 11), build.codes()).unwrap();
+    assert_eq!(
+        md,
+        "**test.kinds/W908** \u{b7} No verify obligations\n\nuntested\n\nDeclare a `verify` statement."
     );
-    assert!(md.contains("[Documentation]"), "{md}");
 }
 
 #[spec(requirement = "FEATURE-059")]

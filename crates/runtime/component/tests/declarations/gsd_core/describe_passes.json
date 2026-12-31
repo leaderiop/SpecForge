@@ -130,6 +130,7 @@
         "context.status",
         "plan.status",
         "plan.quick",
+        "plan.summarized",
         "plan.files_touched",
         "plan.estimate_slices",
         "plan.estimate_error",
@@ -234,6 +235,12 @@
       "after": null,
       "before": null,
       "name": "fails_when",
+      "phase": "check"
+    },
+    {
+      "after": null,
+      "before": null,
+      "name": "criterion_baseline",
       "phase": "check"
     },
     {

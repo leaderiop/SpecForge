@@ -75,6 +75,37 @@ fn an_edit_outside_a_workflow_is_warned() {
     }
 }
 
+/// D-23: an Edit whose input names no session has no marker to read (a subagent's, its session withheld) and is not
+/// warned.
+#[test]
+fn an_edit_with_no_session_gets_no_advisory() {
+    let p = guarded();
+    let home = installed(&p);
+    let input = json!({"file_path": "src/app.js", "old_string": "a", "new_string": "b"});
+    let mut event: Value = serde_json::from_str(&tool_event(
+        &p,
+        "claude-code",
+        "pre",
+        tool_name("claude-code", "edit"),
+        &input,
+        None,
+    ))
+    .expect("a JSON event");
+    event
+        .as_object_mut()
+        .expect("an object")
+        .remove("session_id");
+    let run = run_hook(
+        &p,
+        "claude-code",
+        "gsd.workflow_guard",
+        &event.to_string(),
+        &home,
+    );
+    let advice = verdict("claude-code", &run).2;
+    assert!(!advice.contains("WORKFLOW ADVISORY"), "{advice}");
+}
+
 #[test]
 fn an_edit_inside_a_workflow_is_silent() {
     for host in ["claude-code", "codex"] {
@@ -127,7 +158,7 @@ fn the_marker_is_rendered_on_cursor_as_before_submit_prompt() {
 }
 
 /// T15 (#3504): a force-add in a shell command, on a real repository's agent branch, is refused; on another branch it
-/// is not. Skipped without git.
+/// is not. Needs git: it fails when `git init` does.
 #[test]
 fn a_force_add_on_an_agent_branch_is_refused() {
     let force = |p: &Project, home: &Home, host: &str, command: &str| {
@@ -147,9 +178,11 @@ fn a_force_add_on_an_agent_branch_is_refused() {
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .status();
-        if !made.is_ok_and(|s| s.success()) {
-            return;
-        }
+        // a CI image without git must fail here, not pass with no row checked
+        assert!(
+            made.is_ok_and(|s| s.success()),
+            "git init -b {branch} failed: this test needs git"
+        );
         let home = installed(&p);
         for host in HOSTS {
             for command in [
@@ -173,6 +206,60 @@ fn a_force_add_on_an_agent_branch_is_refused() {
                 !force(&p, &home, host, "git add x>-f").0,
                 "a redirect's target: {host}"
             );
+        }
+    }
+}
+
+/// A force-add behind any global option git takes before `add` (git-cmd.js 1.24's `--no-advice`, `--config-env` and
+/// `--attr-source` among them, the hidden `--shallow-file` and `--no-literal-pathspecs`; each checked to force-add on
+/// git 2.54), on a real repository's agent branch, is refused; on `main` it is not. Needs git: it fails when
+/// `git init` does.
+#[test]
+fn a_force_add_behind_any_global_option_git_takes_is_refused() {
+    let force = |p: &Project, home: &Home, host: &str, command: &str| {
+        let input = json!({"command": command});
+        let event = tool_event(p, host, "pre", tool_name(host, "shell"), &input, None);
+        verdict(host, &run_hook(p, host, "gsd.workflow_guard", &event, home))
+    };
+    for (branch, blocked) in [("agent-x", true), ("main", false)] {
+        let p = guarded();
+        let made = std::process::Command::new("git")
+            .args(["init", "-q", "-b", branch])
+            .current_dir(p.root())
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .status();
+        // a CI image without git must fail here, not pass with no row checked
+        assert!(
+            made.is_ok_and(|s| s.success()),
+            "git init -b {branch} failed: this test needs git"
+        );
+        let home = installed(&p);
+        for host in HOSTS {
+            for command in [
+                "git --no-advice add -f .env",
+                "git --config-env core.x=ENVVAR add -f .env",
+                "git --attr-source HEAD add --force .env",
+                "git --attr-source=HEAD add -f .env",
+                "git --shallow-file x add -f .env",
+                "git --no-literal-pathspecs add -f .env",
+                "git -C d add -f .env",
+                "git -c k.v=1 add -f .env",
+                "git --git-dir .git add -f .env",
+                "git --git-dir=.git add -f .env",
+                "git --work-tree . add -f .env",
+                "git --work-tree=. add -f .env",
+                "git --namespace n add -f .env",
+                "git --namespace=n add -f .env",
+                "git --exec-path=p add -f .env",
+                "git --config-env=core.x=ENVVAR add -f .env",
+            ] {
+                let (denied, reason, _) = force(&p, &home, host, command);
+                assert_eq!(denied, blocked, "{host} {branch} {command}: {reason}");
+                if blocked {
+                    assert!(reason.contains("must not run git add -f"), "{reason}");
+                }
+            }
         }
     }
 }

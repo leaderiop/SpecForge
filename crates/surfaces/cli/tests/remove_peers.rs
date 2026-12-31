@@ -9,23 +9,21 @@ use crate::support::{Cli, TestProject};
 #[specforge_test(requirement = "FEATURE-028")]
 fn remove_refuses_a_builtin_another_requires_with_e027_unless_forced() {
     let dir = TestProject::new()
-        .enabling(&["@specforge/testing", "@specforge/cargo-test"])
+        .enabling(&["@code/core", "@rust/cargo"])
         .file("main.spec", "");
     let config_path = dir.root().join("specforge.json");
     let config = std::fs::read(&config_path).unwrap();
 
-    let human = Cli::on(&dir)
-        .run(&["remove", "@specforge/testing"])
-        .exits(1);
+    let human = Cli::on(&dir).run(&["remove", "@code/core"]).exits(1);
     assert!(
         human
             .stderr
-            .contains("error[E027]: removing '@specforge/testing' breaks '@specforge/cargo-test'"),
+            .contains("error[E027]: removing '@code/core' breaks '@rust/cargo'"),
         "{}",
         human.stderr
     );
     let json = Cli::on(&dir)
-        .run(&["remove", "@specforge/testing", "--format", "json"])
+        .run(&["remove", "@code/core", "--format", "json"])
         .exits(1);
     assert!(json.stdout.contains("\"E027\""), "{}", json.stdout);
     assert_eq!(
@@ -35,12 +33,9 @@ fn remove_refuses_a_builtin_another_requires_with_e027_unless_forced() {
     );
 
     Cli::on(&dir)
-        .run(&["remove", "@specforge/testing", "--force"])
+        .run(&["remove", "@code/core", "--force"])
         .exits(0);
     let after: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&config_path).unwrap()).unwrap();
-    assert_eq!(
-        after["extensions"],
-        serde_json::json!(["@specforge/cargo-test"])
-    );
+    assert_eq!(after["extensions"], serde_json::json!(["@rust/cargo"]));
 }

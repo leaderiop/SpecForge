@@ -39,7 +39,7 @@
     "",
     "## 1. Parse and Normalize Arguments",
     "",
-    "The host has parsed the phase, the reviewer flags (the declared reviewer lane flags, plus `--all`), `--max-cycles N`, `--text` and `--ws`; the lines below read them.",
+    "The host has parsed the phase, the reviewer flags (the declared reviewer lane flags, plus `--all`), `--max-cycles N`, `--on-escalation ask|exit` (#4617), `--text` and `--ws`; the lines below read them.",
     "",
     "```bash",
     "",
@@ -53,17 +53,16 @@
     "",
     "MAX_CYCLES=\"3\"",
     "",
-    "```",
+    "# #4617: unattended escalation outcome. `ask` (the default) keeps the interactive question at",
+    "# step 5c; `exit` ends a non-converged run with a CONVERGENCE_STATUS line instead. The host takes",
+    "# `ask` or `exit` only and refuses any other value before cycle 1: a fallback to `ask` would hang",
+    "# the exact caller (a board worker, a CI job) that passed the flag because it cannot answer.",
+    "ON_ESCALATION=\"ask\"",
     "",
-    "## 1.5. Config Gate (feature disabled by default)",
-    "",
-    "An explicit dispatch from `/gsd-autonomous --converge` carries `--override-gate` (#4600): the",
-    "operator's explicit flag overrides this gate for that run. Standalone invocation carries no such",
-    "flag and remains gated by the config below."
+    "```"
   ],
-  "bytes": 67580,
+  "bytes": 71024,
   "end": [
-    "- `## Self-Check: FAILED` (summary self-check)",
     "",
     "> **NOTE:** `## PLAN COMPLETE` is the gsd-executor's completion marker but execute-phase.md does not regex-match it. Instead, it detects executor completion via spot-checks (SUMMARY.md existence, git commit state). This is intentional behavior, not a mismatch.",
     "</file>",
@@ -88,9 +87,10 @@
     "- `--kimi-code` — Use Kimi Code CLI as reviewer (Moonshot AI)",
     "- `--all` — Use all available CLIs and running local model servers",
     "- `--max-cycles N` — Maximum replan→review cycles (default: 3)",
+    "- `--on-escalation ask|exit` — What happens when cycles run out without converging (default: `ask`, the interactive Proceed anyway / Manual review question). `exit` asks nothing: the run prints the final `CYCLE_SUMMARY` line and both concern sections, then ends with `CONVERGENCE_STATUS: open_conflicts|stalled|max_cycles` (a converged run ends with `converged`). For unattended callers (#4617).",
     "",
     "**Feature gate:** This command requires `workflow.plan_review_convergence=true`. Enable with:",
-    "`gsd config-set workflow.plan_review_convergence true`. A dispatch carrying `--override-gate` —",
+    "`specforge settings set workflow.plan_review_convergence true`. A dispatch carrying `--override-gate` —",
     "how `/gsd-autonomous --converge` invokes this workflow (#4600) — bypasses the gate for that run.",
     "</context>",
     "",
@@ -172,7 +172,6 @@
     "  \"audit.enabled\": false,",
     "  \"claude_orchestration.enabled\": false,",
     "  \"claude_orchestration.execution_backend\": \"auto\",",
-    "  \"claude_orchestration.min_agent_sdk_version\": \"0.3.149\",",
     "  \"context_window\": 200000,",
     "  \"effort.default\": \"high\",",
     "  \"executor.stall_detect_interval_minutes\": 5,",
@@ -184,18 +183,19 @@
     "  \"external_job.submit_timeout_ms\": 30000,",
     "  \"fast_mode.enabled\": false,",
     "  \"features.global_learnings\": false,",
-    "  \"features.thinking_partner\": false,"
+    "  \"features.thinking_partner\": false,",
+    "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 1117,
+  "lines": 1166,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/plan-review-convergence.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:c4a6556683110624498864464363778916a34e8b4d973e64a78edcc0728189a7",
+    "digest": "sha256:afb0cd57115d0fdbc82812141d022940655f344e408f7113ac5cc4b6883a7ee4",
     "prompt": "@gsd/core@VERSION:plan_review_convergence",
     "steps": [
       {
@@ -211,5 +211,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "c4a6556683110624498864464363778916a34e8b4d973e64a78edcc0728189a7"
+  "sha256": "afb0cd57115d0fdbc82812141d022940655f344e408f7113ac5cc4b6883a7ee4"
 }

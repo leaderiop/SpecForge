@@ -18,7 +18,7 @@
     "- the `milestone` and `phase` entities — phase structure (continues numbering)",
     "- the computed project state — reset for new milestone",
     "",
-    "**After:** `/gsd-plan-phase [N]` to start execution.",
+    "**After:** Run `/gsd-discuss-phase [N]` to clarify the approach (or `/gsd-plan-phase [N]` to plan directly); then `/gsd-execute-phase [N]` to execute.",
     "</objective>",
     "",
     "<execution_context>",
@@ -61,7 +61,7 @@
     "",
     "MILESTONE_NAME=\"Next\""
   ],
-  "bytes": 63599,
+  "bytes": 64105,
   "end": [
     "the roadmap wait for it, and the roadmapper maps each `v1` requirement to exactly one phase (the phase's",
     "`requirements`). Coverage, traceability and status are computed from the phases, plans and verifications that cover a",
@@ -186,16 +186,16 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 1393,
+  "lines": 1396,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/new-milestone.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:ca9194f01ea24de94ddf1193a501bb0dc5919b97144ba401dac4455cb2e93d0c",
+    "digest": "sha256:2b0fae031d4f6d0cd671121a62459f77972b9c7281525111e42c59c87adb49da",
     "prompt": "@gsd/core@VERSION:new_milestone",
     "steps": [
       {
@@ -227,5 +227,5 @@
       }
     ]
   },
-  "sha256": "ca9194f01ea24de94ddf1193a501bb0dc5919b97144ba401dac4455cb2e93d0c"
+  "sha256": "2b0fae031d4f6d0cd671121a62459f77972b9c7281525111e42c59c87adb49da"
 }

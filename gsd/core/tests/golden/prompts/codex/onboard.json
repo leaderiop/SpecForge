@@ -53,7 +53,7 @@
     "- `is_brownfield`: the repository has files other than `*.spec` (`git ls-files`); `fast_mode`: `--fast` was parsed; `has_codebase_map`, `has_fast_codebase_map`: false",
     "- `missing_codebase_map_files`, `missing_fast_codebase_map_files`: not applicable (no map is expected here)",
     "- `has_docs_candidates`: `DOC_CANDIDATES` is above 0; `doc_candidate_count`: `DOC_CANDIDATES`; `onboarding_summary_exists`: false (the summary is shown, never written)",
-    "- `text_mode`: the `--text` flag; `has_git`, `git_worktree_root`, `in_nested_subdir`: from `git rev-parse` (nested when `--show-toplevel` is above the current directory)",
+    "- `text_mode`: the `--text` flag; `has_git`, `git_worktree_root`, `in_nested_subdir`: from `specforge git repo` (nested when its `top` is above the current directory)",
     "- `response_language`",
     "",
     "**If `response_language` is set:** All user-facing output of this workflow — narration between tool calls, status updates, progress notes, findings, questions, prompts, and explanations — MUST be presented in `{response_language}`. Technical terms, code, file paths, and subagent prompts stay in English — only user-facing output is translated.",
@@ -61,7 +61,7 @@
     "Set:",
     "- `TEXT_MODE=true` if `--text` is present or `text_mode` is true. When `TEXT_MODE` is active, replace every `AskUserQuestion` call below with a plain-text numbered list and ask the user to type their choice number — required for non-the agent runtimes (OpenAI Codex, Antigravity, etc.) where `AskUserQuestion` is not available."
   ],
-  "bytes": 39282,
+  "bytes": 39293,
   "end": [
     "- options: Quick (3-5 phases, skip research) | Standard (5-8 phases, default) | Comprehensive (8-12 phases, deep research)",
     "",
@@ -186,16 +186,16 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 910,
+  "lines": 911,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/onboard.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:dbc318a1ac82430fbe6bbfb3ff526cf628b51f6a058d3d6f33b366948cd8c81a",
+    "digest": "sha256:39b2c250a78a5d5a43494ed4ad2c48dad9708832a5d4c595a768ab8dc63b4844",
     "prompt": "@gsd/core@VERSION:onboard",
     "steps": [
       {
@@ -215,5 +215,5 @@
       }
     ]
   },
-  "sha256": "dbc318a1ac82430fbe6bbfb3ff526cf628b51f6a058d3d6f33b366948cd8c81a"
+  "sha256": "39b2c250a78a5d5a43494ed4ad2c48dad9708832a5d4c595a768ab8dc63b4844"
 }

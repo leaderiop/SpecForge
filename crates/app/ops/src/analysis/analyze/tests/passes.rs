@@ -110,10 +110,16 @@ fn a_builtin_pass_runs_no_extension_pass() {
     assert_eq!(pass_calls(&project.runtime), ["__pass_scan"]);
 }
 
+/// `coverage` is no shorthand: a pass is the host's or named in full.
 #[test]
-fn coverage_is_an_alias_for_the_testing_pass() {
-    let outcome = Project::new().run(&pass("coverage")).unwrap();
-    assert!(outcome.passes.is_empty(), "no testing extension declared");
+fn coverage_is_an_unknown_pass() {
+    let refusal = Project::new().run(&pass("coverage")).unwrap_err();
+    assert_eq!(refusal.error.code, UNKNOWN_PASS);
+    assert_eq!(refusal.subject, Some(AnalyzeField::Pass));
+    assert_eq!(
+        refusal.error.message,
+        "Unknown analysis pass 'coverage' (available: all, contracts, @t/x:scan)"
+    );
 }
 
 #[test]
@@ -123,9 +129,7 @@ fn unknown_and_check_phase_passes_are_refused_with_the_available_ones() {
         assert_eq!(err.error.code, UNKNOWN_PASS);
         assert_eq!(
             err.error.message,
-            format!(
-                "Unknown analysis pass '{requested}' (available: all, coverage, contracts, @t/x:scan)"
-            )
+            format!("Unknown analysis pass '{requested}' (available: all, contracts, @t/x:scan)")
         );
         assert_eq!(err.subject, Some(AnalyzeField::Pass));
     }
@@ -226,11 +230,6 @@ fn analyze_states_which_field_a_refusal_is_about() {
     let project = Project::new();
     let subject = |options: AnalyzeOptions| project.run(&options).unwrap_err().subject;
     assert_eq!(subject(pass("nope")), Some(AnalyzeField::Pass));
-    let min = AnalyzeOptions {
-        min: Some(150.0),
-        ..Default::default()
-    };
-    assert_eq!(subject(min), Some(AnalyzeField::Min));
     // A named results file that is not there is about the report; one that is unusable is a
     // refusal of the file, and so is an unusable recorded report.
     let report = |path: std::path::PathBuf| AnalyzeOptions {
@@ -251,12 +250,4 @@ fn analyze_states_which_field_a_refusal_is_about() {
     )
     .unwrap();
     assert_eq!(subject(AnalyzeOptions::default()), None);
-    // A refusal of the project is about no field.
-    let no_report = AnalyzeOptions {
-        min: Some(50.0),
-        report: ReportSource::None,
-        ..Default::default()
-    };
-    let refusal = project.run(&no_report).unwrap_err();
-    assert_eq!(refusal.subject, None, "{refusal:?}");
 }

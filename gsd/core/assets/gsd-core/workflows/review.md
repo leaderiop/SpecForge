@@ -1,5 +1,13 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/workflows/review.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/workflows/review.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 @~/.claude/gsd-core/references/response-language-directive.md
+
+<!-- gsd:loop-host
+step: review
+points: review:pre
+agent-roles: reviewer
+produces:
+consumes: PLAN.md
+-->
 
 <purpose>
 Cross-AI peer review — invoke external AI CLIs to independently review phase plans.
@@ -24,7 +32,7 @@ No AI CLI is probed: a selected lane runs its CLI through `specforge run --`, wh
 # hosts come from the review.*_host settings (there is no lane descriptor: no lane runner here)
 for lane in "ollama http://localhost:11434 {{setting:review.ollama_host|}}" "lm_studio http://localhost:1234 {{setting:review.lm_studio_host|}}" "llama_cpp http://localhost:8080 {{setting:review.llama_cpp_host|}}"; do read -r name def host <<<"$lane"; { [ -z "$host" ] || [ "$host" = null ]; } && host=$def; [ "$(specforge http get "$host/v1/models" --timeout 2s --pick .ok 2>/dev/null)" = true ] && echo "$name:available" || echo "$name:missing"; done
 
-# No JSON tool here (#2589): the config, model and budget lookups read --pick, and
+# No JSON tool here (#2589): the config and model lookups read --pick, and
 # a structured lane answer (an OpenAI-compatible /v1/chat/completions response,
 # opencode's JSONL event stream, agy's conversation cache) is written raw to the
 # lane's output file for the agent to read, so no lane has a jq prerequisite.
@@ -55,7 +63,8 @@ Parse flags from `$ARGUMENTS`:
 - `--lm-studio` → include LM Studio (local server, OpenAI-compatible)
 - `--llama-cpp` → include llama.cpp (local server, OpenAI-compatible)
 - `--all` → include all available (CLIs + running local servers)
-- No flags → if `review.default_reviewers` is set, include only configured reviewers that are detected; otherwise include all available
+- `--cycle-summary` → not a reviewer: end the run with the machine-readable `CYCLE_SUMMARY` counters (step `cycle_summary`, #4617); it never changes which lanes run
+- No flags (a lone `--cycle-summary` still counts as no reviewer flags) → if `review.default_reviewers` is set, include only configured reviewers that are detected; otherwise include all available
 
 Reviewer-selection precedence:
 1. Individual reviewer flags (`--claude`, `--codex`, etc.)
@@ -85,7 +94,7 @@ user who wants a preferred set has `review.default_reviewers`. Both stay lenient
 If `section_manifest` is `null` or `"reviewer-instances-note-1"` is in its `included` list: read and execute `gsd-core/workflows/review/steps/reviewer-instances-note-1.md`. Otherwise skip — do not read the file.
 <!-- /gsd:section -->
 
-If no CLIs are available:
+If no CLIs are available, display:
 ```
 No external AI CLIs found. Install at least one:
 - codex: https://github.com/openai/codex
@@ -183,7 +192,7 @@ Provide structured feedback on plan quality, completeness, and risks.
 {research if present}
 
 ### Plans to Review
-For each plan of the phase (its own plans, `specforge query "$PHASE_ID" --depth 2 --kinds plan --pick ".nodes[fields.phase=$PHASE_ID].id"`, the selection the manifest lists; each one's `gsd-review-plan-<id>.md` above), in id order, include its full content preceded by a `####` header carrying the plan's **id** (e.g. `#### 02-01`). The id header is the citable anchor for findings about the plan itself — cite it as `<plan id>:<line>` (name the heading in prose beside the citation if it helps the reader); reserve `path:line` for repo files the plan references.
+For each plan of the phase (its own plans, `specforge query "$PHASE_ID" --depth 2 --kinds plan --pick ".nodes[fields.phase=$PHASE_ID].id"`, the selection the manifest lists; each one's text is the query of its id at `--depth 3 --format context`), in id order, include its full content preceded by a `####` header carrying the plan's **id** (e.g. `#### 02-01`). The id header is the citable anchor for findings about the plan itself — cite it as `<plan id>:<line>` (name the heading in prose beside the citation if it helps the reader); reserve `path:line` for repo files the plan references.
 {per-plan: `#### <plan id>` + full plan contents}
 
 ## Review Instructions
@@ -224,7 +233,7 @@ Output your review in markdown format.
 
 Write to a temp file: `{run_dir}/gsd-review-prompt.md`
 
-The budget tool re-trims the prompt for each reviewer, so give every part its own file too:
+Append the plan coverage manifest to the prompt:
 
 ```bash
 # #2962: zsh aborts the block on an unmatched for-list glob (nomatch); bash passes it through. nullglob both.
@@ -232,38 +241,21 @@ shopt -s nullglob 2>/dev/null; setopt NULL_GLOB 2>/dev/null
 
 RUN_DIR="{run_dir}"   # from gather_context
 
-# Write individual section files for per-reviewer budget trimming
-# These are always written so reviewers with a budget can invoke prompt-budget
-specforge files copy "$INSTRUCTIONS_BLOCK_FILE" "${RUN_DIR}/gsd-review-instructions.md" >/dev/null
-specforge files copy "$ROADMAP_SECTION_FILE" "${RUN_DIR}/gsd-review-roadmap.md" >/dev/null
-
-# Plan files: copy each PLAN.md to a predictable path named after its source
-# plan id (#3959: a bare padded index discards provenance — the budget tool's
-# per-plan `### <file>` header then renders a run-dir artifact name no reviewer
-# or consensus step can resolve. The plan id keeps the gsd-review-plan-*.md glob
-# prepare_trimmed_prompt_for_reviewer consumes.)
-for PLAN_REF in $(specforge query "$PHASE_ID" --depth 2 --kinds plan --pick ".nodes[fields.phase=$PHASE_ID].id"); do
-  PLAN_BASENAME=${PLAN_REF##*/}
-  PLAN_ID="$PLAN_BASENAME"   # the plan's own name, e.g. 02-01
-  specforge query "$PLAN_REF" --depth 3 --format context > "${RUN_DIR}/gsd-review-plan-${PLAN_ID}.md"
-done
-
 # #3301: plan coverage manifest — tell reviewers exactly which plan ids exist and
 # how many there are, so a review that silently covers 6 of 7 plans is no longer
 # indistinguishable from one that covers all 7. The id is the plan file's own
 # basename with the `-PLAN.md` suffix stripped (e.g. `12.6-01-PLAN.md` ->
 # `12.6-01`) — NOT the `plan:` frontmatter key, which holds only the bare
 # in-phase sequence number ("01") and can never reconstruct the phase-qualified
-# id reviewers need to cite. The filename is guaranteed present for every copied
-# plan, so no plan is ever dropped from the manifest for lacking a key.
+# id reviewers need to cite. The filename is guaranteed present for every plan,
+# so no plan is ever dropped from the manifest for lacking a key.
 # Count and bullets are both derived directly from the glob loop below, never
 # from re-splitting an accumulated string: bash word-splits an unquoted `$VAR`
 # on IFS by default, but zsh does not (no `setopt SH_WORD_SPLIT` here), so a
 # prior `PLAN_IDS="$PLAN_IDS $id"` + `for x in $PLAN_IDS` round-trip silently
 # collapsed every id onto one iteration under zsh whenever there were 2+ plans
-# (gsd-core#4099). Direct glob iteration (`for f in "${PHASE_DIR}"/*-PLAN.md`,
-# same pattern as the copy loop above) is identical under both shells, so this
-# never needs word-splitting at all.
+# (gsd-core#4099). Direct glob iteration (`for f in "${PHASE_DIR}"/*-PLAN.md`)
+# is identical under both shells, so this never needs word-splitting at all.
 PLAN_COUNT=0
 PLAN_ID_BULLETS=""
 for PLAN_REF in $(specforge query "$PHASE_ID" --depth 2 --kinds plan --pick ".nodes[fields.phase=$PHASE_ID].id"); do
@@ -274,10 +266,8 @@ for PLAN_REF in $(specforge query "$PHASE_ID" --depth 2 --kinds plan --pick ".no
 "
 done
 
-# Named to avoid BOTH existing RUN_DIR globs: `gsd-review-*.md` (reviewer
-# reports, invoke_reviewers) and `gsd-review-plan-*.md` (the plan copies just
-# above) — a manifest matching either would be picked up as a report or as a
-# plan to review.
+# Dot-prefixed so the `gsd-review-*.md` glob over RUN_DIR (reviewer reports,
+# invoke_reviewers) can never pick it up as a report.
 {
   echo ""
   echo "## Plan Coverage Manifest"
@@ -288,33 +278,39 @@ done
   printf '%s' "$PLAN_ID_BULLETS"
 } > "${RUN_DIR}/.plans-manifest.md"
 
-# Optional section files (only if content was included in the combined prompt)
-if PROJECT_TEXT=$(specforge query "$PROJECT" --depth 0 --format context 2>/dev/null) && [ -n "$PROJECT_TEXT" ]; then
-  printf '%s\n' "$PROJECT_TEXT" > "${RUN_DIR}/gsd-review-project.md"
-fi
-_CTX=( $(specforge query "$PHASE_ID" --depth 2 --kinds context --pick '.nodes[kind=context].id') )
-if [ ${#_CTX[@]} -gt 0 ]; then
-  for c in "${_CTX[@]}"; do specforge query "$c" --depth 3 --format context; done > "${RUN_DIR}/gsd-review-context.md"
-fi
-_RESEARCH=( $(specforge query "$PHASE_ID" --depth 2 --kinds research --pick '.nodes[kind=research].id') )
-if [ ${#_RESEARCH[@]} -gt 0 ]; then
-  for r in "${_RESEARCH[@]}"; do specforge query "$r" --depth 3 --format context; done > "${RUN_DIR}/gsd-review-research.md"
-fi
-if REQ_TEXT=$(specforge query "$PHASE_ID" --depth 3 --kinds requirement --format context 2>/dev/null) && [ -n "$REQ_TEXT" ]; then
-  printf '%s\n' "$REQ_TEXT" > "${RUN_DIR}/gsd-review-requirements.md"
-fi
-
-# #3301: append the manifest to BOTH files reviewers actually read — the
-# per-lane budget-trimmed instructions file (descriptor lanes get
-# `--instructions-file`) and the full combined prompt (combined-prompt lanes
-# read the whole file). The `instructions` fragment is in prompt-budget's
-# `minimumFor` floor set and is never trimmed, so this survives per-lane
-# budget trimming intact.
-specforge files read "${RUN_DIR}/.plans-manifest.md" --format human >> "${RUN_DIR}/gsd-review-instructions.md" || exit 1
+# #3301: append the manifest to the one prompt file every lane reads.
 specforge files read "${RUN_DIR}/.plans-manifest.md" --format human >> "${RUN_DIR}/gsd-review-prompt.md" || exit 1
 ```
 
-Note: prompt assembly supplies `INSTRUCTIONS_BLOCK_FILE` and `ROADMAP_SECTION_FILE`, and the block sets `RUN_DIR` again from `{run_dir}`, the directory of this run that `gather_context` (#2358) named. The block copies the temp files of prompt assembly to these paths; when the prompt was assembled inline and there is no temp file, place each part at its path by hand.
+Append the capability review rules addressed to external reviewers (#3997). The `review:pre` loop point
+publishes one role, `reviewer`. The block is appended to the one prompt file every lane reads, so each prompt-bearing lane receives it exactly once and
+CodeRabbit, which is fed no prompt, is unaffected. The fragments count toward every lane's cap in
+`invoke_reviewers`: an over-cap lane is refused, never shortened. With no matching contribution nothing is appended
+and the prompt is byte-identical. This is advisory by construction: any failure leaves the prompt without the block and
+never blocks the review.
+```bash
+REVIEW_HOOKS_JSON=$(for c in ai codebase ops security ui; do specforge gsd "$c-hooks" review:pre --pick . 2>/dev/null || [ $? -eq 2 ] || echo "⚠ $c-hooks failed: its hooks are left out" >&2; done)   # one compact JSON answer per line, one per capability extension: its activeHooks / skippedHooks are those of every line, in order
+```
+
+**The reviewers' rules.** Read the `activeHooks` of every line of `REVIEW_HOOKS_JSON` in-context (do NOT pipe it
+through a shell parser) and keep each hook with `kind == "contribution"`, `into == "reviewer"` and a non-empty string
+`fragment.inline`. A literal closing tag inside a fragment is escaped (`</capability_reviewer_rules>` becomes
+`<\/capability_reviewer_rules>`) so third-party text cannot end the block early. When any is kept, the block is
+`<capability_reviewer_rules>`, a newline, the fragments joined by a blank line, a newline and
+`</capability_reviewer_rules>`; append it after a blank line (an empty or unparseable line contributes nothing, and
+with nothing kept, run nothing):
+
+```bash
+RUN_DIR="{run_dir}"   # from gather_context
+IFS= read -rd '' REVIEWER_RULES <<'TEXT' || true; REVIEWER_RULES=${REVIEWER_RULES%$'\n'}
+{the <capability_reviewer_rules> block composed above}
+TEXT
+printf '\n\n%s\n' "$REVIEWER_RULES" >> "${RUN_DIR}/gsd-review-prompt.md" || true
+```
+
+Dispatch each `kind == "contribution"` hook that `review:pre` returns per @gsd-core/references/loop-hook-dispatch.md. Only an entry whose `into == "reviewer"` is inserted by the block above; every other target is ignored here, and so are `step` and `gate` hooks (the point is wired for contributions only).
+
+Note: the plans are the phase's `plan` entities; `RUN_DIR` is the run-scoped dir from `gather_context` (#2358) re-assigned from `{run_dir}` above. Every lane receives `gsd-review-prompt.md` whole — it is never trimmed per lane (#4559). A lane whose prompt exceeds its cap is refused in `invoke_reviewers`, not shortened.
 </step>
 
 <step name="invoke_reviewers">
@@ -388,30 +384,6 @@ GSD_REVIEWERS
 # default exists to prevent.
 PARALLEL_LANES="{{setting:review.parallel_lanes|}}"   # review.parallel_lanes (the settings)
 
-# Shared budget-trim helper. Was defined inside the Ollama leg; it is lane-agnostic, so it is
-# hoisted here now that any lane may declare a promptBudgetKey. Returns non-zero when the budget
-# is too small for the minimum review set (prompt-budget exit 2 / 11).
-prepare_trimmed_prompt_for_reviewer() {
-  REVIEWER_KEY="$1"; REVIEWER_BUDGET="$2"; OUTPUT_PROMPT="$3"; OUTPUT_META="$4"
-
-  PLAN_FILE_ARGS=""
-  for p in "$RUN_DIR"/gsd-review-plan-*.md; do
-    [ -f "$p" ] && PLAN_FILE_ARGS="$PLAN_FILE_ARGS --plan-file $p"
-  done
-  PROJECT_ARG=""
-  [ -f "$RUN_DIR/gsd-review-project.md" ] && PROJECT_ARG="--project-file $RUN_DIR/gsd-review-project.md"
-  CONTEXT_ARG=""
-  [ -f "$RUN_DIR/gsd-review-context.md" ] && CONTEXT_ARG="--context-file $RUN_DIR/gsd-review-context.md"
-  RESEARCH_ARG=""
-  [ -f "$RUN_DIR/gsd-review-research.md" ] && RESEARCH_ARG="--research-file $RUN_DIR/gsd-review-research.md"
-  REQUIREMENTS_ARG=""
-  [ -f "$RUN_DIR/gsd-review-requirements.md" ] && REQUIREMENTS_ARG="--requirements-file $RUN_DIR/gsd-review-requirements.md"
-
-  : # prompt-budget: the installed agent carries its limits, so no reviewer prompt is trimmed
-
-  return $?
-}
-
 : # review-lane plan: the lanes are the reviewers selected above; there is no lane manifest to resolve
 
 # One lane, start to finish. Hoisted into a function so the sequential and concurrent paths share
@@ -426,28 +398,21 @@ run_review_lane() {
   # `local` is hygiene, not a live fix: each `&`-dispatched call already forks its own subshell, so
   # concurrent lanes cannot share these today. Scoped anyway so the isolation is a property of this
   # function rather than of the dispatch mechanism happening to fork.
-  local SLUG LANE_BUDGET PROMPT_ARG TRIMMED
+  local SLUG PROMPT_BYTES STUB
   SLUG="$1"
-  # Per-lane prompt budget. The lane declares its own `promptBudgetKey`; `plan` resolved it,
-  # applying #2797's sentinel rule (-1 = unset → fall back to the global budget; 0 legitimately
-  # means "do not trim this lane"). Trimming itself stays in prompt-budget, which owns it.
-  LANE_BUDGET=""   # prompt-budget: the installed agent carries its limits, so no lane is trimmed
-
-  PROMPT_ARG=""
-  if [ -n "$LANE_BUDGET" ] && [ "$LANE_BUDGET" != "null" ] && [ "$LANE_BUDGET" -gt 0 ] 2>/dev/null; then
-    TRIMMED="$RUN_DIR/gsd-review-prompt-$SLUG.md"
-    if prepare_trimmed_prompt_for_reviewer "$SLUG" "$LANE_BUDGET" "$TRIMMED" \
-         "$RUN_DIR/gsd-review-prompt-$SLUG.metadata.json"; then
-      PROMPT_ARG="--prompt-file $TRIMMED"
-    else
-      # A budget too small for the minimum review set drops the lane just as silently as an empty
-      # response used to (#2605), so leave the skip visible in the review output, not only on stderr.
-      echo "$SLUG review skipped: prompt budget (${LANE_BUDGET} tokens) too small for the minimum review set." \
-        > "$RUN_DIR/gsd-review-$SLUG.md"
-      # Was `continue` when this was a loop body. Inside a function that keyword is not the loop
-      # control it looks like — `return 0` is what skips this lane and leaves it with no result line.
-      return 0
-    fi
+  # #4559: no per-lane trimming. Every lane receives the whole prompt; `specforge gsd review-lane-cap` measures it
+  # against the lane's cap (its own `review.max_prompt_tokens_per_reviewer.<slug>`, the global
+  # `review.max_prompt_tokens`, or 65% of its context window) and REFUSES a lane that is over: its review file holds
+  # the answer's `review did not run: prompt exceeds` stub. A trimmed prompt reviewed something other than the plans.
+  # The size is the file's bytes (`files read` stops at 1 MiB); a cap that cannot be read runs nothing either.
+  # A reviewer instance (#1517) is capped by its base lane: pass that lane's slug.
+  PROMPT_BYTES=$(specforge files stat "$RUN_DIR/gsd-review-prompt.md" --pick '.entries[0].size') || return 1
+  STUB=$(specforge gsd review-lane-cap --lane "$SLUG" --prompt-bytes "$PROMPT_BYTES" --pick .stub) || return 1
+  if [ -n "$STUB" ]; then
+    printf '%s\n' "$STUB" > "$RUN_DIR/gsd-review-$SLUG.md"
+    # the round's `refused` row; a refused lane leaves no result line: it did not run
+    specforge gsd review-lane-cap --lane "$SLUG" --prompt-bytes "$PROMPT_BYTES" --pick .refusal > "$RUN_DIR/gsd-review-refused-$SLUG.json" || return 1
+    return 0
   fi
 
   # One invocation, whatever the lane's transport, prompt channel, output channel or handler.
@@ -499,8 +464,10 @@ wait
 
 # Aggregate in SELECTED_REVIEWERS order, NOT completion order, so the JSONL a concurrent run
 # produces is byte-identical to the one a sequential run produces. This is post-join and therefore
-# single-threaded, so `>>` here is safe. A lane that was budget-skipped, or that never started,
-# leaves no result file and correctly contributes no line.
+# single-threaded, so `>>` here is safe. A lane that never started leaves no result file, and a lane
+# REFUSED for its prompt cap (#4559: reason `prompt_exceeds_context`) returned before its result line —
+# it did not run, so it must not count as a lane result or feed the reviewers' models.
+# Its refusal stays in RUN_DIR (`gsd-review-refused-<slug>.json`) for the round's `refused`.
 # Rewrapped through unquoted command substitution (gsd-core#4109) — see the
 # dispatch loop above for why a bare `$DISPATCH_SLUGS` collapses under zsh.
 for SLUG in $(printf '%s' "$DISPATCH_SLUGS"); do
@@ -518,7 +485,9 @@ review: it keeps its "failed or returned empty output" header (#2494/#2605/#2794
 
 A lane that will not run reports a typed reason rather than an empty file — `missing_binary`,
 `probe_failed`, `probe_timeout`, `missing_required_binary`, `host_unreachable`,
-`egress_host_changed`, `unknown_handler`, `budget_too_small`. **`egress_host_changed` means the lane
+`egress_host_changed`, `unknown_handler`, `prompt_exceeds_context` (the prompt is over
+the lane's cap — refused, never trimmed; its review file carries a `review did not run: prompt exceeds` stub).
+**`egress_host_changed` means the lane
 was consented to send plans to one destination and the settings now names another; it is
 blocked, not silently redirected** (ADR-2782 D5).
 
@@ -535,7 +504,7 @@ Display progress:
 **#3352 (ADR-3473 §8.5): no artifact from failed inputs.** Before rendering anything, gate on
 whether any lane actually produced a result — "every lane failed" is exactly "the aggregate
 JSONL has zero lines" (§`invoke_reviewers`'s aggregation loop already builds this file as a
-byproduct; a lane that never started or was budget-skipped contributes no line either way).
+byproduct; a lane that never started or was refused for its prompt cap contributes no line either way).
 
 ```bash
 RUN_DIR="{run_dir}"
@@ -547,7 +516,7 @@ TOTAL_LANE_FAILURE="false"
 ALL_LANES_SKIPPED="false"
 if [ ! -s "$JSONL" ]; then
   # Zero lines means every dispatched lane left no result JSON — either every one
-  # was budget-skipped (N5: a skip is not a failure) or every one actually failed
+  # was refused for its prompt cap (N5: a refusal is not a failure) or every one actually failed
   # to run. Re-derive the dispatched-slug set the same way invoke_reviewers did
   # (SELECTED_REVIEWERS is a shell block boundary — recompute, do not assume the
   # earlier step's local DISPATCH_SLUGS variable survived into this block).
@@ -558,10 +527,10 @@ if [ ! -s "$JSONL" ]; then
     esac
     DISPATCH_SLUGS="$DISPATCH_SLUGS $SLUG"
   done
-  # Distinguish by whether every dispatched slug's stub markdown says "skipped":
-  # a skip stub always does (see run_review_lane's budget branch, which writes
-  # this exact text before returning without ever invoking the lane); a real
-  # failure stub does not. If a slug has no stub at all, it is not a skip.
+  # Distinguish by whether every dispatched slug's stub markdown carries the refusal marker:
+  # run_review_lane writes `review did not run: prompt exceeds ...` (#4559) before returning
+  # without ever running the lane; a real failure stub does not. If a slug has no
+  # stub at all, it is not a refusal.
   DISPATCHED_COUNT=0
   SKIPPED_COUNT=0
   # Rewrapped through unquoted command substitution (gsd-core#4109): a bare
@@ -570,7 +539,7 @@ if [ ! -s "$JSONL" ]; then
   for SLUG in $(printf '%s' "$DISPATCH_SLUGS"); do
     DISPATCHED_COUNT=$((DISPATCHED_COUNT + 1))
     STUB="$RUN_DIR/gsd-review-$SLUG.md"
-    if [ -f "$STUB" ] && specforge files search -q -F "review skipped: prompt budget" "$STUB" 2>/dev/null; then
+    if [ -f "$STUB" ] && specforge files search -q -F "review did not run: prompt exceeds" "$STUB" 2>/dev/null; then
       SKIPPED_COUNT=$((SKIPPED_COUNT + 1))
     fi
   done
@@ -583,15 +552,16 @@ fi
 ```
 
 - **If `ALL_LANES_SKIPPED=true`:** record nothing and do NOT run the commit below —
-  there is nothing to review. Report to the user that every selected lane was budget-skipped
-  (not a failure) and stop; do not proceed to `present_results`' summary claiming a review ran.
+  there is nothing to review. Report to the user that every selected lane refused its prompt cap
+  (not a failure; name the cap and the `review.context_window_tokens.<slug>` /
+  `review.max_prompt_tokens_per_reviewer.<slug>` keys that raise it) and stop; do not proceed to `present_results`' summary claiming a review ran.
 - **If `TOTAL_LANE_FAILURE=true`:** record nothing and do NOT run the commit below.
   Report the total lane failure to the user (name the lanes that were dispatched and point at
   their `.err`/stub files kept in `RUN_DIR` by `present_results`) and stop.
 - **Otherwise** (at least one lane produced a result — R1, unchanged): proceed exactly as below.
 
 **#3301: plan coverage check.** For each dispatched lane that produced a *real* review (not a
-stub, not budget-skipped, not empty), check whether its output mentions every plan id from
+stub, not refused for its prompt cap, not empty), check whether its output mentions every plan id from
 `specforge gsd plan-coverage`'s list — the phase's plans, the selection `build_prompt`'s manifest lists, so the
 expected-id list here can never diverge from what the reviewer was actually told. This is diagnostic only: it never
 blocks the workflow, never fails a lane, and never changes the `TOTAL_LANE_FAILURE`/
@@ -635,7 +605,7 @@ for SLUG in $(printf '%s' "$DISPATCH_SLUGS"); do
   REVIEW_FILE="$RUN_DIR/gsd-review-$SLUG.md"
   [ -f "$REVIEW_FILE" ] || continue
   [ -s "$REVIEW_FILE" ] || continue
-  specforge files search -q -F "review skipped: prompt budget" "$REVIEW_FILE" 2>/dev/null && continue
+  specforge files search -q -F "review did not run: prompt exceeds" "$REVIEW_FILE" 2>/dev/null && continue
   specforge files search -q -F "failed or returned empty output" "$REVIEW_FILE" 2>/dev/null && continue
 
   specforge gsd plan-coverage "$PHASE_ID" --review "$(< "$REVIEW_FILE")" --format json > "$RUN_DIR/.plan-coverage-$SLUG.json" || { echo "⚠ plan-coverage failed for $SLUG (see the error above; the review is passed as an argument, and a command line over the platform's limit, 32,767 characters on Windows, cannot be run): its coverage is unknown" >&2; printf '%s\n' '{"complete":false,"missing_ids":null,"total":null,"error":"plan-coverage failed"}' > "$RUN_DIR/.plan-coverage-$SLUG.json"; }   # the phase's plans, each id standing alone in the review; a failed check is an incomplete report, never an empty one
@@ -644,8 +614,8 @@ done
 ```
 
 Each `${RUN_DIR}/.plan-coverage-<slug>.json` carries `{complete, missing_ids, total}` (with `error` and `complete: false` when the check failed: record that lane as incomplete, its coverage unknown) for one
-graded lane. A lane with `complete: false` is an item of the round's `coverage` — **only** those (present only when
-there is something to report).
+graded lane. A lane with `complete: false` is an item of the round's `coverage` — **only** those (mirrors the
+`refused` precedent: present only when there is something to report).
 
 Combine all review responses into one review round and record it on the phase with `specforge gsd record-review`
 (`specforge schema --kind review` and `specforge schema --kind review_concern` name the fields). Plan-revision
@@ -660,8 +630,11 @@ The round's JSON holds, read from each lane's `{run_dir}/gsd-review-<slug>.md`:
   its `value` and `source` its `source`, as-is (a `(reasoning=<level>)` suffix included). Write the literal
   `unknown` rather than leaving one out: a missing value is indistinguishable from the feature not having run;
 - `lanes`: one `{reviewer, summary, strengths, suggestions, risk}` per lane that produced a review (`risk` is `low`,
-  `medium` or `high`). A trimmed lane (a `.metadata.json` file exists and `hardFailed` or `omitted` is non-empty, or
-  `projectMdShrunk` is true, or `planTruncationPct > 0`) names what was trimmed in its `summary`;
+  `medium` or `high`);
+- `refused`: the lanes refused for their prompt cap (#4559), each `{run_dir}/gsd-review-refused-<slug>.json` as it
+  is: `{reviewer, reason, estimated_tokens, cap, cap_source}`, `reason` being `prompt_exceeds_context`. Leave the key
+  out when no lane was refused. A refused lane is neither a `reviewers` row nor a `lanes` row: it reviewed nothing,
+  and its stub is never read as a review;
 - `coverage`: one `{reviewer, total, missing}` per incomplete graded lane (#3301), as above;
 - `consensus`, `strengths`, `divergent`: the consensus summary below;
 - `concerns`: one item per concern any lane raised, `reviewers` naming every lane that raised it (two or more make
@@ -698,7 +671,7 @@ present as complete. Report instead:
 ```
 ### GSD ► REVIEW FAILED
 
-Phase {N}: every selected reviewer lane {failed to produce a result|was budget-skipped} — no
+Phase {N}: every selected reviewer lane {failed to produce a result|refused its prompt cap} — no
 review was recorded.
 
 {If the preserve+cleanup block below reports success: "Diagnostics preserved:
@@ -730,11 +703,9 @@ NOT a failure. The directory is deliberately NOT part of the commit above (N6) �
 step names only `spec` explicitly, never a directory glob, so `RUN_DIR` is never swept into it.
 
 **#4097: keep lane OUTPUT, never the run's own input copies.** `RUN_DIR` holds not only
-lane outputs — prompt assembly (the `gather_context`/section-copy step above) also writes the
-run's assembled INPUTS there under the same `gsd-review-` prefix: the combined prompt, the
-instructions/roadmap sections, a copy of every plan under review, the project/context/research/
-requirements sections, and the per-lane trimmed prompts. Those are byte-identical duplicates of
-files already committed under the spec; keeping them buries
+lane outputs — prompt assembly also writes the run's assembled INPUT there under the same
+`gsd-review-` prefix: the combined prompt (`gsd-review-prompt.md`). It duplicates what the spec
+already holds; keeping it buries
 the actual evidence under plan duplicates. The
 exclusion list below is CLOSED and owned here: this workflow itself writes every input
 basename at prompt-assembly time, so a future input file CANNOT silently join the evidence
@@ -756,11 +727,12 @@ RUN_DIR="{run_dir}"
 _PRESERVE_OK=true
 
 # #4097: `gsd-review-*.md` matches BOTH lane outputs (reports, diagnostic stubs) and the
-# run's own assembled input copies (see the #4097 note above). `files list` answers which is
+# run's own assembled input (see the #4097 note above). `files list` answers which is
 # which: the closed input set this workflow itself writes is its glob, and an empty `.err` is
 # its `size=0`; the loop only hands each path, one per row, to `files remove` (#4099/#4109).
-# `gsd-review-prompt*` deliberately covers BOTH the combined prompt (`gsd-review-prompt.md`)
-# and the per-lane trimmed prompts (`gsd-review-prompt-<slug>.md`).
+# `gsd-review-prompt*` is the one input file this workflow now writes (#4559 removed the
+# per-lane trimmed prompts and the section copies). The section-copy names stay in the closed
+# list: they are inputs, never lane evidence.
 while IFS= read -r f; do
   specforge files remove "$f" >/dev/null || _PRESERVE_OK=false
 done < <(specforge files list "$RUN_DIR" --glob 'gsd-review-{prompt,instructions,plan-,project,roadmap,context,research,requirements}*.md' --pick '.entries[]' --fields path; specforge files list "$RUN_DIR" --glob 'gsd-review-*.err' --pick '.entries[size=0]' --fields path)
@@ -779,6 +751,117 @@ fi
 ```
 </step>
 
+<step name="cycle_summary">
+**Runs only when `--cycle-summary` was given** (#4617): the typed flag reads `true` below. Without the flag, skip this
+step entirely: `/gsd:review` output is unchanged.
+
+```bash
+CYCLE_SUMMARY_ASKED="{{arg:cycle_summary|false}}"   # the typed --cycle-summary flag: true or false
+```
+
+This step is the single owner of the CYCLE_SUMMARY contract. A caller that drives
+`/gsd:review` + `/gsd:plan-phase --reviews` itself (a board worker, a CI job) and
+`/gsd:plan-review-convergence` (which passes this flag to its review agent) all read the same
+counters, produced by the same rules, from this one place: the round the review recorded. Do not count them
+another way.
+
+**If `write_reviews` set `TOTAL_LANE_FAILURE=true` or `ALL_LANES_SKIPPED=true`, emit no
+CYCLE_SUMMARY line.** Nothing was reviewed, so there is nothing to count; the REVIEW FAILED report
+above stands, and the caller's "did not honor the CYCLE_SUMMARY contract" abort is the correct
+outcome. Never emit `current_high=0 current_actionable=0` for a cycle in which no review ran.
+
+**With the flag, `write_reviews` records the round's concerns by these rules**, so that its computed `open.high` and
+`open.actionable` are the counters: <N> is the round's unresolved HIGH-severity concerns, <M> its unresolved actionable
+MEDIUM/LOW concerns that the latest plans do not yet incorporate, defer or reject.
+
+Consensus gate (applies to NEWLY RAISED HIGHs only; evaluate before the recording rules below):
+  This gate engages ONLY when 2 or more reviewers actually ran and produced a review this
+  cycle. With exactly one reviewer, skip this entire gate — a single reviewer's HIGH always counts.
+
+  Classify each newly raised HIGH by what the claim ASSERTS, not by whether it happens to contain a
+  file:line citation:
+    - EXISTENCE-CLASS — asserts that a named symbol, file, path, flag, commit, or ID exists,
+      is absent, or says something specific ("X does not exist", "the plan cites Y which is missing",
+      "file Z contains Q").
+    - JUDGMENT-CLASS — asserts a design or correctness property ("no idempotency on retried writes",
+      "race between A and B", "missing rate limit"). A judgment-class HIGH stays judgment-class even
+      when it cites a file for context.
+
+  A HIGH raised by 2+ reviewers is corroborated and always counts.
+
+  For a HIGH raised by exactly ONE reviewer:
+    - EXISTENCE-CLASS — counts only if the source-grounding pass independently confirms it against
+      real project source, or another reviewer raised the same or a materially overlapping concern
+      (i.e. it is one of the round's agreed concerns).
+    - JUDGMENT-CLASS — counts UNLESS that reviewer's own review OPENS with an evidence-quality
+      discount marker blockquote: `[reviewed-without-source-citations]` or
+      `[reviewed-without-repo-access]`, or the reviewer is a diff-only lane (CodeRabbit). The marker
+      must be the LEADING blockquote of that reviewer's review — a review that merely quotes a
+      marker while discussing it is NOT marked. Corroboration by another reviewer overrides the
+      marker and the HIGH counts.
+
+  Judgment-class findings are deliberately NOT subject to corroboration. Different reviewers catch
+  materially different classes of issue, so requiring two of them to independently raise the same
+  architectural concern would suppress exactly the findings a multi-reviewer setup exists to surface.
+
+  FAIL OPEN: if EVERY reviewer that ran this cycle carries a discount marker, this gate does not
+  apply at all — count as if it were absent. A gate must never manufacture convergence out of a
+  cycle in which nothing was verified.
+
+  A HIGH suppressed by this gate is still recorded, its text tagged `(single-reviewer, unconfirmed)`,
+  with severity `high` and `actionable` false: excluded from `open.high` only — never silently dropped,
+  and never removed from the round. It is still listed under "## Current HIGH Concerns".
+
+  This gate governs the HIGH count only; the actionable count is unaffected.
+
+Recording rules:
+  RECORD as a concern of this round:
+    - Newly raised HIGHs in this cycle (subject to the consensus gate above)
+    - PARTIALLY RESOLVED HIGHs: concern acknowledged and a mitigation is in progress, but not yet verified/completed
+    - Previously raised HIGHs that are still unresolved
+    - Actionable MEDIUM/LOW concerns, with `actionable` true
+
+  DO NOT RECORD as a concern:
+    - FULLY RESOLVED HIGHs: concern addressed with verification complete (closed ticket, verification log, or reviewer sign-off)
+    - HIGH mentions in retrospective/summary tables comparing cycles
+    - Quoted excerpts from prior reviews referencing past HIGH items
+
+  A MEDIUM/LOW concern already incorporated into a plan's task, action, acceptance criteria, verify command, truth,
+  threat, artifact, or a deferral disposition is recorded with `actionable` false.
+
+Definitions:
+  PARTIALLY RESOLVED — concern acknowledged and mitigation is in progress but not yet verified/completed (e.g., open ticket exists but fix not landed).
+  FULLY RESOLVED — concern addressed with verification complete (closed ticket, verification log, or explicit reviewer sign-off confirming closure).
+  ACTIONABLE — a non-HIGH review finding that would be invisible to /gsd:execute-phase unless a plan incorporates it or a disposition defers it.
+
+Otherwise, after `present_results` completes, read the counters and the open concerns of the round `write_reviews`
+recorded (`REVIEW_ID`):
+
+```bash
+REVIEW_ID="{the review id write_reviews printed, e.g. v1.0/02/RV1}"
+HIGH_COUNT=$(specforge query "$REVIEW_ID" --depth 0 --pick '.nodes[0].fields.open.high') || exit 1
+ACTIONABLE_COUNT=$(specforge query "$REVIEW_ID" --depth 0 --pick '.nodes[0].fields.open.actionable') || exit 1
+# the derive writes both counts on every review, 0 included: an empty answer is a count that could not be read
+[ -n "$HIGH_COUNT" ] && [ -n "$ACTIONABLE_COUNT" ] || { echo "open.high or open.actionable of $REVIEW_ID unreadable: is it a review whose counts were derived?" >&2; exit 1; }
+specforge query "$REVIEW_ID" --depth 1 --kinds review_concern --pick '.nodes[fields.status=open]' --fields fields.severity,fields.actionable,title
+```
+
+Your final response MUST end with this, the machine-readable line first:
+
+```text
+CYCLE_SUMMARY: current_high={HIGH_COUNT} current_actionable={ACTIONABLE_COUNT}
+
+## Current HIGH Concerns
+{each open concern of severity high, one per bullet, a suppressed one tagged `(single-reviewer, unconfirmed)`; if none: exactly `None.`}
+
+## Current Actionable Non-HIGH Concerns
+{each open concern of severity medium or low with `actionable` true, one per bullet, with the plan change still needed; if none: exactly `None.`}
+```
+
+These two sections MUST be the final content of your response, in this exact order, with no additional "## " headings
+after them.
+</step>
+
 </process>
 
 <success_criteria>
@@ -787,4 +870,6 @@ fi
 - [ ] Consensus summary synthesized from multiple reviewers
 - [ ] Temp files cleaned up
 - [ ] User knows how to use feedback (/gsd:plan-phase --reviews)
+- [ ] With `--cycle-summary`: the final response ends with `CYCLE_SUMMARY: current_high=<N> current_actionable=<M>` followed by the two `## Current ...` sections, the round's `open.high` and `open.actionable` (step `cycle_summary`); without the flag, none of that is emitted
+- [ ] With `--cycle-summary` and no review run (every lane failed or refused): no CYCLE_SUMMARY line at all, never zero counts
 </success_criteria>

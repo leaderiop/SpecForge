@@ -2,9 +2,8 @@
 //! D3): one adapter of [`CustomVerdicts`] serves every `check: "custom"`
 //! rule of a check, since the extension arrives in the call.
 
-use specforge_protocol_types::ValidatorVerdict;
 use specforge_registry::rules::{CustomCall, CustomVerdicts, Subject, Verdict, VerdictError};
-use specforge_wasm::{ExtensionCalls, WasmRuntime};
+use specforge_wasm::{ExtensionCalls, Ruled, WasmRuntime};
 
 use specforge_registry::EntitySnapshot;
 
@@ -50,9 +49,13 @@ impl CustomVerdicts for WasmVerdicts<'_> {
         let verdict = ExtensionCalls::new(self.runtime)
             .validate(call.extension, call.function, &context)
             .map_err(|error| VerdictError::Failed(error.to_string()))?;
+        // The field the rule names is data; the value it quotes, prose, is written through the display door.
         Ok(match verdict {
-            ValidatorVerdict::Pass => Verdict::Pass,
-            ValidatorVerdict::Fail { field, value } => Verdict::Fail { field, value },
+            Ruled::Pass => Verdict::Pass,
+            Ruled::Fail { field, value } => Verdict::Fail {
+                field,
+                value: value.map(|value| value.printable().into()),
+            },
         })
     }
 }

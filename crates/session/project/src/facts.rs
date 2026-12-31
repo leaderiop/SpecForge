@@ -73,9 +73,9 @@ impl Store {
     /// The canonical bytes (ADR 0327 D2): two-space JSON, fields in key order, a final newline. Equal facts give
     /// equal bytes.
     pub fn bytes(&self) -> Vec<u8> {
-        let mut text = serde_json::to_string_pretty(self).expect("a store serializes");
-        text.push('\n');
-        text.into_bytes()
+        let mut bytes = specforge_common::remedy::json_file(self, true);
+        bytes.push(b'\n');
+        bytes
     }
 
     /// The store file of `collector` under `key`, from the project root.
@@ -641,7 +641,7 @@ fn entity(fact: Fact, span: &SourceSpan, forms: &FieldForms) -> Entity {
     for (name, value) in fact.fields {
         let form = match forms.reading(&fact.kind, &name) {
             Reading::Declared(form) => Some(form),
-            Reading::Member | Reading::Undeclared => None,
+            Reading::Member | Reading::Unrecognized | Reading::Undeclared => None,
         };
         let named = fact.named_at.get(&name);
         let place = |text: &str| {

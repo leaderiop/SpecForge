@@ -9,6 +9,7 @@ use specforge_effects::EffectsMode;
 use specforge_effects::testing::{FakeHttp, MemoryConsent};
 use specforge_project::testing::TestProject;
 
+use crate::fakes::{self, PLANNING};
 use crate::value_probes::Scene;
 
 /// `refs` (each quoted) checked by `checker` with `args`, over `http`.
@@ -19,17 +20,18 @@ fn scene(refs: &[&str], checker: &str, args: Value, http: FakeHttp) -> Scene {
         .config(|c| {
             c["checks"] = json!({ "fields": { "feature.refs": [{ "checker": checker, "args": args }] } });
         })
-        .enabling(&["@specforge/product", "@specforge/checks"])
+        .enabling(&[PLANNING, "@specforge/checks"])
+        .serving(fakes::beside_builtins(&[PLANNING]))
         .file(
             "a.spec",
             format!(
-                "feature f \"F\" {{\n  status planned\n  problem \"p\"\n  solution \"s\"\n  refs [{}]\n}}\n",
+                "feature f \"F\" {{\n  status proposed\n  problem \"p\"\n  solution \"s\"\n  refs [{}]\n}}\n",
                 items.join(", ")
             ),
         );
     Scene {
+        runtime: dir.runtime(),
         dir,
-        runtime: specforge_project::testing::component_runtime(),
         http: Arc::new(http),
     }
 }

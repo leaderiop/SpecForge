@@ -2,9 +2,13 @@
 source: crates/surfaces/cli/tests/read_views.rs
 expression: "normalized_text(&run.stdout, root)"
 ---
-Selected: 2 entities reached from login
-Starting points: login, signin
-Most connected:  login (1), signin (1)
+Selected: 6 entities reached from login
+Starting points: v1.0/02, v1.0/01, login, logout, reset_password
+Most connected:  v1.0/01 (4), v1.0/02 (3), v1.0 (2), login (1), logout (1), reset_password (1)
 Unconnected:     none
 Paths from login:
-  signin  features
+  v1.0/01  requirements
+  logout  requirements, requirements
+  v1.0  requirements, milestone
+  v1.0/02  requirements, depends_on
+  reset_password  requirements, depends_on, requirements

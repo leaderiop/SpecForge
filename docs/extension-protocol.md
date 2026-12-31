@@ -1,6 +1,6 @@
 # Extension Protocol
 
-The Extension Protocol is how an extension teaches SpecForge a domain. SpecForge's compiler knows no domain: the grammar has five structural keywords (`spec`, `ref`, `use`, `defaults` and the reserved `define`), and every other kind a project writes — the builtin `behavior` and `feature` as much as a third party's `procedure` or `campaign` — enters through this protocol. An extension is a Wasm component; it declares itself, and the host reads that declaration from the binary, never from a file beside it.
+The Extension Protocol is how an extension teaches SpecForge a domain. SpecForge's compiler knows no domain: the grammar has five structural keywords (`spec`, `ref`, `use`, `defaults` and the reserved `define`), and every other kind a project writes — the builtin `requirement` and `phase` of `@gsd/core` as much as a third party's `procedure` or `campaign` — enters through this protocol. An extension is a Wasm component; it declares itself, and the host reads that declaration from the binary, never from a file beside it.
 
 Most authors never see the wire: the [extension SDK](extension-sdk.md) builds the declaration and serves every call from Rust ([tutorial](guides/extending-specforge.md)). This page is the reference underneath, for the host's side and for a guest written in another language.
 
@@ -57,17 +57,16 @@ The handshake is the first call the host makes after loading a Wasm binary. It e
 ```json
 {
   "protocol_version": "2.3.0",
-  "name": "@specforge/software",
-  "version": "1.0.0",
+  "name": "@gsd/core",
+  "version": "1.1.0",
   "peer_dependencies": [
-    { "name": "@specforge/product", "version": "^1.0", "optional": true }
+    { "name": "@code/core", "version": "^1.0", "optional": true },
+    { "name": "@specforge/checks", "version": "^1.0", "optional": false }
   ],
-  "sandbox_policy": { "max_memory_mb": 256, "max_execution_ms": 5000 },
-  "starter_template": "spec \"{project}\" {\n  version \"{version}\"\n}\n",
-  "theme_color": "#4a90d9",
-  "ext_short": "software",
-  "description": "Software design: behaviors, events, types and ports, and the checks that keep them consistent",
-  "keywords": ["design", "contracts"]
+  "sandbox_policy": null,
+  "ext_short": "gsd",
+  "description": "GSD in SpecForge: project, roadmap, plans, execution, verification and their checks",
+  "keywords": ["tracks:gsd-core@1.24.0"]
 }
 ```
 
@@ -78,7 +77,7 @@ Peer dependencies are SemVer ranges read as Cargo reads them; one rule judges th
 - `starter_template`: the text of the starter `.spec` file `specforge init` writes for a project that enables the extension, `{project}` standing for the project's entity id and `{version}` for its version, each filled in escaped as the inside of a `.spec` string (write them between quotes). When several enabled extensions declare one, `init` uses the first listed in `specforge.json`. SDK: `ContributionsBuilder::starter_template`.
 - `migration_hook`: the export `specforge migrate` calls before it writes the migrated files, with their names. SDK: `ContributionsBuilder::migration_hook`.
 - `theme_color`: the hex colour (`#rgb`, `#rrggbb` or `#rrggbbaa`) the `model` and `outline` diagrams draw the extension in; grey otherwise. SDK: `ContributionsBuilder::theme_color`.
-- `ext_short`: the short name that routes the extension's commands, `specforge <ext_short> <command>` on the CLI and `specforge.<ext_short>.<id>` over MCP. Lowercase kebab case (`[a-z][a-z0-9-]*`); a malformed one is E030. Absent, it is the name's last segment (`@specforge/product` is `product`). SDK: `#[extension(short = "...")]`, checked at compile time.
+- `ext_short`: the short name that routes the extension's commands, `specforge <ext_short> <command>` on the CLI and `specforge.<ext_short>.<id>` over MCP. Lowercase kebab case (`[a-z][a-z0-9-]*`); a malformed one is E030, and none of the extension's commands, prompts, slash commands and hooks is routed. Absent, it is the name's last segment (`@rust/cargo` is `cargo`), held to the same form once something is routed under it. SDK: `#[extension(short = "...")]`, checked at compile time.
 - `description` and `keywords`: what a package registry shows for the extension. `specforge publish` uploads them with the rest of the declaration. SDK: `#[extension(description = "...")]`, `ExtensionMeta::keywords`.
 - `providers`: `true` when the extension implements configured providers (a `specforge.json` `providers` entry may name it; W118 otherwise). SDK: `ContributionsBuilder::providers`.
 
@@ -92,7 +91,13 @@ After the handshake, the host calls `__describe(category)` once for each categor
 
 A category whose answer fails or doesn't parse as its descriptors fails the extension's load (E028), naming the category. An item key a descriptor doesn't define is ignored and reported (W138), naming the extension, the category, the item and the key.
 
-The host reads every string and object key of a handshake or describe answer printable (ADR 0244): each control and bidirectional character is written as its escape (`\u{1b}`), never stripped, so no declared title, description, template or key acts on a terminal. Two answers are read as sent: a command's `stdout`/`stderr` and an MCP tool's or resource's answer, which are the extension's own output. The `starter_template` keeps its newlines and tabs.
+Every string of a handshake or describe answer is one of three things (`specforge_wasm::protocol::words` lists each member):
+
+- **A value**: what a program or the extension itself is given. A capability's `argv`, `filter` and config `template`, a `default` or `default_value`, an allowed value (`enum_values`, an arg's `values`, `complete_when.values`, `constraint.values`), a rule's `constraint.pattern`, a check's `args`, a preset's picked keys and settings, `input_schema`, `output_schema` (what names a property in them is a name), and `starter_template`. It is kept exactly as it was declared: a two-line `sh -c` script runs as two lines, and a regular expression written over several lines matches as written. One is refused (E028, naming the field): an allowed value or a default of an entity's field that holds a control or a bidirectional character other than a tab or a line break, since no `.spec` file can hold it. Where the host shows one it masks a credential and escapes a control character, there and only there. A value shown masked (`‹masked›`, and `‹masked› (2)` beside another) cannot be sent back: what a caller was shown is not the value, and the refusal says so. So an allowed value or a default that reads as a credential is one no caller can pick from what it is shown: declare none. In a schema, a reference into its own document (`#…`) is exact; one to another document is a URL the host never fetches, and is shown as text.
+- **A name**: what the host looks up, matches, routes or writes in a file another program reads. An id, a kind, a field, an edge label, a category, an export, a code, a setting's key, a tool class, a path, a glob, a host, an environment variable, a version. It is exact, and one that holds a control or a bidirectional character fails the load (E028), naming the item and the member.
+- **A word**: what a person or a model reads. A title, a description, a message, an install line, an attribution. A credential's shape in it is masked and each control or bidirectional character is written as its escape (`\u{1b}`), never stripped, so it acts on no terminal; a line break reads `\n`, and a space where a host's front matter holds the word (the title and description of a command or a prompt, the description of an agent or a skill, an `argument_hint`).
+
+Two answers are read as sent: a command's `stdout`/`stderr` and an MCP tool's or resource's answer, which are the extension's own output.
 
 **Export:** `__describe`
 
@@ -173,41 +178,36 @@ sent. A key no input defines is W138. Protocol 1.x spelled these as `reads`,
 
 ### Category: entities
 
-Returns entity kind descriptors. Each descriptor declares a DSL keyword, its fields, and metadata for LSP and DOT rendering.
+Returns entity kind descriptors. Each descriptor declares a kind, its fields, and metadata for LSP and DOT rendering.
+The example is `@gsd/core`'s `requirement`, cut to a few of its keys and two of its fields, at the values its pinned
+declaration holds; `@gsd/core` leaves `keyword` unset (the kind is its `name`), and the LSP and DOT keys too.
 
 ```json
 {
   "category": "entities",
   "items": [
     {
-      "name": "Behavior",
-      "keyword": "behavior",
-      "description": "Behavioral contract for a single operation",
-      "testable": true,
+      "name": "requirement",
+      "description": "A requirement, named by its GSD id such as AUTH-01 (GSD REQUIREMENTS.md)",
+      "testable": false,
       "singleton": false,
-      "supports_verify": true,
-      "allowed_verify_kinds": ["smoke", "contract"],
-      "incremental": true,
+      "supports_verify": false,
+      "verify_kinds": [],
       "has_body_parser": false,
       "open_fields": false,
-      "semantic_token": "function",
-      "lsp_icon": "Method",
-      "dot_shape": "box",
-      "dot_color": "#1565C0",
-      "dot_fillcolor": "#E3F2FD",
       "fields": [
         {
-          "name": "contract",
-          "field_type": "block",
+          "name": "text",
+          "field_type": "string",
           "required": true,
-          "description": "The behavioral contract"
+          "description": "the description after the ID"
         },
         {
-          "name": "invariants",
-          "field_type": "reference_list",
-          "edge": "BehaviorEnforcesInvariant",
-          "target_kind": "invariant",
-          "description": "Invariants this behavior enforces"
+          "name": "tier",
+          "field_type": "enum",
+          "enum_values": ["v1", "v2", "out_of_scope"],
+          "required": true,
+          "description": "v1, v2 or Out of Scope (upstream: the heading it sits under)"
         }
       ]
     }
@@ -215,16 +215,22 @@ Returns entity kind descriptors. Each descriptor declares a DSL keyword, its fie
 }
 ```
 
+`testable`, `supports_verify` and `verify_kinds` (the kinds a `verify` statement may name) stay on the wire until a
+later protocol bump (ADR 0394 D5); no surviving builtin sets them, so they take effect only for a third party's kind.
+
 A kind may add `"scoped_by": "<field>"` (protocol 1.7.0, ADR 0284): the name of one optional `reference` field with a target kind. The target kind then opens a scope, an entity's name is unique within its scope, and its id is its scope's path and its name (`v1.0/03/D-01`). A pass's `PassEntity.id` and edge ends are such paths, so a pass that keys its own tables by id keeps working unchanged.
 
 Optional flags, `false` and omitted from the wire unless set (ADR 0007): on
 a kind, `contract_target` (a reference field that targets the kind is a
 contract obligation, A010) and `declares_types` (its entity ids are the type
-names custom validators receive as `declared_types`); on a field, `normative`
+names custom validators receive as `declared_types`) and `never_inferred` (2.3.0, ADR 0397 D8: an agent never
+identifies its entities by inference from a codebase, since each is a record of the work as it is done; the MCP infer
+workflow's step 2 leaves the kind out); on a field, `normative`
 (the review document quotes it whole), `headline` (the context export lifts it, as its field text, to the
 node's top level; with `normative`, it is the statement MCP `inspect` reports
 as `contract`) and `exempts_obligations` (an entity that sets it owes no
-`verify` obligations).
+`verify` obligations). `exempts_obligations` stays until a later protocol bump (ADR 0394 D5); no surviving builtin sets it or
+`contract_target`.
 
 Field types (`specforge_protocol_types::FieldType`): `string`, `integer`, `number` (an exact decimal of at most 15
 significant digits, 2.2.0, ADR 0361),
@@ -288,17 +294,16 @@ Returns edge type descriptors. Each descriptor declares a labeled relationship b
   "category": "edges",
   "items": [
     {
-      "label": "BehaviorEnforcesInvariant",
-      "description": "This behavior enforces these invariants",
-      "source_kind": "behavior",
-      "target_kind": "invariant",
-      "edge_style": "dashed",
-      "edge_color": "#C62828",
-      "edge_arrowhead": "normal"
+      "label": "PhaseRequirements",
+      "source_kind": "phase",
+      "target_kind": "requirement"
     }
   ]
 }
 ```
+
+The example is `@gsd/core`'s, a phase's requirements. `description`, `edge_style`, `edge_color` and `edge_arrowhead`
+are optional; `@gsd/core` sets none of them.
 
 ### Category: shared_fields
 
@@ -319,21 +324,21 @@ Returns the field descriptors every entity kind of the extension gets; a kind's 
 
 ### Category: enhancements
 
-Returns field enhancements that add fields to entity kinds owned by other extensions. This is the mechanism for cross-extension composition.
+Returns field enhancements that add fields to entity kinds owned by other extensions. This is the mechanism for cross-extension composition. The example is a third party's `@acme/equipment` adding a field to `procedure`, a kind of another third party's extension.
 
 ```json
 {
   "category": "enhancements",
   "items": [
     {
-      "target_kind": "module",
+      "target_kind": "procedure",
       "fields": [
         {
-          "name": "ports",
+          "name": "instruments",
           "field_type": "reference_list",
-          "edge": "ModuleConsumesPort",
-          "target_kind": "port",
-          "description": "Port interfaces this module consumes"
+          "edge": "ProcedureUsesInstrument",
+          "target_kind": "instrument",
+          "description": "Instruments this procedure uses"
         }
       ]
     }
@@ -343,26 +348,27 @@ Returns field enhancements that add fields to entity kinds owned by other extens
 
 ### Category: validation_rules
 
-Returns both declarative rules (pattern-based, evaluated by the host) and custom rules (Wasm-backed, evaluated by calling extension exports).
+Returns both declarative rules (pattern-based, evaluated by the host) and custom rules (Wasm-backed, evaluated by calling extension exports). The example is two rules of the `@example/marketing` extension ([`examples/marketing/extension/src/lib.rs`](../examples/marketing/extension/src/lib.rs)).
 
 ```json
 {
   "category": "validation_rules",
   "items": [
     {
-      "code": "W001",
-      "severity": "warning",
-      "message_template": "behavior '{id}' does not implement any feature",
+      "code": "E901",
+      "severity": "error",
+      "message_template": "campaign '{id}' targets no audience",
       "check": "no_outgoing_edges",
-      "target_kind": "behavior",
-      "edge_type": "BehaviorImplementsFeature"
+      "target_kind": "campaign",
+      "edge_type": "CampaignTargetsAudience"
     },
     {
-      "code": "W009",
-      "severity": "warning",
-      "message_template": "{kind} '{id}' has verify kind '{value}' not in allowed set {allowed}",
+      "code": "E903",
+      "severity": "error",
+      "message_template": "campaign '{id}' ends ({value}) before it starts",
       "check": "custom",
-      "wasm_function": "validate__verify_kind_allowlist"
+      "target_kind": "campaign",
+      "wasm_function": "validate__e903"
     }
   ]
 }
@@ -562,7 +568,8 @@ describe files written into an agent host's project directory by `specforge inst
 | `hooks` | `id` (snake_case), `description`, `event`, `tools`, `paths`, `timeout_ms` (5 s unless set), `on_failure` (`allow` or `deny`), `inputs` (`graph`, `state`, `git`, `setting`), `writes`, `when`, `hosts`, `export` (`hook__<id>`) | one entry in the host's hook configuration that runs `specforge hook <short>.<id>` |
 
 A `tools` item is a class, not a host's tool name: `read`, `write`, `edit`, `shell`, `search`, `web_fetch`,
-`web_search`, `ask_user`, `agent`, `skill`, `todo`, or `mcp:<server>/<glob>`. Each host's adapter maps a class to its
+`web_search`, `ask_user`, `agent`, `skill`, `todo`, or `mcp:<server>/<tool>` (each ASCII letters, digits, `_`, `-` and
+`.`; `*` in the tool is any run of them). Each host's adapter maps a class to its
 own names. An agent, skill or slash command names SpecForge's own tools as engine tool classes (2.1.0, ADR 0334):
 `specforge:<tool>` (a row of `specforge_protocol_types::engine_tools::ENGINE_TOOLS`), `specforge:<group>` (`reads`,
 `navigation`, `edits`, `output`, `setup`) or `specforge:<short>.<command>` (a command of a loaded extension that is
@@ -574,11 +581,13 @@ for Codex, a model id); `effort` is `minimal`, `low`, `medium`, `high`, `max` or
 `when` names a bool setting of the extension, or a list of them (1.13.0, ADR 0317): while any is false the agent, skill, slash command or hook is not
 rendered, and a hook is a no-op. A hook `event` is `pre_tool`, `post_tool`, `pre_commit`, `user_prompt`,
 `session_start`, `stop`, `subagent_start`, `subagent_stop`, `pre_compact` or `statusline`; only `pre_tool`,
-`post_tool` and `pre_commit` take `tools` and `paths`, and `{spec_root}/**` in a path names the spec root.
+`post_tool` and `pre_commit` take `tools` and `paths`, and `{spec_root}/**` in a path names the spec root. A path holds
+letters, digits and `-_./*?{}@=+,~`: a host's shell runs the hook with it, on Windows too, and `?` matches any other
+character. A command's id and its argument names are an ASCII letter, then letters, digits, `_` and `-`.
 
 A host name is one namespace per project: an agent id, a skill id and a slash command's `<short>-<route>` claimed
 twice are E039, and the later claimant is not rendered. A contribution the registry refuses (an unknown tool class,
-a `specforge:` class naming no engine tool, group or command an agent may run, `mcp:specforge/<glob>`, a `specforge:`
+a `specforge:` class naming no engine tool, group or command an agent may run, `mcp:specforge/<tool>`, a `specforge:`
 class on a hook, `tools` on an event that takes none, a `timeout_ms` over the sandbox ceiling, a `when` that is no
 bool setting) is W021 and dropped; the rest of the declaration is kept.
 
@@ -607,7 +616,11 @@ names the files it watches in `paths` (file names, not globs) and carries what h
 `unlink`); only Claude Code wires it. A `setting` input (ADR 0323), `{"input": "setting", "extension", "name"}` of
 another extension, sends its value in `other_settings` under `<extension>:<name>`; one naming the hook's own extension
 is W021, served empty, and the hook is kept. A hook whose `on_failure` is `deny` is installed with a line that denies (exit
-2) when `specforge` is not on the host's PATH (ADR 0324).
+2) when `specforge` is not on the host's PATH (ADR 0324). Every installed line carries the policy (`--on-failure`),
+which answers for a hook that was refused or whose extension did not load, or whose project's `specforge.json` is missing
+or refused: a `deny` hook denies a `pre_tool` or a `pre_commit` and says why, but for a write of that `specforge.json`
+alone, and lets every other event through. An event is judged by each project it touches (its files' own, its folder's
+when it names none, and the one whose line runs), and any deny denies.
 
 **State (1.10.0, ADR 0292).** A hook, command or prompt that declares the `state` input is sent `state`:
 `{"project": {…}, "session": {…}}` (`session` only when the host names one; a CLI command has none). It answers a
@@ -684,7 +697,8 @@ Returns the test-result collectors a runner extension contributes
 select it (`auto_detect.file_patterns`, last segment may use `*`; with `auto_detect.repository`, any git repository the
 project is in, at its top or below), the `process`
 capability whose command `specforge collect` runs once this machine approves it (`capability`, a name from the
-extension's `capabilities`; `{report}` in its `argv` or its config expands to the absolute report path; a command
+extension's `capabilities`; `{report}` in its `argv` or its config expands to the absolute report path, through a link with a plain name where
+the project's own path holds more than letters, digits, `/`, `.`, `_` and `-` (ADR 0348 D3); a command
 told the path no such way gets it as `SPECFORGE_REPORT`, set over any value the caller's environment holds, for a
 runner integration to write to, and a command told it through `{report}` runs with `SPECFORGE_REPORT` removed from
 its environment, so a value the caller exported never reaches it; none for a collector
@@ -701,13 +715,13 @@ export that maps the report to entities.
   "category": "collectors",
   "items": [
     {
-      "name": "cargo-test",
-      "input_formats": ["specforge-test-json"],
-      "export": "collect__cargo_test",
+      "name": "rust-test",
+      "input_formats": ["junit-xml"],
+      "export": "collect__rust_test",
       "auto_detect": { "file_patterns": ["Cargo.toml"], "env_vars": [] },
-      "capability": "cargo-test",
-      "report": "target/specforge",
-      "capture": "stdout"
+      "capability": "rust-test",
+      "report": ".specforge/reports/rust-test.xml",
+      "answers": ["test", "test_run"]
     }
   ]
 }
@@ -784,7 +798,7 @@ nothing by itself, this is the only way an outcome becomes a fact.
 
 ### Category: passes
 
-Returns compiler pass descriptors. Each pass declares ordering constraints relative to the built-in resolve phase and other passes.
+Returns compiler pass descriptors. A pass may declare ordering constraints (`after`, `before`) relative to the built-in resolve phase and other passes.
 
 `phase: "check"` makes the pass part of every compile: it runs after the
 graph checks, and its diagnostics join the compile's (`specforge check`,
@@ -803,7 +817,8 @@ without one), `owes_none` meaning it owes no obligations of its own, decided by 
 itself in neither). `entities` holds the authored entities and, from 2.0.0 (ADR 0353), the facts of the kinds the
 pass's `facts` input names: a pass that declares none is sent no fact, and `edges` holds the edges whose two ends it is
 sent; the edge counts stay the graph's. An entity's `id`, and an edge's `source` and `target`, are entity paths: a
-scope's path and a name (`v1.0/03/D-01`), or the name alone in the project scope; a name never holds `/`.
+scope's path and a name (`v1.0/03/D-01`), or the name alone in the project scope; a name never holds `/`. `testable`, `owes_none`, `verify_kinds` and
+`verify_texts` stay until a later protocol bump (ADR 0394 D5); no surviving builtin kind is testable or accepts `verify`.
 The host re-keys `test_results` by path: a key written as a path, a rooted path or a unique short form reaches its
 entity (ADR 0284). A pass answers host diagnostics, bare or as
 `{"diagnostics", "summary"}` (a `PassAnswer`). A diagnostic may carry
@@ -894,14 +909,14 @@ pass's declared reads see the files the commit holds (ADR 0300). See
   "category": "passes",
   "items": [
     {
-      "name": "condition_check",
-      "after": "resolve",
-      "description": "Validate structured condition consistency"
+      "name": "waves",
+      "phase": "compute",
+      "computes": ["plan.wave", "plan.autonomous", "plan.strict_wave"]
     },
     {
-      "name": "layering_verify",
-      "after": "condition_check",
-      "description": "Verify specification layering constraints"
+      "name": "scan_check",
+      "phase": "check",
+      "inputs": [{ "input": "files", "name": "modified", "field": "plan.files_modified", "text": true }]
     }
   ]
 }
@@ -1026,8 +1041,10 @@ the host's gate allows for its port) and what it reaches on one `port`:
 {
   "category": "capabilities",
   "items": [
-    { "name": "cargo-test", "why": "run the command whose report the collector 'cargo-test' reads",
-      "call_kinds": ["collect"], "port": "process", "argv": ["cargo", "test", "--workspace", "--no-fail-fast"] },
+    { "name": "rust-test", "why": "run the command whose report the collector 'rust-test' reads",
+      "call_kinds": ["collect"], "port": "process",
+      "argv": ["cargo-nextest", "nextest", "run", "--workspace", "--no-tests=warn",
+               "--tool-config-file", "specforge:{config}", "--profile", "specforge"] },
     { "name": "links", "why": "check that the links the specs write answer", "port": "http",
       "schemes": ["https"], "methods": ["HEAD", "GET"], "hosts": { "list": ["*.example.com"] } },
     { "name": "vendor-docs", "why": "read the vendored docs", "port": "fs", "roots": ["vendor"], "ops": ["stat", "read"] },
@@ -1046,8 +1063,10 @@ the host's gate allows for its port) and what it reaches on one `port`:
 - `process`: `argv` (the program, then its arguments), an optional `deadline_ms`, held to the host's ceiling, and an
   optional `config` (`name`, one segment ending `.toml` or `.json`; `template`, at most 16 KiB): the file the host
   writes to `.specforge/reports/<collector>.<name>` before a collector's run, `{report}` in it replaced by the report's
-  absolute path escaped for a quoted TOML or JSON string, and `{config}` in the argv its absolute path (ADR 0348). A
-  person approves the template with the command. An argv naming `{report}` or `{config}` is the host's alone to run:
+  absolute path escaped for a quoted TOML or JSON string, and `{config}` in the argv its absolute path, both through a
+  link with a plain name where the project's own path is not plain (ADR 0348). A
+  person approves the template with the command, and with it each file the collectors that name the capability are told
+  or write (the report, the config file, the kept output): a changed one is asked again. An argv naming `{report}` or `{config}` is the host's alone to run:
   a guest's `process_run` is never admitted by it. An optional `filter` (2.2.0, ADR 0360) lists the arguments the host
   appends after `argv` only when a caller passes a filter (`specforge collect --filter`): `{filter}` in exactly one of
   them, once, is the caller's text, one argument in the program's own syntax. It is approved with the command (one
@@ -1057,14 +1076,18 @@ the host's gate allows for its port) and what it reaches on one `port`:
 - `git`: `ops` (`read`, `write`).
 
 `name` is a scope name (`[a-z][a-z0-9-]*`), unique in the extension; approvals and `specforge grants` name it. A
-capability that is not sound is W021 and grants nothing: a name that is no scope name or is repeated, no `why`, an
+capability that is not sound is W021 and grants nothing: one whose name, `argv`, `filter`, `env`, config, hosts, roots or
+secret header holds text that reads as a credential (an approval shows it masked, so what a person approves would not
+be what runs; an extension needs no key in its declaration), one a refused collector names, a name that is no scope name or is repeated, no `why`, an
 empty `argv`, an http capability with no host, a host that is no host or `*.`-prefixed host, a scheme other than
 `http` or `https`, a `write` whose `call_kinds` are empty or name a kind other than `collect` and `command`, a `POST`
 or a `max_bytes` on `from_values` hosts, a `max_bytes` over 16 MiB or a sixteenth of the memory, a `config` whose
 name or template is not sound, whose `call_kinds` are not exactly `collect` or whose argv does not name `{config}`
 once, `{config}` without a `config`, an argv element holding two placeholders, `{filter}` in the argv, or a
 `filter` whose arguments do not hold `{filter}` exactly once, name `{report}` or `{config}`, or whose `call_kinds` are
-not exactly `collect`; so is a collector whose
+not exactly `collect`; so is a collector whose `name` holds a character other than an ASCII letter, a digit, `.`, `_` or
+`-`, or whose `report` holds one other than those and `/` (and `*` and `?` in a glob): both are in paths that fill
+`{report}` and `{config}`, so either could be code in a script, and the collector is not run or read; so is one whose
 `capability` names no `process` capability the extension declares, one whose `install` line is empty, over 200
 bytes or not printable, and one whose `requires` (the other programs its command runs, which doctor looks up on
 PATH) names something that is no bare program name. An unknown `port` fails the
@@ -1473,7 +1496,7 @@ or answered.
 | `2.0.0` | ADR 0337 (the ports round). A command, MCP tool or resource and a collector may call the five `specforge:host@0.1.0` ports (see [Host ports](#host-ports)), `syntax` parsing source with a tags query (ADR 0344, ADR 0345 D1). A pass, command, prompt, hook or collector declares what the host serves it as one tagged list, `inputs`: `files` (a `FileRead`), `tests`, `state`, `graph`, `slash_commands`, `git` (`status`, `when`) and `setting` (`extension`, `name`), replacing `reads`, `reads_tests`, `reads_state`, `reads_graph`, `reads_slash_commands`, `reads_git`, `reads_git_status`, `git_when` and `reads_settings` (see [Inputs](#inputs-200-adr-0337)); an input its call kind is not served, or a second one of a kind served once, is W021 and served empty. A hook's `git.status` is a typed `GitStatus` (`branch` with `oid`, `head`, `upstream`, `ahead`, `behind`; `entries` with `kind`, `path`, `orig_path`, `index`, `worktree`), not porcelain text. A `codes` entry may declare `machine` (`CodeDescriptor.machine`, see [codes](#category-codes)): its finding is this machine's, never promoted by `--strict` nor counted by the gate's warning baseline. A 1.x guest is E088 (older): its keys would be W138 and its inputs unserved. An extension declares `capabilities` (a describe category, see [capabilities](#category-capabilities)): what it may make the host do, each on one port under a scope name (ADR 0335 D2), and a collector names the process `capability` it runs instead of carrying `run`. An extension declares `checkers` (a describe category, see [checkers](#category-checkers)), a field its `checks`, and the host calls `__check_values` in a values phase that runs first (ADR 0336); `CollectInput` gains `check_outcomes`, for a collector declaring that input, and `facts`, for a collector declaring a `facts` input (`kinds`); a collector declares `answers`, the collected kinds whose facts it answers, which order the collect (E119 for a cycle) and admit its facts (E116 otherwise); a collector with no `capability` and no `report` reads through its ports (ADR 0345). A `Fact` carries `at` (a list of `FactLocation`: where it is written, a project-relative file, 1-based lines, 1-based byte columns, end exclusive) and `named_at` (field → id → places: where each name it holds is written); a `PassEntity` carries `dangling` (`DanglingReference`: `field`, `id`, `span`, `reason` `unresolved` \| `ambiguous` \| `mistyped`, `actual`, `did_you_mean`, `candidates`), a fact's references that name no entity, the wrong kind or several: sent to every pass, judged by the extension declaring the holder's kind (ADR 0346). An `UnheldReference` carries `kinds`, the collected kinds of its scheme its field admits, and a `FactStore` carries `held` (scheme → the kinds of its facts), replacing `schemes` (ADR 0347 D9). `CommandInput` gains `nonce`, 32 lowercase hex digits of the host's entropy, fresh per call (ADR 0341); a pass, prompt, hook or collector is not told one. A field may declare `checks_while`, `complete` or `pending` (ADR 0350), and a check row's status (`CheckOutcome.status`) may be `planned` or `closed`. The source scanners' describe category and their operation (and its request and response types) are gone: source code reaches the graph as the `item` facts a source pack collects (ADR 0199). A `process` capability may declare one `config` (`ProcessConfig`: `name`, `template`): the host writes it to `.specforge/reports/<collector>.<name>` before the run, `{report}` expanded and escaped for a quoted string, and `{config}` in the argv names it; a `CollectorDescriptor` may declare `install`, the line said when its program is not found (ADR 0348). The git port answers `log` (a `log-query` of commit ids and paths from the repository's top: typed commits, their trailers and each signature's `name` and `seconds` (never an email address nor the signer's offset), as many as the answer holds, `truncated` past it or past the host's counted walk, which leaves no `count`; a pickaxe never reads a withheld file and is refused a withheld path) and `diff` (a `diff-query` from a commit or the empty tree to a commit, the index or the worktree, with `hunks`, a file's changed line ranges, and `renames`, searched by the host's rules: a file past the bytes the host reads for one diff says `truncated` and counts no lines; each `file-change` says `withheld` and then carries no `patch` nor `hunks`: a withheld name, or, against the worktree, a file the call's fs grant does not read) (ADR 0352). A collector's `auto_detect` may declare `repository`: it is detected when the git port locates the project root in a repository, git's ceilings kept, so a project in a subdirectory of its repository is (ADR 0352 D4). An `UnheldReference` carries `history` when its field is one the harness writes once (`writer: "harness"` and `immutable`): a pass reads it as what held then, never a missing fact (ADR 0352 D2). |
 | `2.1.0` | A contribution's `tools` may name the engine's tools (ADR 0334): `specforge:<tool>` (`specforge:trace`), `specforge:<group>` (`specforge:reads`, `navigation`, `edits`, `output`, `setup`) and `specforge:<short>.<command>`, an extension command run as `specforge <short> <command>`. An unknown one, a human-attested or refused command, `mcp:specforge/…` and any `specforge:` class on a hook are W021. `specforge_protocol_types::engine_tools` is the catalogue they name. An extension declares `contexts`, the fifteenth describe category, read last: for one entity of a subject kind, the ordered sections a role reads, each a named selector, core or enrich (ADR 0356). A selector kind may carry a field filter, `kind[field=value|…]` (ADR 0356 D13). A context route may record its pack in a `context` field (`records`) and name the code a stale record raises (`stale`, ADR 0356 D10); an edit plan's `record_context` asks the host to record it (D11). A 2.0.0 guest still loads. |
 | `2.2.0` | A kind field or a block member may be `number` (ADR 0361): an exact decimal of at most 15 significant digits, written as one decimal word (`0.75`, `-0.25`, `1.5e3`), carried as a JSON number (an integer when whole and within `u64`) in the graph and a `FieldJson`; a pass entity carries a top-level number field as its canonical text in `fields` (`PassEntity::number` reads it) and a number member of a typed block as a JSON number in `values`; E061 refuses a word that is no decimal, has more digits or lies outside its bounds. A `number` field's `minimum` and `maximum` are decimals, compared exactly; a bound its type cannot read is W021 and dropped. `Decimal`, `GraphNode::number` and `PassEntity::number` read one. A judged target may declare `judged_while`, `complete` or `pending` (ADR 0362): an entity in the other owner state owes no verdict, decided on the merged snapshot after the compute passes; the SDK writes it with `once_complete()` and `while_open()`. A `codes` entry may declare `reported_while`, `complete` or `pending` (ADR 0363): its findings speak only on an entity in that owner state, and a typed edit that moves the entity into it reveals one rather than adding it (E080); the SDK's `CodeBuilder` writes it with `once_complete()` and `while_open()`. A `process` capability may declare `filter` (`ProcessScope.filter`): the arguments the host appends after `argv` only when a caller passes a filter (`specforge collect --filter`), `{filter}` in exactly one of them, approved with the command; no guest request is admitted on such a scope (ADR 0360). A declared `env` name may end in `*` after a namespace prefix (a letter, at least 4 characters, ending in `_`): the program inherits every variable with that prefix, and no guest sets a variable through it (ADR 0360). A program a guest runs and a collector's command the host runs go through one credential filter: a secret's name (now also `_AUTHTOKEN`, `_AUTH`, `PASSWORD` without its `_`, `_PASSWD`, `_PWD`, `_PAT`) and a cargo credential provider are withheld, and a URL's user and password, or a scheme-less proxy's, are removed (ADR 0360). A collector's command told its report path through `{report}` in its argv or config runs with `SPECFORGE_REPORT` removed from its environment, a value the caller exported included; one told it no other way gets it set to its report path over the caller's (ADR 0360). A 2.1.0 guest still loads; a 2.2.0 guest is refused by a 2.1 host (E088, newer). |
-| `2.3.0` | A pass may declare the `delta` input (`kinds`, ADR 0376 D6; the SDK's `Input::delta(&["item"])`): its `PassInput` then carries `delta` (`DeltaPayload`), what changed of those kinds since a base the host names, and a pass that declares none is sent no `delta`. The payload names its `base`: `none`, the empty graph, so every node of the named kinds is `added` and a pass written for changes is correct on a cold run; `revision` with the full sha of the commit it is taken against (`check --since` and the MCP `validate` with `since`: the merge-base); or `previous`, the graph of a long-lived session's last completed check (ADR 0376 D7). `nodes` lists each changed node (`DeltaNode`: `kind`, `id`, `change` `added`, `removed` or `modified`), sorted by kind then id: a modified node names the `fields` and `aspects` (`title`, `methods`, `obligations`, `verdicts`, `edges`) that changed and its content digests `before` and `after` (`sha256:<64 hex>`), an added node its digest `after`, a removed node only its kind and id; a node whose kind changed is its old kind removed and its new kind added. `added_edges` and `removed_edges` list the edges with an end of a named kind. An empty list is absent, so a delta with nothing changed is its base alone. The full content stays in `entities`. A delta input declared twice, naming no kind or a kind no loaded extension declares is W021, as the `facts` input is. A `codes` entry may declare `settled_later` (ADR 0385; the SDK's `CodeBuilder::settled_later()`): a typed edit whose plan creates a finding's subject, or an entity under it, and alters nothing the project held there adds no error by a finding of that code (E080), and its severity does not change. A pass entity carries `title` (ADR 0387), the title its header writes, as a command's `GraphNode` does; absent for a fact written without one. A `codes` entry may declare `facts`, the collected kinds it judges, a collector may declare `requires`, the other programs its command runs beside its argv's first, which `specforge doctor` looks up on PATH, and a collector's output may carry `warnings`, each reported as W203 (ADR 0389); a host that does not know them ignores them. A file read may declare `text_max` with `text` (ADR 0390 D3; the SDK's `FileReadSpec::text_up_to(bytes)`): the most text of one file it is sent, in bytes, instead of 64 KiB, at most 4 MiB, its text budget then the larger of 1 MiB and four times it; zero, over 4 MiB or without `text` is W021 and the read is served empty. A command may declare `imports` (ADR 0392; the SDK's `CommandBuilder::imports()`, which also declares `writes`): the host writes an extension's rule error about authored entities its plan adds and refuses a first-party one (E016 included) and one that judges collected facts (`code/E101`), and a host that does not know the key ignores it. A 2.2.0 guest still loads; a 2.3.0 guest is refused by a 2.2 host (E088, newer). |
+| `2.3.0` | A pass may declare the `delta` input (`kinds`, ADR 0376 D6; the SDK's `Input::delta(&["item"])`): its `PassInput` then carries `delta` (`DeltaPayload`), what changed of those kinds since a base the host names, and a pass that declares none is sent no `delta`. The payload names its `base`: `none`, the empty graph, so every node of the named kinds is `added` and a pass written for changes is correct on a cold run; `revision` with the full sha of the commit it is taken against (`check --since` and the MCP `validate` with `since`: the merge-base); or `previous`, the graph of a long-lived session's last completed check (ADR 0376 D7). `nodes` lists each changed node (`DeltaNode`: `kind`, `id`, `change` `added`, `removed` or `modified`), sorted by kind then id: a modified node names the `fields` and `aspects` (`title`, `methods`, `obligations`, `verdicts`, `edges`) that changed and its content digests `before` and `after` (`sha256:<64 hex>`), an added node its digest `after`, a removed node only its kind and id; a node whose kind changed is its old kind removed and its new kind added. `added_edges` and `removed_edges` list the edges with an end of a named kind. An empty list is absent, so a delta with nothing changed is its base alone. The full content stays in `entities`. A delta input declared twice, naming no kind or a kind no loaded extension declares is W021, as the `facts` input is. A `codes` entry may declare `settled_later` (ADR 0385; the SDK's `CodeBuilder::settled_later()`): a typed edit whose plan creates a finding's subject, or an entity under it, and alters nothing the project held there adds no error by a finding of that code (E080), and its severity does not change. A pass entity carries `title` (ADR 0387), the title its header writes, as a command's `GraphNode` does; absent for a fact written without one. A `codes` entry may declare `facts`, the collected kinds it judges, a collector may declare `requires`, the other programs its command runs beside its argv's first, which `specforge doctor` looks up on PATH, and a collector's output may carry `warnings`, each reported as W203 (ADR 0389); a host that does not know them ignores them. A file read may declare `text_max` with `text` (ADR 0390 D3; the SDK's `FileReadSpec::text_up_to(bytes)`): the most text of one file it is sent, in bytes, instead of 64 KiB, at most 4 MiB, its text budget then the larger of 1 MiB and four times it; zero, over 4 MiB or without `text` is W021 and the read is served empty. A command may declare `imports` (ADR 0392; the SDK's `CommandBuilder::imports()`, which also declares `writes`): the host writes an extension's rule error about authored entities its plan adds and refuses a first-party one (E016 included) and one that judges collected facts (`code/E101`), and a host that does not know the key ignores it. A kind may declare `never_inferred` (ADR 0397 D8; the SDK's `KindBuilder::never_inferred()`): an agent never identifies its entities by inference from a codebase, since each is a record of the work as it is done, and the MCP infer workflow's step 2 leaves the kind out; it is `false` and left off the wire unless set. A 2.2.0 guest still loads; a 2.3.0 guest is refused by a 2.2 host (E088, newer). |
 
 A host of `1.1.x` still loads a `1.0.0` guest and hands it the `1.1.0` values it knows; a host of
 `1.0.x` refuses a `1.1.0` guest (E088), and every host refuses a guest of another major (E088). A newer patch of the
@@ -1565,14 +1588,14 @@ All extension exports follow a strict naming convention that the host uses to di
 |--------|---------|---------|
 | `__handshake` | Protocol handshake | `__handshake` |
 | `__describe` | Category description | `__describe` |
-| `cmd__` | CLI command execution | `cmd__product_features` |
+| `cmd__` | CLI command execution | `cmd__health` |
 | `prompt__` | MCP prompt rendering | `prompt__plan_phase` |
 | `render__` | The body of an agent or skill (one export for all) | `render__` |
 | `hook__` | A host hook's answer (ADR 0292) | `hook__write_guard` |
 | `mcp__` | MCP tool or resource execution | `mcp__model` |
-| `__pass_` | Compiler pass | `__pass_coverage` |
+| `__pass_` | Compiler pass | `__pass_waves` |
 | `__check_values` | Value checks, both phases, one export per extension | `__check_values` |
-| `collect__` | Collector execution | `collect__cargo_test` |
+| `collect__` | Collector execution | `collect__rust_test` |
 | `validate__` | Custom validation logic (a rule's `wasm_function`) | `validate__port_methods` |
 | (any name) | Migration hook (the handshake's `migration_hook`) | `migrate_acme` |
 

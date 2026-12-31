@@ -8,6 +8,7 @@ use std::io::ErrorKind;
 use std::path::Path;
 
 use serde_json::{Value, json};
+use specforge_common::slashed;
 use specforge_effects::Root;
 use specforge_effects::contained::{Contained, Refused};
 use specforge_graph::{Graph, Node, Unheld, wire};
@@ -17,7 +18,7 @@ use specforge_registry::judged::{CITED, CITED_TESTS, Chain, JudgedRule, Selector
 use specforge_registry::{Disk, DiskLookup, EntitySnapshot, FileStamp};
 
 use super::{DigestMemo, entity_digest, file_digest};
-use crate::coverage::{ReportRead, read_report};
+use crate::report::{ReportRead, read_report};
 use crate::select::{FileRef, Selection};
 use crate::{CheckedValues, CompiledProject, Environment, ValueOutcome};
 
@@ -249,17 +250,9 @@ impl<'a> Cx<'a> {
         };
         let variant = resolved.case.is_some();
         let abs = resolved.at;
-        let shown = abs
-            .strip_prefix(root)
-            .unwrap_or(&abs)
-            .to_string_lossy()
-            .replace('\\', "/");
+        let shown = slashed(abs.strip_prefix(root).unwrap_or(&abs));
         let declared_by = |abs: &Path| -> Vec<(String, String)> {
-            let key = abs
-                .strip_prefix(self.env.spec_root())
-                .unwrap_or(abs)
-                .to_string_lossy()
-                .replace('\\', "/");
+            let key = slashed(abs.strip_prefix(self.env.spec_root()).unwrap_or(abs));
             let mut declared: Vec<(String, String)> = self
                 .graph
                 .nodes_in_file(&key)

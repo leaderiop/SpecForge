@@ -3,6 +3,7 @@
 //! `specforge review` render it.
 
 use serde::Serialize;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 
 use crate::Refusal;
@@ -85,13 +86,13 @@ impl Review {
     /// --format json` write it.
     pub fn document(&self) -> ReviewDocument {
         ReviewDocument {
-            entity_id: self.entity_id.as_deref().unwrap_or("*").to_string(),
+            entity_id: Data(self.entity_id.as_deref().unwrap_or("*").to_string()),
             findings: self
                 .findings
                 .iter()
                 .map(|finding| FindingDocument {
-                    entity_id: finding.entity_id.clone(),
-                    severity: finding.gap.severity().to_string(),
+                    entity_id: Data(finding.entity_id.clone()),
+                    severity: Data(finding.gap.severity().to_string()),
                     message: finding.message(),
                 })
                 .collect(),
@@ -105,7 +106,7 @@ impl Review {
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct ReviewDocument {
     /// `*` for the whole project.
-    pub entity_id: String,
+    pub entity_id: Data<String>,
     pub findings: Vec<FindingDocument>,
     pub coverage_summary: Vec<CoverageRowDocument>,
 }
@@ -113,15 +114,14 @@ pub struct ReviewDocument {
 /// One gap of one reviewed entity.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 pub struct FindingDocument {
-    pub entity_id: String,
-    pub severity: String,
+    pub entity_id: Data<String>,
+    pub severity: Data<String>,
     pub message: String,
 }
 
 /// The review `request` asks for. An `entity_id` the graph lacks is
 /// `view::not_found` (E003), and a `depth` without one
-/// the selection's `depth_without_entity`; a recorded report that cannot be read is
-/// its E045 failure (`ProjectView::coverage`).
+/// the selection's `depth_without_entity`. It reads no test report.
 pub fn review(view: &ProjectView, request: &ReviewRequest) -> Result<Review, Refusal<EntityField>> {
     let selection = view.select(&Select {
         entity: request.entity_id,

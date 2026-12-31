@@ -134,12 +134,14 @@ fn ci_uploads_the_guests_reports_or_fails() {
     );
 }
 
-/// The gsd shard keeps the `@gsd` workspace's report under the artifact named as its directory (ADR 0393 D2).
+/// Each part of the gsd shard keeps the `@gsd` workspace's report under its own artifact, `junit-gsd-<part>` (ADR
+/// 0396), from the directory of that name the gate's part writes, which `report_sets` reads as the gsd set;
+/// `ci_workflow`'s `the_gsd_shard_runs_in_three_parts` holds the names.
 #[test]
 fn ci_uploads_the_gsd_report_or_fails() {
     assert_uploads_or_fails(
-        GSD,
-        Path::new(GSD),
+        "${{ matrix.report }}",
+        Path::new("${{ matrix.report }}"),
         "github.event_name == 'push' && matrix.shard == 'gsd'",
     );
 }
@@ -208,6 +210,62 @@ fn dogfood_refuses_without_each_report_set() {
         );
         assert!(
             refused.contains("cargo gate full --only tests,guests,gsd,dogfood"),
+            "{refused}"
+        );
+    }
+}
+
+/// CI runs the gsd check in parts, each uploading its report as `junit-gsd-<part>`: every directory named `junit-gsd`
+/// or `junit-gsd-*` holds the gsd set and none of them a root report, while `junit-gsdx` is not the gsd set.
+#[test]
+fn dogfood_reads_the_gsd_part_artifacts_as_the_gsd_set() {
+    let parts = [
+        "junit-guests/a/junit.xml",
+        "junit-gsd-native/junit.xml",
+        "junit-gsd-cli-1/junit.xml",
+        "junit-gsd-cli-2/junit.xml",
+    ];
+    let dir = tempfile::tempdir().unwrap();
+    for file in parts {
+        write(dir.path(), file);
+    }
+    let refused = report_sets(dir.path(), &reports(dir.path())).unwrap_err();
+    assert!(
+        refused.starts_with("no root tests JUnit report under "),
+        "{refused}"
+    );
+    write(dir.path(), "junit-tests-1/junit.xml");
+    report_sets(dir.path(), &reports(dir.path())).unwrap();
+
+    let dir = tempfile::tempdir().unwrap();
+    for file in [
+        "junit-tests-1/junit.xml",
+        "junit-guests/a/junit.xml",
+        "junit-gsdx/junit.xml",
+    ] {
+        write(dir.path(), file);
+    }
+    let refused = report_sets(dir.path(), &reports(dir.path())).unwrap_err();
+    assert!(
+        refused.starts_with("no gsd JUnit report under "),
+        "{refused}"
+    );
+}
+
+/// Once any gsd part's report is there, each part CI uploads must be, or a lost part would read as the whole gsd set
+/// (ADR 0393 D3): the error names the missing part. The local `junit-gsd` alone is the whole set.
+#[test]
+fn dogfood_refuses_a_gsd_part_set_missing_a_part() {
+    for missing in GSD_PARTS {
+        let dir = tempfile::tempdir().unwrap();
+        write(dir.path(), "junit-tests-1/junit.xml");
+        write(dir.path(), "junit-guests/a/junit.xml");
+        for part in GSD_PARTS.iter().filter(|part| **part != missing) {
+            write(dir.path(), &format!("{part}/junit.xml"));
+        }
+        let refused = report_sets(dir.path(), &reports(dir.path())).unwrap_err();
+        assert!(
+            refused.starts_with(&format!("no gsd part {missing} JUnit report under ")),
             "{refused}"
         );
     }

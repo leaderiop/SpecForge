@@ -2,8 +2,8 @@
 //! check after the build reads it, taken once per compile and per session
 //! check. It owns the field-text rule, the edge types of its edges (each
 //! typed once, by the field that wrote it) and the one obligation rule ([`Standing`]). The registry checks and the rules read
-//! its records; the pass input, the custom validators' context and the
-//! coverage rule's entities are adapters over it.
+//! its records; the pass input and the custom validators' context are
+//! adapters over it.
 
 mod computed;
 mod record;
@@ -216,6 +216,13 @@ impl EntitySnapshot {
     /// The standing of the entity `id`.
     pub fn standing(&self, id: &str) -> Option<&Standing> {
         self.get(id).map(|(_, standing)| standing)
+    }
+
+    /// Every entity's coverage status ([`Standing::status`]), by id.
+    pub fn statuses(&self) -> BTreeMap<String, specforge_common::coverage::Status> {
+        self.iter()
+            .map(|(record, standing)| (record.id.clone(), standing.status()))
+            .collect()
     }
 
     /// The kind of the entity `id`.

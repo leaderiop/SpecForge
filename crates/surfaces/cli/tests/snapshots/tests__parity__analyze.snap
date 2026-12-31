@@ -5,13 +5,15 @@ expression: snapshot
 {
   "both": {
     "check": {
-      "diagnostics": [],
+      "diagnostics": [
+        "Info I204"
+      ],
       "ok": true
     },
     "config": {
       "extensions": [
-        "@specforge/software",
-        "@specforge/governance"
+        "@specforge/checks",
+        "@gsd/core"
       ],
       "name": "demo",
       "registries": [
@@ -28,36 +30,18 @@ expression: snapshot
       "ok": true,
       "passes": [
         {
-          "findings": [
-            {
-              "code": "A010",
-              "column": 1,
-              "file": "spec/main.spec",
-              "line": 1,
-              "message": "behavior 'alpha' declares no contract obligations",
-              "severity": "Info",
-              "span": {
-                "end_col": 2,
-                "end_line": 4,
-                "file": "spec/main.spec",
-                "start_col": 1,
-                "start_line": 1
-              },
-              "suggestion": "add requires/ensures/maintains references (registered for 'behavior': invariants)",
-              "title": "Entity without contract obligations"
-            }
-          ],
+          "findings": [],
           "pass": "contracts",
           "summary": {
             "contract_entities": 0,
             "obligation_references": 0,
-            "unconstrained_entities": 1
+            "unconstrained_entities": 0
           }
         }
       ]
     },
     "files": {
-      "spec/main.spec": "behavior alpha \"Alpha\" {\n  category core\n  contract \"The system MUST work\"\n}\n"
+      "spec/main.spec": "requirement alpha \"Alpha\" {\n  text     \"The system works\"\n  category \"Core\"\n  tier     v2\n}\n"
     },
     "ok": true
   },

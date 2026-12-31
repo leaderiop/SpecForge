@@ -50,7 +50,7 @@ fn every_declared_rule_is_in_the_build_with_its_extension() {
         // Its rule targets software's kind: software is its peer.
         c.meta
             .peer_dependencies
-            .push(crate::support::peer("@specforge/software", ">=1.0.0"));
+            .push(crate::support::peer("@test/software", ">=1.0.0"));
         c.rule("W900", |r| {
             r.severity(ValidationSeverity::Warning)
                 .message_template("orphan {kind} '{id}'")
@@ -149,7 +149,7 @@ fn the_build_drops_a_rule_whose_target_kind_or_edge_type_no_extension_declares()
     let ghostly = declare("@t/e", |c| {
         c.meta
             .peer_dependencies
-            .push(crate::support::peer("@specforge/software", ">=1.0.0"));
+            .push(crate::support::peer("@test/software", ">=1.0.0"));
         c.rule("W101", |r| {
             r.severity(ValidationSeverity::Warning)
                 .message_template("orphan {id}")
@@ -190,7 +190,7 @@ fn the_build_drops_a_rule_whose_target_kind_or_edge_type_no_extension_declares()
 
 #[spec(requirement = "FEATURE-016")]
 fn required_fields_get_e006_rules() {
-    let declared = declare("@specforge/software", |c| {
+    let declared = declare("@test/software", |c| {
         c.kind("Behavior", |k| {
             k.keyword("behavior");
             k.field("contract", |f| {

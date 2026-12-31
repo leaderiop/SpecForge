@@ -66,9 +66,8 @@ pub fn load_known_keys_at(path: &std::path::Path) -> Result<KnownKeys, String> {
 /// Save the store to `path` whole and privately ([`specforge_common::fresh::replace_private`], ADR 0193):
 /// a failed save leaves the previous file as it was.
 pub fn save_known_keys_at(path: &std::path::Path, keys: &KnownKeys) -> Result<(), String> {
-    let json = serde_json::to_string_pretty(keys)
-        .map_err(|e| format!("failed to serialize known keys: {}", e))?;
-    specforge_common::fresh::replace_private(path, json.as_bytes())
+    let json = specforge_common::remedy::json_file(keys, true);
+    specforge_common::fresh::replace_private(path, &json)
         .map_err(|e| format!("failed to write {}: {}", path.display(), e))
 }
 

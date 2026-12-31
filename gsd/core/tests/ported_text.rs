@@ -43,7 +43,7 @@ const FORBIDDEN: [&str; 9] = [
 
 const HOSTS: [&str; 3] = ["claude-code", "codex", "cursor"];
 
-/// Names GSD's own text writes after `/gsd-` that are no command of v1.19.0 (its stale mentions and placeholders).
+/// Names GSD's own text writes after `/gsd-` that are no command of v1.24.0 (its stale mentions and placeholders).
 const NOT_COMMANDS: &[&str] = &[
     "alternative-1",
     "alternative-2",
@@ -699,4 +699,36 @@ fn no_asset_names_an_upstream_installer_or_runtime() {
         })
         .collect();
     assert!(hits.is_empty(), "{hits:?}");
+}
+
+/// v1.23 #50 (upstream #6376): zsh does not split an unquoted expansion into words, so `${WS:+--workstream "$WS"}`
+/// reaches the command as one argument, `--workstream x`, which no parser takes. An optional flag and its value are two
+/// expansions (`${WS:+--workstream} ${WS:+"$WS"}`); a `--flag=value` form is one word in every shell and stays.
+#[test]
+fn no_asset_joins_an_optional_flag_into_one_expansion() {
+    let joined =
+        Regex::new(r#"\$\{[A-Za-z_][A-Za-z0-9_]*:\+--[A-Za-z0-9-]+\s[^}]*\}"#).expect("a regex");
+    for (line, hit) in [
+        (r#"x ${WS:+--workstream "$WS"} y"#, true),
+        (r#"x ${WS:+--ws $WS}"#, true),
+        (r#"x ${WS:+--workstream} ${WS:+"$WS"}"#, false),
+        (r#"x ${GSD_WS:+--ws=${GSD_WS##* }}"#, false),
+    ] {
+        assert_eq!(joined.is_match(line), hit, "{line}");
+    }
+    let hits: Vec<String> = asset_files()
+        .into_iter()
+        .flat_map(|(path, text)| {
+            text.lines()
+                .enumerate()
+                .filter(|(_, l)| joined.is_match(l))
+                .map(|(n, l)| format!("{path}:{}: {}", n + 1, l.trim()))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert!(
+        hits.is_empty(),
+        "joined optional flags:\n{}",
+        hits.join("\n")
+    );
 }

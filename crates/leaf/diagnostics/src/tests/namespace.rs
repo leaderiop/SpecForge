@@ -8,7 +8,7 @@ fn a_namespace_is_the_scope_and_name_and_core_is_the_scope() {
         ("lint", Some("lint")),
         ("@acme/lint", Some("acme.lint")),
         ("@a/b.c", Some("a.b.c")),
-        ("@specforge/product", None),
+        ("@specforge/checks", None),
         // A builtin outside @specforge is namespaced like a third party (ADR 0328 D2).
         ("@code/core", Some("code")),
         ("@javascript/node-test", Some("javascript.node-test")),
@@ -20,7 +20,7 @@ fn a_namespace_is_the_scope_and_name_and_core_is_the_scope() {
         );
     }
     assert_eq!(qualify("@gsd/core", "E101"), "gsd/E101");
-    assert_eq!(qualify("@specforge/product", "W041"), "W041");
+    assert_eq!(qualify("@specforge/checks", "W176"), "W176");
     assert_eq!(qualify("@code/core", "E101"), "code/E101");
 }
 
@@ -89,7 +89,7 @@ fn a_codebook_answers_what_an_extension_catalogues_and_a_codes_letter() {
     book.add("@gsd/core", vec![code("W304")]).unwrap();
     assert!(book.catalogued("@gsd/core", "W304"));
     assert!(!book.catalogued("@gsd/core", "W999"));
-    assert!(!book.catalogued("@specforge/product", "W041"));
+    assert!(!book.catalogued("@specforge/checks", "W176"));
     // A code that is no local code is never catalogued, whatever was added.
     book.add("@gsd/core", vec![code("E1")]).unwrap();
     assert!(!book.catalogued("@gsd/core", "E1"));

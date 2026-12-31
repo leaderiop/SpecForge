@@ -115,14 +115,23 @@ fn state_starts_with_empty_registries() {
     assert!(state.registries().rules().is_empty());
 }
 
+/// The builtins whose rules these tests read: `@gsd/core` with its required peer. (`@code/core` and the code packs
+/// declare no required field, so no E006 of theirs.)
+const BUILTINS: [&str; 2] = ["@specforge/checks", "@gsd/core"];
+
+/// [`load_patterns_for`] over [`BUILTINS`], asserting each one loaded.
+fn loaded_builtins() -> specforge_registry::RegistryBuild {
+    let build = load_patterns_for(&BUILTINS);
+    let loaded: Vec<&str> = build.declarations().iter().map(|d| d.name()).collect();
+    for name in BUILTINS {
+        assert!(loaded.contains(&name), "{name} in {loaded:?}");
+    }
+    build
+}
+
 #[spec(requirement = "FEATURE-016")]
 fn extensions_produce_e006_rules() {
-    let build = load_patterns_for(&[
-        "@specforge/software",
-        "@specforge/product",
-        "@specforge/governance",
-        "@specforge/formal",
-    ]);
+    let build = loaded_builtins();
     let patterns = build.rules();
     assert!(
         !patterns.is_empty(),
@@ -137,12 +146,7 @@ fn extensions_produce_e006_rules() {
 
 #[spec(requirement = "FEATURE-016")]
 fn e006_covers_all_required_fields() {
-    let build = load_patterns_for(&[
-        "@specforge/software",
-        "@specforge/product",
-        "@specforge/governance",
-        "@specforge/formal",
-    ]);
+    let build = loaded_builtins();
     let patterns = build.rules();
 
     let e006_targets: Vec<(String, String)> = patterns
@@ -161,36 +165,27 @@ fn e006_covers_all_required_fields() {
             .any(|(k, f)| k.as_str() == kind && f.as_str() == field)
     };
 
-    // software
-    assert!(has("behavior", "contract"));
-    assert!(has("invariant", "guarantee"));
-    assert!(has("port", "direction"));
-    // product
-    assert!(has("feature", "problem"));
-    assert!(has("term", "definition"));
-    assert!(has("release", "version"));
-    assert!(has("journey", "flow"));
-    assert!(has("deliverable", "artifact_type"));
-    assert!(has("persona", "description"));
-    assert!(has("channel", "description"));
-    // governance
-    assert!(has("decision", "status"));
-    assert!(has("decision", "context"));
-    assert!(has("decision", "decision"));
-    assert!(has("constraint", "description"));
-    assert!(has("failure_mode", "severity"));
-    assert!(has("failure_mode", "cause"));
-    assert!(has("failure_mode", "effect"));
-    // formal
-    assert!(has("property", "expression"));
-    assert!(has("property", "property_type"));
-    assert!(has("axiom", "expression"));
-    assert!(has("refinement", "abstract_entity"));
-    assert!(has("refinement", "concrete_entity"));
-    assert!(has("protocol", "alphabet"));
-    assert!(has("protocol", "initial_state"));
-    assert!(has("process", "alphabet"));
-    assert!(has("process", "initial_state"));
+    for (kind, field) in [
+        ("project", "name"),
+        ("project", "what"),
+        ("project", "core_value"),
+        ("requirement", "text"),
+        ("requirement", "category"),
+        ("requirement", "tier"),
+        ("phase", "milestone"),
+        ("phase", "slug"),
+        ("phase", "goal"),
+        ("phase", "success_criteria"),
+        ("decision", "text"),
+        ("decision", "origin"),
+        ("plan", "objective"),
+        ("task", "action"),
+        ("blocker", "text"),
+    ] {
+        assert!(has(kind, field), "{kind}.{field} in {e006_targets:?}");
+    }
+    // An optional field has no rule.
+    assert!(!has("phase", "depends_on"), "{e006_targets:?}");
 }
 /// Build a Wasm runtime for a temp project listing `ext_names`, mirroring
 /// how a real session loads extensions from specforge.json.

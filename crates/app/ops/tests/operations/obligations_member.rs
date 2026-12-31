@@ -2,6 +2,7 @@
 //! both, and the field map holds only the field.
 
 use super::compiled_support::{TestProject, exported, published};
+use crate::vocabulary::{TESTING, testing};
 use serde_json::json;
 use specforge_ops::read::export::Format;
 use specforge_test_macros::test as specforge_test;
@@ -12,8 +13,9 @@ const FIELD_ONLY: &str =
 
 fn project(source: &str) -> specforge_project::CompiledProject {
     TestProject::new()
-        .enabling(&["@specforge/software", "@specforge/testing"])
+        .enabling(TESTING)
         .files(&[("main.spec", source)])
+        .serving(testing())
         .compile()
 }
 
@@ -67,11 +69,6 @@ fn a_field_named_verify_hides_no_obligation() {
     let document = serde_json::to_value(row.document()).unwrap();
     assert_eq!(document["declared"], true, "{document}");
     assert_eq!(document["obligations"], 1, "{document}");
-    assert_eq!(
-        document["unproven"],
-        json!(["Payload schema is valid"]),
-        "{document}"
-    );
     let facts = specforge_ops::read::inspect::inspect(&view, "Payload").unwrap();
     assert_eq!(facts.obligations.len(), 1);
 }

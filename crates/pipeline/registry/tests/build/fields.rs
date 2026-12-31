@@ -40,7 +40,7 @@ fn every_kinds_fields_and_shared_fields_are_registered() {
             .get("behavior", "contract")
             .unwrap()
             .source_extension(),
-        "@specforge/software"
+        "@test/software"
     );
     // `invariant` declares no field.
     assert!(build.fields().fields_for_kind("invariant").is_empty());
@@ -194,7 +194,10 @@ fn an_entry_is_built_only_from_a_type_the_host_reads() {
     };
     let entry = FieldRegistryEntry::new("thing", "@t/x", level).unwrap();
     assert_eq!(entry.field_type(), FieldType::Enum);
-    assert_eq!(entry.enum_values(), ["low", "high"]);
+    assert_eq!(
+        specforge_common::remedy::listed(entry.enum_values()),
+        "low, high"
+    );
     assert_eq!(entry.type_label(), "enum (low, high)");
 
     // A string field declaring enum values has no enum values.
@@ -500,7 +503,7 @@ fn a_bound_its_type_cannot_read_is_w021() {
     })]);
     let refused: Vec<String> = coded(&build, "W021")
         .iter()
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect();
     assert_eq!(refused.len(), 3, "{refused:?}");
     assert!(

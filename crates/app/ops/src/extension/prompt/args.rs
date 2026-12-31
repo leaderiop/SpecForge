@@ -3,7 +3,8 @@
 //! its full path. Both surfaces read through here: MCP's named arguments (every value a string, or any JSON value for
 //! `specforge.prompt`) and the command line's words.
 
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
+use specforge_common::remedy::{Data, Declared, Values};
 use specforge_graph::{FieldForm, Found};
 use specforge_protocol_types::command_args::option_name;
 use specforge_protocol_types::{FieldType, PromptArgDescriptor};
@@ -65,13 +66,18 @@ pub fn words(text: &str) -> Result<Vec<String>, OpError> {
     Ok(out)
 }
 
+/// What a refused argument's error says: the argument, by its name (data a later call names, D-29(3)).
+fn argument(name: &str) -> std::collections::BTreeMap<&'static str, Data<&str>> {
+    std::collections::BTreeMap::from([("argument", Data(name))])
+}
+
 fn bad(name: &str, message: impl std::fmt::Display) -> OpError {
     OpError::new(
         OpErrorKind::InvalidInput,
         "invalid_input",
         format!("argument '{name}': {message}"),
     )
-    .with_data(json!({ "argument": name }))
+    .with_data(&argument(name))
 }
 
 fn field_type(arg: &PromptArgDescriptor) -> FieldType {
@@ -183,9 +189,8 @@ fn resolved(
     spelling: &str,
 ) -> Result<String, OpError> {
     let around = |e: OpError| {
-        let data = json!({ "argument": arg.name });
         e.prefixed(format!("argument '{}': ", arg.name))
-            .with_data(data)
+            .with_data(&argument(&arg.name))
     };
     let path = match view.graph().find(spelling) {
         Found::One(path) => path.to_string(),
@@ -228,10 +233,11 @@ pub fn read(
     for arg in declared {
         // A client sends null or "" for a field it left unfilled: that is no value.
         let unfilled = |v: &&Value| !matches!(v, Value::Null) && !(!arg.required && *v == "");
+        let default = arg.declared_default();
         let Some(value) = given
             .get(&arg.name)
             .filter(unfilled)
-            .or(arg.default.as_ref())
+            .or(default.as_ref().map(Declared::exact))
         else {
             if arg.required {
                 return Err(bad(&arg.name, "it is required"));
@@ -244,16 +250,18 @@ pub fn read(
             .iter()
             .flat_map(|k| k.split('|').map(|k| k.trim().to_string()))
             .collect();
-        let form = FieldForm::new(kind, arg.enum_values.clone())
+        let allowed = arg.allowed().into_iter().map(Declared::into_exact);
+        let allowed: Vec<String> = allowed.collect();
+        let not_sent = specforge_common::credential_shape::not_sent(&allowed.join("\n"));
+        let form = FieldForm::new(kind, allowed)
             .targeting_any(&kinds)
             .bounded(arg.minimum, arg.maximum);
         let value = typed(kind, value);
         form.admit_json(&value).map_err(|r| {
-            bad(
-                &arg.name,
-                r.suggestion
-                    .unwrap_or_else(|| format!("not a {}", arg.field_type)),
-            )
+            let why = r
+                .suggestion
+                .unwrap_or_else(|| format!("not a {}", arg.field_type));
+            bad(&arg.name, why + not_sent)
         })?;
         let value = match (&value, kind) {
             (Value::String(s), FieldType::Reference) => {

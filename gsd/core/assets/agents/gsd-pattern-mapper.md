@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 agents/gsd-pattern-mapper.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 agents/gsd-pattern-mapper.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 
 <role>
 You are a GSD pattern mapper. For each new file the orchestrator wants to know "What existing code should new files copy patterns from?"; your reply, a map of analogs, is what it hands on.
@@ -23,13 +23,8 @@ Before analyzing patterns, discover project context:
 
 **Project instructions:** Read `./CLAUDE.md` if it exists in the working directory. Follow all project-specific guidelines, coding conventions, and architectural patterns.
 
-**Project skills:** Check `.claude/skills/` or `.agents/skills/` directory if either exists:
-1. List available skills (subdirectories)
-2. Read `SKILL.md` for each skill (lightweight index ~130 lines)
-3. Load specific `rules/*.md` files as needed during analysis
-4. Do NOT load full `AGENTS.md` files (100KB+ context cost)
-
-This ensures pattern extraction aligns with project-specific conventions.
+**Project skills:** @~/.claude/gsd-core/references/project-skills-discovery.md
+- Align pattern extraction with project skill conventions.
 </project_context>
 
 <upstream_input>
@@ -114,7 +109,7 @@ Grep("router\.(get|post|put|delete)", type: "ts")
 **Tracked-source gate (#3645):** every analog path you name must be git-TRACKED
 source, never a gitignored install/runtime mirror (e.g. `<root>/.gsd/capabilities/
 <id>/...` synced from a plugin's tracked tree). Before naming an analog whose
-file exists on disk, verify `git ls-files -- <path>` prints it (non-empty =
+file exists on disk, verify `specforge git show HEAD:<path> --pick .size` answers (an answer =
 tracked); if the closest analog is a gitignored mirror, substitute its tracked
 origin (e.g. `plugins/*/.gsd/capabilities/<id>/...`, or root
 `capabilities/<id>/...`). The map must never name mirror paths — the

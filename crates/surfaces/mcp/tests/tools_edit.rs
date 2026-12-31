@@ -5,13 +5,20 @@ use serde_json::{Value, json};
 use specforge_mcp::McpServer;
 use specforge_test::prelude::*;
 
-const TOKENS: &str =
-    "invariant token_unique \"Tokens are unique\" {\n  guarantee \"Token ids MUST be unique\"\n}\n";
-const LOGIN: &str = "behavior login \"Log in\" {\n  invariants [token_unique]\n  contract \"The system MUST issue a token\"\n}\n";
+/// The manifest's extensions: `@gsd/core` with its required peer.
+const GSD: &[&str] = &["@specforge/checks", "@gsd/core"];
+/// A v2 requirement, which a phase may list or not (no gsd/E101).
+const TOKENS: &str = "requirement TOKEN-01 \"Tokens are unique\" {\n  text     \"Token ids MUST be unique\"\n  \
+                      category \"Auth\"\n  tier     v2\n}\n";
+/// Phase `v1.0/01`, listing `TOKEN-01`, formatted as a write leaves it.
+const LOGIN: &str = "milestone v1.0 \"One\" {\n}\n\nphase 01 \"Log in\" {\n  milestone        v1.0\n  \
+                     slug             \"login\"\n  goal             \"The system MUST issue a token\"\n  \
+                     requirements     [TOKEN-01]\n  \
+                     success_criteria [\"A token is issued\", \"A token expires\"]\n}\n";
 
 fn served() -> (Served, std::path::PathBuf) {
     let server = TestProject::new()
-        .enabling(&["@specforge/software", "@specforge/governance"])
+        .enabling(GSD)
         .file("spec/tokens.spec", TOKENS)
         .file("spec/login.spec", LOGIN)
         .serve_components();
@@ -31,28 +38,24 @@ fn read(root: &std::path::Path, file: &str) -> String {
 #[specforge_test(requirement = "FEATURE-068")]
 fn edit_applies_a_list_all_or_nothing() {
     let (mut server, root) = served();
-    // A new invariant and a link to it, in one call: neither could be made alone.
+    // A new requirement and a link to it, in one call: neither could be made alone.
     let reply = edit(
         &mut server,
         json!({"edits": [
-            {"op": "create", "kind": "invariant", "id": "token_fresh", "title": "Tokens are fresh",
-             "file": "spec/tokens.spec", "fields": {"guarantee": "Tokens MUST expire"}},
-            {"op": "link", "entity_id": "login", "field": "invariants", "target": "token_fresh"},
+            {"op": "create", "kind": "requirement", "id": "TOKEN-02", "title": "Tokens are fresh",
+             "file": "spec/tokens.spec", "fields": {"text": "Tokens MUST expire", "category": "Auth", "tier": "v2"}},
+            {"op": "link", "entity_id": "v1.0/01", "field": "requirements", "target": "TOKEN-02"},
         ]}),
     );
-    assert_eq!(
-        reply["entities"],
-        json!(["login", "token_fresh"]),
-        "{reply}"
-    );
+    assert_eq!(reply["entities"], json!(["01", "TOKEN-02"]), "{reply}");
     assert_eq!(
         reply["affected_files"],
         json!(["spec/login.spec", "spec/tokens.spec"]),
         "{reply}"
     );
-    assert!(read(&root, "spec/login.spec").contains("invariants [token_unique, token_fresh]"));
-    assert!(read(&root, "spec/tokens.spec").contains("invariant token_fresh"));
-    assert!(server.state().graph().node("token_fresh").is_some());
+    assert!(read(&root, "spec/login.spec").contains("requirements     [TOKEN-01, TOKEN-02]"));
+    assert!(read(&root, "spec/tokens.spec").contains("requirement TOKEN-02"));
+    assert!(server.state().graph().node("TOKEN-02").is_some());
 
     // The second edit adds an error: the first is not written either.
     let before = (
@@ -63,8 +66,8 @@ fn edit_applies_a_list_all_or_nothing() {
         &mut server,
         "specforge.edit",
         json!({"edits": [
-            {"op": "set", "entity_id": "login", "field": "contract", "value": "The system MUST do more"},
-            {"op": "link", "entity_id": "login", "field": "invariants", "target": "nope_rule"},
+            {"op": "set", "entity_id": "v1.0/01", "field": "goal", "value": "The system MUST do more"},
+            {"op": "link", "entity_id": "v1.0/01", "field": "requirements", "target": "NOPE-01"},
         ]}),
     );
     let error = crate::tool_errors::mcp_error(&resp);
@@ -84,14 +87,14 @@ fn edit_with_dry_run_writes_nothing_and_returns_the_diff() {
     let (mut server, root) = served();
     let reply = edit(
         &mut server,
-        json!({"edits": [{"op": "retitle", "entity_id": "login", "title": "Sign in"}], "dry_run": true}),
+        json!({"edits": [{"op": "retitle", "entity_id": "v1.0/01", "title": "Sign in"}], "dry_run": true}),
     );
     assert_eq!(reply["dry_run"], true, "{reply}");
     assert!(
         reply["diff"]
             .as_str()
             .unwrap()
-            .contains("+behavior login \"Sign in\""),
+            .contains("+phase 01 \"Sign in\""),
         "{reply}"
     );
     assert!(reply.get("files_written").is_none(), "{reply}");
@@ -104,7 +107,7 @@ fn edit_refusal_names_the_edits_argument() {
     let resp = call_tool(
         &mut server,
         "specforge.edit",
-        json!({"edits": [{"op": "set", "entity_id": "login", "field": "categroy", "value": "x"}]}),
+        json!({"edits": [{"op": "set", "entity_id": "v1.0/01", "field": "slgu", "value": "x"}]}),
     );
     let error = crate::tool_errors::mcp_error(&resp);
     assert_eq!(error["code"], "invalid_input", "{error}");
@@ -126,7 +129,7 @@ fn edit_reply_lists_files_written_and_fresh_diagnostics() {
     let (mut server, root) = served();
     let reply = edit(
         &mut server,
-        json!({"edits": [{"op": "unset", "entity_id": "login", "field": "invariants"}]}),
+        json!({"edits": [{"op": "unset", "entity_id": "v1.0/01", "field": "requirements"}]}),
     );
     assert_eq!(
         reply["files_written"],
@@ -134,16 +137,16 @@ fn edit_reply_lists_files_written_and_fresh_diagnostics() {
         "{reply}"
     );
     assert!(reply["diagnostics"].is_array(), "{reply}");
-    assert!(!read(&root, "spec/login.spec").contains("invariants"));
+    assert!(!read(&root, "spec/login.spec").contains("requirements"));
 }
 
 #[test]
 fn edits_may_be_given_as_a_string_holding_their_json() {
     let (mut server, root) = served();
-    let edits = json!([{"op": "retitle", "entity_id": "login", "title": "Sign in"}]).to_string();
+    let edits = json!([{"op": "retitle", "entity_id": "v1.0/01", "title": "Sign in"}]).to_string();
     let reply = edit(&mut server, json!({"edits": edits}));
-    assert_eq!(reply["entities"], json!(["login"]), "{reply}");
-    assert!(read(&root, "spec/login.spec").contains("behavior login \"Sign in\""));
+    assert_eq!(reply["entities"], json!(["01"]), "{reply}");
+    assert!(read(&root, "spec/login.spec").contains("phase 01 \"Sign in\""));
 }
 
 #[test]
@@ -152,22 +155,23 @@ fn edit_on_another_project_by_path_leaves_the_served_one() {
     let other = within(
         &root,
         TestProject::new()
-            .enabling(&["@specforge/software", "@specforge/governance"])
-            .file("spec/login.spec", LOGIN.replace("[token_unique]", "[]"))
+            .enabling(GSD)
+            .file("spec/login.spec", LOGIN.replace("[TOKEN-01]", "[]"))
             .file("spec/tokens.spec", TOKENS)
             .into_dir(),
     );
     let reply = edit(
         &mut server,
         json!({"path": other.path().to_str().unwrap(),
-               "edits": [{"op": "link", "entity_id": "login", "field": "invariants", "target": "token_unique"}]}),
+               "edits": [{"op": "link", "entity_id": "v1.0/01", "field": "requirements", "target": "TOKEN-01"}]}),
     );
     assert_eq!(
         reply["files_written"].as_array().unwrap().len(),
         1,
         "{reply}"
     );
-    assert!(read(other.path(), "spec/login.spec").contains("invariants [token_unique]"));
+    let written = read(other.path(), "spec/login.spec");
+    assert!(written.contains("requirements     [TOKEN-01]"), "{written}");
     assert_eq!(read(&root, "spec/login.spec"), LOGIN);
 }
 
@@ -177,9 +181,9 @@ fn specforge_edit_of_a_list_that_cancels_out_writes_and_names_nothing() {
     let reply = edit(
         &mut server,
         json!({"edits": [
-            {"op": "create", "kind": "invariant", "id": "token_new", "title": "Tokens are new",
-             "file": "spec/new.spec", "fields": {"guarantee": "Tokens MUST be new"}},
-            {"op": "delete", "entity_id": "token_new"},
+            {"op": "create", "kind": "requirement", "id": "TOKEN-03", "title": "Tokens are new",
+             "file": "spec/new.spec", "fields": {"text": "Tokens MUST be new", "category": "Auth", "tier": "v2"}},
+            {"op": "delete", "entity_id": "TOKEN-03"},
         ]}),
     );
     assert_eq!(reply["files_written"], json!([]), "{reply}");

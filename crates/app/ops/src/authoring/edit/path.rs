@@ -13,7 +13,8 @@ use specforge_protocol_types::FieldType;
 
 /// An edit's field argument, read against the entity's kind.
 pub enum FieldPath<'p, 'r> {
-    /// A field the kind declares, or a member of a kind that takes any field (never `Reading::Undeclared`).
+    /// A field the kind declares, or a member of a kind that takes any field (never `Reading::Unrecognized` or
+    /// `Reading::Undeclared`).
     Field { name: &'p str, reading: Reading<'r> },
     /// `field.entry`: one entry of the open block field `field`, which the kind declares.
     Entry { field: &'p str, entry: &'p str },

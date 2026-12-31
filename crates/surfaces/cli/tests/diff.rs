@@ -1,5 +1,5 @@
 //! `specforge diff [<from>[..<to>]]` (ADR 0376 D5): the nodes and edges that changed between two snapshots of the
-//! project, over a copy of the product-cycle fixture in a repository built with no git program.
+//! project, over a copy of the depends-cycle fixture in a repository built with no git program.
 
 use std::path::Path;
 
@@ -7,15 +7,17 @@ use specforge_git::testing::Repo;
 
 use crate::support::{Cli, TestProject};
 
-/// A third module, committed and then removed.
-const OLD: &str = "module old_mod \"Old\" {\n  description \"Going\"\n}\n";
-/// A module the working tree adds.
-const NEW: &str = "module new_mod \"New\" {\n  description \"Coming\"\n}\n";
+/// A requirement committed and then removed.
+const OLD: &str =
+    "requirement OLD-01 \"Old\" {\n  text     \"Going\"\n  category \"Core\"\n  tier     v2\n}\n";
+/// A requirement the working tree adds.
+const NEW: &str =
+    "requirement NEW-01 \"New\" {\n  text     \"Coming\"\n  category \"Core\"\n  tier     v2\n}\n";
 
 /// The fixture with [`OLD`] in `old.spec`, all committed: the project, its repository and the commit.
 fn committed() -> (TestProject, Repo, String) {
     let project = TestProject::copy_of(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/parity/product_cycle"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/parity/depends_cycle"),
     );
     project.write("old.spec", OLD);
     let repo = Repo::init(project.root());
@@ -23,13 +25,12 @@ fn committed() -> (TestProject, Repo, String) {
     (project, repo, sha)
 }
 
-/// The working tree of [`committed`] with one module edited, one added and one removed.
+/// The working tree of [`committed`] with one requirement edited, one added and one removed.
 fn edited(project: &TestProject) {
     let main = project.read("main.spec");
-    project.write(
-        "main.spec",
-        main.replace("\"The core\"", "\"The new core\""),
-    );
+    let changed = main.replace("\"The core\"", "\"The new core\"");
+    assert_ne!(changed, main, "the core requirement's text is edited");
+    project.write("main.spec", changed);
     project.write("new.spec", NEW);
     project.remove("old.spec");
 }
@@ -84,10 +85,10 @@ fn diff_two_revisions() {
     let between = cli.run(&["diff", &range]).exits(0).stdout;
     // the working tree is the second commit: the same change, named by two revisions
     assert_eq!(between, cli.run(&["diff", &first]).exits(0).stdout);
-    assert!(between.contains("+ module new_mod\n"), "{between}");
-    assert!(between.contains("- module old_mod\n"), "{between}");
+    assert!(between.contains("+ requirement NEW-01\n"), "{between}");
+    assert!(between.contains("- requirement OLD-01\n"), "{between}");
     assert!(
-        between.contains("~ module core_mod  fields: description\n"),
+        between.contains("~ requirement CORE-01  fields: text\n"),
         "{between}"
     );
     let json = cli
@@ -101,7 +102,7 @@ fn diff_two_revisions() {
         .run(&["diff", &format!("{second}..{first}")])
         .exits(0)
         .stdout;
-    assert!(back.contains("- module new_mod\n"), "{back}");
+    assert!(back.contains("- requirement NEW-01\n"), "{back}");
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-142")]
@@ -134,7 +135,7 @@ fn diff_symmetric_range() {
 #[specforge_test_macros::test(requirement = "FEATURE-142")]
 fn diff_outside_a_repository_is_refused() {
     let project = TestProject::copy_of(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/parity/product_cycle"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/parity/depends_cycle"),
     );
     let run = Cli::on(&project).run(&["diff"]).exits(1);
     assert!(run.stderr.contains("not_a_repository"), "{}", run.stderr);
@@ -152,16 +153,16 @@ fn diff_keeps_the_kinds_named_and_counts_them() {
         ),
         "{all}"
     );
-    let modules = cli.run(&["diff", "--kind", "module", "--kind", "feature"]);
-    assert_eq!(modules.exits(0).stdout, all);
-    let none = cli.run(&["diff", "--kind", "feature"]).exits(0);
+    let requirements = cli.run(&["diff", "--kind", "requirement", "--kind", "phase"]);
+    assert_eq!(requirements.exits(0).stdout, all);
+    let none = cli.run(&["diff", "--kind", "phase"]).exits(0);
     assert_eq!(none.stdout, "no change\n");
     let json = cli
-        .run(&["diff", "--kind", "module", "--format", "json"])
+        .run(&["diff", "--kind", "requirement", "--format", "json"])
         .exits(0)
         .json();
     assert_eq!(json["summary"]["nodes_added"], 1);
-    assert_eq!(json["summary"]["by_kind"][0]["kind"], "module");
+    assert_eq!(json["summary"]["by_kind"][0]["kind"], "requirement");
     assert_eq!(json["summary"]["by_kind"][0]["modified"], 1);
     let picked = cli
         .run(&["diff", "--pick", ".summary.nodes_removed"])
@@ -172,22 +173,23 @@ fn diff_keeps_the_kinds_named_and_counts_them() {
 #[specforge_test_macros::test(requirement = "FEATURE-142")]
 fn diff_notes_a_revision_loading_another_extension_set() {
     let project = TestProject::copy_of(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/parity/product_cycle"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/parity/depends_cycle"),
     );
-    let current = project.read("specforge.json");
     // the revision loads one extension fewer than the working tree
-    project.write(
-        "specforge.json",
-        current.replace(",\"@specforge/testing\"", ""),
+    let current = project.read("specforge.json");
+    let more = current.replace("\"@gsd/core\"]", "\"@gsd/core\",\"@code/core\"]");
+    assert_ne!(
+        more, current,
+        "the working tree's manifest adds an extension"
     );
     let repo = Repo::init(project.root());
     let sha = repo.commit_all("fewer extensions");
-    project.write("specforge.json", &current);
+    project.write("specforge.json", &more);
     let cli = Cli::on(&project);
     let run = cli.run(&["diff", "--format", "json"]).exits(0);
     let json = run.json();
     assert_eq!(json["notes"][0]["about"], "extensions_differ", "{json}");
-    assert_eq!(json["notes"][0]["subject"], "@specforge/testing", "{json}");
+    assert_eq!(json["notes"][0]["subject"], "@code/core", "{json}");
     let pretty = serde_json::to_string_pretty(&json).unwrap();
     insta::assert_snapshot!(
         "diff_json_another_extension_set",

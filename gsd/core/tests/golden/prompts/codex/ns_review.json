@@ -47,7 +47,7 @@
     "| `$gsd-review` | prompt `specforge.gsd.review` (served by @gsd/core) |",
     "| `$gsd-ui-phase` | not served on this project |"
   ],
-  "bytes": 19316,
+  "bytes": 19330,
   "end": [
     "Route to the appropriate quality / review skill based on the user's intent.",
     "`gsd-code-review-fix` was absorbed by `$gsd-code-review --fix` in #2790.",
@@ -172,17 +172,17 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 344,
+  "lines": 345,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/ns-review.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:20552d535bfa8d19d061f4107ce1d17ed47f477261cc2acfae1656cb082baaf0",
+    "digest": "sha256:b438d99f964574de3bc5ec547e1c1f1b5d0791d8474ef3e5d6f2482195e053ed",
     "prompt": "@gsd/core@VERSION:ns_review"
   },
-  "sha256": "20552d535bfa8d19d061f4107ce1d17ed47f477261cc2acfae1656cb082baaf0"
+  "sha256": "b438d99f964574de3bc5ec547e1c1f1b5d0791d8474ef3e5d6f2482195e053ed"
 }

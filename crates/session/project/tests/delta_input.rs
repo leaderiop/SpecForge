@@ -478,7 +478,7 @@ fn no_base(compiled: &CompiledProject) -> Vec<String> {
         .diagnostics()
         .into_iter()
         .filter(|d| d.code == "I215")
-        .map(|d| d.message)
+        .map(|d| d.message.into())
         .collect()
 }
 

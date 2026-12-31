@@ -101,6 +101,7 @@ pub(crate) fn locate_in(dir: &Path, env: Env<'_>) -> Located {
         common_dir: real(repo.common_dir()),
         shallow: repo.is_shallow(),
         index: None,
+        typed: None,
     };
     if let Some(why) = named_elsewhere(dir, Some(&place), env) {
         return Located::Unavailable(why);
@@ -185,12 +186,13 @@ fn named_elsewhere(dir: &Path, place: Option<&GitPlace>, env: Env<'_>) -> Option
 
 /// The index `GIT_INDEX_FILE` names for `place`: none when it is unset, the file when it lies in `place`'s git
 /// directory (git hands a hook a temporary index there for `commit -a` and `commit <paths>`, the one it commits), and
-/// why not anywhere else, which would be another repository's index or none git keeps.
+/// why not anywhere else, which would be another repository's index or none git keeps. A relative one is read from the
+/// top: a plain commit tells its hooks `.git/index`, which in another repository is that one's.
 fn index_file(place: &GitPlace, env: Env<'_>) -> Result<Option<PathBuf>, String> {
     let Some(value) = env("GIT_INDEX_FILE").filter(|value| !value.is_empty()) else {
         return Ok(None);
     };
-    let written = std::path::absolute(&value).unwrap_or_else(|_| PathBuf::from(&value));
+    let written = place.toplevel.join(&value);
     let held = match (
         written
             .parent()
@@ -204,7 +206,7 @@ fn index_file(place: &GitPlace, env: Env<'_>) -> Result<Option<PathBuf>, String>
         format!(
             "GIT_INDEX_FILE names {}, outside the git directory of the repository at {}: specforge reads an index the \
              environment names only there (a temporary index git hands a hook), so unset GIT_INDEX_FILE",
-            shown(Path::new(&value)),
+            written.display(),
             place.toplevel.display()
         )
     })

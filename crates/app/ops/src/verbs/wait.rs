@@ -36,7 +36,7 @@ pub fn retry_after(value: &str, now: std::time::SystemTime) -> Result<Duration, 
             .map(|at| at.duration_since(now).unwrap_or_default())
             .map_err(|_| {
                 format!(
-                    "{value:?} is no Retry-After value: write seconds (120) or an HTTP date (Sun, 06 Nov 1994 \
+                    "\"{value}\" is no Retry-After value: write seconds (120) or an HTTP date (Sun, 06 Nov 1994 \
                      08:49:37 GMT)"
                 )
             })?,

@@ -24,6 +24,7 @@ mod remove;
 mod resolve;
 mod settings;
 mod settings_set;
+mod undeclared;
 mod update;
 
 pub use add::{
@@ -57,6 +58,10 @@ pub use settings::{
 pub use settings_set::{
     SetOutcome, SetRequest, SettingChange, SettingsSetDocument, SettingsSetField, set_setting,
 };
+/// A declaration read from a registry's manifest, each of its strings written as the loader writes a binary's.
+pub use specforge_wasm::protocol::written as declared;
+pub(crate) use undeclared::PROJECT_FILE;
+pub use undeclared::undeclared;
 pub use update::{
     BatchUpdateCompleted, ExtensionUpdate, NO_LOCK, UpdateDocument, UpdateOutcome, UpdateRequest,
     UpdateRow, UpdateStatus, UpgradeCompleted, update,
@@ -81,10 +86,17 @@ pub(crate) fn not_installed(name: &str, why: Option<&str>) -> crate::OpError {
         message.push_str(&format!(" ({why})"));
     }
     crate::OpError::new(crate::OpErrorKind::ExtensionNotFound, NOT_FOUND, message)
-        .with_data(serde_json::json!({ "extension": name }))
+        .with_data(&named(name))
 }
 
-/// The builtin a named `specifier` names (`@specforge/product`, optionally with an
+/// What a refusal about an extension says: the extension, by its name (data a later call names, D-29(3)).
+pub(crate) fn named(
+    name: &str,
+) -> std::collections::BTreeMap<&'static str, specforge_common::remedy::Data<&str>> {
+    std::collections::BTreeMap::from([("extension", specforge_common::remedy::Data(name))])
+}
+
+/// The builtin a named `specifier` names (`@gsd/core`, optionally with an
 /// `@version` suffix, which this reads as the entry rule does: the name; an add specifier's version is read by `names` and
 /// held to the embedded builtin); a `.wasm` file entry names none.
 pub fn builtin_name(specifier: &str) -> Option<&'static str> {
@@ -121,16 +133,10 @@ mod tests {
 
     #[test]
     fn builtin_name_accepts_bare_and_versioned_names() {
-        assert_eq!(
-            builtin_name("@specforge/product"),
-            Some("@specforge/product")
-        );
-        assert_eq!(
-            builtin_name("@specforge/formal@latest"),
-            Some("@specforge/formal")
-        );
+        assert_eq!(builtin_name("@gsd/core"), Some("@gsd/core"));
+        assert_eq!(builtin_name("@code/core@latest"), Some("@code/core"));
         assert_eq!(builtin_name("@acme/thing"), None);
         assert_eq!(builtin_name("./local.wasm"), None);
-        assert_eq!(builtin_name("@specforge/product=./x.wasm"), None);
+        assert_eq!(builtin_name("@gsd/core=./x.wasm"), None);
     }
 }

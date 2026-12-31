@@ -197,7 +197,7 @@ decision D-029 "Cross-Extension Query Isolation" {
   text    """
     Product queries MUST NOT traverse edges owned by other extensions. Product
     queries operate exclusively on the 20 product-owned edge types. The BehaviorImplementsFeature
-    edge is owned by @specforge/software and is invisible to product queries.
+    edge is owned by the software extension and is invisible to product queries.
     This ensures:
     1. Product extension is fully standalone — works without any peer extension
     2. Query results are deterministic regardless of which other extensions are installed

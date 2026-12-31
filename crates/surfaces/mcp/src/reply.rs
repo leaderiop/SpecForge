@@ -12,7 +12,9 @@
 
 use serde::Serialize;
 use serde_json::{Map, Value, json};
+use specforge_common::remedy::Data;
 pub use specforge_common::shape::{Object, Shape};
+use specforge_common::written_json::Json;
 use specforge_common::{Diagnostic, SourceSpan};
 use specforge_ops::Noticed;
 
@@ -23,17 +25,17 @@ use crate::tool::{ErrorCode, McpError, Payload, ToolOutcome};
 /// answer it.
 #[derive(Debug, Serialize, Shape)]
 pub(crate) struct TextEdit {
-    file_path: String,
+    file_path: Data<String>,
     range: SourceSpan,
-    new_text: String,
+    new_text: Data<String>,
 }
 
 impl From<&specforge_ops::read::navigate::TextEdit> for TextEdit {
     fn from(edit: &specforge_ops::read::navigate::TextEdit) -> Self {
         TextEdit {
-            file_path: edit.span.file.to_string(),
+            file_path: Data(edit.span.file.to_string()),
             range: edit.span.clone(),
-            new_text: edit.new_text.clone(),
+            new_text: Data(edit.new_text.clone()),
         }
     }
 }
@@ -87,16 +89,11 @@ impl<R> From<R> for Answer<R> {
 pub type Answered<R> = Result<Answer<R>, Box<McpError>>;
 
 /// A reply in text: a document in the format the call asked for (export,
-/// model, outline_extensions) or validate's diagnostics (ADR 0018 D4). It
-/// lists no outputSchema.
+/// model, outline_extensions, context) or validate's diagnostics (ADR 0018 D4),
+/// made for the model that reads it ([`crate::ModelText`]). It lists no
+/// outputSchema.
 #[derive(Debug)]
-pub struct Text(pub String);
-
-impl From<String> for Text {
-    fn from(text: String) -> Self {
-        Text(text)
-    }
-}
+pub struct Text(pub crate::ModelText);
 
 /// The outputSchema of a tool whose reply is `R`: `R`'s document, built once
 /// per process (ADR 0051).
@@ -113,7 +110,7 @@ pub fn structured<R: Object + Serialize>(answered: Answered<R>) -> ToolOutcome {
             diagnostics,
             meta,
         }) => ToolOutcome::Done {
-            payload: Payload::Json(serde_json::to_value(&reply).expect("a reply serializes")),
+            payload: Payload::Json(crate::json_for_model(&reply)),
             diagnostics,
             meta,
         },
@@ -165,26 +162,38 @@ pub(crate) fn conforming(
     else {
         return outcome;
     };
-    let violations = specforge_common::shape::violations(schema, value);
-    if violations.is_empty() {
+    let Some(mut refused) = refused(tool, source, schema, value) else {
         return outcome;
+    };
+    if let ToolOutcome::Done { diagnostics, .. } = outcome {
+        refused.reported = diagnostics;
+    }
+    ToolOutcome::Refused(Box::new(refused))
+}
+
+/// The failure of a reply `schema` refuses, if it does ([`conforming`]).
+pub(crate) fn refused(
+    tool: &str,
+    source: Source<'_>,
+    schema: &Value,
+    value: &Json,
+) -> Option<McpError> {
+    let violations = specforge_common::shape::written_violations(schema, value);
+    if violations.is_empty() {
+        return None;
     }
     let whose = match source {
         Source::Core => format!("core tool '{tool}'"),
         Source::Extension(extension) => format!("tool '{tool}' of '{extension}'"),
     };
-    let mut refused = McpError::new(
-        ErrorCode::SchemaMismatch,
-        format!(
-            "{whose} answered a reply its output schema refuses: {}",
-            violations.join("; ")
-        ),
+    let message = format!(
+        "{whose} answered a reply its output schema refuses: {}",
+        violations.join("; ")
+    );
+    Some(
+        McpError::new(ErrorCode::SchemaMismatch, message)
+            .with_data(&json!({ "violations": violations })),
     )
-    .with_data(json!({ "violations": violations }));
-    if let ToolOutcome::Done { diagnostics, .. } = outcome {
-        refused.reported = diagnostics;
-    }
-    ToolOutcome::Refused(Box::new(refused))
 }
 
 #[cfg(test)]
@@ -195,7 +204,7 @@ mod tests {
     #[specforge_test_macros::test(requirement = "FEATURE-048")]
     fn a_noticed_read_answers_with_its_notices() {
         let i016 = Diagnostic::new(codes::I016, "the schema cache could not be read");
-        let read = Noticed::new(Text("x".into()), vec![i016]);
+        let read = Noticed::new(Text(crate::ModelText::Prose("x".into())), vec![i016]);
         let ToolOutcome::Done { diagnostics, .. } = text(Ok(Answer::noticed(read))) else {
             panic!("a noticed read answers");
         };
@@ -215,7 +224,7 @@ mod tests {
             "specforge.probe",
             Source::Core,
             &schema,
-            ToolOutcome::ok(json!({"a": "x"})),
+            ToolOutcome::ok(&json!({"a": "x"})),
         );
         assert!(conforming_outcome.succeeded());
 
@@ -223,7 +232,7 @@ mod tests {
             "specforge.probe",
             Source::Core,
             &schema,
-            ToolOutcome::ok(json!({"a": "x", "b": 1})),
+            ToolOutcome::ok(&json!({"a": "x", "b": 1})),
         );
         let ToolOutcome::Refused(error) = outcome else {
             panic!("a reply its schema refuses is a failure: {outcome:?}");

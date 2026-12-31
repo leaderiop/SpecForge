@@ -7,18 +7,12 @@ pub mod cli;
 pub mod lsp;
 pub mod mcp_process;
 pub mod pairing;
+pub mod pinned;
 pub mod registry;
 pub mod written;
 
 pub use cli::{Cli, Run};
 pub use specforge_project::testing::TestProject;
-
-/// Software and testing, with governance for the `invariant` a project writes (ADR 0280).
-pub const SOFTWARE_GOVERNANCE_TESTING: &[&str] = &[
-    "@specforge/software",
-    "@specforge/governance",
-    "@specforge/testing",
-];
 
 /// `path` as a command line takes it.
 pub fn at(path: &std::path::Path) -> String {
@@ -49,4 +43,11 @@ pub fn files_under(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
         }
     }
     found
+}
+
+/// `text` as a test's key writes it: Debug's escapes without its quotes, a `'` escaped too, as `str::escape_debug`
+/// writes it (an escape method clippy names for every crate under `crates/`).
+pub fn debug_text(text: &str) -> String {
+    let quoted = format!("{text:?}");
+    quoted[1..quoted.len() - 1].replace('\'', "\\'")
 }

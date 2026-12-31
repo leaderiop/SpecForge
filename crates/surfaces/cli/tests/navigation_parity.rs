@@ -24,8 +24,11 @@ use serde_json::{Value, json};
 use specforge_test::prelude::*;
 use tower_lsp::lsp_types::Url;
 
+use crate::support::TestProject;
 use crate::support::lsp::Client;
-use crate::support::{SOFTWARE_GOVERNANCE_TESTING, TestProject};
+
+/// The extensions a black-box project loads: `@gsd/core` and its required peer.
+const GSD: &[&str] = &["@specforge/checks", "@gsd/core"];
 
 // ── Fixtures ────────────────────────────────────────────────────────────
 
@@ -110,9 +113,8 @@ fn mcp_result(project: &Project, name: &str, arguments: Value) -> (Value, bool) 
 /// One LSP request, its params built from the project's URIs.
 type Request = (&'static str, Value);
 
-/// The results of `requests`, sent in order to an LSP serving the project
-/// after every `.spec` file is opened, from a client declaring
-/// `capabilities`.
+/// The results of `requests`, sent in order to an LSP serving the project after every `.spec` file
+/// is opened, from a client declaring `capabilities`.
 fn lsp_requests(project: &Project, capabilities: Value, requests: Vec<Request>) -> Vec<Value> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -135,8 +137,7 @@ fn lsp_requests(project: &Project, capabilities: Value, requests: Vec<Request>) 
     })
 }
 
-/// The result of one request ([`lsp_requests`]) from a client declaring no
-/// capabilities.
+/// The result of one request ([`lsp_requests`]) from a client declaring no capability of its own.
 fn lsp_request(project: &Project, method: &'static str, params: Value) -> Value {
     lsp_requests(project, json!({}), vec![(method, params)])
         .pop()
@@ -263,7 +264,7 @@ fn workspace_edit_keys(project: &Project, edit: &Value) -> Vec<String> {
                 keys.push(format!(
                     "{} {}",
                     range_key(&file, &e["range"]),
-                    e["newText"].as_str().unwrap().escape_debug()
+                    crate::support::debug_text(e["newText"].as_str().unwrap())
                 ));
             }
         }
@@ -292,8 +293,7 @@ fn mcp_rename_keys(result: &Value) -> Vec<String> {
     keys
 }
 
-/// LSP code actions as `"title kind edit…"`, each edit
-/// `"file L:C-L:C new_text"`, sorted.
+/// LSP code actions as `"title kind edit…"`, each edit `"file L:C-L:C new_text"`, sorted.
 fn lsp_actions(project: &Project, result: &Value) -> Vec<String> {
     let mut keys: Vec<String> = result
         .as_array()
@@ -336,7 +336,7 @@ fn mcp_fixes(result: &Value) -> Vec<String> {
                     format!(
                         "{} {}",
                         mcp_span_key(&range),
-                        e["new_text"].as_str().unwrap().escape_debug()
+                        crate::support::debug_text(e["new_text"].as_str().unwrap())
                     )
                 })
                 .collect();
@@ -496,12 +496,11 @@ struct Divergence {
     today: &'static [&'static str],
 }
 
-/// The fixes for `logout`'s reference to `sesion_limit`, which exists
-/// nowhere: replace it with the close match, or create it.
-const FIXES_FOR_THE_UNRESOLVED_REFERENCE: &[&str] = &[
-    "Create invariant stub for sesion_limit refactor login.spec 8:1-8:1 \\ninvariant sesion_limit \\\"sesion_limit\\\" {\\n  guarantee \\\"TODO\\\"\\n}\\n",
-    "Replace with 'session_limit' quickfix login.spec 6:15-6:27 session_limit",
-];
+/// The fixes for phase `02`'s reference to `SESION-01`, which exists
+/// nowhere: replace it with the close match. No requirement stub is
+/// offered: its required `tier` is an enum, which takes no placeholder.
+const FIXES_FOR_THE_UNRESOLVED_REFERENCE: &[&str] =
+    &["Replace with 'SESSION-01' quickfix login.spec 16:21-16:30 SESSION-01"];
 
 const CASES: &[Case] = &[
     Case {
@@ -510,24 +509,27 @@ const CASES: &[Case] = &[
         target: &[(Surface::Lsp, &[]), (Surface::Mcp, &[])],
     },
     Case {
-        id: "references_session_limit_without_declaration",
+        id: "references_session_01_without_declaration",
         fixture: "nav",
         target: &[
-            (Surface::Lsp, &["login.spec 2:15-2:28"]),
-            (Surface::Mcp, &["login.spec 2:15-2:28 invariants"]),
+            (Surface::Lsp, &["login.spec 8:21-8:31"]),
+            (Surface::Mcp, &["login.spec 8:21-8:31 requirements"]),
         ],
     },
     Case {
-        id: "references_session_limit_with_declaration",
+        id: "references_session_01_with_declaration",
         fixture: "nav",
         target: &[
             (
                 Surface::Lsp,
-                &["limit.spec 1:11-1:24", "login.spec 2:15-2:28"],
+                &["limit.spec 1:13-1:23", "login.spec 8:21-8:31"],
             ),
             (
                 Surface::Mcp,
-                &["limit.spec 1:11-1:24 -", "login.spec 2:15-2:28 invariants"],
+                &[
+                    "limit.spec 1:13-1:23 -",
+                    "login.spec 8:21-8:31 requirements",
+                ],
             ),
         ],
     },
@@ -537,27 +539,21 @@ const CASES: &[Case] = &[
         target: &[(Surface::Mcp, &[])],
     },
     Case {
-        id: "prepare_rename_session_limit",
+        id: "prepare_rename_session_01",
         fixture: "nav",
-        target: &[(Surface::Lsp, &["limit.spec 1:11-1:24"])],
+        target: &[(Surface::Lsp, &["limit.spec 1:13-1:23"])],
     },
     Case {
-        id: "rename_session_limit",
+        id: "rename_limit_01",
         fixture: "rn",
         target: &[
             (
                 Surface::Lsp,
-                &[
-                    "a.spec 1:11-1:24 session_cap",
-                    "a.spec 5:15-5:28 session_cap",
-                ],
+                &["a.spec 15:21-15:29 CAP-01", "a.spec 1:13-1:21 CAP-01"],
             ),
             (
                 Surface::Mcp,
-                &[
-                    "a.spec 1:11-1:24 session_cap",
-                    "a.spec 5:15-5:28 session_cap",
-                ],
+                &["a.spec 15:21-15:29 CAP-01", "a.spec 1:13-1:21 CAP-01"],
             ),
         ],
     },
@@ -565,17 +561,17 @@ const CASES: &[Case] = &[
         id: "lookup_sesion",
         fixture: "nav",
         target: &[
-            (Surface::Lsp, &["session_limit"]),
+            (Surface::Lsp, &["SESSION-01"]),
             (
                 Surface::Mcp,
-                &["logout invariants 0.700", "session_limit id 0.525"],
+                &["v1.0/02 requirements 0.700", "SESSION-01 id 0.544"],
             ),
         ],
     },
     Case {
         id: "inspect_alpha_in_a_cycle",
         fixture: "cyc",
-        target: &[(Surface::Mcp, &["E006", "W006", "W020", "W061"])],
+        target: &[(Surface::Mcp, &["W061", "gsd/E102", "gsd/E102"])],
     },
     Case {
         id: "fixes_for_the_unresolved_reference",
@@ -592,37 +588,17 @@ const CASES: &[Case] = &[
             (
                 Surface::Lsp,
                 &[
-                    "login behavior 1:1-3:2 @1:10-1:15",
-                    "logout behavior 5:1-7:2 @5:10-5:16",
+                    "v1.0 milestone 1:1-2:2 @1:11-1:15",
+                    "v1.0/01 phase 4:1-10:2 @4:7-4:9",
+                    "v1.0/02 phase 12:1-18:2 @12:7-12:9",
                 ],
             ),
             (
                 Surface::Mcp,
                 &[
-                    "login behavior 1:1-3:2 @1:10-1:15",
-                    "logout behavior 5:1-7:2 @5:10-5:16",
-                ],
-            ),
-        ],
-    },
-    Case {
-        id: "outline_of_a_file_with_methods",
-        fixture: "port",
-        target: &[
-            (
-                Surface::Lsp,
-                &[
-                    "Item type 1:1-3:2 @1:6-1:10",
-                    "store port 5:1-8:2 @5:6-5:11",
-                    "  save method 7:3-7:34 @7:10-7:14",
-                ],
-            ),
-            (
-                Surface::Mcp,
-                &[
-                    "Item type 1:1-3:2 @1:6-1:10",
-                    "store port 5:1-8:2 @5:6-5:11",
-                    "  save method 7:3-7:34 @7:10-7:14",
+                    "v1.0 milestone 1:1-2:2 @1:11-1:15",
+                    "v1.0/01 phase 4:1-10:2 @4:7-4:9",
+                    "v1.0/02 phase 12:1-18:2 @12:7-12:9",
                 ],
             ),
         ],
@@ -633,8 +609,7 @@ const CASES: &[Case] = &[
 /// none may be added to excuse a regression.
 const EXPECTED_DIVERGENCES: &[Divergence] = &[];
 
-/// What `surface` should answer to `case` now: its row's `today`, else the
-/// case's target.
+/// What `surface` should answer to `case` now: its row's `today`, else the case's target.
 fn expected(case: &Case, surface: Surface) -> Vec<String> {
     let row = EXPECTED_DIVERGENCES
         .iter()
@@ -693,12 +668,12 @@ fn references_to_an_entity_nothing_references() {
     let lsp = lsp_request(
         &p,
         "textDocument/references",
-        references_params(&p, "login.spec", 0, 10, false),
+        references_params(&p, "login.spec", 3, 7, false),
     );
     let mcp = mcp_tool(
         &p,
         "specforge.find_references",
-        json!({"entity_id": "login"}),
+        json!({"entity_id": "v1.0/01"}),
     );
     assert_case(
         "references_login_without_declaration",
@@ -715,15 +690,15 @@ fn references_without_the_declaration() {
     let lsp = lsp_request(
         &p,
         "textDocument/references",
-        references_params(&p, "limit.spec", 0, 12, false),
+        references_params(&p, "limit.spec", 0, 14, false),
     );
     let mcp = mcp_tool(
         &p,
         "specforge.find_references",
-        json!({"entity_id": "session_limit"}),
+        json!({"entity_id": "SESSION-01"}),
     );
     assert_case(
-        "references_session_limit_without_declaration",
+        "references_session_01_without_declaration",
         &[
             (Surface::Lsp, lsp_locations(&p, &lsp)),
             (Surface::Mcp, mcp_references(&mcp)),
@@ -737,15 +712,15 @@ fn references_with_the_declaration() {
     let lsp = lsp_request(
         &p,
         "textDocument/references",
-        references_params(&p, "limit.spec", 0, 12, true),
+        references_params(&p, "limit.spec", 0, 14, true),
     );
     let mcp = mcp_tool(
         &p,
         "specforge.find_references",
-        json!({"entity_id": "session_limit", "include_declaration": true}),
+        json!({"entity_id": "SESSION-01", "include_declaration": true}),
     );
     assert_case(
-        "references_session_limit_with_declaration",
+        "references_session_01_with_declaration",
         &[
             (Surface::Lsp, lsp_locations(&p, &lsp)),
             (Surface::Mcp, mcp_references(&mcp)),
@@ -759,7 +734,7 @@ fn search_references_combines_with_the_other_filters() {
     let mcp = mcp_tool(
         &p,
         "specforge.search",
-        json!({"query": "zzz", "kinds": ["invariant"], "references": "session_limit"}),
+        json!({"query": "zzz", "kinds": ["requirement"], "references": "SESSION-01"}),
     );
     assert_case(
         "search_references_with_other_filters",
@@ -773,29 +748,29 @@ fn the_renameable_range_is_the_token() {
     let lsp = lsp_request(
         &p,
         "textDocument/prepareRename",
-        position(&p, "limit.spec", 0, 12),
+        position(&p, "limit.spec", 0, 14),
     );
     let key = if lsp.is_null() {
         Vec::new()
     } else {
         vec![range_key("limit.spec", &lsp)]
     };
-    assert_case("prepare_rename_session_limit", &[(Surface::Lsp, key)]);
+    assert_case("prepare_rename_session_01", &[(Surface::Lsp, key)]);
 }
 
 #[test]
 fn rename_edits() {
     let p = project("rn");
-    let mut params = position(&p, "a.spec", 0, 12);
-    params["newName"] = json!("session_cap");
+    let mut params = position(&p, "a.spec", 0, 14);
+    params["newName"] = json!("CAP-01");
     let lsp = lsp_request(&p, "textDocument/rename", params);
     let mcp = mcp_tool(
         &p,
         "specforge.rename",
-        json!({"entity_id": "session_limit", "new_name": "session_cap", "dry_run": true}),
+        json!({"entity_id": "LIMIT-01", "new_name": "CAP-01", "dry_run": true}),
     );
     assert_case(
-        "rename_session_limit",
+        "rename_limit_01",
         &[
             (Surface::Lsp, workspace_edit_keys(&p, &lsp)),
             (Surface::Mcp, mcp_rename_keys(&mcp)),
@@ -826,7 +801,7 @@ fn lookup_of_a_misspelled_id() {
 #[test]
 fn inspect_lists_a_cycle_among_the_entitys_diagnostics() {
     let p = project("cyc");
-    let mcp = mcp_tool(&p, "specforge.inspect", json!({"entity_id": "alpha"}));
+    let mcp = mcp_tool(&p, "specforge.inspect", json!({"entity_id": "v1.0/01"}));
     assert_case(
         "inspect_alpha_in_a_cycle",
         &[(Surface::Mcp, inspect_codes(&mcp))],
@@ -841,7 +816,7 @@ fn fixes_for_an_unresolved_reference() {
         "textDocument/codeAction",
         json!({
             "textDocument": {"uri": p.uri("login.spec")},
-            "range": {"start": {"line": 5, "character": 0}, "end": {"line": 5, "character": 30}},
+            "range": {"start": {"line": 15, "character": 0}, "end": {"line": 15, "character": 30}},
             "context": {"diagnostics": []},
         }),
     );
@@ -887,29 +862,6 @@ fn outline_of_a_file() {
     );
 }
 
-#[test]
-fn outline_of_a_file_with_methods() {
-    let p = project("port");
-    let lsp = lsp_requests(
-        &p,
-        hierarchical(),
-        vec![(
-            "textDocument/documentSymbol",
-            json!({"textDocument": {"uri": p.uri("store.spec")}}),
-        )],
-    )
-    .pop()
-    .unwrap();
-    let mcp = mcp_tool(&p, "specforge.outline", json!({"file": "store.spec"}));
-    assert_case(
-        "outline_of_a_file_with_methods",
-        &[
-            (Surface::Lsp, lsp_outline(&p, "store.spec", &lsp)),
-            (Surface::Mcp, mcp_outline(&mcp)),
-        ],
-    );
-}
-
 /// MCP `find_references` answers the occurrences the LSP's references
 /// answer, for each entity of each fixture, with and without the
 /// declaration: the same locations, one per occurrence.
@@ -917,14 +869,17 @@ fn outline_of_a_file_with_methods() {
 fn find_references_answers_what_the_lsp_answers() {
     // (fixture, file, 0-based line and character of an entity's name)
     let names: &[(&str, &str, u32, u32, &str)] = &[
-        ("nav", "limit.spec", 0, 12, "session_limit"),
-        ("nav", "login.spec", 0, 10, "login"),
-        ("nav", "login.spec", 4, 10, "logout"),
-        ("rn", "a.spec", 0, 12, "session_limit"),
-        ("rn", "a.spec", 3, 10, "login"),
-        ("port", "store.spec", 0, 6, "Item"),
-        ("port", "store.spec", 4, 6, "store"),
+        ("nav", "limit.spec", 0, 14, "SESSION-01"),
+        ("nav", "login.spec", 0, 11, "v1.0"),
+        ("nav", "login.spec", 3, 7, "v1.0/01"),
+        ("nav", "login.spec", 11, 7, "v1.0/02"),
+        ("rn", "a.spec", 0, 14, "LIMIT-01"),
+        ("rn", "a.spec", 9, 7, "v1.0/01"),
+        ("outline", "roadmap.spec", 3, 14, "ITEM-01"),
+        ("outline", "roadmap.spec", 0, 11, "v1.0"),
     ];
+    // References found besides the declarations: none means every pair compared two empty answers.
+    let mut referenced = 0;
     for &(fixture, file, line, character, id) in names {
         let p = project(fixture);
         for include_declaration in [false, true] {
@@ -945,6 +900,9 @@ fn find_references_answers_what_the_lsp_answers() {
                 .map(|l| mcp_span_key(&l["source_span"]))
                 .collect();
             mcp_locations.sort();
+            if !include_declaration {
+                referenced += mcp_locations.len();
+            }
             assert_eq!(
                 lsp_locations(&p, &lsp),
                 mcp_locations,
@@ -952,6 +910,7 @@ fn find_references_answers_what_the_lsp_answers() {
             );
         }
     }
+    assert!(referenced > 0, "no reference found on any fixture");
 }
 
 /// MCP search ranks as the LSP's workspace symbols and completion rank:
@@ -969,7 +928,7 @@ fn search_ranks_as_workspace_symbols_and_completion() {
         .iter()
         .map(|q| ("workspace/symbol", json!({"query": q})))
         .collect();
-    requests.push(("textDocument/completion", position(&p, "login.spec", 1, 14)));
+    requests.push(("textDocument/completion", position(&p, "login.spec", 7, 20)));
     let mut answers = lsp_requests(&p, json!({}), requests);
     let completion = answers.pop().unwrap();
     for (query, symbols) in queries.iter().zip(answers) {
@@ -993,8 +952,9 @@ fn search_ranks_as_workspace_symbols_and_completion() {
     let mcp = mcp_tool(
         &p,
         "specforge.search",
-        json!({"query": "session_limit", "kinds": ["invariant"]}),
+        json!({"query": "SESSION-01", "kinds": ["requirement"]}),
     );
+    assert!(!labels.is_empty(), "no completion to compare");
     assert_eq!(search_ids(&mcp), labels);
 }
 
@@ -1003,20 +963,21 @@ fn search_ranks_as_workspace_symbols_and_completion() {
 #[specforge_test(requirement = "FEATURE-069")]
 fn suggest_fixes_carries_the_code_actions_edits() {
     let nav = project("nav");
-    let testing = project_of(
-        SOFTWARE_GOVERNANCE_TESTING,
+    // Two unresolved references in one block: its milestone and a misspelled requirement.
+    let flows = project_of(
+        GSD,
         &[
             (
                 "limit.spec",
-                "invariant session_limit \"Limit\" {\n  guarantee \"x\"\n}\n",
+                "requirement SESSION-01 \"Limit\" {\n  text     \"x\"\n  category \"Auth\"\n  tier     v2\n}\n",
             ),
             (
                 "flows.spec",
-                "behavior login \"Login\" {\n  contract \"c\"\n  invariants [sesion_limit]\n}\n\nbehavior audit \"Audit\" { contract \"c\" }\n",
+                "phase 01 \"Login\" {\n  milestone        v1.0\n  slug             \"login\"\n  goal             \"g\"\n  requirements     [SESION-01]\n  success_criteria [\"a\", \"b\"]\n}\n",
             ),
         ],
     );
-    for (p, file, lines) in [(&nav, "login.spec", 8), (&testing, "flows.spec", 7)] {
+    for (p, file, lines) in [(&nav, "login.spec", 18), (&flows, "flows.spec", 7)] {
         let lsp = lsp_request(
             p,
             "textDocument/codeAction",
@@ -1033,12 +994,13 @@ fn suggest_fixes_carries_the_code_actions_edits() {
     }
 }
 
-/// The LSP's document symbols are the tree MCP outline returns: entities
-/// in line order, methods nested as children, each selecting its name.
+/// The LSP's document symbols are the tree MCP outline returns: entities in line order, each
+/// selecting its name, a method nested under its entity (`ITEM-01`'s `save` in roadmap.spec).
 #[specforge_test(requirement = "FEATURE-078")]
 fn document_symbols_nest_as_the_mcp_outline() {
+    let mut nested = false;
     for (fixture, file) in [
-        ("port", "store.spec"),
+        ("outline", "roadmap.spec"),
         ("nav", "login.spec"),
         ("nav", "limit.spec"),
     ] {
@@ -1053,17 +1015,17 @@ fn document_symbols_nest_as_the_mcp_outline() {
         )
         .pop()
         .unwrap();
-        let mcp = mcp_tool(&p, "specforge.outline", json!({"file": file}));
-        assert_eq!(
-            lsp_outline(&p, file, &lsp),
-            mcp_outline(&mcp),
-            "{fixture} {file}"
-        );
+        let mcp = mcp_outline(&mcp_tool(&p, "specforge.outline", json!({"file": file})));
+        assert!(!mcp.is_empty(), "{fixture} {file}: no symbol");
+        assert_eq!(lsp_outline(&p, file, &lsp), mcp, "{fixture} {file}");
+        nested |= mcp.iter().any(|symbol| symbol.starts_with("  save "));
     }
+    assert!(nested, "no method nested under its entity");
 }
 
 /// Every row names a case the harness runs, a surface the case answers
-/// on, and differs from the case's target; every case names a fixture.
+/// on, and differs from the case's target; every case names a fixture, and
+/// the fixtures are the four directories.
 #[test]
 fn navigation_table_is_consistent() {
     for row in EXPECTED_DIVERGENCES {
@@ -1084,16 +1046,16 @@ fn navigation_table_is_consistent() {
             row.id, row.case
         );
     }
+    let mut dirs: Vec<String> = fs::read_dir(fixtures_dir())
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|dir| fixtures_dir().join(dir).join("specforge.json").is_file())
+        .collect();
+    dirs.sort();
+    assert_eq!(dirs, ["cyc", "nav", "outline", "rn"]);
     for case in CASES {
-        assert!(
-            fixtures_dir()
-                .join(case.fixture)
-                .join("specforge.json")
-                .is_file(),
-            "{}: no fixture {}",
-            case.id,
-            case.fixture
-        );
+        let named = dirs.iter().any(|dir| dir == case.fixture);
+        assert!(named, "{}: no fixture {}", case.id, case.fixture);
     }
 }
 
@@ -1119,10 +1081,10 @@ fn lsp_definition_crosses_files() {
     let lsp = lsp_request(
         &p,
         "textDocument/definition",
-        position(&p, "login.spec", 1, 16),
+        position(&p, "login.spec", 7, 22),
     );
     // The name, the client declaring no linkSupport.
-    assert_eq!(location_key(&p, &lsp), "limit.spec 1:11-1:24", "{lsp}");
+    assert_eq!(location_key(&p, &lsp), "limit.spec 1:13-1:23", "{lsp}");
 }
 
 #[test]
@@ -1144,7 +1106,7 @@ fn lsp_completion_in_a_reference_list_offers_its_target_kind() {
     let lsp = lsp_request(
         &p,
         "textDocument/completion",
-        position(&p, "login.spec", 1, 14),
+        position(&p, "login.spec", 7, 20),
     );
     let labels: Vec<&str> = lsp
         .as_array()
@@ -1152,41 +1114,16 @@ fn lsp_completion_in_a_reference_list_offers_its_target_kind() {
         .iter()
         .map(|i| i["label"].as_str().unwrap())
         .collect();
-    assert_eq!(labels, ["session_limit"], "{lsp}");
-}
-
-#[test]
-fn lsp_offers_a_verify_stub_for_a_testable_entity_without_obligations() {
-    let p = project_of(
-        &["@specforge/software", "@specforge/testing"],
-        &[(
-            "test.spec",
-            "behavior foo \"Foo\" {\n  contract \"test\"\n}\n",
-        )],
-    );
-    let lsp = lsp_request(
-        &p,
-        "textDocument/codeAction",
-        json!({
-            "textDocument": {"uri": p.uri("test.spec")},
-            "range": {"start": {"line": 0, "character": 0}, "end": {"line": 2, "character": 1}},
-            "context": {"diagnostics": []},
-        }),
-    );
-    assert_eq!(
-        lsp_actions(&p, &lsp),
-        ["Add verify stub for foo quickfix test.spec 3:1-3:1   verify unit \\\"foo — TODO\\\"\\n"],
-        "{lsp}"
-    );
+    assert_eq!(labels, ["SESSION-01"], "{lsp}");
 }
 
 #[test]
 fn lsp_offers_a_stub_for_a_reference_to_nothing() {
     let p = project_of(
-        SOFTWARE_GOVERNANCE_TESTING,
+        GSD,
         &[(
             "auth.spec",
-            "behavior login \"L\" {\n  invariants [session_limit]\n  verify unit \"y\"\n}\n",
+            "phase 01 \"L\" {\n  milestone        v1.0\n  slug             \"l\"\n  goal             \"g\"\n  success_criteria [\"a\", \"b\"]\n}\n",
         )],
     );
     let lsp = lsp_request(
@@ -1194,14 +1131,14 @@ fn lsp_offers_a_stub_for_a_reference_to_nothing() {
         "textDocument/codeAction",
         json!({
             "textDocument": {"uri": p.uri("auth.spec")},
-            "range": {"start": {"line": 0, "character": 0}, "end": {"line": 4, "character": 0}},
+            "range": {"start": {"line": 0, "character": 0}, "end": {"line": 7, "character": 0}},
             "context": {"diagnostics": []},
         }),
     );
     assert_eq!(
         lsp_actions(&p, &lsp),
         [
-            "Create invariant stub for session_limit refactor auth.spec 5:1-5:1 \\ninvariant session_limit \\\"session_limit\\\" {\\n  guarantee \\\"TODO\\\"\\n}\\n"
+            "Create milestone stub for v1.0 refactor auth.spec 7:1-7:1 \\nmilestone v1.0 \\\"v1.0\\\" {\\n}\\n"
         ],
         "{lsp}"
     );
@@ -1210,21 +1147,21 @@ fn lsp_offers_a_stub_for_a_reference_to_nothing() {
 #[test]
 fn lsp_ranges_are_utf16_after_multibyte_text() {
     let p = project_of(
-        &["@specforge/software", "@specforge/governance"],
+        GSD,
         &[(
             "a.spec",
-            "invariant cap \"é→\" { guarantee \"x\" }\nbehavior b \"é→\" { invariants [cap] }\n",
+            "requirement CAP-01 \"é→\" { text \"x\" category \"c\" tier v1 }\nphase 01 \"é→\" { requirements [CAP-01] milestone v1.0 slug \"s\" goal \"g\" success_criteria [\"a\", \"b\"] }\nmilestone v1.0 \"M\" { }\n",
         )],
     );
     let lsp = lsp_request(
         &p,
         "textDocument/references",
-        references_params(&p, "a.spec", 0, 11, true),
+        references_params(&p, "a.spec", 0, 13, true),
     );
-    // The tokens: `b`'s follows "é→" (5 bytes, 2 UTF-16 units).
+    // The tokens: phase `01`'s follows "é→" (5 bytes, 2 UTF-16 units).
     assert_eq!(
         lsp_locations(&p, &lsp),
-        ["a.spec 1:11-1:14", "a.spec 2:31-2:34"],
+        ["a.spec 1:13-1:19", "a.spec 2:31-2:37"],
         "{lsp}"
     );
 }
@@ -1235,15 +1172,15 @@ fn mcp_find_definition_answers_file_line_and_column() {
     let mcp = mcp_tool(
         &p,
         "specforge.find_definition",
-        json!({"entity_id": "session_limit"}),
+        json!({"entity_id": "SESSION-01"}),
     );
     // The name's position; the block and the name as spans.
     assert_eq!(
         mcp,
         json!({
-            "entity_id": "session_limit", "file_path": "limit.spec", "line": 1, "column": 11,
-            "source_span": {"file": "limit.spec", "start_line": 1, "start_col": 1, "end_line": 3, "end_col": 2},
-            "name_span": {"file": "limit.spec", "start_line": 1, "start_col": 11, "end_line": 1, "end_col": 24},
+            "entity_id": "SESSION-01", "file_path": "limit.spec", "line": 1, "column": 13,
+            "source_span": {"file": "limit.spec", "start_line": 1, "start_col": 1, "end_line": 5, "end_col": 2},
+            "name_span": {"file": "limit.spec", "start_line": 1, "start_col": 13, "end_line": 1, "end_col": 23},
             "precision": "token",
         })
     );

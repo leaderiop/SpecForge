@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/workflows/ship.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/workflows/ship.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 <!-- gsd:loop-host
 step: ship
 points: ship:pre, ship:post
@@ -74,6 +74,8 @@ Verify the work is ready to ship:
    ```
    Present `$NEXT_ACTION` to the user and, when `$NEXT_COMMAND` is non-empty, show it as the command to run next. These two are message text only — the block/allow decision has already been made from `$STATUS`, so a concurrent write between the reads cannot change the gate's verdict. The query already covers every status in its closed set, so no per-status arm is needed.
 
+1a. **Phase marked complete?** (#5221) Verified is not complete upstream, where `/gsd:verify-work` must also mark the phase complete in the roadmap. Here the phase's `status` is computed: it reads `complete` exactly when its verification is `passed`, with nothing to mark by hand, so step 1's verdict is this check too.
+
 2. **Clean working tree?**
    ```bash
    specforge git status --format human
@@ -117,6 +119,8 @@ Verify the work is ready to ship:
    Read the `activeHooks` of every line of `SHIP_PRE_HOOKS_JSON`, one per capability extension, in-context (do NOT pipe it through a shell parser).
 
    **If `activeHooks` is empty or absent:** skip this check silently and continue to the next preflight step. A capability whose `when` is off contributes no entry, and one that failed to load fails OPEN with its own warning from the resolver — neither is a block.
+
+   **Contribution dispatch:** inject every `kind == "contribution"` fragment from `SHIP_PRE_HOOKS_JSON` per `gsd-core/references/loop-hook-dispatch.md` (skip when none), before the gates and steps below.
 
    **For each active entry where `kind == "gate"`** (process in array order), following `gsd-core/references/loop-hook-dispatch.md`. Every gate is visited exactly once by this loop — the named branches below are specializations *within* it, never a separate pass, so no gate is evaluated twice.
 
@@ -165,14 +169,16 @@ Verify the work is ready to ship:
 
      For a named-query gate (only a value that has passed validation is run):
      ```bash
-     GATE_RESULT=$(specforge check --format json) && CHECK_EXIT=0 || CHECK_EXIT=$?
+     GATE_VERB='{the validated, dot-normalized check.query}'   # the gate's own verb, declared by its capability extension; unquoted below: a validated multi-word query word-splits
+     GATE_RESULT=$(specforge gsd $GATE_VERB "$PHASE_ID" --format json) && CHECK_EXIT=0 || CHECK_EXIT=$?
      ```
 
-     (The named-query arm runs `specforge check` over the whole spec, as `verify-work.md`'s `verify:pre` arm does. No capability declares a `check.query` gate at `ship:pre` today; the arm exists so the documented check contract is complete rather than half-implemented.)
+     (No capability declares a `check.query` gate at `ship:pre` today; the arm exists so the documented check contract is complete rather than half-implemented.) The gate's answer is its verb's JSON, `{block, message, …}`. A verb no loaded extension declares exits non-zero (an unknown `gsd` command is refused), and so does a gate that could not look (`69`): a check-command failure, routed by `onError`, never a verdict. `specforge check` is never a gate's verdict: it answers the project's diagnostics, with no `block`, and exits 1 on any unrelated spec error.
 
-     For a `predicate` gate (ADR-2008 / #2008), serialize `hook.check.predicate` to compact JSON and pass it as a **single argv element**:
+     For a `predicate` gate (ADR-2008 / #2008), run its capability's gate verb, which evaluates the predicate for the phase:
      ```bash
-     GATE_RESULT=$(specforge check --format json) && CHECK_EXIT=0 || CHECK_EXIT=$?
+     GATE_VERB='{hook.capId}-gate'   # the capability's own gate verb evaluates the predicate it declares (`security-gate` for `security`); the capId is validated as a query is
+     GATE_RESULT=$(specforge gsd $GATE_VERB "$PHASE_ID" --format json) && CHECK_EXIT=0 || CHECK_EXIT=$?
      ```
      A gate carrying neither — including an `agentVerdict` check, which has no runner at `ship:pre` — cannot be evaluated here. Record a warning naming the `capId` and treat it as a check-command failure routed per step 1a, **never** as a silent pass.
 

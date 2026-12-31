@@ -6,6 +6,9 @@
 // The derive names this crate by its own name, inside it too.
 extern crate self as specforge_common;
 
+pub mod config_schema;
+pub mod coverage;
+pub mod credential_shape;
 mod diagnostic;
 pub mod discovery;
 mod exclude;
@@ -23,29 +26,35 @@ mod project_path;
 mod project_root;
 pub mod regular;
 pub mod remedy;
+pub mod retired;
 pub mod scheme;
 pub mod shape;
+mod slashed;
 mod slug;
 mod span;
 pub mod structural;
 pub mod suggest;
+pub mod written_json;
 
-pub use diagnostic::{CustomRuleFailure, Diagnostic, DiagnosticData, DiagnosticsExt, Severity};
+pub use diagnostic::{
+    CustomRuleFailure, Diagnostic, DiagnosticData, DiagnosticText, DiagnosticsExt, Severity,
+};
 pub use discovery::{SourceRoot, Walked, walk_files, walk_spec_files};
 pub use exclude::{Exclude, ExcludeEntry, ExcludeError};
 pub use interner::Sym;
 pub use present::{
     Counts, DiagnosticDocument, DiagnosticJson, DiagnosticList, MAX_DIAGNOSTICS, compute_exit_code,
-    diagnostic_summary, diagnostics_json, format_diagnostic, render_diagnostics, render_plain,
-    serialize_diagnostics, truncate_diagnostics,
+    continued, diagnostic_summary, diagnostics_json, format_diagnostic, render_diagnostics,
+    render_plain, serialize_diagnostics, truncate_diagnostics,
 };
 pub use project::{
     ChecksConfig, ConfigProblem, ConfigRead, ExtensionEntry, FactsConfig, InferenceConfig,
-    ProjectConfig, parse_project_config, project_config_from, read_project_config,
+    ProjectConfig, parse_project_config, project_config_from, read_project_config, unread_members,
     validate_project_name,
 };
 pub use project_path::ProjectPath;
 pub use project_root::{NoSuchPath, PROJECT_FILE, ProjectRoot};
+pub use slashed::{slashed, slashes};
 pub use slug::slug;
 pub use span::SourceSpan;
 /// Core diagnostic codes as typed constants (`codes::W112`), so a host

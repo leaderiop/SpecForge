@@ -23,6 +23,7 @@ mod facts;
 mod merge;
 mod order;
 mod process;
+mod told;
 mod warnings;
 
 pub use crate::machine::{
@@ -36,7 +37,9 @@ use evidence::{Evidence, Source};
 pub use merge::MergeStats;
 use merge::{KnownEntities, merge};
 pub use process::ProcessMachine;
+use specforge_common::remedy::Data;
 pub use specforge_source::SyntaxWork;
+pub use told::is_plain;
 
 use crate::view::ProjectView;
 use crate::{Caller, Held, OpError, OpErrorKind, Refusal};
@@ -45,11 +48,11 @@ use serde::Serialize;
 use specforge_common::shape::Shape;
 use specforge_common::{Code, Diagnostic, DiagnosticList, ProjectPath, codes};
 use specforge_project::Environment;
-use specforge_project::coverage::TestReport;
+use specforge_project::report::TestReport;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use specforge_project::coverage::REPORT_FILE;
+use specforge_project::report::REPORT_FILE;
 
 // ── the whole flow ──────────────────────────────────────────────────────────
 
@@ -93,17 +96,18 @@ fn fail(kind: OpErrorKind, code: Code, message: impl Into<String>) -> OpError {
 /// What happened for one collector.
 #[derive(Debug, Clone, Serialize, Shape)]
 pub struct RunnerResult {
-    pub name: String,
-    pub extension: String,
+    pub name: Data<String>,
+    pub extension: Data<String>,
     pub ran: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exit_code: Option<i32>,
     pub files: usize,
-    #[serde(flatten)]
-    pub stats: MergeStats,
-    /// Tests linked by naming convention rather than by the report.
-    pub by_convention: usize,
-    /// The facts stored for it (ADR 0327): none when it answered none, or they were refused (E116).
+    /// The test results it merged into the report: absent for a runner whose answer held none (facts only, a plan
+    /// only, a skipped collector), so no output reports zero tests for it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tests: Option<MergeStats>,
+    /// The facts it answered and the host admitted (ADR 0327): stored, unless the collect was a dry run
+    /// ([`CollectDocument::dry_run`]); none when it answered none, or they were refused (E116).
     pub facts: usize,
     /// What a writing collector's plan did to the project (ADR 0289), as `specforge.edit` reports an edit.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -120,19 +124,18 @@ pub struct RunnerResult {
 }
 
 impl RunnerResult {
-    /// `collector`, skipped for `why`: nothing ran, read or recorded.
+    /// `collector`, skipped for `why`, prose that may quote its declaration (D-33(1)): nothing ran, read or recorded.
     fn skipped(collector: &Collector, why: String) -> Self {
         Self {
-            name: collector.name.clone(),
-            extension: collector.extension.clone(),
+            name: specforge_common::remedy::Data(collector.name.clone()),
+            extension: specforge_common::remedy::Data(collector.extension.clone()),
             ran: false,
             exit_code: None,
             files: 0,
-            stats: MergeStats::default(),
-            by_convention: 0,
+            tests: None,
             facts: 0,
             plan: None,
-            skip_reason: Some(why),
+            skip_reason: Some(specforge_common::remedy::printable_lines(&why).into()),
             syntax: None,
         }
     }
@@ -156,11 +159,14 @@ pub struct Outcome {
     pub plans: Vec<CollectedPlan>,
     /// The facts collectors answered and the host admitted, for the caller to store with the plans (ADR 0327).
     pub facts: CollectedFacts,
+    /// Whether the caller only planned: it stored no fact and wrote no plan ([`Outcome::with_applied`]).
+    pub dry_run: bool,
 }
 
 impl Outcome {
-    /// The plans the caller applied, each under its runner's name, recorded on the runner's result.
-    pub fn with_applied(mut self, applied: Vec<(String, EditDocument)>) -> Self {
+    /// The plans the caller applied, each under its runner's name, recorded on the runner's result; on a `dry_run`
+    /// the caller stored no fact and wrote no plan, and the outcome says so.
+    pub fn with_applied(mut self, applied: Vec<(String, EditDocument)>, dry_run: bool) -> Self {
         for (runner, document) in applied {
             if let Some(result) = self.runners.iter_mut().find(|r| r.name == runner) {
                 result.plan = Some(document);
@@ -168,6 +174,7 @@ impl Outcome {
         }
         self.plans.clear();
         self.facts = CollectedFacts::default();
+        self.dry_run = dry_run;
         self
     }
 
@@ -176,6 +183,7 @@ impl Outcome {
     pub fn document(&self) -> CollectDocument {
         CollectDocument {
             status: CollectStatus::Collected,
+            dry_run: self.dry_run,
             runners: self.runners.clone(),
             diagnostics: DiagnosticList::from(self.diagnostics.clone()),
             report: self
@@ -190,6 +198,8 @@ impl Outcome {
 #[derive(Debug, Clone, Serialize, Shape)]
 pub struct CollectDocument {
     pub status: CollectStatus,
+    /// A dry run: each runner's `facts` were collected and none stored, and no plan was written.
+    pub dry_run: bool,
     pub runners: Vec<RunnerResult>,
     pub diagnostics: DiagnosticList,
     /// The merged test report the collect wrote, named from the project root; absent when it wrote none.
@@ -376,14 +386,15 @@ pub fn collect(
                     .iter()
                     .any(|t| t.runner.as_deref() == Some(collector.name.as_str()))
             });
-        let stats = if merges {
+        let tests = merges.then(|| {
             merged = true;
             let (stats, diags) = merge(&mut report, &collector.name, &collected, known);
             diagnostics.extend(diags);
-            stats
-        } else {
-            MergeStats::default()
-        };
+            MergeStats {
+                by_convention: by_convention_count,
+                ..stats
+            }
+        });
         let admitted = facts::admitted(
             view,
             root,
@@ -405,13 +416,12 @@ pub fn collect(
             });
         }
         runners.push(RunnerResult {
-            name: collector.name.clone(),
-            extension: collector.extension.clone(),
+            name: specforge_common::remedy::Data(collector.name.clone()),
+            extension: specforge_common::remedy::Data(collector.extension.clone()),
             ran,
             exit_code,
             files: files.len(),
-            stats,
-            by_convention: by_convention_count,
+            tests,
             facts: stored,
             plan: None,
             skip_reason: None,
@@ -451,6 +461,7 @@ pub fn collect(
         unsaved_approvals,
         plans,
         facts,
+        dry_run: false,
     })
 }
 
@@ -479,7 +490,7 @@ fn filterable(
             names.join(", ")
         )));
     };
-    if collector.filter.is_empty() {
+    if collector.filter.exact().is_empty() {
         return Err(refused(format!(
             "collector '{}' of {} declares no filter, so its command cannot be narrowed",
             collector.name, collector.extension
@@ -651,7 +662,7 @@ fn load_report(file: &Held) -> TestReport {
 
 /// Write `specforge-report.json`, replacing it atomically where it is held.
 fn save_report(file: &Held, report: &TestReport) -> Result<PathBuf, OpError> {
-    let json = serde_json::to_string_pretty(report).expect("report serialization cannot fail");
+    let json = specforge_common::remedy::json_file(report, true);
     file.replace(json).map_err(|e| {
         OpError::coded(
             OpErrorKind::of_io(&e),

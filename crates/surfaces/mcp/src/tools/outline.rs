@@ -2,6 +2,7 @@ use crate::target::View;
 use crate::tool::{CoreTool, Effect, ReplySpec, ToolGroup};
 use serde::Serialize;
 use specforge_common::SourceSpan;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_ops::read::navigate::{Navigator, OutlineEntry, outline};
 
@@ -28,8 +29,8 @@ pub struct Reply {
 /// `name_range` its name.
 #[derive(Debug, Serialize, Shape)]
 pub struct Entry {
-    entity_id: String,
-    kind: String,
+    entity_id: Data<String>,
+    kind: Data<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     title: Option<String>,
     range: SourceSpan,
@@ -43,7 +44,7 @@ pub struct Entry {
 /// titled by its signature.
 #[derive(Debug, Serialize, Shape)]
 pub struct Child {
-    entity_id: String,
+    entity_id: Data<String>,
     kind: ChildKind,
     title: String,
     range: SourceSpan,
@@ -60,8 +61,8 @@ pub enum ChildKind {
 impl Entry {
     fn of(entry: &OutlineEntry) -> Self {
         Entry {
-            entity_id: entry.id.to_string(),
-            kind: entry.kind.to_string(),
+            entity_id: Data(entry.id.to_string()),
+            kind: Data(entry.kind.to_string()),
             title: entry.title.clone(),
             range: entry.block.clone(),
             name_range: entry.name.clone(),
@@ -69,7 +70,7 @@ impl Entry {
                 .children
                 .iter()
                 .map(|m| Child {
-                    entity_id: format!("{}.{}", entry.id, m.name),
+                    entity_id: format!("{}.{}", entry.id, m.name).into(),
                     kind: ChildKind::Method,
                     title: m.signature.clone(),
                     range: m.block.clone(),

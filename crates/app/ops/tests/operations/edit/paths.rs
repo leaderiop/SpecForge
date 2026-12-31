@@ -1,9 +1,6 @@
 //! How set, unset, link, unlink and create read a `field.entry` path (ADR 0151).
 
 use super::*;
-use crate::navigate::compile;
-
-const SOFTWARE_FORMAL: &[&str] = &["@specforge/software", "@specforge/formal"];
 
 const PATHS: &str = "behavior check_graph \"Check the Graph\" {\n  category command\n  requires {\n    \
                      graph_ready \"Graph built\"\n    disk_ready  \"Disk readable\"\n  }\n  contract \"c\"\n}\n\n\
@@ -13,7 +10,7 @@ const TEXT_BLOCK: &str =
     "behavior odd \"Odd\" {\n  category command\n  requires \"not a block\"\n  contract \"c\"\n}\n";
 
 fn project_of(text: &str) -> Compiled {
-    compile(SOFTWARE_FORMAL, &[("g.spec", text)])
+    project(&[("g.spec", text)])
 }
 
 #[derive(Clone, Copy)]

@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/workflows/secure-phase.md, MIT, Copyright (c) 2026 Open GSD; see gsd/security/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/workflows/secure-phase.md, MIT, Copyright (c) 2026 Open GSD; see gsd/security/LICENSE-GSD -->
 <purpose>
 Verify threat mitigations for a completed phase. Confirm the plans' threat dispositions are resolved. Record the phase's `security_audit`.
 </purpose>
@@ -182,7 +182,7 @@ specforge git commit --add spec -m "docs(phase-${PHASE}): add/update security th
 GSD > PHASE {N} THREAT-SECURE
 threats_open: 0 — no blocking threats remain (threats_open: 0).
 ▶ /gsd:validate-phase {N}    validate test coverage
-▶ /gsd:verify-work {N}       run UAT
+▶ /gsd:verify-work {N}       run UAT; once UAT and verification pass the phase reads complete (its status is computed; the roadmap and the state follow); if its verification is stale, re-run /gsd:execute-phase {N} then verify again
 ```
 
 Display `/clear` reminder.

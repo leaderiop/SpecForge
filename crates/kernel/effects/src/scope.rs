@@ -9,7 +9,9 @@ use specforge_protocol_types::{
 };
 use url::Url;
 
+use crate::CollectorRun;
 use crate::ceiling::{DEFAULT_ROOTS, EffectsCeiling, Narrow, Removed, host_covers};
+use crate::collected::{config_files, run_lines};
 use crate::gate::Port;
 
 /// Whether a capability on `scope` for `call_kinds` posts queries (ADR 0338 D12): an http one whose only call kind is
@@ -25,7 +27,7 @@ pub fn posts_queries(scope: &PortScope, call_kinds: &[Operation]) -> bool {
 /// `http`'s line for a person, its POST read `POST (query)` when it `queries` ([`posts_queries`]).
 pub fn http_line(http: &HttpScope, queries: bool) -> String {
     let hosts = match &http.hosts {
-        Hosts::List(hosts) => hosts.join(","),
+        Hosts::List(hosts) => words(hosts, ","),
         Hosts::FromValues => "the hosts the project's values name".to_string(),
     };
     let methods = if http.methods.is_empty() {
@@ -43,7 +45,7 @@ pub fn http_line(http: &HttpScope, queries: bool) -> String {
     let schemes = if http.schemes.is_empty() {
         "http,https".to_string()
     } else {
-        http.schemes.join(",")
+        words(&http.schemes, ",")
     };
     format!("http {methods} {schemes} {hosts}")
 }
@@ -56,8 +58,9 @@ pub trait ScopeRules {
     fn narrowed(&self, ceiling: &EffectsCeiling, removed: &mut Vec<Removed>) -> Option<PortScope>;
     /// Whether it, stored, allows everything `current` does.
     fn covers(&self, current: &PortScope) -> bool;
-    /// One line for a person: `http GET,HEAD https *.example.com`, `process cargo test`.
-    fn summary(&self) -> String;
+    /// One line for a person: `http GET,HEAD https *.example.com`, `process cargo test`; a process one with the files of
+    /// the collectors that run it, `runs`.
+    fn summary(&self, runs: &[CollectorRun]) -> String;
     /// Whether it admits `request`. Under the user's grant an fs scope with no roots reaches any root and a process
     /// scope with no argv runs any command.
     fn admits(&self, request: &EffectRequest, user: bool) -> bool;
@@ -138,7 +141,7 @@ impl ScopeRules for HttpScope {
             && self.secret_header == current.secret_header
     }
 
-    fn summary(&self) -> String {
+    fn summary(&self, _runs: &[CollectorRun]) -> String {
         http_line(self, false)
     }
 
@@ -218,14 +221,14 @@ impl ScopeRules for FsScope {
         subset(&roots(&self.roots), &roots(&current.roots)) && subset(&self.ops, &current.ops)
     }
 
-    fn summary(&self) -> String {
+    fn summary(&self, _runs: &[CollectorRun]) -> String {
         format!(
             "fs {} in {}",
             lowercase_list(&self.ops),
             if self.roots.is_empty() {
                 "spec,project".to_string()
             } else {
-                self.roots.join(",")
+                words(&self.roots, ",")
             }
         )
     }
@@ -265,31 +268,14 @@ impl ScopeRules for ProcessScope {
         matches!(current, PortScope::Process(current) if self == current)
     }
 
-    fn summary(&self) -> String {
-        let mut line = format!("process {}", self.argv.join(" "));
-        // What the program receives, as exactly as it holds: a command no request is admitted on runs only as the
-        // host's collector command, in the caller's environment; another inherits or is set what it declares. Either
-        // passes no credential (the process runner's credential filter).
-        if !self.env.is_empty() {
-            let env = self.env.join(",");
-            line.push_str(&if host_run_only(self) {
-                format!(", runs in the caller's environment less credentials (reads {env})")
-            } else {
-                format!(", inherits or sets {env}, never a credential")
-            });
-        }
-        if let Some(config) = &self.config {
+    fn summary(&self, runs: &[CollectorRun]) -> String {
+        let mut parts = vec![format!("process {}", argv_line(&self.argv))];
+        parts.extend(given(self, runs));
+        if let (Some(config), Some(files)) = (&self.config, config_files(self, runs)) {
             let digest = Sha256::of(config.template.as_bytes()).to_string();
-            line.push_str(&format!(
-                ", writes {} (sha256:{})",
-                config.name,
-                &digest[..12]
-            ));
+            parts.push(format!("writes {files} (sha256:{})", &digest[..12]));
         }
-        if !self.filter.is_empty() {
-            line.push_str(&format!(", takes a filter as {}", self.filter.join(" ")));
-        }
-        line
+        parts.join(", ")
     }
 
     fn admits(&self, request: &EffectRequest, user: bool) -> bool {
@@ -332,7 +318,7 @@ impl ScopeRules for GitScope {
         matches!(current, PortScope::Git(current) if subset(&self.ops, &current.ops))
     }
 
-    fn summary(&self) -> String {
+    fn summary(&self, _runs: &[CollectorRun]) -> String {
         format!("git {}", lowercase_list(&self.ops))
     }
 
@@ -347,15 +333,99 @@ fn subset<T: PartialEq>(stored: &[T], current: &[T]) -> bool {
     stored.is_empty() || (!current.is_empty() && current.iter().all(|c| stored.contains(c)))
 }
 
-fn lowercase_list<T: std::fmt::Debug>(items: &[T]) -> String {
+fn lowercase_list<T: serde::Serialize>(items: &[T]) -> String {
     if items.is_empty() {
         return "no op".to_string();
     }
-    items
-        .iter()
-        .map(|item| format!("{item:?}").to_lowercase())
-        .collect::<Vec<_>>()
-        .join(",")
+    names(items).join(",")
+}
+
+/// What `scope`'s command is given beside its argv and its config file, as a person approves it, one line each: its
+/// environment by who runs it, the arguments a caller's filter adds, and the files the collectors of `runs` name.
+pub fn given(scope: &ProcessScope, runs: &[CollectorRun]) -> Vec<String> {
+    let mut lines = environment(scope, !runs.is_empty());
+    if !scope.filter.is_empty() {
+        lines.push(format!("takes a filter as {}", argv_line(&scope.filter)));
+    }
+    lines.extend(run_lines(scope, runs));
+    lines
+}
+
+/// Who runs `scope`'s command and the environment its program gets of each (D-36(2)): the host, when a collector names
+/// it (`collected`), in the caller's environment; the extension's own request, when one is admitted, with what any
+/// program needs and what the capability declares, on the input the request holds. No run passes a credential (the process
+/// runner's credential filter).
+fn environment(scope: &ProcessScope, collected: bool) -> Vec<String> {
+    let env = words(&scope.env, ",");
+    let mut lines = Vec::new();
+    if collected {
+        let reads = match scope.env.is_empty() {
+            true => String::new(),
+            false => format!(" (reads {env})"),
+        };
+        lines.push(format!(
+            "runs in the caller's environment less credentials{reads}"
+        ));
+    }
+    if !host_run_only(scope) {
+        let sets = match scope.env.is_empty() {
+            true => String::new(),
+            false => format!(" and {env}, which it may set"),
+        };
+        lines.push(format!(
+            "the extension may run it itself, on input it writes, with what any program needs of the \
+             environment{sets}, never a credential"
+        ));
+    } else if !collected {
+        lines.push("nothing runs it: no collector names it".to_string());
+    }
+    lines
+}
+
+/// `argv` in every line that shows a command (D-35(5)): the question a person answers, `grants`, W170, `running`, a
+/// refusal. Each argument is one [`word`], so where it ends is read, and what is read back is what runs.
+pub fn argv_line(argv: &[String]) -> String {
+    words(argv, " ")
+}
+
+/// A config file's `template` as the question shows it (D-35(5)): each of its lines on one, indented, a backslash
+/// doubled and what [`word`] escapes escaped, so a typed `\n` or a carriage return is never a line's end; its last line
+/// says so when no line break ends it.
+pub fn template_lines(template: &str) -> String {
+    let (text, unended) = match template.strip_suffix('\n') {
+        Some(text) => (text, ""),
+        None => (template, "  (no line break ends the last line)\n"),
+    };
+    let mut lines: String = text
+        .split('\n')
+        .map(|line| {
+            let quoted = format!("{line:?}");
+            format!("  {}\n", quoted[1..quoted.len() - 1].replace("\\\"", "\""))
+        })
+        .collect();
+    lines.push_str(unended);
+    lines
+}
+
+/// Each of `items` as one [`word`], joined by `by`.
+fn words(items: &[String], by: &str) -> String {
+    let words: Vec<String> = items.iter().map(|item| word(item)).collect();
+    words.join(by)
+}
+
+/// `text` as one word of a line a person approves: bare when it holds only letters, digits and `@%+=:,./_-{}*`, else
+/// in double quotes as Rust writes a string (a quote and a backslash behind a backslash, a line break `\n`, a control,
+/// an invisible or a bidirectional character its code), so two texts never read alike.
+pub fn word(text: &str) -> String {
+    let bare = !text.is_empty()
+        && text
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "@%+=:,./_-{}*".contains(c));
+    if bare {
+        text.to_string()
+    } else {
+        format!("{text:?}")
+    }
 }
 
 /// Whether `argv` names a placeholder the host fills (`{report}`, `{config}`): a command only the host runs.
@@ -377,7 +447,7 @@ fn off(port: &str, removed: &mut Vec<Removed>) -> Option<PortScope> {
 
 /// Keep of `declared` what `ceiling` lists (all of `ceiling` when `declared` is empty, which means any); note what
 /// went. False when nothing is left.
-fn meet<T: Clone + PartialEq + std::fmt::Debug>(
+fn meet<T: Clone + PartialEq + serde::Serialize>(
     declared: &mut Vec<T>,
     ceiling: &[T],
     key: &str,
@@ -395,9 +465,9 @@ fn meet<T: Clone + PartialEq + std::fmt::Debug>(
     };
     if kept != *declared {
         let gone: Vec<String> = if declared.is_empty() {
-            vec![format!("{what} other than {}", or_none(&debug_list(&kept)))]
+            vec![format!("{what} other than {}", or_none(&names(&kept)))]
         } else {
-            debug_list(
+            names(
                 &declared
                     .iter()
                     .filter(|d| !kept.contains(d))
@@ -414,10 +484,15 @@ fn meet<T: Clone + PartialEq + std::fmt::Debug>(
     !declared.is_empty()
 }
 
-fn debug_list<T: std::fmt::Debug>(items: &[T]) -> Vec<String> {
+/// Each item by its name, lowercased: an op as its JSON names it, a string itself (raw: the message that quotes it is
+/// shown through the display door).
+fn names<T: serde::Serialize>(items: &[T]) -> Vec<String> {
     items
         .iter()
-        .map(|item| format!("{item:?}").trim_matches('"').to_lowercase())
+        .map(|item| match serde_json::to_value(item) {
+            Ok(serde_json::Value::String(name)) => name.to_lowercase(),
+            _ => String::new(),
+        })
         .collect()
 }
 

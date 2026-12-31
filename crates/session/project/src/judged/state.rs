@@ -15,8 +15,8 @@ use super::inputs::{Cited, Cx};
 use super::{DigestMemo, Judgements};
 use crate::CheckedValues;
 use crate::Environment;
-use crate::coverage::ReportRead;
 use crate::harness::{Harness, LEDGER_FILE, Ledger, VERDICT_KEY, digest};
+use crate::report::ReportRead;
 
 /// The rule `written` names: its qualified code, or its local code when one rule has it.
 pub(super) fn rule_of<'a>(rules: &[&'a JudgedRule], written: &str) -> Option<&'a JudgedRule> {

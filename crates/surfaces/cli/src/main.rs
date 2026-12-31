@@ -59,6 +59,7 @@ mod search;
 mod settings;
 #[cfg(test)]
 mod settings_tests;
+mod shown;
 mod stats;
 mod terminal;
 mod trace;
@@ -78,20 +79,33 @@ use terminal::{Stream, Terminal};
 fn version() -> String {
     let protocol = specforge_protocol_types::PROTOCOL_VERSION;
     match env!("SPECFORGE_COMMIT") {
-        "" => format!("{} (protocol {protocol})", env!("CARGO_PKG_VERSION")),
+        "" => format!(
+            "{} (protocol {protocol}{SOURCE_BUILTINS})",
+            env!("CARGO_PKG_VERSION")
+        ),
         commit => format!(
-            "{} ({commit}, protocol {protocol})",
+            "{} ({commit}, protocol {protocol}{SOURCE_BUILTINS})",
             env!("CARGO_PKG_VERSION")
         ),
     }
 }
+
+/// A source build (`source-builtins`, ADR 0395) names the `gsd_core.wasm` it embeds after its protocol: the gsd
+/// suite's harness refuses a binary that names none, or one older than that file.
+#[cfg(feature = "source-builtins")]
+const SOURCE_BUILTINS: &str = concat!(
+    ", source builtins: ",
+    env!("SPECFORGE_SOURCE_GSD_CORE_WASM")
+);
+#[cfg(not(feature = "source-builtins"))]
+const SOURCE_BUILTINS: &str = "";
 
 #[derive(Parser)]
 #[command(
     name = "specforge",
     version = version(),
     about = "SpecForge compiler",
-    after_help = "Extensions add commands: specforge <extension> <command>, e.g. `specforge product features`.\n`specforge <extension> --help` lists an extension's commands."
+    after_help = "Extensions add commands: specforge <extension> <command>, e.g. `specforge gsd progress-report`.\n`specforge <extension> --help` lists an extension's commands."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -131,7 +145,7 @@ enum Commands {
     Refs(refs::Args),
     /// Name the nodes and edges that changed between two snapshots of the project
     Diff(diff::Args),
-    /// Coverage gaps around an entity, or of the whole project
+    /// Entities that count and that nothing proves, around an entity or in the whole graph
     Review(review::Args),
     /// What to look for in code to write a kind's entities
     InferGuide(infer_guide::Args),
@@ -157,9 +171,9 @@ enum Commands {
     Set(edit::SetArgs),
     /// Remove a field of an entity
     Unset(edit::UnsetArgs),
-    /// Add a reference (or --verify obligation) to an entity
+    /// Add a reference, or a verify obligation, to an entity (on a kind that accepts no verify, W158 reports it)
     Link(edit::LinkArgs),
-    /// Remove a reference (or --verify obligation) from an entity
+    /// Remove a reference, or a verify obligation, from an entity (the way to clear W158 on a kind that accepts no verify)
     Unlink(edit::LinkArgs),
     /// Delete an entity
     Delete(edit::DeleteArgs),
@@ -246,7 +260,7 @@ enum Commands {
     /// time runs out first (ADR 0342)
     Wait(verbs::wait::WaitArgs),
     /// An extension's command: `specforge <extension> <command>`, e.g.
-    /// `specforge product features` (the project's extensions declare them)
+    /// `specforge gsd progress-report` (the project's extensions declare them)
     #[command(external_subcommand)]
     External(Vec<String>),
 }
@@ -262,16 +276,24 @@ fn declared() -> clap::Command {
 fn main() {
     // A program the runner started is in its own group, out of the terminal's reach: Ctrl-C ends it here.
     specforge_process::stop_on_interrupt();
-    let cli = Cli::try_parse().unwrap_or_else(|error| {
-        // clap exits 2 on a usage error, which a host reads as a block; `hook` refuses with 1 (ADR 0324).
-        let hook = std::env::args().nth(1).as_deref() == Some("hook");
-        if hook && error.use_stderr() {
-            let _ = error.print();
-            std::process::exit(1);
-        }
-        error.exit()
-    });
     let terminal = Terminal::process();
+    let cli = Cli::try_parse().unwrap_or_else(|error| {
+        let words: Vec<String> = std::env::args_os()
+            .skip(1)
+            .map(|word| word.to_string_lossy().into_owned())
+            .collect();
+        let code = match words.split_first() {
+            // `prompt` answers in the format asked for, as an extension's own command does.
+            Some((name, rest)) if name == "prompt" => {
+                extension_command::usage_refusal(error, rest, &terminal)
+            }
+            _ => terminal.clap_error(error),
+        };
+        terminal.flush();
+        // clap exits 2 on a usage error, which a host reads as a block; `hook` refuses with 1 (ADR 0324).
+        let hook = words.first().is_some_and(|name| name == "hook");
+        std::process::exit(if hook { code.min(1) } else { code })
+    });
     let ports = ports();
 
     let exit_code = match cli.command {
@@ -305,7 +327,7 @@ fn ports() -> Ports {
 }
 
 /// `specforge completions`: the built-ins, and the commands the extensions
-/// of the project at `--path` contribute (`specforge product ...`). A path
+/// of the project at `--path` contribute (`specforge gsd ...`). A path
 /// that does not exist is refused like on every command.
 fn completions(shell: Shell, project: &project::ProjectArg, terminal: &Terminal) -> Exit {
     let root = match project.root() {
@@ -314,13 +336,12 @@ fn completions(shell: Shell, project: &project::ProjectArg, terminal: &Terminal)
             return outcome::Refusal::fixed().report(terminal, &error);
         }
     };
-    let mut cmd = extension_command::with_extension_commands(declared(), &root);
-    clap_complete::generate(
-        shell,
-        &mut cmd,
-        "specforge",
-        &mut terminal.writer(Stream::Out),
-    );
+    let mut cmd = extension_command::with_extension_commands(declared(), &root, shell);
+    // A document that holds what an extension declares: a shell completes a value by its exact text.
+    let mut script = Vec::new();
+    clap_complete::generate(shell, &mut cmd, "specforge", &mut script);
+    let script = String::from_utf8(script).expect("a completion script is UTF-8");
+    terminal.write_document(Stream::Out, &script);
     Exit::Passed
 }
 

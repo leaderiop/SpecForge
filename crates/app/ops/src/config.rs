@@ -106,10 +106,11 @@ fn not_found(root: &Path) -> OpError {
     .with_suggestion("run `specforge init` first")
 }
 
-/// `config` as the project's `specforge.json` is written: pretty-printed, with a trailing newline.
+/// `config` as the project's `specforge.json` is written: pretty-printed, each control and bidirectional character an
+/// escape, with a trailing newline.
 pub fn render(config: &Value) -> Result<Vec<u8>, OpError> {
-    serde_json::to_string_pretty(config)
-        .map(|text| (text + "\n").into_bytes())
+    specforge_common::remedy::json_document(config, true)
+        .map(|text| (String::from(text) + "\n").into_bytes())
         .map_err(|e| OpError::new(OpErrorKind::SchemaMismatch, "config_invalid", e.to_string()))
 }
 
@@ -149,7 +150,7 @@ mod tests {
     #[test]
     fn a_refusal_is_the_reason_the_compile_reports() {
         for config in [
-            r#"{ "extensions": ["@specforge/product",  }"#,
+            r#"{ "extensions": ["@gsd/core",  }"#,
             "[1,2]",
             r#"{"name":"p","extensions":"@acme/foo"}"#,
         ] {
@@ -244,9 +245,9 @@ pub(crate) mod testing {
     /// `specforge.json` texts that are there and can't be used: not JSON,
     /// not an object, an `extensions` value that is not an array.
     pub const UNUSABLE: [&str; 3] = [
-        r#"{ "extensions": ["@specforge/product",  }"#,
+        r#"{ "extensions": ["@gsd/core",  }"#,
         "[1,2]",
-        r#"{"extensions": "@specforge/product"}"#,
+        r#"{"extensions": "@gsd/core"}"#,
     ];
 
     /// `specforge.json` texts that do not say which files are the project's
@@ -256,7 +257,7 @@ pub(crate) mod testing {
         "[1,2]",                                    // not an object
         r#"{"exclude": "vendor"}"#,                 // exclude not an array
         r#"{"spec_root": ["spec"]}"#,               // spec_root not a string
-        r#"{"spec_root": "spec", "extensions": "@specforge/product"}"#, // extensions not an array
+        r#"{"spec_root": "spec", "extensions": "@gsd/core"}"#, // extensions not an array
     ];
 
     /// Every file under `root` with its bytes: what a refused operation

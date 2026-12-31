@@ -7,20 +7,11 @@
     "artifact": [
       "@gsd/core"
     ],
-    "axiom": [
-      "@specforge/formal"
-    ],
-    "behavior": [
-      "@specforge/software"
-    ],
     "blocker": [
       "@gsd/core"
     ],
     "broken_window": [
       "@gsd/core"
-    ],
-    "channel": [
-      "@specforge/product"
     ],
     "check_outcome": [
       "@specforge/checks"
@@ -31,9 +22,6 @@
     "commit": [
       "@gsd/core"
     ],
-    "constraint": [
-      "@specforge/governance"
-    ],
     "context": [
       "@gsd/core"
     ],
@@ -41,15 +29,13 @@
       "@code/core"
     ],
     "decision": [
-      "@gsd/core",
-      "@specforge/governance"
+      "@gsd/core"
     ],
     "deferred_idea": [
       "@gsd/core"
     ],
     "deliverable": [
-      "@gsd/core",
-      "@specforge/product"
+      "@gsd/core"
     ],
     "dependency": [
       "@code/core"
@@ -69,15 +55,6 @@
     "edge": [
       "@gsd/core"
     ],
-    "event": [
-      "@specforge/software"
-    ],
-    "failure_mode": [
-      "@specforge/governance"
-    ],
-    "feature": [
-      "@specforge/product"
-    ],
     "finding": [
       "@gsd/core"
     ],
@@ -90,14 +67,8 @@
     "interview": [
       "@gsd/core"
     ],
-    "invariant": [
-      "@specforge/governance"
-    ],
     "item": [
       "@code/core"
-    ],
-    "journey": [
-      "@specforge/product"
     ],
     "key_link": [
       "@gsd/core"
@@ -115,14 +86,10 @@
       "@gsd/core"
     ],
     "milestone": [
-      "@gsd/core",
-      "@specforge/product"
+      "@gsd/core"
     ],
     "milestone_audit": [
       "@gsd/core"
-    ],
-    "module": [
-      "@specforge/product"
     ],
     "open_question": [
       "@gsd/core"
@@ -142,9 +109,6 @@
     "pause": [
       "@gsd/core"
     ],
-    "persona": [
-      "@specforge/product"
-    ],
     "phase": [
       "@gsd/core"
     ],
@@ -160,35 +124,17 @@
     "plan_start": [
       "@gsd/core"
     ],
-    "port": [
-      "@specforge/software"
-    ],
-    "process": [
-      "@specforge/formal"
-    ],
     "prohibition": [
       "@gsd/core"
     ],
     "project": [
       "@gsd/core"
     ],
-    "property": [
-      "@specforge/formal"
-    ],
-    "protocol": [
-      "@specforge/formal"
-    ],
     "quick_batch": [
       "@gsd/core"
     ],
     "refactor_proposal": [
       "@gsd/core"
-    ],
-    "refinement": [
-      "@specforge/formal"
-    ],
-    "release": [
-      "@specforge/product"
     ],
     "requirement": [
       "@gsd/core"
@@ -226,9 +172,6 @@
     "task": [
       "@gsd/core"
     ],
-    "term": [
-      "@specforge/product"
-    ],
     "test": [
       "@code/core"
     ],
@@ -237,9 +180,6 @@
     ],
     "truth": [
       "@gsd/core"
-    ],
-    "type": [
-      "@specforge/software"
     ],
     "uat_gap": [
       "@gsd/core"
@@ -275,30 +215,5 @@
       "@gsd/core"
     ]
   },
-  "fields": {
-    "behavior": {
-      "abstract": "@specforge/formal",
-      "ensures": "@specforge/formal",
-      "maintains": "@specforge/formal",
-      "refines": "@specforge/formal",
-      "requires": "@specforge/formal",
-      "satisfies": "@specforge/formal",
-      "sync": "@specforge/formal"
-    },
-    "event": {
-      "follows_protocol": "@specforge/formal",
-      "participates_in": "@specforge/formal",
-      "sync": "@specforge/formal"
-    },
-    "invariant": {
-      "expression": "@specforge/formal"
-    },
-    "milestone": {
-      "behaviors": "@specforge/software"
-    },
-    "module": {
-      "ports": "@specforge/software",
-      "ports_defined": "@specforge/software"
-    }
-  }
+  "fields": {}
 }

@@ -74,7 +74,7 @@ phase 05 "Project Initialization" {
     "Full init > check > export pipeline completes in under 60 seconds",
     "Zero-extension project is valid and produces a graph",
     "Non-interactive mode works for CI: --name and --extensions flags",
-    "specforge add @specforge/software adds extension to existing project",
+    "specforge add adds an extension to an existing project",
   ]
   goal             """
     Project scaffolding via specforge init with interactive extension selection and specforge.json configuration.
@@ -152,13 +152,12 @@ phase 04 "Zero-Entity Core Architecture" {
     FEATURE-140,
     FEATURE-141,
     FEATURE-021,
-    FEATURE-098,
     FEATURE-024,
     FEATURE-025,
   ]
   success_criteria [
     "Core compiler has zero hardcoded entity types — all from extensions; KindRegistry boots empty and is populated only from the loaded extensions' ExtensionDeclarations; ExtensionDeclaration declares entity kinds (with testability), edge types, enhancements, validation rules, surfaces, collectors and passes",
-    "@specforge/software (5), product (9) and governance (3) declare the 17 domain kinds SpecForge's own specs use; Two-phase compilation separates structural parsing from semantic validation",
+    "The software (5), product (9) and governance (3) extensions (retired since, ADR 0394) declared the 17 domain kinds SpecForge's own specs used; Two-phase compilation separates structural parsing from semantic validation",
     "E024 diagnostics suggest which extension provides unknown keywords; Graceful degradation with zero extensions produces I002 info",
     "Declarative validation patterns interpreted by core, not hardcoded passes; LSP highlights, completes, and navigates extension-defined entity types",
     "Enhancements from several extensions add their fields to a kind; a field two extensions add resolves to the first in specforge.json order, and never overrides the kind's own field; Third-party domain extensions work end-to-end",
@@ -178,10 +177,7 @@ phase 01 "Wasm Extension Runtime" {
     FEATURE-107,
     FEATURE-013,
     FEATURE-125,
-    FEATURE-100,
     FEATURE-104,
-    FEATURE-102,
-    FEATURE-103,
   ]
   success_criteria [
     "Wasm extensions load, initialize, and validate without errors; Compiled components are cached on disk; a second runtime reuses the cache, and an unwritable cache degrades to no cache with a warning",
@@ -208,8 +204,6 @@ phase 02 "Extension Ecosystem" {
     FEATURE-030,
     FEATURE-110,
     FEATURE-128,
-    FEATURE-089,
-    FEATURE-083,
   ]
   success_criteria [
     "Full install/upgrade/remove lifecycle for Wasm extensions; specforge.lock pins exact versions with SHA256 integrity hashes",

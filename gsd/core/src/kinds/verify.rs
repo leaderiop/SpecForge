@@ -59,7 +59,7 @@ pub const VERIFICATION: Kind = Kind::new(
             .doc("a file of the phase was not served (a budget, a cap): the scan is partial and the phase is not `passed`"),
     ],
 )
-.scoped_by("phase");
+.scoped_by("phase").never_inferred();
 
 /// A failed or partial truth as an entity a gap-closure plan can name, `VG1`.
 pub const VERIFY_GAP: Kind = Kind::new(
@@ -77,7 +77,8 @@ pub const VERIFY_GAP: Kind = Kind::new(
         rf("closed_by", "plan").c().doc("that plan"),
     ],
 )
-.scoped_by("verification");
+.scoped_by("verification")
+.never_inferred();
 
 /// A human's decision to accept a truth that the verifier did not verify, `OV1`. Only a person writes it (ADR 0289);
 /// `by` and `at` are not required so that gsd/E503 is the one diagnostic of their absence. Every field but the parent
@@ -97,7 +98,7 @@ pub const OVERRIDE: Kind = Kind::new(
     ],
 )
 .human()
-.scoped_by("verification");
+.scoped_by("verification").never_inferred();
 
 /// A check only a human can make, `HI1`.
 pub const HUMAN_ITEM: Kind = Kind::new(
@@ -111,4 +112,5 @@ pub const HUMAN_ITEM: Kind = Kind::new(
         rf("uat", "uat_test").doc("the UAT test that asks it"),
     ],
 )
-.scoped_by("verification");
+.scoped_by("verification")
+.never_inferred();

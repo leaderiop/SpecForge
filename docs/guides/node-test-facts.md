@@ -1,8 +1,8 @@
 # Recording node --test tests as test facts
 
 This guide makes a JavaScript project's `node --test` tests into facts the
-spec can cite: each test becomes a `test` entity with its last status, and an
-entity names the tests that prove it by their ids. It takes two extensions:
+spec can cite: each test becomes a `test` entity with its last status, and a
+test names the entity it proves by a tag in its name. It takes two extensions:
 
 - **`@code/core`** declares the test facts (`test` and `test_run`) and checks
   every reference a spec writes to them
@@ -76,21 +76,53 @@ test('a task is added with the next id', () => { /* ... */ })
 `@javascript/source` gives the matching test call the same id as its
 `test_id`, so X2 counts it ([guide](javascript-facts.md)).
 
-## 4. Cite a test
+## 4. Name the entity a test proves
 
-Cite a test by its id, quoted, in a field that names test facts. A GSD truth
-names the tests that prove it in its `proof`:
+A test names the entity it proves with a `[gsd:<id>]` tag in its name. The
+tag stays in the test's id; the pack records the named id in the fact's
+`names`, and the graph gets a `names` edge from the test to the entity. A GSD
+truth whose `verification` is `explicit` is named by a test this way:
+
+```js
+test('a task is added with the next id [gsd:01-01/TR1]', () => { /* ... */ })
+```
 
 ```spec
 truth TR1 "A task is added with the next id" {
-  proof ["js:taskboard/test/tasks.test.js#a task is added with the next id"]
+  plan         v1.0/01/01-01
+  text         "A task is added with the next id"
+  verification explicit
 }
 ```
 
-`@code/core` checks each citation: one no collected test holds is
-`code/E101`, one cited before any collect is `code/W102`, and a cited test
-whose last run failed is `code/W401`. While the citing entity is still pending
-(its plan not complete), a missing or red test is not reported: that is TDD.
+A tag that names no entity of the project is `code/I402`.
+
+A passing test does not prove the truth on its own: the verifier's verdict
+does. Once the truth's plan is complete (its summary has `status complete`),
+`check` reports the verdict it owes, even with the test passing:
+
+```text
+[gsd/E501] Error: truth 'v1.0/01/01-01/TR1' has no fresh verifier verdict: no verdict
+```
+
+The verifier records it with `specforge gsd record-verdict`, outcome
+`verified`, citing the test's file. If the test later fails, the next
+`collect` makes that verdict stale:
+
+```text
+[gsd/E501] Error: truth 'v1.0/01/01-01/TR1' has no fresh verifier verdict: the verdict of 2026-12-01T22:16:53Z is stale: tests, cited changed
+```
+
+Recording `verified` again over the failing test is refused, and nothing is
+written:
+
+```text
+error[E080]: the edit would leave the project with 1 error it does not have; nothing was written
+  error[gsd/E502]: explicit truth 'v1.0/01/01-01/TR1' is verified, but a test recorded for it failed
+    help: record `failed` for the truth, or tag a passing test with it ([gsd:<id>])
+```
+
+Record `failed`, or make the test pass and record `verified`.
 
 ## Troubleshooting
 

@@ -575,6 +575,38 @@ fn restore_puts_a_file_back_and_staged_its_index_entry() {
     );
 }
 
+/// As git: "did not match any file(s) known to git". The index knows what a file alone is restored from.
+#[test]
+fn restore_refuses_a_path_it_knows_no_file_of() {
+    let (project, repo, _) = committed();
+    let refused = |words: &[&str]| {
+        let answer = git(&project, words).exits(1);
+        let said = answer.stdout.clone();
+        assert!(
+            said.contains("did not match any files"),
+            "{words:?}: {said}"
+        );
+    };
+    refused(&["restore", "none.txt"]);
+    refused(&["restore", "a.txt", "none.txt"]);
+    refused(&["restore", "--staged", "none.txt"]);
+    refused(&["restore", "--source", "HEAD", "none.txt"]);
+    git(&project, &["rm", "--cached", "a.txt"]).exits(0);
+    refused(&["restore", "a.txt"]);
+    git(&project, &["restore", "--staged", "a.txt"]).exits(0);
+    repo.write("a.txt", "changed\n");
+    git(&project, &["restore", "a.txt"]).exits(0);
+}
+
+#[test]
+fn stash_push_of_nothing_stashes_nothing() {
+    let (project, _, _) = committed();
+    let answer = git(&project, &["stash", "push"]).exits(0).answer();
+    assert_eq!(answer, json!({"sha": null}));
+    let said = git(&project, &["stash", "push", "--format", "human"]).exits(0);
+    assert_eq!(said.stdout, "nothing to stash\n");
+}
+
 #[test]
 fn stash_push_cleans_the_tree_and_pop_brings_the_change_back() {
     let (project, repo, _) = committed();

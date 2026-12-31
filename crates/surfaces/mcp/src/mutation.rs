@@ -274,7 +274,9 @@ pub fn output_schema<R: MutationReply>() -> &'static Value {
         assert!(
             !own.contains(FILES_WRITTEN) && own.is_disjoint(&added),
             "a mutation reply declares a key the mutation pipeline adds: \
-             {own:?} against {FILES_WRITTEN} and {added:?}"
+             [{}] against {FILES_WRITTEN} and [{}]",
+            own.iter().cloned().collect::<Vec<_>>().join(", "),
+            added.iter().cloned().collect::<Vec<_>>().join(", ")
         );
     }
     specforge_common::shape::document::<WrittenReply<R, R::After>>()
@@ -382,8 +384,8 @@ fn previewed<R: MutationReply>(tool: &str, schema: &Value, mutation: Mutation<R>
         Ok(Mutated { answer, written }) => {
             debug_assert!(
                 written.files.is_empty(),
-                "{tool}: a preview wrote {:?}",
-                written.files
+                "{tool}: a preview wrote {} files",
+                written.files.len()
             );
             crate::reply::conforming(
                 tool,
@@ -417,7 +419,7 @@ fn finished<R: MutationReply>(
                     // A reply its schema refuses still tells the client what the
                     // call wrote.
                     ToolOutcome::Refused(mut error) => {
-                        error.set_data_field(FILES_WRITTEN, listed(&files));
+                        error.set_data_field(FILES_WRITTEN, &files);
                         ToolOutcome::Refused(error)
                     }
                     sent => sent,
@@ -438,7 +440,7 @@ fn failure(
     events: &mut dyn EventSink,
 ) -> ToolOutcome {
     let Failed { mut error, files } = failed;
-    error.set_data_field(FILES_WRITTEN, listed(&files.named(root)));
+    error.set_data_field(FILES_WRITTEN, &files.named(root));
     record(events, tool, false, &Written::of(files));
     ToolOutcome::Refused(error)
 }
@@ -461,7 +463,7 @@ fn sent<R: Object + Serialize, A: AfterWrite>(
         after,
     };
     ToolOutcome::Done {
-        payload: Payload::Json(serde_json::to_value(&payload).expect("a reply serializes")),
+        payload: Payload::Json(crate::json_for_model(&payload)),
         diagnostics,
         meta,
     }
@@ -484,11 +486,6 @@ fn record(events: &mut dyn EventSink, tool: &str, success: bool, written: &Writt
     });
 }
 
-/// `files` as the JSON array a failure's `data.files_written` holds.
-fn listed(files: &[ProjectPath]) -> Value {
-    Value::from(files.iter().map(ProjectPath::as_str).collect::<Vec<_>>())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -507,7 +504,7 @@ mod tests {
             ToolOutcome::Done {
                 payload: Payload::Json(value),
                 ..
-            } => value.clone(),
+            } => value.to_value(),
             ToolOutcome::Refused(error) => serde_json::to_value(error).unwrap(),
             other => panic!("not JSON: {other:?}"),
         }
@@ -669,7 +666,7 @@ mod tests {
                 .is_none()
         );
 
-        let w001 = Diagnostic::untyped("W001", Severity::Warning, "careful");
+        let w061 = Diagnostic::untyped("W061", Severity::Warning, "careful");
         let schema = output_schema::<FreshProbe>();
         let outcome = finished(
             "specforge.rename",
@@ -679,14 +676,14 @@ mod tests {
                 FreshProbe { name: "x".into() },
                 Written::of(Writes::from_iter(["/p/a.spec"])),
             )),
-            Some(vec![w001.clone()].into()),
+            Some(vec![w061.clone()].into()),
             &mut EventLog::new(),
         );
         let sent = payload(&outcome);
         assert_eq!(
             sent["diagnostics"],
             serde_json::to_value(specforge_common::diagnostics_json(
-                &[w001],
+                &[w061],
                 &specforge_common::Codebook::default()
             ))
             .unwrap()

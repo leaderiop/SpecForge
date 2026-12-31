@@ -255,7 +255,8 @@ pub trait ToolSpec: Sync {
             input_schema: self.input_schema(),
             output_schema: self
                 .output_schema()
-                .filter(|_| revision.sends_structured_content()),
+                .filter(|_| revision.sends_structured_content())
+                .map(std::borrow::Cow::Borrowed),
             category: self.category(),
             source: CORE_SOURCE.into(),
             annotations: self.annotations(),

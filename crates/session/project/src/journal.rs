@@ -51,7 +51,7 @@ impl Journal {
     }
 
     pub fn to_bytes(&self) -> Vec<u8> {
-        serde_json::to_vec(self).expect("a journal serializes")
+        specforge_common::remedy::json_file(self, false)
     }
 }
 

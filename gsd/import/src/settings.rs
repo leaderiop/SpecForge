@@ -66,9 +66,10 @@ pub const OWNERS: &[(&str, &[&str])] = &[
             "parallelization",
             // The key `parallelization` is the shorthand for.
             "parallelization.enabled",
-            // The search availability flags `brave_search` … `jina`: all seven are in SECRETS.
+            // The search availability flags `brave_search` … `jina` and `serply_search`: all eight are in SECRETS.
             "brave_search",
             "jina",
+            "serply_search",
         ],
     ),
     (
@@ -88,6 +89,8 @@ pub const OWNERS: &[(&str, &[&str])] = &[
             "workflow.ui_review",
             "workflow.live_dom_uat",
             "workflow.ui_interaction_capture",
+            "workflow.deep_verify",
+            "workflow.deep_verify_all_phases",
         ],
     ),
     (
@@ -127,9 +130,12 @@ pub const SECRETS: &[(&str, &str)] = &[
     ("ref_search", "REF_API_KEY"),
     ("perplexity", "PERPLEXITY_API_KEY"),
     ("jina", "JINA_API_KEY"),
+    ("serply_search", "SERPLY_API_KEY"),
 ];
 
 const NO_PLANNING: &str = "there is no .planning/: spec/gsd/ is source and is committed like code";
+const NO_HARNESS: &str =
+    "only a harness reads them, and there is no specforged harness (ADR 0394 D16)";
 const HOST_FILES: &str = "host files are rendered by `specforge install`, which owns their paths";
 
 /// settings.md's "Not applicable" keys (tokens as in [`OWNERS`]), each with its reason.
@@ -158,6 +164,12 @@ pub const NOT_APPLICABLE: &[(&str, &str)] = &[
         "capabilities.*",
         "an extension is enabled by specforge.json's extensions, and installing one is SpecForge's",
     ),
+    (
+        "claude_orchestration.min_agent_sdk_version",
+        "gsd-core ignores it since v1.21.0 (#6070), and nothing here reads it",
+    ),
+    ("workflow.cross_runtime_execution", NO_HARNESS),
+    ("execute.models.*", NO_HARNESS),
     (
         "graphify.*",
         "graphify is absorbed: SpecForge is the graph, compiled on every change",
@@ -223,9 +235,15 @@ impl Lines {
             } else {
                 name
             };
-            let key = match prefix {
-                "" => name.to_string(),
-                _ => format!("{prefix}.{name}"),
+            // `model_overrides.<agent>:tdd-red`: a key segment holds no `:`, so the gate is a segment of its own.
+            let gate = (prefix == "model_overrides")
+                .then(|| name.split_once(':'))
+                .flatten()
+                .filter(|(_, gate)| ["tdd-red", "tdd-green-refactor"].contains(gate));
+            let key = match (prefix, gate) {
+                (_, Some((agent, gate))) => format!("{prefix}.{agent}.{gate}"),
+                ("", None) => name.to_string(),
+                (_, None) => format!("{prefix}.{name}"),
             };
             // Whatever sits under a search flag is its API key: kept whole at the flag, never a printable child.
             let key = SECRETS
@@ -265,7 +283,7 @@ impl Lines {
             return report(Outcome::Unmapped, why.to_string());
         }
         let Some(extension) = owner(key) else {
-            return report(Outcome::Unmapped, "not a gsd-core 1.19 setting".to_string());
+            return report(Outcome::Unmapped, "not a gsd-core setting".to_string());
         };
         if extension != "@gsd/core" && !manifest.loaded.iter().any(|l| l == extension) {
             return report(

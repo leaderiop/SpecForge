@@ -368,3 +368,22 @@ fn a_plan_is_quick_without_a_phase_and_touches_its_commits_files() {
     );
     assert_eq!(of(&plan("b"), "files_touched"), None);
 }
+
+#[test]
+fn a_plan_is_summarized_exactly_when_a_summary_names_it() {
+    let mut input = input(&["a", "b"], &[], vec![summary("a", "halted")]);
+    input.entities.push(entity("251031-abc", "plan", &[]));
+    input
+        .entities
+        .push(entity("251031-abc/S", "summary", &[("status", "complete")]));
+    let summarized = |plan: &str| {
+        values(&input, &[], &plan_statuses(&input, &[]))
+            .into_iter()
+            .find(|v| v.entity == plan && v.field == "summarized")
+            .map(|v| v.value)
+    };
+    // any summary counts, a halted one too: the plan's execution reached its end
+    assert_eq!(summarized(&plan("a")), Some(json!(true)));
+    assert_eq!(summarized(&plan("b")), Some(json!(false)));
+    assert_eq!(summarized("251031-abc"), Some(json!(true)));
+}

@@ -24,10 +24,11 @@ fn every_check_has_a_unique_name_a_fix_and_known_after_names() {
     for check in CHECKS {
         assert!(seen.insert(check.name), "duplicate check {}", check.name);
         assert!(
-            check
-                .name
-                .chars()
-                .all(|c| c.is_ascii_lowercase() || c == '-'),
+            check.name.starts_with(|c: char| c.is_ascii_lowercase())
+                && check
+                    .name
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'),
             "{} is not kebab-case",
             check.name
         );
@@ -84,7 +85,7 @@ fn the_hook_reaches_no_check_that_compiles_and_not_the_builtins() {
         }
     }
     assert_eq!(
-        selection("builtins", Mode::Hook, &["extensions/product/src/lib.rs"]),
+        selection("builtins", Mode::Hook, &["extensions/checks/src/lib.rs"]),
         Selection::Skip
     );
 }
@@ -119,7 +120,7 @@ fn bootstrap_reaches_only_builtins_verify() {
 fn an_unformatted_guest_is_judged_by_the_hook() {
     // §3.2: the hook ran `cargo fmt --all`, which skips every crate outside the workspace.
     assert_eq!(
-        selection("rustfmt", Mode::Hook, &["extensions/governance/src/lib.rs"]),
+        selection("rustfmt", Mode::Hook, &["extensions/rust/test/src/lib.rs"]),
         Selection::Everything
     );
     assert_eq!(
@@ -131,8 +132,8 @@ fn an_unformatted_guest_is_judged_by_the_hook() {
         .flat_map(|pattern| crate::repo::expand(&this_repo().root, pattern))
         .count();
     assert_eq!(
-        manifests, 43,
-        "twenty-six guests, the @code, @rust and @javascript extension libraries (eight, one, one), four \
+        manifests, 36,
+        "nineteen guests, the @code, @rust and @javascript extension libraries (eight, one, one), four \
          fixtures, the marketing example's extension, the @gsd workspace and its Rust parity fixture (the ledger)"
     );
 }
@@ -148,9 +149,9 @@ fn an_examples_extension_is_format_checked() {
 
 #[test]
 fn a_staged_starter_template_is_not_format_checked() {
-    // §3.5: a template a blob embeds, and a parser fixture, are formatted or not by their tests' needs.
+    // §3.5: a template a blob embeds (none ships today; the path stands for one) and a parser fixture: not checked.
     for path in [
-        "extensions/software/src/starter.spec",
+        "extensions/code/core/src/starter.spec",
         "crates/kernel/parser/tests/fixtures/lexemes.spec",
     ] {
         assert_eq!(
@@ -333,7 +334,7 @@ fn packages_map_changed_paths_to_members_and_manifests_to_everything() {
         selection(
             "build",
             Mode::Quick,
-            &["extensions/governance/src/lib.rs", "README.md"]
+            &["extensions/rust/test/src/lib.rs", "README.md"]
         ),
         Selection::Skip
     );
@@ -359,6 +360,24 @@ fn a_file_outside_the_workspace_that_a_member_tests_read_selects_that_member() {
         ),
         only(&["specforge-component", "specforge-lsp", "xtask"])
     );
+    // The secret guard's grammar is compiled into the kernel's commit fact (`#[path]`): its build, tests and clippy.
+    for shared in [
+        "gsd/core/src/hooks/secrets/grammar.rs",
+        "gsd/core/src/hooks/secrets/wrappers.rs",
+    ] {
+        for check in ["build", "tests"] {
+            assert_eq!(
+                selection(check, Mode::Quick, &[shared]),
+                only(&["specforge-ops"]),
+                "{check} {shared}"
+            );
+        }
+        assert_eq!(
+            selection("clippy", Mode::Quick, &[shared]),
+            Selection::Everything,
+            "{shared}"
+        );
+    }
     // Another file of `gsd/` is read by no member's test.
     assert_eq!(
         selection("tests", Mode::Quick, &["gsd/core/src/lib.rs"]),
@@ -376,14 +395,6 @@ fn a_file_outside_the_workspace_that_a_member_tests_read_selects_that_member() {
             "{fixture}"
         );
     }
-    assert_eq!(
-        selection(
-            "tests",
-            Mode::Quick,
-            &["xtask/tests/fixtures/absorb/specforge.json"]
-        ),
-        only(&["xtask"])
-    );
     // The file or directory exists and the readers it names are members of the real workspace (`this_repo` lists a
     // few).
     let repo = Repo::discover().unwrap();
@@ -437,7 +448,6 @@ fn a_change_to_the_root_spec_or_its_frozen_copy_selects_the_tests_that_read_it()
     assert_eq!(
         selection("tests", Mode::Quick, &[frozen]),
         only(&[
-            "specforge-component",
             "specforge-formatter",
             "specforge-lsp",
             "specforge-ops",
@@ -447,9 +457,56 @@ fn a_change_to_the_root_spec_or_its_frozen_copy_selects_the_tests_that_read_it()
         ])
     );
     assert_eq!(
-        selection("tests", Mode::Quick, &["integrations/rust/spec/a.spec"]),
+        selection(
+            "tests",
+            Mode::Quick,
+            &["gsd/parity/fixtures/taskboard/spec/project.spec"]
+        ),
         Selection::Skip,
         "another project's spec is not the root's"
+    );
+}
+
+/// The migrated examples and the Rust integration's spec belong to no member: a change to one alone (todo-app's
+/// `junit.xml`, which the CLI's proof loop reads) selects the members whose tests read it.
+#[test]
+fn a_change_to_an_example_or_the_rust_integrations_spec_selects_the_tests_that_read_it() {
+    for path in [
+        "examples/todo-app/junit.xml",
+        "examples/roadmap/spec/v1.0.spec",
+        "integrations/rust/spec/project.spec",
+        "integrations/rust/specforge.json",
+    ] {
+        assert!(this_repo().member_of(path).is_none(), "{path}");
+    }
+    assert_eq!(
+        selection("tests", Mode::Quick, &["examples/todo-app/junit.xml"]),
+        only(&[
+            "specforge-cli",
+            "specforge-component",
+            "specforge-lsp",
+            "specforge-ops",
+            "specforge-parser",
+            "tree-sitter-specforge",
+        ])
+    );
+    assert_eq!(
+        selection(
+            "tests",
+            Mode::Quick,
+            &["integrations/rust/spec/project.spec"]
+        ),
+        only(&[
+            "specforge-cli",
+            "specforge-lsp",
+            "specforge-ops",
+            "specforge-parser",
+            "tree-sitter-specforge",
+        ])
+    );
+    assert_eq!(
+        selection("tests", Mode::Quick, &["integrations/rust/specforge.json"]),
+        only(&["specforge-ops"])
     );
 }
 
@@ -471,9 +528,8 @@ fn doctests_run_for_the_changed_members_that_hold_one() {
 
 #[test]
 fn quick_runs_the_builtins_check_when_a_recorded_input_changes() {
-    // §3.1: quick passed all four of these edits while `build-blobs --check` failed on them.
+    // §3.1: quick passed these edits while `build-blobs --check` failed on them.
     for path in [
-        "crates/leaf/coverage/src/lib.rs",
         "crates/leaf/protocol-types/src/lib.rs",
         "Cargo.toml",
         "crates/runtime/extension-sdk/src/lib.rs",
@@ -487,18 +543,6 @@ fn quick_runs_the_builtins_check_when_a_recorded_input_changes() {
     assert_eq!(
         selection("builtins", Mode::Quick, &["crates/surfaces/lsp/src/lib.rs"]),
         Selection::Skip
-    );
-    assert_eq!(
-        selection(
-            "builtins",
-            Mode::Quick,
-            &["crates/leaf/coverage/src/lib.rs"]
-        ),
-        only(&[
-            "extensions/formal",
-            "extensions/product",
-            "extensions/testing"
-        ])
     );
 }
 
@@ -531,7 +575,7 @@ fn the_list_is_pinned() {
 fn published_schemas_run_when_a_writer_or_a_declaration_changes() {
     for path in [
         "crates/pipeline/emitter/src/publish.rs",
-        "extensions/formal/src/declaration.rs",
+        "extensions/code/core/src/kinds.rs",
         "spec/behaviors/output-schema.spec",
     ] {
         assert_eq!(
@@ -600,7 +644,7 @@ fn the_layer_check_runs_when_a_manifest_or_the_rule_changes() {
     }
     for path in [
         "crates/app/ops/src/lib.rs",
-        "extensions/product/Cargo.toml",
+        "extensions/checks/Cargo.toml",
         "gate/src/checks.rs",
     ] {
         assert_eq!(
@@ -615,7 +659,7 @@ fn the_layer_check_runs_when_a_manifest_or_the_rule_changes() {
 fn file_size_runs_in_the_hook_for_any_rust_file_or_the_baseline() {
     for path in [
         "crates/app/ops/src/analyze.rs",
-        "extensions/product/src/queries.rs",
+        "extensions/checks/src/facts.rs",
         "gate/src/steps.rs",
         "gate/baseline.json",
     ] {

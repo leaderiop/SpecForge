@@ -5,11 +5,13 @@
 //! gate, the severities its presets raise, and the E086, E087 and W166 found, in file order, out. The language
 //! server runs it on an unsaved buffer; the environment runs it once per load.
 
+use specforge_common::remedy::Values;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Map, Value};
-use specforge_common::json_span;
-use specforge_common::{Diagnostic, Severity, codes, find_close_match};
+use specforge_common::remedy::printable;
+use specforge_common::{Diagnostic, PROJECT_FILE, Severity, codes, find_close_match};
+use specforge_common::{config_schema, credential_shape, json_span};
 use specforge_diagnostics::qualify;
 use specforge_graph::FieldForm;
 use specforge_installed::EnabledExtension;
@@ -148,20 +150,22 @@ fn read(
     explicit: &mut BTreeMap<String, BTreeMap<String, Option<Value>>>,
     found: &mut Vec<Diagnostic>,
 ) {
-    let Ok(Value::Object(root)) = serde_json::from_str::<Value>(text) else {
+    let Ok(Value::Object(root)) = specforge_common::written_json::ordinary(text.as_bytes()) else {
         return;
     };
     let Some(Value::Object(settings)) = root.get("settings") else {
         return;
     };
     let index = json_span::index(text);
-    let at =
-        |range: &std::ops::Range<usize>| json_span::span(text, "specforge.json", range.clone());
+    let at = |range: &std::ops::Range<usize>| json_span::span(text, PROJECT_FILE, range.clone());
     for member in index.children(&["settings"]) {
         let (Some(extension), Some(key)) = (member.path.last(), &member.key) else {
             continue;
         };
         let place = at(key);
+        // The key as a message quotes it: a credential's shape masked on the raw key, then on one line, every control
+        // character escaped (a decoded `\n` forges none).
+        let quoted = printable(extension);
         // An extension that is not read has no declared secrets to name, but a credential written under it is
         // still one in the file.
         let credentials = |found: &mut Vec<Diagnostic>| {
@@ -174,19 +178,37 @@ fn read(
                 }
             }
         };
+        // An emptied object (an unset's last setting leaves one) holds no settings: nothing goes unread, or is checked.
+        if settings
+            .get(extension.as_str())
+            .and_then(Value::as_object)
+            .is_some_and(Map::is_empty)
+        {
+            continue;
+        }
         if !enabled.iter().any(|e| e.name == *extension) {
             found.push(
                 Diagnostic::new(
                     codes::W166,
                     format!(
-                        "settings for '{extension}', which is not in \"extensions\", are not read"
+                        "settings for '{quoted}', which is not in \"extensions\", are not read"
                     ),
                 )
                 .with_span(place)
-                .with_suggestion(format!(
-                    "add \"{extension}\" to \"extensions\" (`{}`), or remove its settings",
-                    specforge_common::remedy::command("specforge add {}", &[extension]),
-                )),
+                .with_suggestion(
+                    match specforge_common::retired::retired_extension(extension) {
+                        // A name v1.8 retired (ADR 0394): adding it is no remedy.
+                        Some(retired) => format!(
+                            "{}: remove its settings; {}",
+                            retired.message(),
+                            retired.instead()
+                        ),
+                        None => format!(
+                            "add \"{quoted}\" to \"extensions\" (`{}`), or remove its settings",
+                            specforge_common::remedy::command("specforge add {}", &[extension]),
+                        ),
+                    },
+                ),
             );
             credentials(found);
             continue;
@@ -200,7 +222,7 @@ fn read(
             found.push(
                 Diagnostic::new(
                     codes::E086,
-                    format!("settings for '{extension}' must be an object"),
+                    format!("settings for '{quoted}' must be an object"),
                 )
                 .with_span(place)
                 .with_suggestion(
@@ -248,7 +270,7 @@ pub fn admit(
     let Some(declared) = registry.of(extension) else {
         return Err(Diagnostic::new(
             codes::E086,
-            format!("'{extension}' declares no settings"),
+            format!("'{}' declares no settings", printable(extension)),
         ));
     };
     match value {
@@ -268,6 +290,108 @@ pub fn is_secret(extension: &str, name: &str, registry: &SettingsRegistry) -> bo
     registry
         .of(extension)
         .is_some_and(|declared| secret(extension, name, declared).is_some())
+}
+
+/// `text` (a `specforge.json`) with the written value of every member a snippet must not repeat masked (ADR 0288:
+/// a secret's written value is never repeated). A value is shown only where it is declared and no secret: a
+/// setting a loaded extension declares and does not mark secret (so a wrong value of a declared setting, which its
+/// E086 is about, stays readable), or a member the shipped schema of the file declares, in a form it gives
+/// ([`config_schema::declares`]: `name`, `extensions`, a provider's `scheme`, ...). Masked: every other member of an
+/// extension's settings (a key the loaded extension does not declare, a misspelt one included, whatever its name
+/// looks like; a declared secret; each setting of an extension with no loaded declaration: not enabled, or enabled
+/// but not installed or failed to load), every member the schema does not declare and all under it (an unknown
+/// top-level member, a provider's unknown member, every member of a provider's `settings`, passed through as
+/// written), a value of a form the schema does not give (a `providers` that is no array, a `settings` that is no
+/// object), and each member anywhere in the file whose key looks like a credential (E087's judgment, a superset of
+/// what it reports), and every value whose shape is a credential wherever it is, declared or not
+/// ([`credential_shape`]: `https://user:pass@host`, `ghp_…`, `glpat-…`), and every key of that shape. Every
+/// character of a masked value but `\n` and `\r` becomes a mask character of the same UTF-8 length ([`mask`]), so every line,
+/// byte column and character column of the text is unchanged whatever the value's shape, and every span located in
+/// `text` still points where it did. A repeated key's earlier value is masked too.
+pub fn masked_secrets(text: &str, registry: &SettingsRegistry) -> String {
+    let index = json_span::index(text);
+    let shown = |extension: &str, name: &str| {
+        registry.of(extension).is_some_and(|declared| {
+            declared.find(name).is_some() && declared.secret(name).is_none()
+        })
+    };
+    // The text written at each prefix of `entry`'s path, the file first: each ancestor the one whose value holds
+    // `entry`'s (a repeated key's other value is another entry). Empty when one is not found.
+    let written_at = |entry: &json_span::Located| -> Vec<&str> {
+        let mut chain = vec![text];
+        for depth in 1..entry.path.len() {
+            let ancestor = index.written().iter().find(|a| {
+                a.path[..] == entry.path[..depth]
+                    && a.value.start <= entry.value.start
+                    && entry.value.end <= a.value.end
+            });
+            match ancestor {
+                Some(ancestor) => chain.push(&text[ancestor.value.clone()]),
+                None => return Vec::new(),
+            }
+        }
+        // The file itself is its own value: its chain is the file alone.
+        if !entry.path.is_empty() {
+            chain.push(&text[entry.value.clone()]);
+        }
+        chain
+    };
+    let mut masked: Vec<std::ops::Range<usize>> = Vec::new();
+    for entry in index.written() {
+        let credential = entry.key.is_some()
+            && entry
+                .path
+                .last()
+                .is_some_and(|key| looks_like_a_credential(key));
+        // A value whose shape is a credential (a URL's user information, a known issuer's token), wherever it is.
+        // A host of `effects.http.hosts` is an authority: its user information is one with no scheme written.
+        let host = matches!(entry.path.as_slice(),
+            [effects, http, hosts, _] if effects == "effects" && http == "http" && hosts == "hosts");
+        let shaped =
+            serde_json::from_str::<String>(&text[entry.value.clone()]).is_ok_and(|value| {
+                if host {
+                    credential_shape::redacted_authority(&value) != value
+                } else {
+                    credential_shape::holds_a_credential(&value)
+                }
+            });
+        // A setting's value is its extension's declaration's to show, whole (a member under it is covered by it);
+        // every other member is the host's schema's.
+        let hide = credential
+            || shaped
+            || match entry.path.as_slice() {
+                [settings, extension, name, rest @ ..] if settings == "settings" => {
+                    rest.is_empty() && !shown(extension, name)
+                }
+                path => !config_schema::declares(path, &written_at(entry)),
+            };
+        if hide {
+            masked.push(entry.value.clone());
+        }
+        // A key whose shape is a credential is masked too: an E086 that points at it keeps its columns.
+        if let (Some(key), Some(name)) = (&entry.key, entry.path.last())
+            && credential_shape::holds_a_credential(name)
+        {
+            masked.push(key.clone());
+        }
+    }
+    text.char_indices()
+        .map(|(at, c)| {
+            let hidden = c != '\n' && c != '\r' && masked.iter().any(|r| r.contains(&at));
+            if hidden { mask(c) } else { c }
+        })
+        .collect()
+}
+
+/// The character a masked `c` becomes: one of `c`'s UTF-8 length, so a span's byte and character columns both
+/// hold (`*`, `·`, `∗`, or `🔒` for a four-byte character).
+fn mask(c: char) -> char {
+    match c.len_utf8() {
+        1 => '*',
+        2 => '·',
+        3 => '∗',
+        _ => '🔒',
+    }
 }
 
 /// E087 when `key` names a declared secret or looks like a credential and is no declared setting.
@@ -295,6 +419,7 @@ fn secret(extension: &str, key: &str, declared: &Declared) -> Option<Diagnostic>
 
 /// E087 for `key`, which looks like a credential and is no declared secret or setting of `extension`.
 fn credential(extension: &str, key: &str) -> Diagnostic {
+    let (extension, key) = (printable(extension), printable(key));
     Diagnostic::new(
         codes::E087,
         format!(
@@ -339,11 +464,15 @@ fn check(
     let Some(setting) = declared.find(name) else {
         return Err(unknown(extension, name, declared, registry));
     };
+    let name = printable(name);
     if value.is_null() {
-        return match &setting.descriptor.default {
+        return match setting.descriptor.declared_default() {
             Some(default) => Err(Diagnostic::new(
                 codes::E086,
-                format!("'{name}' cannot be unset: it has a default ({default})"),
+                format!(
+                    "'{name}' cannot be unset: it has a default ({})",
+                    default.printable()
+                ),
             )
             .with_suggestion(format!("remove '{name}' to use the default"))),
             None => Ok(None),
@@ -352,7 +481,13 @@ fn check(
     // The value as its form holds it: a number in its one JSON form (`30.0` is `30`, ADR 0361 D7).
     match setting.form.admit_json(value) {
         Ok(held) => Ok(Some(held.into())),
-        Err(refusal) => {
+        Err(_) => {
+            // The form's help quotes the value's members and strings, escaped: it is asked of the value with each
+            // credential's shape masked on its raw text (D-19). A masked value the form takes leaves no help.
+            let refusal = setting
+                .form
+                .admit_json(&credential_shape::redacted_value(value))
+                .err();
             let expected = expected(&setting.form);
             let message = if kind_fits(&setting.form, value) {
                 format!("'{name}' must be {expected}")
@@ -360,7 +495,7 @@ fn check(
                 format!("'{name}' must be {expected}, found {}", found_kind(value))
             };
             let diagnostic = Diagnostic::new(codes::E086, message);
-            Err(match refusal.suggestion {
+            Err(match refusal.and_then(|refusal| refusal.suggestion) {
                 Some(suggestion) => diagnostic.with_suggestion(suggestion),
                 None => diagnostic,
             })
@@ -375,6 +510,7 @@ fn unknown(
     declared: &Declared,
     registry: &SettingsRegistry,
 ) -> Diagnostic {
+    let quoted = printable(name);
     if let Some(family) = declared
         .settings
         .iter()
@@ -390,7 +526,7 @@ fn unknown(
         return Diagnostic::new(
             codes::E086,
             format!(
-                "'{name}' is not a key of '{}': use one of {}",
+                "'{quoted}' is not a key of '{}': use one of {}",
                 family.descriptor.name,
                 keys.join(", ")
             ),
@@ -398,14 +534,15 @@ fn unknown(
     }
     let diagnostic = Diagnostic::new(
         codes::E086,
-        format!("'{name}' is not a setting of '{extension}'"),
+        format!("'{quoted}' is not a setting of '{}'", printable(extension)),
     );
     if let Some((other, _)) = registry
         .iter()
         .find(|(other, d)| *other != extension && d.find(name).is_some())
     {
-        return diagnostic
-            .with_suggestion(format!("'{name}' is {other}'s: move it under \"{other}\""));
+        return diagnostic.with_suggestion(format!(
+            "'{quoted}' is {other}'s: move it under \"{other}\""
+        ));
     }
     let names = declared
         .settings
@@ -424,10 +561,16 @@ fn expected(form: &FieldForm) -> String {
         FieldType::Bool => "true or false".to_string(),
         FieldType::Integer | FieldType::Number => form.bounds().describe(),
         FieldType::Enum if !form.enum_values().is_empty() => {
-            format!("one of {}", form.enum_values().join(", "))
+            format!(
+                "one of {}",
+                specforge_common::remedy::listed(form.enum_values())
+            )
         }
         FieldType::EnumList if !form.enum_values().is_empty() => {
-            format!("a list of {}", form.enum_values().join(", "))
+            format!(
+                "a list of {}",
+                specforge_common::remedy::listed(form.enum_values())
+            )
         }
         FieldType::StringList | FieldType::EnumList => "a list of strings".to_string(),
         FieldType::Block | FieldType::BlockList => {
@@ -581,9 +724,9 @@ fn preset(
                     },
                     declared: descriptor.name.clone(),
                 },
-                (None, None) => match &descriptor.default {
+                (None, None) => match descriptor.declared_default() {
                     Some(default) => Setting {
-                        value: Some(default.clone()),
+                        value: Some(default.into_exact()),
                         origin: SettingOrigin::Default,
                         declared: descriptor.name.clone(),
                     },
@@ -637,6 +780,6 @@ pub(crate) fn attach_checks(
     let index = json_span::index(text);
     registries.attach_checks(&config.checks, &|path| {
         let key = index.locate(path)?.key.clone()?;
-        Some(json_span::span(text, "specforge.json", key))
+        Some(json_span::span(text, PROJECT_FILE, key))
     });
 }

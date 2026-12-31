@@ -199,14 +199,8 @@ pub(super) fn host_source() -> Vec<(String, Vec<String>)> {
 /// Where an extension's code is written as text, and whose it is. A
 /// guest has no host constants (it does not link this crate: the
 /// builtins' blobs would change with every explanation), so its codes
-/// are string literals, attributed by directory and nothing else. The
-/// coverage crate is shared source of the testing extension (ADR 0004
-/// D2-f).
+/// are string literals, attributed by directory and nothing else.
 fn guest_owners() -> Vec<(String, String)> {
-    let mut owners = vec![(
-        "crates/leaf/coverage/src".to_string(),
-        "@specforge/testing".to_string(),
-    )];
     let mut extensions: Vec<String> = std::fs::read_dir(repo_root().join("extensions"))
         .expect("extensions/")
         .flatten()
@@ -214,14 +208,15 @@ fn guest_owners() -> Vec<(String, String)> {
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
         .collect();
     extensions.sort();
-    owners.extend(extensions.into_iter().map(|name| {
-        (
-            format!("extensions/{name}/src"),
-            format!("@specforge/{name}"),
-        )
-    }));
-    owners.sort();
-    owners
+    extensions
+        .into_iter()
+        .map(|name| {
+            (
+                format!("extensions/{name}/src"),
+                format!("@specforge/{name}"),
+            )
+        })
+        .collect()
 }
 
 /// One code literal an extension's source writes.

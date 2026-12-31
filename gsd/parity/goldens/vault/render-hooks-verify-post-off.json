@@ -17,5 +17,5 @@
       "onError": "skip"
     }
   ],
-  "rendered": "### Step 1: skill:ui-review (ui)\n- produces: UI-REVIEW.md\n- consumes: UI-SPEC.md\n- when: `workflow.ui_review`\n- onError: skip"
+  "rendered": "### Step 1: skill:gsd-ui-review (ui)\n- produces: UI-REVIEW.md\n- consumes: UI-SPEC.md\n- when: `workflow.ui_review`\n- onError: skip"
 }

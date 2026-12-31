@@ -61,8 +61,11 @@ pub fn capabilities() -> Counts {
     for cells in &table.rows {
         let n = cells[0].split(',').count();
         let lands = cells[2].as_str();
-        // The `specforged` harness is not built: its two capabilities have their settings keys and nothing else.
-        if lands.starts_with("`@gsd/core` harness") || lands.starts_with("install renderers, later")
+        // The `specforged` harness is not built: its two capabilities have their settings keys and nothing else; nor is
+        // a later core capability.
+        if lands.starts_with("`@gsd/core` harness")
+            || lands.starts_with("`@gsd/core`, later")
+            || lands.starts_with("install renderers, later")
         {
             open += n;
         } else if lands.starts_with("`@gsd/core`") || lands.starts_with("install renderers, first")
@@ -78,12 +81,23 @@ pub fn capabilities() -> Counts {
     counts(built, owned, 0, open)
 }
 
+/// The column of [`Counts`] a `NOT_EMBEDDED` row is counted in: a replacing command is built, a later row is named
+/// and not built.
+pub fn column(why: &Why) -> usize {
+    match why {
+        Why::Command(_) => 1,
+        Why::Owned(_) => 2,
+        Why::NotApplicable(_) => 3,
+        Why::Later(_) => 4,
+    }
+}
+
 pub fn assets() -> Counts {
-    let (mut built, mut owned, mut na) = (0, 0, 0);
+    let mut by = [0; 5];
     for fam in ASSET_FAMILIES {
         for item in family(fam) {
             if embedded().contains(asset_path(fam, &item).as_str()) {
-                built += 1;
+                by[1] += 1;
                 continue;
             }
             let why = NOT_EMBEDDED
@@ -91,14 +105,10 @@ pub fn assets() -> Counts {
                 .find(|(f, i, _)| *f == fam && *i == item)
                 .map(|(_, _, why)| why)
                 .expect("a NOT_EMBEDDED row");
-            match why {
-                Why::Command(_) => built += 1,
-                Why::Owned(_) => owned += 1,
-                Why::NotApplicable(_) => na += 1,
-            }
+            by[column(why)] += 1;
         }
     }
-    counts(built, owned, na, 0)
+    counts(by[1], by[2], by[3], by[4])
 }
 
 pub fn cli_modules() -> Counts {
@@ -134,7 +144,7 @@ fn names(token: &str, key: &str) -> bool {
     }
 }
 
-/// The 212 keys of the roster: the manifest's and the capabilities', split as `spec/settings.md` splits them.
+/// The 228 keys of the roster: the manifest's and the capabilities', split as `spec/settings.md` splits them.
 pub fn config_keys() -> Counts {
     let schema: Value = serde_json::from_str(CONFIG_SCHEMA).expect("schema");
     let capabilities: Value = serde_json::from_str(CAPABILITIES).expect("capabilities");

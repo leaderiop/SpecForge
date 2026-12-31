@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/workflows/execute-phase.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/workflows/execute-phase.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 <!-- gsd:loop-host
 step: execute
 points: execute:pre, execute:wave:pre, execute:wave:post, execute:post
@@ -75,7 +75,7 @@ Parse `$ARGUMENTS` before loading any context:
 
 - First positional token → `PHASE_ARG`
 - Optional `--wave N` → `WAVE_FILTER`
-- Optional `--gaps-only` keeps its current meaning
+- Optional `--gaps-only` → `GAPS_ONLY=true`
 - No `--cross-ai` or `--no-cross-ai`: this command declares neither and the host refuses both;
   cross-AI execution follows the plans' `cross_ai: true` and `workflow.cross_ai_execution` alone
 
@@ -298,7 +298,21 @@ PLAN_INDEX=$(specforge query "$PHASE_ID" --kinds plan --pick '.nodes[kind=plan]'
 
 Parse JSON for: `phase`, `plans[]`, `waves`, `incomplete`, `runnable`, `ready_plans`, `has_checkpoints` — full per-plan fields and the #4628 readiness rules: read and follow `execute-phase/steps/ready-wave-gate.md`.
 
-**Filtering:** Skip plans where `has_summary: true`. Additionally skip any plan whose `blocked_by` array is non-empty (#2830) — it depends, directly or transitively, on a plan that halted at a designed stop rather than completing — and report it by name: "Skipping {plan.id}: blocked by halted {blocked_by.join(', ')}". Never silently drop a blocked plan from the report; it must appear by name with its reason, not merely vanish from the executable list. This rule is additive to the `has_summary` skip, not a replacement for it. Additionally skip any incomplete plan with `ready: false` (#4628 — see `execute-phase/steps/ready-wave-gate.md`; never dispatch a not-ready plan). If `--gaps-only`: also skip plans whose `gap_closure` is not `true` — but first confirm every plan object carries a `gap_closure` key. If any lacks it, the index cannot answer the filter (an older index): STOP and report "--gaps-only cannot read gap_closure from phase-plan-index — refusing to report an empty selection" rather than filtering. A key the index never emitted must not surface as "No matching incomplete plans" (#4924). If `WAVE_FILTER` is set: also skip plans whose `wave` does not equal `WAVE_FILTER`.
+**Filtering:** Skip plans where `has_summary: true`. Additionally skip any plan whose `blocked_by` array is non-empty (#2830) — it depends, directly or transitively, on a plan that halted at a designed stop rather than completing — and report it by name: "Skipping {plan.id}: blocked by halted {blocked_by.join(', ')}". Never silently drop a blocked plan from the report; it must appear by name with its reason, not merely vanish from the executable list. This rule is additive to the `has_summary` skip, not a replacement for it. Additionally skip any incomplete plan with `ready: false` (#4628 — see `execute-phase/steps/ready-wave-gate.md`; never dispatch a not-ready plan). If `--gaps-only`: also skip every plan the gap selection below does not list. A plan closes a gap when its `gap_closure` is set; an ordinary plan has none, which is no unread value, so the selection never refuses a phase for its ordinary plans. It refuses only a phase with no gap-closure plan, so that an empty selection never surfaces as "No matching incomplete plans" (#4924). If `WAVE_FILTER` is set: also skip plans whose `wave` does not equal `WAVE_FILTER`.
+
+**Gap selection (`--gaps-only`):**
+
+```bash
+if [ "$GAPS_ONLY" = true ]; then
+  GAP_ROWS=$(specforge query "$PHASE_ID" --kinds plan --pick '.nodes[kind=plan]' --fields id,fields.gap_closure) || exit 1
+  GAP_PLANS=""
+  while IFS=$'\x1f' read -r GAP_PLAN GAP_CLOSES; do
+    if [ -n "$GAP_CLOSES" ] && [ "$GAP_CLOSES" != "[]" ]; then GAP_PLANS="$GAP_PLANS$GAP_PLAN"$'\n'; fi
+  done <<<"$GAP_ROWS"
+  [ -n "$GAP_PLANS" ] || { echo "--gaps-only: phase $PHASE_ID has no gap-closure plan (plan-phase --gaps writes them)" >&2; exit 1; }
+  printf '%s' "$GAP_PLANS"   # the plans --gaps-only runs, one id per line
+fi
+```
 
 **Wave safety check:** If `WAVE_FILTER` is set and there are still incomplete plans in any lower wave that match the current execution mode, STOP and tell the user to finish earlier waves first. Do not let Wave 2+ execute while prerequisite earlier-wave plans remain incomplete.
 
@@ -339,7 +353,7 @@ later conditions once one matches:
    - **`VERIFY_ROUTE == execute-phase`** — the owner routes here when the verify step never ran
      (`VERIFY_STATUS == missing`, #2868) and when covered source changed after the verifier ran
      (#4682); on both sides of `PHASE_MARKED`. Report `$VERIFY_STATUS` with:
-     `"All {plan_count} plans are summarized but no VERIFICATION.md exists — resuming at the phase gates (#2868)."`
+     `"All {plan_count} plans are summarized but the phase has no verification — resuming at the phase gates (#2868)."`
      (or, for a stale report, "…verification is stale — resuming at the phase gates to re-run the verifier (#4682).")
      SKIP `cross_ai_delegation`, `execute_waves` and `checkpoint_handling` — there is no wave work
      to do — and continue directly at `aggregate_results`, NOT `code_review_gate`. `aggregate_results`
@@ -378,6 +392,8 @@ Report:
 | 1 | 01-01, 01-02 | {from plan objectives, 3-8 words} |
 | 2 | 01-03 | ... |
 ```
+
+**execute:pre (#5848):** read and execute `execute-phase/steps/pre-execute-gate-hooks.md`; a gate block HALTS here. Nothing records the phase's start: its status is computed from its plans.
 </step>
 
 <step name="cross_ai_delegation">
@@ -572,7 +588,6 @@ increases monotonically across waves. `{status}` is `complete` (success),
 
    **Substitute `{plan_id}` in the prompt below with this plan's `id` field** from the `phase-plan-index` JSON loaded in step 1 (the same field referred to elsewhere in this workflow as `plan.id`) — unmodified and un-truncated, never a paraphrase.
 
-
    **Executor routing (#1689/#3370).** Per plan, run `gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md` to set `EXECUTOR_TYPE` for `subagent_type="{EXECUTOR_TYPE}"` below.
 
    **TDD-applicability resolution (#4266/#4272).** Run `gsd-core/workflows/execute-phase/steps/tdd-applicability-resolution.md`.
@@ -626,7 +641,7 @@ increases monotonically across waves. `{status}` is `complete` (success),
        <required_reading>
        specforge context gsd/executor "{plan_id}"
        Run the line above first. Its pack is the plan with its tasks, truths, artifacts, key links, setup steps and checkpoints, the phase and its requirements, the plan's decisions, the phase's context and research, the summaries of the plans it depends on, the project, `CLAUDE.md` / `AGENTS.md` and the settings, at the executor route's budget.
-       - .claude/skills/ or .agents/skills/ (Project skills, if either exists — list skills, read SKILL.md for each, follow relevant rules during implementation)
+       - .claude/skills/ or .agents/skills/ (Project skills, if either exists — read SKILL.md frontmatter; full file only if description fits or is missing; follow its rules)
        </required_reading>
 
        ${AGENT_SKILLS}
@@ -718,7 +733,7 @@ increases monotonically across waves. `{status}` is `complete` (success),
    Read and execute `gsd-core/workflows/execute-phase/steps/post-merge-gate.md`.
 
 5.7. **Progress is computed:** a plan is complete when its summary is, so no post-wave tracking write exists (every
-   plan ran in sequential mode).
+   plan ran in sequential mode). Then read and execute `execute-phase/steps/post-wave-requirements.md` (shared requirement IDs, #6102).
 
 5.75. **Execute:wave:post capability dispatch:**
 

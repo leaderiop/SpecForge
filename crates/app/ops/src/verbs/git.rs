@@ -7,7 +7,7 @@ use serde::Serialize;
 use specforge_effects::git::{
     DiffQuery, DiffSide, GitBranchRef, GitChange, GitCommit, GitEntry, GitEntryKind, GitError,
     GitFileDiff, GitPlace, GitRemote, GitStatus, GitSubmodule, LOG_MAX, Located, LogQuery,
-    ObjectKind, PickaxeReads, Sha, Tracking, is_binary, within_roots,
+    ObjectKind, PickaxeReads, Sha, Tracking, Typed, is_binary, within_roots,
 };
 
 use super::{USER, Verbs, slashed};
@@ -19,6 +19,7 @@ use specforge_effects::RealFs;
 
 mod branching;
 mod commit;
+mod hooks;
 mod merging;
 mod repos;
 mod spec_paths;
@@ -29,10 +30,8 @@ pub use branching::{
     CloneAnswer, InitAnswer, LockAnswer, PrunedAnswer, RefAnswer, branch_create, branch_delete,
     clone, init, switch, tag, worktree_add, worktree_lock, worktree_prune, worktree_remove,
 };
-pub use commit::{
-    AddRequest, CommitAnswer, CommitRequest, HookAnswer, RmAnswer, add, cleaned, commit, hook_run,
-    rm,
-};
+pub use commit::{AddRequest, CommitAnswer, CommitRequest, RmAnswer, add, cleaned, commit, rm};
+pub use hooks::{HookAnswer, hook_run};
 pub use merging::{
     FastForward, MergeAnswer, MergeRequest, PickEndAnswer, ResetAnswer, RestoreAnswer,
     RestoreRequest, StashAnswer, StashesAnswer, merge, pick, pick_end, reset, restore, stash_list,
@@ -88,6 +87,8 @@ pub struct Rev {
     pub sha: Option<String>,
     pub kind: Option<ObjectKind>,
     pub exists: bool,
+    /// For a revision written `<remote>/<branch>`: `<branch>`, on the longest configured remote that fits.
+    pub remote_branch: Option<String>,
 }
 
 /// `git status`'s answer: the typed status, plus whether the tree is clean and its untracked paths.
@@ -279,7 +280,13 @@ impl Verbs {
     /// [`Self::place`] for a write: the ceiling lets git be changed (`git` `write`) as well as asked.
     fn place_to_write(&self, question: &str) -> Result<GitPlace, OpError> {
         self.permit_git_write(question)?;
-        let place = self.place(question)?;
+        let place = GitPlace {
+            typed: Some(Typed {
+                folder: self.cwd.clone(),
+                within: self.within.clone(),
+            }),
+            ..self.place(question)?
+        };
         // Before anything runs, a hook included: a repository another user owns runs none of its hooks.
         self.ports()
             .git
@@ -408,14 +415,17 @@ pub fn revs(
                     sha: Some(sha.as_str().to_string()),
                     kind: Some(ObjectKind::Commit),
                     exists: true,
+                    remote_branch: None,
                 })
                 .collect(),
         });
     }
+    let remotes = verbs.ports().git.remotes(&place).map_err(failed)?;
     let mut revs = Vec::with_capacity(asked.len());
     for rev in asked {
         let found = verbs.ports().git.resolve(&place, rev).map_err(failed)?;
         revs.push(Rev {
+            remote_branch: branching::remote_branch(rev, &remotes),
             rev: rev.clone(),
             exists: found.is_some(),
             sha: found.as_ref().map(|(sha, _)| sha.as_str().to_string()),
@@ -546,7 +556,7 @@ fn checked(pattern: String) -> Result<String, OpError> {
     match regex::Regex::new(&pattern) {
         Ok(_) => Ok(pattern),
         Err(error) => Err(invalid(GitError(format!(
-            "{pattern:?} is no regex: {error}"
+            "\"{pattern}\" is no regex: {error}"
         )))),
     }
 }

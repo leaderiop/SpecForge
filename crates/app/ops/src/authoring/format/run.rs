@@ -2,6 +2,7 @@
 //! (ADR 0021 D4).
 
 use serde::Serialize;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_common::{Diagnostic, DiagnosticList, ProjectPath, ProjectRoot, codes};
 use std::path::{Path, PathBuf};
@@ -238,10 +239,9 @@ impl Outcome {
         let kind = self.failure_kind()?;
         let document = self.document(diffs);
         let message = document.message.clone().unwrap_or_default();
-        let data = serde_json::to_value(&document).expect("a format document serializes");
         Some(
             OpError::new(kind, FILE_FAILED, message)
-                .with_data(data)
+                .with_data(&document)
                 .with_writes(self.writes()),
         )
     }
@@ -355,7 +355,8 @@ pub struct FormatDocument {
     pub failures: Option<Vec<FileFailure>>,
 }
 
-/// One changed file's before and after text (`FormatDiff`).
+/// One changed file's before and after text (`FormatDiff`): its path data, its texts prose to a model, line by line
+/// (D-29(1)).
 #[derive(Debug, Clone, Serialize, Shape)]
 pub struct FileDiff {
     pub file_path: ProjectPath,
@@ -384,18 +385,18 @@ impl FileDiff {
 pub struct FileFailure {
     pub file: ProjectPath,
     /// `read` or `write`.
-    pub operation: String,
+    pub operation: Data<String>,
     /// The kind of the file's failure ([`OpErrorKind::as_str`], MCP's
     /// `McpErrorCode`).
-    pub code: String,
+    pub code: Data<String>,
     pub message: String,
 }
 
 impl FileFailure {
     fn of(failure: &Failure, file: ProjectPath) -> Self {
         FileFailure {
-            operation: failure.verb().to_string(),
-            code: failure.kind().as_str().to_string(),
+            operation: specforge_common::remedy::Data(failure.verb().to_string()),
+            code: specforge_common::remedy::Data(failure.kind().as_str().to_string()),
             message: failure.naming(&file),
             file,
         }

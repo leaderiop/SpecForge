@@ -14,8 +14,8 @@
 
 An extension is how SpecForge learns a domain: it declares the entity kinds a project may write, their fields
 and links, the rules they must obey, and the commands and MCP tools that answer questions about them. The
-compiler itself knows none of these; the builtin extensions (`@specforge/software`, `product`, `governance`,
-`formal`, `testing`, the runner and language extensions) are written with this same SDK. For the method of
+compiler itself knows none of these; the builtin extensions (`@gsd/core`, `@code/core`, the `@rust/*` and `@javascript/*`
+packs and `@specforge/checks`) are written with this same SDK. For the method of
 designing a domain before writing one, see [Model your domain](guides/model-your-domain.md).
 
 An extension is a Rust crate compiled to `wasm32-wasip2`, depending on `specforge-extension-sdk` alone (`component_guest!` brings its own bindings).
@@ -44,15 +44,16 @@ my-ext/
     lib.rs            -- the Contributions impl and component_guest!
 ```
 
-The builtin extensions live in this repository's `extensions/` directory, one crate each: `software`, `product`,
-`governance`, `formal`, `testing`, `rust`, `typescript`, `cargo-test` and `vitest`. Each keeps its declaration in
-`src/` (the software extension's starter file is `src/starter.spec`) and its committed build in `wasm/`.
+The builtin extensions live in this repository's `extensions/` directory: `checks` (`@specforge/checks`), and the
+family packs at `extensions/<family>/<pack>` (`code/core` is `@code/core`, `rust/test` is `@rust/test`,
+`javascript/vitest` is `@javascript/vitest`, ...); `@gsd/core` lives in `gsd/core`. Each keeps its declaration in
+`src/` and its committed build in `wasm/`.
 
 ### Cargo.toml
 
 ```toml
 [package]
-name = "specforge-ext-software"
+name = "my-ext"
 version = "1.0.0"
 edition = "2024"
 
@@ -65,10 +66,11 @@ specforge-extension-sdk = "0.3.0"
 
 That is an outside author's crate. `specforge extension init` writes this dependency line, in a crate that
 is a workspace of its own (`[workspace]`), so it builds inside another cargo workspace. A builtin in
-`extensions/` names the SDK by path instead:
+`extensions/` names the SDK by path instead, `../../` up from `extensions/checks` and `../../../` up from a family
+pack such as `extensions/rust/test`:
 
 ```toml
-specforge-extension-sdk = { path = "../../crates/runtime/extension-sdk" }
+specforge-extension-sdk = { path = "../../../crates/runtime/extension-sdk" }
 ```
 
 ### Building against an unreleased SDK
@@ -252,9 +254,9 @@ specforge_extension_sdk::component_guest!(build = contributions::build);
 
 | Attribute | Required | Description |
 |-----------|----------|-------------|
-| `name` | yes | Scoped package name (e.g., `@specforge/software`) |
+| `name` | yes | Scoped package name (e.g., `@gsd/core`) |
 | `version` | no | Semantic version (default: the crate's `CARGO_PKG_VERSION`) |
-| `short` | no | The name the extension's commands are routed by: `specforge <short> <command>` on the CLI, `specforge.<short>.<id>` over MCP. Lowercase kebab case (`[a-z][a-z0-9-]*`), checked at compile time; absent, the name's last segment (`@specforge/software` is `software`). On the wire, the handshake's `ext_short`. |
+| `short` | no | The name the extension's commands are routed by: `specforge <short> <command>` on the CLI, `specforge.<short>.<id>` over MCP. Lowercase kebab case (`[a-z][a-z0-9-]*`), checked at compile time; absent, the name's last segment (`@rust/cargo` is `cargo`). On the wire, the handshake's `ext_short`. |
 | `description` | no | One line a package registry shows for the extension (the handshake's `description`) |
 
 Everything else the handshake carries is set on the builder: `c.starter_template(..)`, `c.theme_color(..)`, `c.migration_hook_handler(export, |input| ..)`, `c.command_prefix(..)` and `c.providers()` (it implements configured providers), `c.peer(..)` and `c.optional_peer(..)` (a peer requirement), and `ExtensionMeta`'s `c.meta.keywords` and `c.meta.sandbox_policy`. The declaration the builder builds (`ContributionsBuilder::declaration`) is exactly what the host loads and what `specforge publish` uploads (ADR 0012).
@@ -264,7 +266,7 @@ Everything else the handshake carries is set on the builder: `c.starter_template
 A peer requirement is a builder call, `c.peer(name, range)`, or `c.optional_peer(name, range)` for a peer the extension works without:
 
 ```rust
-c.peer("@specforge/product", "^1.0"); // a SemVer requirement; anything else is E073
+c.peer("@code/core", "^1.0"); // a SemVer requirement; anything else is E073
 ```
 
 `specforge add` and `init` enable a required peer that is a builtin along with your extension; a required peer that is not installed, or an installed one at a version your range does not accept (a builtin's included), refuses the install with E027, as `specforge check` would report it.
@@ -306,6 +308,7 @@ Every contribution is a builder call. The SDK adds the matching Wasm exports and
 - `open_fields(bool)` -- unknown fields are accepted
 - `has_body_parser()` -- declares that the kind's body carries syntax of its own; the core grammar reads every body and reports its parse errors whatever the flag says
 - `contract_target()`, `declares_types()`, `scoped_by(field)`, `verify_kinds(&[..])`, `inference_guide(..)`
+- `never_inferred()` -- an agent never identifies the kind's entities by inference from a codebase, each a record of the work as it is done; the MCP infer workflow's step 2 leaves the kind out (protocol 2.3.0, ADR 0397 D8)
 - `collected(&["js"])` -- a kind a collector writes (ADR 0327): `writer: "collector"` and the `schemes` its ids start with (`js:pkg/a.test.js#adds`); its entities are a collector's `facts`, never written in a `.spec` file
 - LSP and DOT metadata, requested by the host only where it needs them: `semantic_token(..)`, `lsp_icon(..)`, `dot_shape(..)`, `dot_color(..)`, `dot_fillcolor(..)`
 - `field(name, |f| ..)` -- a field of the kind
@@ -375,10 +378,10 @@ decoding the protocol's `ValidatorContext` and encoding its
 `ValidatorVerdict`:
 
 ```rust
-c.rule("W009", |r| {
+c.rule("W901", |r| {
     r.check(CheckKind::Custom)
-        .target_kind("behavior")
-        .message_template("{kind} '{id}' has verify kind '{value}' not in allowed set")
+        .target_kind("greeting")
+        .message_template("{kind} '{id}' greets no one")
         .validate(|context: &ValidatorContext| {
             // Inspect context.entity, context.referenced, context.declared_types.
             ValidatorVerdict::Pass
@@ -559,24 +562,34 @@ write, E080).
 ### Collectors
 
 A test-runner extension declares a collector with `c.collector(name, ...)`
-in `contribute` ([ADR 0002](adr/0002-test-runner-extensions.md)):
+in `contribute` ([ADR 0002](adr/0002-test-runner-extensions.md)). This is `@rust/test`'s, without its environment,
+filter, install line and facts input:
 
 ```rust
-c.collector("cargo-test", |k| {
-    k.input_format("specforge-test-json")
-        .detect_files(&["Cargo.toml"])            // project-root files that select it
-        .run(&["cargo", "test", "--workspace"])  // declares its process capability; `{report}` is the report path
-        .report("target/specforge")               // file, directory or glob, inside the project
-        .capture_stdout()                         // also pass the command's stdout
-        .collect(|input: &CollectInput| Ok(collect(input))); // the handler
+c.collector("rust-test", |k| {
+    k.input_format("junit-xml")
+        .detect_files(&["Cargo.toml"])               // project-root files that select it
+        .run(&[                                      // declares its process capability
+            "cargo-nextest", "nextest", "run", "--workspace",
+            "--tool-config-file", "specforge:{config}", "--profile", "specforge",
+        ])
+        .config("nextest.toml", NEXTEST_TOML)        // written before the run; `{report}` in it is the report path
+        .report(".specforge/reports/rust-test.xml")  // file, directory or glob, inside the project
+        .answers(&["test", "test_run"])              // the collected kinds whose facts it answers
+        .collect(collect);                           // the handler
 });
 ```
 
 `.run(argv)` declares the collector's `process` capability, named after it, and names it; an extension that
 declares its capabilities itself (`c.capability(Capability::process("tests").argv(..).why(..))`) names one with
-`k.capability("tests")`. `specforge collect` runs that command in the project root, after
-the user approves it once for the project. The command learns the absolute report path from `{report}` in its argv
-or its config file, and then runs with `SPECFORGE_REPORT` removed from its environment; a command that names it
+`k.capability("tests")`. `specforge collect` runs that command in the project root, in the caller's environment less
+credentials, after the user approves it once for the project: the question shows the command, its config file's text and
+each file the run is told or writes, and says that a file at the report is replaced. A collector's name and report hold
+only letters, digits, `.`, `_`, `-` (and `/` in a report, `*` and `?` in a glob); another is refused (W021). The
+project's folder may be named anything: where its path holds any other character, `{report}` and `{config}` name it by a
+link with a plain name, made for the run, so neither needs a quote wherever it stands
+([ADR 0348](adr/0348-a-collector-declares-a-config-file-and-the-rust-packs.md)). The command learns the absolute report
+path from `{report}` in its argv or its config file, and then runs with `SPECFORGE_REPORT` removed from its environment; a command that names it
 neither way gets it as `SPECFORGE_REPORT` instead, set over any value the caller exported (a test binary's runner
 integration writes there, ADR 0068). It then reads the report (the file, or every
 `*.json` file directly inside the directory) and calls the extension's
@@ -690,11 +703,11 @@ the `__pass_<name>` export to it. A pass without `run` panics when the
 extension is built.
 
 ```rust
-c.pass("coverage", |p| {
+c.pass("unused_greetings", |p| {
     p.after("resolve").phase("check").run(|input: &PassInput| {
         input.entities.iter()
-            .filter(|e| e.testable && !e.owes_none && e.verify_texts.is_empty())
-            .map(|e| PassDiagnostic::warning("A001", format!("{} declares nothing", e.id))
+            .filter(|e| e.kind == "greeting" && e.incoming_edge_count == 0)
+            .map(|e| PassDiagnostic::warning("W902", format!("{} is never used", e.id))
                 .with_entity(&e.id))
             .collect::<Vec<_>>()
     });
@@ -737,7 +750,7 @@ c.pass("changed", |p| {
         let Some(delta) = &input.delta else { return Vec::new() };
         delta.nodes.iter()
             .filter(|node| node.change != DeltaChange::Removed)
-            .map(|node| PassDiagnostic::warning("A002", format!("{} changed", node.id)).with_entity(&node.id))
+            .map(|node| PassDiagnostic::warning("W903", format!("{} changed", node.id)).with_entity(&node.id))
             .collect::<Vec<_>>()
     });
 });
@@ -949,7 +962,7 @@ cd my-ext
 cargo build --release          # .cargo/config.toml pins --target wasm32-wasip2
 ```
 
-The output `.wasm` file is at `target/wasm32-wasip2/release/specforge_ext_software.wasm`.
+The output `.wasm` file is at `target/wasm32-wasip2/release/my_ext.wasm`.
 
 `specforge extension validate` reports the protocol version the built component speaks (`protocol` under `--format json`).
 
@@ -974,8 +987,8 @@ An extension is tested natively (`cargo test`, no wasm build) at three depths:
 specforge-extension-sdk = { version = "0.3.0", features = ["testing"] }   # MockHost, call_every_command
 ```
 
-`specforge-wasm`'s `InProcessRuntime` and `specforge-test` are not published: the builtins in this
-repository take them by path (`extensions/product/Cargo.toml`); an extension outside it tests its
+`specforge-wasm`'s `InProcessRuntime` and `specforge-test` are not published: a test in this
+repository takes them by path; an extension outside it tests its
 declaration with `MockHost` and `call_every_command`, and its commands through
 `specforge extension build` and `validate`. The in-repository harness looks like this:
 
@@ -984,7 +997,7 @@ use specforge_protocol_types::{CommandEvidence, CommandFormat, CommandInput, Raw
 use specforge_test::prelude::*;
 use specforge_wasm::{ExtensionCalls, testing::InProcessRuntime};
 
-#[specforge_test(behavior = "count_widgets", verify = "an empty graph has no widgets")]
+#[specforge_test(requirement = "count_widgets")]
 fn an_empty_graph_has_no_widgets() {
     let runtime = InProcessRuntime::new().with(crate::specforge_extension_build);
     let input = CommandInput {
@@ -1002,7 +1015,6 @@ fn an_empty_graph_has_no_widgets() {
 }
 ```
 
-`@specforge/product`'s `extensions/product/src/tests/host.rs` is a complete harness of this kind.
 The in-process runtime runs the guest unsandboxed, in the test's process: the sandbox, the deadline
 and the component's stack are proven only through the component runtime (`specforge-component`'s
 tests of the vendored blob). A host-side test (of the host, or of how it reads an extension) uses
@@ -1023,7 +1035,7 @@ A builtin is added by name, and a published extension by name and version from a
 ([registry trust](registry-trust.md)):
 
 ```bash
-specforge add @specforge/product
+specforge add @code/core
 specforge add @you/my-ext@0.1.0
 ```
 
@@ -1039,9 +1051,9 @@ struct Gherkin;
 
 impl Contributions for Gherkin {
     fn contribute(c: &mut ContributionsBuilder) {
-        c.peer("@specforge/software", "^1.0");
+        c.peer("@gsd/core", "^1.0");
         c.peer("@specforge/checks", "^1.0");
-        c.enhance("behavior", |e| {
+        c.enhance("requirement", |e| {
             e.field("gherkin", |f| {
                 f.field_type(FieldType::StringList)
                     .description("BDD scenario files")

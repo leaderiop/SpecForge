@@ -78,7 +78,8 @@ pub const INTERVIEW: Kind = Kind::new(
     ],
 )
 .scoped_by("spec")
-.append_only();
+.append_only()
+.never_inferred();
 
 /// One `## Edge Coverage` row, named `EC1`: a requirement's edge category and its resolution, in the probe engine's
 /// vocabularies. gsd/E523 holds the lifecycle; `specforge gsd resolve-edge` writes it in one edit.

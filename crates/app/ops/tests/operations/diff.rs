@@ -202,7 +202,7 @@ fn the_summary_counts_what_the_diff_shows_by_change_and_kind() {
     let compiled = project.compile_bare();
     let view = ProjectView::of(&compiled);
     let count = |kind: &str, added, removed, modified| KindCount {
-        kind: kind.to_string(),
+        kind: specforge_common::remedy::Data(kind.to_string()),
         added,
         removed,
         modified,

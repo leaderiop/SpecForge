@@ -6,6 +6,7 @@ use crate::view::ProjectView;
 use crate::{Caller, OpError, OpErrorKind, Refusal, Writes, Wrote};
 use serde::Serialize;
 use specforge_common::ExtensionEntry;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_graph::Graph;
 use specforge_installed::Origin;
@@ -44,8 +45,8 @@ struct Removing<'a> {
 /// extension declares; the next compile reports it E024.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 pub struct StrandedEntity {
-    pub entity_id: String,
-    pub kind: String,
+    pub entity_id: Data<String>,
+    pub kind: Data<String>,
 }
 
 impl StrandedEntity {
@@ -84,10 +85,10 @@ impl RemoveOutcome {
     /// The document both surfaces print.
     pub fn document(&self) -> RemoveDocument {
         RemoveDocument {
-            extension: self.name.clone(),
+            extension: specforge_common::remedy::Data(self.name.clone()),
             dry_run: self.dry_run,
-            source: self.origin.source(),
-            version: self.version.clone(),
+            source: specforge_common::remedy::Data(self.origin.source()),
+            version: self.version.clone().map(Data),
             stranded: self.stranded.clone(),
         }
     }
@@ -97,16 +98,16 @@ impl RemoveOutcome {
 /// print (`McpRemoveExtensionResult`).
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct RemoveDocument {
-    pub extension: String,
+    pub extension: Data<String>,
     /// The removal only previewed: nothing changed.
     pub dry_run: bool,
     /// `builtin`, the lock entry's source, `file:<path>` or `unknown`
     /// ([`Origin::source`]).
-    pub source: String,
+    pub source: Data<String>,
     /// The locked version; for a builtin, the loaded one. Absent when
     /// neither is known.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub version: Option<String>,
+    pub version: Option<Data<String>>,
     /// The entities the removal strands, in id order.
     pub stranded: Vec<StrandedEntity>,
 }
@@ -170,6 +171,14 @@ pub fn remove(
     }
 }
 
+/// What an ambiguous removal's refusal says: the entries as specforge.json writes them and the extension, data a later
+/// call names (D-29(3)).
+#[derive(Serialize)]
+struct Ambiguous<'a> {
+    entries: Vec<Data<&'a str>>,
+    extension: Data<&'a str>,
+}
+
 /// The refusal for an argument that more than one entry enables, naming
 /// the entries in the order specforge.json lists them.
 fn ambiguous(name: &str, entries: &[&EnabledExtension]) -> OpError {
@@ -187,7 +196,10 @@ fn ambiguous(name: &str, entries: &[&EnabledExtension]) -> OpError {
     .with_suggestion(
         "remove one entry by its text as specforge.json writes it, or edit specforge.json",
     );
-    error.with_data(serde_json::json!({"extension": name, "entries": entries}))
+    error.with_data(&Ambiguous {
+        entries: entries.into_iter().map(Data).collect(),
+        extension: Data(name),
+    })
 }
 
 /// The refusal for an argument the project has nothing under: a file no
@@ -202,12 +214,12 @@ fn nothing_named(name: &str, installed: &Installed) -> OpError {
             format!("extension '{name}' is not enabled: no specforge.json entry names that file"),
         )
         .with_suggestion("`specforge extensions` lists what the project enables")
-        .with_data(serde_json::json!({ "extension": name }));
+        .with_data(&crate::extension::named(name));
     }
     if let Err(why) = PackageName::parse(name) {
         return OpError::of(
             OpErrorKind::InvalidInput,
-            specforge_common::package::invalid(&why),
+            specforge_common::package::invalid(&why.to_string()),
         );
     }
     if let Err(refused) = writable_lock(installed) {
@@ -222,7 +234,7 @@ fn nothing_named(name: &str, installed: &Installed) -> OpError {
             ),
         )
         .with_suggestion("`specforge extensions` lists what the project enables")
-        .with_data(serde_json::json!({ "extension": name }));
+        .with_data(&crate::extension::named(name));
     }
     not_installed(
         name,
@@ -320,8 +332,8 @@ fn remove_file(
 fn stranded(graph: &Graph, kinds: &KindRegistry, extension: &str) -> Vec<StrandedEntity> {
     super::entities_of(graph, kinds, extension)
         .map(|node| StrandedEntity {
-            entity_id: node.id.raw.to_string(),
-            kind: node.kind.raw.to_string(),
+            entity_id: specforge_common::remedy::Data(node.id.raw.to_string()),
+            kind: specforge_common::remedy::Data(node.kind.raw.to_string()),
         })
         .collect()
 }

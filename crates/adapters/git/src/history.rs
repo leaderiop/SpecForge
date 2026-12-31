@@ -6,11 +6,13 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use gix::bstr::ByteSlice as _;
+use specforge_common::slashes;
 use specforge_effects::contained::withheld;
 use specforge_effects::git::{
     BLOB_CAP, GitCommit, GitError, GitLog, GitPerson, LogQuery, PickaxeReads, Sha, is_binary,
 };
 
+use crate::letters::Letters;
 use crate::{failed, id};
 
 mod diff;
@@ -31,7 +33,7 @@ pub(crate) fn log(repo: &gix::Repository, query: &LogQuery) -> Result<GitLog, Gi
         walk = walk.first_parent_only();
     }
     let walk = walk.all().map_err(|e| failed("walk the history", &e))?;
-    let paths = wanted_paths(&query.paths);
+    let paths = wanted_paths(repo, &query.paths);
     let filter = Filter::of(query)?;
     let mut log = GitLog::default();
     let mut count = 0;
@@ -157,7 +159,7 @@ fn pattern(what: &str, source: &str) -> Result<regex::bytes::Regex, GitError> {
         .multi_line(true)
         .size_limit(PATTERN_CAP)
         .build()
-        .map_err(|e| GitError(format!("the {what} pattern {source:?} is no regex: {e}")))
+        .map_err(|e| GitError(format!("the {what} pattern \"{source}\" is no regex: {e}")))
 }
 
 /// What a log keeps of each commit besides its paths: `--grep`, `--since`, `--until`, `--no-merges` and `-S`.
@@ -229,7 +231,7 @@ pub(crate) fn keeps(
     }
     if let Some(grep) = &filter.grep {
         let message = commit.message_raw().map_err(|e| at(&e))?;
-        if !grep.is_match(message) {
+        if !grep.is_match(Letters::of(&commit.data).shown(message).as_bytes()) {
             return Ok(false);
         }
     }
@@ -358,10 +360,11 @@ fn picked(
 }
 
 /// The paths a log or a diff keeps, slash-separated with no trailing slash; empty when one of them is the top.
-pub(crate) fn wanted_paths(paths: &[String]) -> Vec<String> {
+pub(crate) fn wanted_paths(repo: &gix::Repository, paths: &[String]) -> Vec<String> {
+    let composes = crate::composes(repo);
     let paths: Vec<String> = paths
         .iter()
-        .map(|p| p.replace('\\', "/").trim_matches('/').to_string())
+        .map(|p| crate::comparing::composed(slashes(p).trim_matches('/'), composes))
         .collect();
     if paths.iter().any(|p| p.is_empty() || p == ".") {
         return Vec::new();
@@ -388,9 +391,7 @@ fn kept(location: &str, paths: &[String]) -> bool {
     let Ok(mut search) = gix::pathspec::Search::from_specs(specs, None, Path::new("")) else {
         return false;
     };
-    search
-        .pattern_matching_relative_path(location.into(), None, &mut |_, _, _, _| false)
-        .is_some_and(|found| !found.is_excluded())
+    crate::matched(&mut search, location.as_bytes(), None).is_some()
 }
 
 /// What `tree` holds at each of `paths`.
@@ -457,7 +458,11 @@ fn person(signature: gix::actor::SignatureRef<'_>) -> GitPerson {
 /// A commit as a log answers it.
 fn commit_of(commit: &gix::Commit<'_>) -> Result<GitCommit, GitError> {
     let at = |e: &dyn std::fmt::Display| failed(&format!("read {}", commit.id), e);
-    let message = commit.message().map_err(|e| at(&e))?;
+    // read whole, then taken apart, as git does: a letter of two bytes may hold the `<` of an address
+    let text = Letters::of(&commit.data).shown(&commit.data);
+    let said = gix::objs::CommitRefIter::from_bytes(text.as_bytes(), commit.id.kind());
+    let message = said.message().map_err(|e| at(&e))?;
+    let message = gix::objs::commit::MessageRef::from_bytes(message);
     let mut trailers: BTreeMap<String, Vec<String>> = BTreeMap::new();
     if let Some(body) = message.body() {
         for trailer in body.trailers() {
@@ -473,8 +478,8 @@ fn commit_of(commit: &gix::Commit<'_>) -> Result<GitCommit, GitError> {
             .parent_ids()
             .map(|id| Sha::new(id.to_string()))
             .collect(),
-        author: person(commit.author().map_err(|e| at(&e))?),
-        committer: person(commit.committer().map_err(|e| at(&e))?),
+        author: person(said.author().map_err(|e| at(&e))?),
+        committer: person(said.committer().map_err(|e| at(&e))?),
         subject: message.summary().to_str_lossy().into_owned(),
         body: message
             .body

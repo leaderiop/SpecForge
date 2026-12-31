@@ -5,6 +5,7 @@
 use gsd_kit::dsl::*;
 
 use super::execute::RESOLVED;
+use crate::commands::review_cap::{CAP_SOURCES, REFUSED_REASONS};
 
 const REVIEWER: &[Field] = &[str("name").r(), str("model").r(), str("source").r()];
 const RISK: &[&str] = &["low", "medium", "high"];
@@ -16,6 +17,13 @@ const LANE: &[Field] = &[
     en("risk", RISK),
 ];
 const COVERAGE: &[Field] = &[str("reviewer").r(), int("total"), strs("missing")];
+const REFUSED: &[Field] = &[
+    str("reviewer").r(),
+    en("reason", REFUSED_REASONS).r(),
+    int("estimated_tokens").r(),
+    int("cap").r(),
+    en("cap_source", CAP_SOURCES).r(),
+];
 const UNCHECKED: &[Field] = &[str("symbol").r(), str("why").r()];
 const OPEN: &[Field] = &[int("high"), int("actionable")];
 
@@ -38,6 +46,9 @@ pub const REVIEW: Kind = Kind::new(
         blocks("coverage", COVERAGE).i().doc(
             "`plan_coverage:`: the plans each reviewer read of the total, and the ones it missed",
         ),
+        blocks("refused", REFUSED).i().doc(
+            "`refused_reviewers:`: each lane refused because its prompt exceeds its context cap, never trimmed: its estimated tokens, the cap and where the cap came from",
+        ),
         str("consensus").i().doc("`## Consensus Summary`"),
         strs("strengths").i().doc("`### Agreed Strengths`"),
         strs("divergent").i().doc("`### Divergent Views`"),
@@ -52,7 +63,7 @@ pub const REVIEW: Kind = Kind::new(
         ),
     ],
 )
-.scoped_by("phase");
+.scoped_by("phase").never_inferred();
 
 const SEVERITY: &[&str] = &["high", "medium", "low"];
 const CONCERN_STATUS: &[&str] = &["open", "addressed", "deferred"];
@@ -81,7 +92,7 @@ pub const REVIEW_CONCERN: Kind = Kind::new(
     ],
 )
 .append_only()
-.scoped_by("review");
+.scoped_by("review").never_inferred();
 
 const CONFLICT_STATUS: &[&str] = &["open", "resolved"];
 
@@ -117,4 +128,5 @@ pub const REVISION_CONFLICT: Kind = Kind::new(
             .doc("resolved once `resolved` is set, open while only `raised` is, else none"),
     ],
 )
-.scoped_by("phase");
+.scoped_by("phase")
+.never_inferred();

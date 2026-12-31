@@ -58,22 +58,22 @@ The server exposes 41 core tools, plus the commands of the extensions your proje
 | **Read the graph** | `specforge.query` (an entity and its neighbours, to a depth), `specforge.inspect` (one entity in full), `specforge.list` (entities by kind and field values), `specforge.search` (by id, title or text; `specforge search` on the command line), `specforge.trace` (what an entity traces to, or every entity within one with `in`; or check an agent's plan for gaps), `specforge.export`, `specforge.context` (the context a route of an extension declares for one entity, cut to its budget, with a digest; `specforge context` on the command line), `specforge.stats`, `specforge.outline` (a file's entities) |
 | **Learn the vocabulary** | `specforge.schema` (every kind the loaded extensions declare, with its fields and edges), `specforge.model`, `specforge.extensions`, `specforge.outline_extensions`, `specforge.explain` (a diagnostic code) |
 | **Change the graph** | `specforge.edit` (typed edits: create, set, unset, append, remove, retitle, link, unlink, add_verify, remove_verify, delete — all or nothing), `specforge.rename` (an entity, across every file), `specforge.format`, `specforge.migrate`, `specforge.suggest_fixes` (the fixes the LSP offers, with their edits) |
-| **Check it** | `specforge.validate` (recompile and report diagnostics), `specforge.analyze` (analysis passes, coverage among them; the SMT `--prove` pass is CLI-only), `specforge.coverage`, `specforge.doctor` |
+| **Check it** | `specforge.validate` (recompile and report diagnostics), `specforge.analyze` (the `contracts` pass and the passes extensions declare; the SMT `--prove` pass is CLI-only), `specforge.coverage`, `specforge.doctor` |
 | **Navigate to the source** | `specforge.find_definition`, `specforge.find_references` (`specforge refs` on the command line), `specforge.find_implementation` (the code anchored to an entity, by file and line), `specforge.find_spec_for_source` (the entities anchored in a source file) |
 | **Set up the project** | `specforge.init`, `specforge.add_extension`, `specforge.remove_extension`, `specforge.settings_set` (write or remove one setting of `specforge.json`; never a secret), `specforge.providers` |
 | **Proof and inference** | `specforge.collect` (record what the project's tests prove; it runs a test runner only with `run: true` and your prior approval), `specforge.infer_session`, `specforge.infer_progress`, `specforge.infer_gaps` (guides for writing specs from existing code) |
 
 **Anchors come from a collect.** An anchor is an edge between an entity and a fact a collector placed in source:
-a Rust test whose `#[specforge_test(behavior = "...")]` names the behavior, or an entity that cites an item.
+a Rust test whose `#[specforge_test(requirement = "...")]` names the requirement, or an entity that cites an item.
 Enable a source pack (`@rust/source`, `@javascript/source`; `specforge init` does it for a
 `Cargo.toml` or `package.json`) and run `specforge collect` (`specforge collect --no-run` collects the facts
 without asking to run a test runner); until then `find_implementation` answers nothing and says so (I212), and a file edited since the collect keeps its rows with a W198. `specforge anchors` gives the same
 rows on the command line.
 
 **Extension commands become tools.** Each command an enabled extension declares is served as
-`specforge.<extension>.<command>`. With `@specforge/product`, an agent can call
-`specforge.product.milestone_completion` or `specforge.product.health` and get the same answer
-`specforge product milestone-completion` prints. Your own extension's commands arrive the same way, the
+`specforge.<extension>.<command>`. With `@gsd/core`, an agent can call
+`specforge.gsd.stats` or `specforge.gsd.progress_report` and get the same answer
+`specforge gsd stats --format json` prints. Your own extension's commands arrive the same way, the
 moment it is installed ([Extending SpecForge](extending-specforge.md#a-command)).
 
 ### Resources and prompts
@@ -104,27 +104,28 @@ This is the point of connecting an agent through SpecForge rather than letting i
 4. **Report what is left.** A successful edit returns the diagnostics it added (warnings and advice it did not
    block on), so the agent can tell you what still needs attention.
 
-A refused edit looks like this (shortened):
+A refused edit looks like this (shortened). The agent created a v1 requirement that no phase lists:
 
 ```json
 {
   "code": "compilation_failed",
   "diagnostic": {
     "code": "E080",
-    "message": "the edit would leave the project with 1 error it does not have; nothing was written\n  error[E003]: unresolved reference 'tasks_are_dated' in entity 'create_task'"
+    "message": "the edit would leave the project with 1 error it does not have; nothing was written\n  error[gsd/E101]: requirement 'TASK-02' is in no phase\n    help: add 'TASK-02' to the requirements of the phase that delivers it"
   },
   "data": { "files_written": [] }
 }
 ```
 
-and the same change done right is one call with two edits:
+and the same change done right is one call with two edits, the second listing it in phase `v1.0/01`:
 
 ```json
 {
   "edits": [
-    { "op": "create", "kind": "invariant", "id": "tasks_are_dated", "title": "Tasks are dated",
-      "file": "spec/tasks.spec", "fields": { "guarantee": "Every task MUST carry its creation date." } },
-    { "op": "link", "entity_id": "create_task", "field": "invariants", "target": "tasks_are_dated" }
+    { "op": "create", "kind": "requirement", "id": "TASK-02", "title": "Complete a task",
+      "file": "spec/requirements.spec",
+      "fields": { "text": "A user can mark a task done", "category": "Tasks", "tier": "v1" } },
+    { "op": "link", "entity_id": "v1.0/01", "field": "requirements", "target": "TASK-02" }
   ]
 }
 ```

@@ -19,7 +19,7 @@
     "<flags>",
     "- **--next**: Detect current project state and automatically invoke the next logical GSD workflow step. Scans all prior phases for incomplete work before routing. `--next --force` bypasses safety gates.",
     "- **--next --auto**: Like `--next`, but after the determined step completes, automatically re-invokes `$gsd-progress --next --auto` to continue chaining steps until completion or a blocking decision. Enables hands-free plan→execute→verify→complete progression.",
-    "- **--next --converge**: When the next action is planning (Route 3), route it through the plan-review **convergence** loop instead of the standard planner. Requires `workflow.plan_review_convergence=true` (enable with `gsd config-set workflow.plan_review_convergence true`). `--cross-ai` is an alias. Reviewer flags (`--codex`, `--claude`, `--opencode`, `--ollama`, `--lm-studio`, `--llama-cpp`, `--all`) and `--max-cycles N` are forwarded to the convergence loop.",
+    "- **--next --converge**: When the next action is planning (Route 3), route it through the plan-review **convergence** loop instead of the standard planner. Requires `workflow.plan_review_convergence=true` (enable with `specforge settings set workflow.plan_review_convergence true`). `--cross-ai` is an alias. Reviewer flags (`--codex`, `--claude`, `--opencode`, `--ollama`, `--lm-studio`, `--llama-cpp`, `--all`) and `--max-cycles N` are forwarded to the convergence loop.",
     "- **--do \"...\"**: Smart dispatcher — match freeform intent to the best GSD command using routing rules, confirm the match, then hand off.",
     "- **--forensic**: Run 6-check integrity audit after the standard progress report.",
     "- **(no flag)**: Standard progress check + intelligent routing (Routes A through F).",
@@ -61,7 +61,7 @@
     "DISCUSS_MODE=\"discuss\"   # workflow.discuss_mode (the settings)",
     "```"
   ],
-  "bytes": 78142,
+  "bytes": 78670,
   "end": [
     "| 3     | ○      | 0/2   | 0%       |",
     "```",
@@ -186,16 +186,16 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 1733,
+  "lines": 1727,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/progress.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:170f2cdef2f817e3d0cd2077f777153d145b5e196c7fd978d83ad9a89663563f",
+    "digest": "sha256:8cbdf797b02e3106a07952c4bd949d834d3071d01fd5e0ddae6fa1e2c4818640",
     "prompt": "@gsd/core@VERSION:progress",
     "steps": [
       {
@@ -207,5 +207,5 @@
       }
     ]
   },
-  "sha256": "170f2cdef2f817e3d0cd2077f777153d145b5e196c7fd978d83ad9a89663563f"
+  "sha256": "8cbdf797b02e3106a07952c4bd949d834d3071d01fd5e0ddae6fa1e2c4818640"
 }

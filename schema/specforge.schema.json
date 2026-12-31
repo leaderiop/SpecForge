@@ -41,19 +41,6 @@
       "uniqueItems": true,
       "default": []
     },
-    "strict": {
-      "type": "boolean",
-      "description": "When true, warnings are treated as errors.",
-      "default": false
-    },
-    "namespace": {
-      "type": "string",
-      "description": "Optional namespace for cross-project references (e.g., \"@auth-service\")."
-    },
-    "display_prefix": {
-      "type": "string",
-      "description": "Optional display prefix for reports (e.g., \"HP\"). Does not affect entity IDs."
-    },
     "extensions": {
       "type": "array",
       "description": "The extensions that extend the entity model: a builtin or installed extension by name (`@scope/name`), or a component file (`path.wasm`, or `name=path.wasm` with the name it declares; relative to the project root).",
@@ -61,41 +48,11 @@
         "type": "string"
       },
       "uniqueItems": true,
-      "default": []
-    },
-    "enhancement_policy": {
-      "type": "string",
-      "description": "How to resolve conflicts when two extensions enhance the same field on the same entity kind.",
-      "enum": [
-        "error",
-        "priority",
-        "namespace"
-      ],
-      "default": "error"
-    },
-    "enhancement_overrides": {
-      "type": "object",
-      "description": "Explicit conflict resolution for enhancement conflicts. Keys are 'entity.field' (e.g., 'behavior.layer'), values are the winning extension package name.",
-      "additionalProperties": {
-        "type": "string"
-      }
-    },
-    "entity_kind_policy": {
-      "type": "string",
-      "description": "How to resolve conflicts when two extensions register the same entity kind name.",
-      "enum": [
-        "error",
-        "priority",
-        "namespace"
-      ],
-      "default": "error"
-    },
-    "entity_kinds": {
-      "type": "object",
-      "description": "Explicit conflict resolution for entity kind conflicts. Keys are kind names, values are the winning extension package name.",
-      "additionalProperties": {
-        "type": "string"
-      }
+      "default": [],
+      "examples": [
+        ["@specforge/checks", "@gsd/core"],
+        ["@specforge/checks", "@gsd/core", "@code/core", "@rust/cargo", "@rust/source", "@rust/test"]
+      ]
     },
     "providers": {
       "type": "array",
@@ -201,20 +158,6 @@
       "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$", "not": { "enum": ["spec", "project"] } },
       "additionalProperties": { "type": "string", "minLength": 1 }
     },
-    "personas": {
-      "type": "object",
-      "description": "Persona definitions for capability validation. Keys are persona IDs.",
-      "additionalProperties": {
-        "$ref": "#/$defs/persona"
-      }
-    },
-    "surfaces": {
-      "type": "object",
-      "description": "Surface definitions for capability validation. Keys are surface IDs.",
-      "additionalProperties": {
-        "$ref": "#/$defs/surface"
-      }
-    },
     "inference": {
       "type": "object",
       "description": "Project-level inference hints that override or append to extension defaults.",
@@ -300,42 +243,6 @@
       },
       "additionalProperties": false
     },
-    "persona": {
-      "type": "object",
-      "description": "Configuration for a single persona.",
-      "required": [
-        "display_name"
-      ],
-      "properties": {
-        "display_name": {
-          "type": "string",
-          "description": "Human-readable name for this persona."
-        },
-        "description": {
-          "type": "string",
-          "description": "Optional description of the persona."
-        }
-      },
-      "additionalProperties": false
-    },
-    "surface": {
-      "type": "object",
-      "description": "Configuration for a single surface.",
-      "required": [
-        "display_name"
-      ],
-      "properties": {
-        "display_name": {
-          "type": "string",
-          "description": "Human-readable name for this surface."
-        },
-        "surface_type": {
-          "type": "string",
-          "description": "Optional type classification for this surface."
-        }
-      },
-      "additionalProperties": false
-    },
     "registry": {
       "type": "object",
       "description": "One extension registry endpoint (mirrors RegistryConfig).",
@@ -349,6 +256,7 @@
           "type": "string",
           "description": "The registry's root: an http or https URL without the protocol's /v1, such as https://registry.example",
           "pattern": "^https?://[^?#]+$",
+          "examples": ["https://registry.example"],
           "not": {
             "pattern": "/v1/?$"
           }
@@ -356,6 +264,7 @@
         "scope_filter": {
           "type": "string",
           "pattern": "^@[a-z0-9][a-z0-9._-]*$",
+          "examples": ["@acme"],
           "description": "The scope (@name) whose packages this registry serves; any other value refuses every registry operation (E067)"
         },
         "default_registry": {
@@ -370,5 +279,5 @@
       ]
     }
   },
-  "$comment": "Keys consumed via raw passthrough by the compiler (not typed on ProjectConfig): providers, personas, surfaces, enhancement_policy, enhancement_overrides, entity_kind_policy, entity_kinds, strict, namespace, display_prefix. 'settings' is resolved against each loaded extension's declaration (E086, E087, W166). Registry client reads 'registries'; inference is typed on ProjectConfig."
+  "$comment": "Every member, at every depth, is one the host reads, and the host reads no other (the config_pin test of specforge-ops holds it): ProjectConfig types name, version, spec_root, extensions, exclude, inference, checks and facts; providers, settings, effects and roots are read from the raw file by the project session ('settings' resolved against each loaded extension's declaration: E086, E087, W166); the registry client reads 'registries'."
 }

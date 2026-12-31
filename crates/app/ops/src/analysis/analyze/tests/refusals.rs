@@ -33,23 +33,8 @@ fn analyze_refusals_are_pinned_field_by_field() {
     let refused =
         |project: &Project, options: AnalyzeOptions| line(&project.run(&options).unwrap_err());
     let project = Project::new();
-    let serving = Project::serving(
-        InProcessRuntime::new()
-            .with(scanning)
-            .with(coverage(tally(0, 0))),
-        &[EXT, TESTING],
-    );
     let root = project.assembled.root().to_path_buf();
-    let min = |min: f64| AnalyzeOptions {
-        min: Some(min),
-        ..Default::default()
-    };
-    let available = "all, coverage, contracts, @t/x:scan";
-    let invalid_min = |got: &str| {
-        format!(
-            "InvalidInput invalid_min | min must be a percentage between 0 and 100, got {got} | - | - | Some(Min)"
-        )
-    };
+    let available = "all, contracts, @t/x:scan";
     let missing = root.join("absent.json");
     let missing_line = format!(
         "FileNotFound E045 | cannot read test results {}: No such file or directory (os error 2) | check the path: the named test report does not exist | - | Some(Report)",
@@ -63,7 +48,6 @@ fn analyze_refusals_are_pinned_field_by_field() {
             path.display()
         )
     };
-    let e068 = "PreconditionFailed E068 | a proof-coverage minimum needs the coverage pass of @specforge/testing (pass coverage or all) | enable it with `specforge add @specforge/testing` | - | -";
 
     assert_eq!(
         refused(&project, pass("nope")),
@@ -83,19 +67,11 @@ fn analyze_refusals_are_pinned_field_by_field() {
             "InvalidInput unknown_pass | Unknown analysis pass 'Contracts' (available: {available}) | did you mean 'contracts'? | - | Some(Pass)"
         )
     );
-    for (value, got) in [(150.0, "150"), (-1.0, "-1"), (f64::NAN, "NaN")] {
-        assert_eq!(refused(&project, min(value)), invalid_min(got), "{got}");
-    }
-    assert_eq!(refused(&project, min(10.0)), e068);
-    assert_eq!(
-        refused(&serving, min(50.0)),
-        "PreconditionFailed no_test_results | a proof-coverage minimum needs test results: run `specforge collect`, or name a test results file | - | - | -"
-    );
     let named_missing = AnalyzeOptions {
         report: named(missing.clone()),
         ..Default::default()
     };
-    assert_eq!(refused(&project, named_missing.clone()), missing_line);
+    assert_eq!(refused(&project, named_missing), missing_line);
     let named_unusable = AnalyzeOptions {
         report: named(unusable.clone()),
         ..Default::default()
@@ -110,23 +86,13 @@ fn analyze_refusals_are_pinned_field_by_field() {
         refused(&project, AnalyzeOptions::default()),
         unusable_message(&recorded)
     );
-    // The order: the pass, then the minimum, then the coverage pass, then the report.
-    let pass_and_min = AnalyzeOptions {
-        min: Some(150.0),
+    // The order: the pass, then the report.
+    let pass_and_report = AnalyzeOptions {
+        report: named(missing),
         ..pass("nope")
     };
     assert_eq!(
-        refused(&project, pass_and_min),
+        refused(&project, pass_and_report),
         refused(&project, pass("nope"))
     );
-    let min_and_report = AnalyzeOptions {
-        min: Some(150.0),
-        ..named_missing.clone()
-    };
-    assert_eq!(refused(&project, min_and_report), invalid_min("150"));
-    let coverage_and_report = AnalyzeOptions {
-        min: Some(50.0),
-        ..named_missing
-    };
-    assert_eq!(refused(&project, coverage_and_report), e068);
 }

@@ -30,7 +30,9 @@ c.hook("write_guard", HookEvent::PreTool, |h| {
 
 `pre_tool`, `post_tool` and `pre_commit` fire for a tool and take `tools` (host-neutral classes; empty means every tool)
 and `paths` (project-relative globs a path of the tool's input must match, one `--paths` flag per glob in the installed
-command; a patch-text tool such as `apply_patch` names its files in the patch, which is read; `{spec_root}` is the spec root). `file_changed` fires when a project file your hook names in `paths` (bare file names, no globs) is changed, added or removed; the host sends what happened in `change`, and Claude Code wires it (see below). The others
+command; a patch tool (`apply_patch`, `ApplyPatch`) names its files in the patch, which is read, however a header
+is spaced; the text of a write or an edit is never read as a patch; `{spec_root}` is the spec root,
+read when the hook runs; a glob holds letters, digits and `-_./*?{}@=+,~`, and `?` matches any other character). `file_changed` fires when a project file your hook names in `paths` (bare file names, no globs) is changed, added or removed; the host sends what happened in `change`, and Claude Code wires it (see below). The others
 are `user_prompt`, `session_start`, `stop`, `subagent_start`, `subagent_stop`, `pre_compact` and `statusline`. A host
 that has no such event reports it as `not_rendered` at install. `pre_commit` fires only for a shell tool running
 `git commit`, with the commit's message (`-m`, `--message`, alone or in a cluster such as `-am`; found through `env`,
@@ -90,7 +92,8 @@ c.hook("ui_gate", HookEvent::PreTool, |h| {
 - **`file_changed`** (ADR 0321): see Events. A hook that reads no graph and writes nothing is answered without a compile
   (ADR 0324).
 - **Fail closed** (ADR 0324): a hook whose policy is `deny` fails closed when `specforge` is missing from the host's
-  PATH; an `allow` hook fails open.
+  PATH; an `allow` hook fails open. The installed line carries the policy (`--on-failure`), which also answers when the
+  project cannot say what it declares (see Failure).
 
 ## Answers
 
@@ -106,7 +109,24 @@ reading and says so.
   everything else should not stop an agent. An event the host sends that cannot be read (over 4 MiB, or not the host's
   JSON) is a failure of the hook too, and `on_failure` answers it; the project is loaded for that, from the hook's
   working directory. A route the project does not declare (an extension was removed, install not run again) allows
-  with a line on stderr, since its policy is not known.
+  with a line on stderr.
+- **A refused hook.** A hook the registry refuses (W021: an unknown tool, a glob that is code, a timeout over the
+  limit), or whose extension has a refused short name (E030), does not run. Once installed, its line answers as in a
+  broken project, by the same policy and with that diagnostic as the reason, until the extension is corrected or taken
+  out of `specforge.json`.
+- **A broken project.** A project cannot say what it declares when `specforge.json` is missing, does not parse or holds
+  a refused value (E069), or when an extension it names did not load (E028). Then the hooks of the extension that did not
+  load answer by the policy in their installed line: `deny` denies and says why, `allow` allows. The host's own guards
+  (`core.spec_guard`, `core.human_guard`) deny what they watch, and while `specforge.json` itself is refused so does each
+  `deny` hook, since its settings cannot be read. One call is let through, and the reason names it: a write of the
+  project's own `specforge.json` alone. A line installed by an older version carries no policy: before an action it
+  denies. A deny is given only where it stops an action before it happens, `pre_tool` and `pre_commit`; every other
+  event goes through, with the reason as context where the host takes one.
+- **Which project.** Your hook is asked by each project the event touches, and any deny denies: the project each named
+  file is in, the project of the event's folder when no file is named, and the project whose installed line runs. In a
+  linked git worktree with no `specforge.json` of its own, that is the main checkout's, and a path in the worktree is the
+  same path there; `real` is where the file is ([ADR
+  0324](../adr/0324-a-hook-runs-without-a-compile-and-a-deny-hook-fails-closed-without-the-binary.md)).
 - **Plans.** A hook that declares `writes` may answer an edit plan. It is checked and applied exactly as a command's
   plan is, with the hook as its origin, so a computed value, a harness value you do not own and a person's own value are
   refused. A refused plan becomes a deny on a pre event and a notice otherwise, naming the refusal.

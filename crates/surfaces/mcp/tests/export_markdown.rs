@@ -9,10 +9,10 @@ use specforge_test_macros::test as specforge_test;
 #[specforge_test(requirement = "FEATURE-112")]
 fn the_export_tool_answers_the_review_document() {
     let mut server = TestProject::new()
-        .enabling(&["@specforge/software"])
+        .enabling(&["@specforge/checks", "@gsd/core"])
         .file(
             "main.spec",
-            "behavior alpha \"Alpha\" {\n  contract \"The system MUST work.\"\n  verify unit \"works\"\n}\n",
+            "requirement alpha \"Alpha\" {\n  text \"The system MUST work.\"\n  category \"c\"\n  tier v2\n}\n",
         )
         .serve_components();
     let root = server.root().to_path_buf();

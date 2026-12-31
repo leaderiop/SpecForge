@@ -3,14 +3,20 @@
 //! verifier's verdicts, recorded over the run before the quick task (`goldens/ledger/rust-test-before-quick.xml`).
 //! Over the red run (`goldens/ledger/rust-test.xml`) the verdicts stay fresh, since no truth names a test, and the
 //! failing test shows in the check of the coverage item that names it, where the Markdown still says passed.
+//! The twin's `roadmap analyze`, `progress json`, `state json` and `validate health` answers are compared with what
+//! gsd-tools 1.24.0 answered over the fixture (`goldens/ledger/*.json`, `record-ledger.sh` with `GSD_CORE_DIR`),
+//! field by field: each field upstream answers is compared or named with the reason the twin does not carry it.
 
 use std::path::{Path, PathBuf};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
+use super::accounted::accounted;
+use super::commands_support::gsd;
 use super::harness::{
     Project, RUST_TEST_COLLECTORS, ledger, planning_truths_and_summaries, unjudged,
 };
+use super::parity_roadmap::{depends, padded};
 
 fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../parity/fixtures/ledger")
@@ -229,4 +235,391 @@ fn the_twin_holds_what_its_planning_holds() {
         (twin_requirements, twin_phases, twin_truths, twin_summaries),
         (requirements, phases, truths, summaries)
     );
+}
+
+/// What gsd-tools 1.24.0 answered over the ledger fixture (`record-ledger.sh` with `GSD_CORE_DIR`, D-11).
+fn tools(name: &str) -> Value {
+    let path = golden(&format!("{name}.json"));
+    let text =
+        std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
+    serde_json::from_str(&text).unwrap_or_else(|e| panic!("{name} is JSON: {e}"))
+}
+
+/// The twin's answer to `specforge gsd <command> --format json`.
+pub(super) fn answer(p: &Project, command: &str) -> Value {
+    let run = gsd(p, command, &["--format", "json"]);
+    assert_eq!(run.code, 0, "{}", run.all());
+    serde_json::from_str(&run.stdout)
+        .unwrap_or_else(|e| panic!("`gsd {command}` prints JSON ({e}): {}", run.all()))
+}
+
+/// gsd-tools' `toDiskStatus` (phase-status.cts) over the twin's phase status and its context and research.
+fn disk_status(status: &str, has_context: bool, has_research: bool) -> &'static str {
+    match status {
+        "complete" => "complete",
+        "executed" | "needs_review" => "executed",
+        "in_progress" => "partial",
+        "planned" => "planned",
+        _ if has_research => "researched",
+        _ if has_context => "discussed",
+        _ => "empty",
+    }
+}
+
+/// A twin phase as `roadmap analyze` reads a phase: its fields, title, status, and whether a context and a research
+/// sit beside it.
+pub(super) struct TwinPhase {
+    pub(super) title: String,
+    pub(super) fields: Value,
+    pub(super) has_context: bool,
+    pub(super) has_research: bool,
+}
+
+impl TwinPhase {
+    pub(super) fn of(p: &Project, id: &str) -> Self {
+        let run = p.run(&["query", id, "--depth", "1", "--format", "json"]);
+        assert_eq!(run.code, 0, "query {id}: {}", run.all());
+        let graph: Value = serde_json::from_str(&run.stdout).expect("query prints JSON");
+        let nodes = graph["nodes"].as_array().expect("nodes");
+        let node = nodes.iter().find(|n| n["id"] == id).expect("the phase");
+        let beside = |kind: &str| nodes.iter().any(|n| n["kind"] == kind);
+        Self {
+            title: node["title"].as_str().unwrap_or_default().to_string(),
+            fields: node["fields"].clone(),
+            has_context: beside("context"),
+            has_research: beside("research"),
+        }
+    }
+
+    pub(super) fn status(&self) -> &str {
+        self.fields["status"].as_str().unwrap_or_default()
+    }
+
+    pub(super) fn disk_status(&self) -> &'static str {
+        disk_status(self.status(), self.has_context, self.has_research)
+    }
+
+    /// `(summaries, plans)` from `plans_complete`, `N/M`.
+    pub(super) fn counts(&self) -> (u64, u64) {
+        let text = self.fields["plans_complete"]
+            .as_str()
+            .expect("plans_complete");
+        let (done, all) = text.split_once('/').expect("N/M");
+        (
+            done.parse().expect("a count"),
+            all.parse().expect("a count"),
+        )
+    }
+}
+
+/// `roadmap analyze`: each phase, the totals, the current and next phase and the completion record. gsd-tools reads
+/// `ROADMAP.md` and the phase directories; the twin answers from its phases' fields and computed status.
+#[test]
+fn ledger_roadmap_matches_gsd_tools() {
+    let upstream = tools("roadmap-analyze");
+    accounted(
+        "roadmap analyze",
+        &upstream,
+        &[
+            "phases",
+            "phase_count",
+            "completed_phases",
+            "total_plans",
+            "total_summaries",
+            "progress_percent",
+            "current_phase",
+            "next_phase",
+            "roadmap_record",
+        ],
+        &[
+            (
+                "milestones",
+                "the ledger's ROADMAP.md has no milestone section (`[]`); the twin holds the one milestone SpecForge \
+                 needs, v1.0",
+            ),
+            (
+                "progress_scope",
+                "how much of ROADMAP.md gsd-tools could read; the twin answers from the whole graph",
+            ),
+            (
+                "scope",
+                "how much of ROADMAP.md gsd-tools could read; the twin answers from the whole graph",
+            ),
+            (
+                "checkbox_conflict",
+                "a ROADMAP.md checkbox that disagrees with a phase directory; a twin phase has one computed status \
+                 and no checkbox",
+            ),
+            (
+                "missing_phase_details",
+                "a checklist phase with no Phase Details section; a twin phase is one entity",
+            ),
+        ],
+    );
+    let p = collected("rust-test.xml");
+    let mut mismatches = Vec::new();
+    let mut compare = |what: String, gsd_value: Value, twin_value: Value| {
+        if gsd_value != twin_value {
+            mismatches.push(format!("{what}: GSD {gsd_value} != SpecForge {twin_value}"));
+        }
+    };
+    let phases = upstream["phases"].as_array().expect("phases");
+    let mut twin_phases = Vec::new();
+    for phase in phases {
+        let number = padded(phase["number"].as_str().expect("a number"));
+        accounted(
+            &format!("roadmap analyze phase {number}"),
+            phase,
+            &[
+                "number",
+                "name",
+                "goal",
+                "mode",
+                "depends_on",
+                "plan_count",
+                "summary_count",
+                "has_context",
+                "has_research",
+                "disk_status",
+                "roadmap_complete",
+            ],
+            &[
+                (
+                    "context_read_error",
+                    "an error reading NN-CONTEXT.md; the twin reads no file",
+                ),
+                (
+                    "context_scope",
+                    "how much of NN-CONTEXT.md gsd-tools could read; the twin reads no file",
+                ),
+            ],
+        );
+        let twin = TwinPhase::of(&p, &format!("v1.0/{number}"));
+        let (summaries, plans) = twin.counts();
+        let at = |field: &str| format!("phase {number} {field}");
+        compare(at("name"), phase["name"].clone(), json!(twin.title));
+        compare(
+            at("goal"),
+            phase["goal"].clone(),
+            twin.fields["goal"].clone(),
+        );
+        compare(
+            at("mode"),
+            phase["mode"].clone(),
+            twin.fields["mode"].clone(),
+        );
+        // A phase that depends on none carries no `depends_on`.
+        let depends_on = match &twin.fields["depends_on"] {
+            Value::Null => json!([]),
+            listed => listed.clone(),
+        };
+        compare(
+            at("depends_on"),
+            json!(depends(phase["depends_on"].as_str().unwrap_or_default())),
+            depends_on,
+        );
+        compare(at("plan_count"), phase["plan_count"].clone(), json!(plans));
+        compare(
+            at("summary_count"),
+            phase["summary_count"].clone(),
+            json!(summaries),
+        );
+        compare(
+            at("has_context"),
+            phase["has_context"].clone(),
+            json!(twin.has_context),
+        );
+        compare(
+            at("has_research"),
+            phase["has_research"].clone(),
+            json!(twin.has_research),
+        );
+        compare(
+            at("disk_status"),
+            phase["disk_status"].clone(),
+            json!(twin.disk_status()),
+        );
+        // The ROADMAP.md checkbox is the phase's completion: the twin's computed `complete`.
+        compare(
+            at("roadmap_complete"),
+            phase["roadmap_complete"].clone(),
+            json!(twin.status() == "complete"),
+        );
+        let folded = phase["number"].as_str().expect("a number").to_string();
+        compare(
+            format!("roadmap_record {folded}"),
+            upstream["roadmap_record"][&folded].clone(),
+            json!(twin.status() == "complete"),
+        );
+        twin_phases.push((phase["number"].clone(), twin));
+    }
+    let record = upstream["roadmap_record"]
+        .as_object()
+        .expect("roadmap_record");
+    compare(
+        "roadmap_record phases".into(),
+        json!(record.len()),
+        json!(phases.len()),
+    );
+    // gsd-tools' current phase is the first planned, partial or executed one, its next the first not started one.
+    let first = |of: &[&str]| {
+        twin_phases
+            .iter()
+            .find(|(_, t)| of.contains(&t.disk_status()))
+            .map_or(Value::Null, |(number, _)| number.clone())
+    };
+    compare(
+        "current_phase".into(),
+        upstream["current_phase"].clone(),
+        first(&["planned", "partial", "executed"]),
+    );
+    compare(
+        "next_phase".into(),
+        upstream["next_phase"].clone(),
+        first(&["empty", "no_directory", "discussed", "researched"]),
+    );
+    let milestone = p.fields_of("v1.0")["progress"].clone();
+    compare(
+        "phase_count".into(),
+        upstream["phase_count"].clone(),
+        milestone["phases"].clone(),
+    );
+    compare(
+        "completed_phases".into(),
+        upstream["completed_phases"].clone(),
+        milestone["phases_complete"].clone(),
+    );
+    compare(
+        "total_plans".into(),
+        upstream["total_plans"].clone(),
+        milestone["plans"].clone(),
+    );
+    compare(
+        "total_summaries".into(),
+        upstream["total_summaries"].clone(),
+        milestone["plans_complete"].clone(),
+    );
+    compare(
+        "progress_percent".into(),
+        upstream["progress_percent"].clone(),
+        answer(&p, "progress-report")["percent"].clone(),
+    );
+    assert_eq!(mismatches, Vec::<String>::new());
+}
+
+/// `progress json`, as `gsd progress-report` answers it.
+#[test]
+fn ledger_progress_matches_gsd_tools() {
+    let upstream = tools("progress-json");
+    let compared = [
+        "phases",
+        "total_plans",
+        "total_summaries",
+        "percent",
+        "phase_scope",
+    ];
+    accounted(
+        "progress json",
+        &upstream,
+        &compared,
+        &[
+            (
+                "milestone_version",
+                "gsd-tools reads the milestone from STATE.md, which names none; the twin answers its milestone",
+            ),
+            (
+                "milestone_name",
+                "gsd-tools reads the milestone from STATE.md, which names none; the twin answers its milestone",
+            ),
+        ],
+    );
+    let p = collected("rust-test.xml");
+    let twin = answer(&p, "progress-report");
+    assert_eq!(
+        (
+            &upstream["milestone_version"],
+            &upstream["milestone_name"],
+            &twin["milestone_version"],
+            &twin["milestone_name"]
+        ),
+        (
+            &Value::Null,
+            &Value::Null,
+            &json!("v1.0"),
+            &json!("Ledger 1.0")
+        ),
+        "the stated divergence"
+    );
+    for field in compared {
+        assert_eq!(twin[field], upstream[field], "progress json {field}");
+    }
+}
+
+/// `state json`: the current phase and the progress counts. gsd-tools reads STATE.md's frontmatter and recounts the
+/// progress from disk; the twin's state is its graph (ADR 0343 D3): the current phase is the first one not complete,
+/// the counts are `milestone.progress`.
+#[test]
+fn ledger_state_matches_gsd_tools() {
+    let upstream = tools("state-json");
+    let session = "a session note STATE.md carries, written by the workflow; the twin has no STATE.md, its state is \
+                   the graph (ADR 0343 D3)";
+    accounted(
+        "state json",
+        &upstream,
+        &["current_phase", "current_phase_name", "progress"],
+        &[
+            ("gsd_state_version", session),
+            ("status", session),
+            ("stopped_at", session),
+            ("last_updated", session),
+            ("last_activity", session),
+            ("last_activity_desc", session),
+            (
+                "state_head",
+                "the commit STATE.md was read at; the twin reads no STATE.md",
+            ),
+        ],
+    );
+    let progress = &upstream["progress"];
+    accounted(
+        "state json progress",
+        progress,
+        &[
+            "total_phases",
+            "completed_phases",
+            "total_plans",
+            "completed_plans",
+            "percent",
+        ],
+        &[],
+    );
+    let p = collected("rust-test.xml");
+    let current = ["01", "02", "03"]
+        .into_iter()
+        .find(|n| TwinPhase::of(&p, &format!("v1.0/{n}")).status() != "complete")
+        .expect("a phase not complete");
+    assert_eq!(upstream["current_phase"], current);
+    assert_eq!(
+        upstream["current_phase_name"],
+        TwinPhase::of(&p, &format!("v1.0/{current}")).title
+    );
+    let milestone = p.fields_of("v1.0")["progress"].clone();
+    assert_eq!(milestone["phases"], progress["total_phases"]);
+    assert_eq!(milestone["phases_complete"], progress["completed_phases"]);
+    assert_eq!(milestone["plans"], progress["total_plans"]);
+    assert_eq!(milestone["plans_complete"], progress["completed_plans"]);
+    assert_eq!(milestone["percent"], progress["percent"]);
+}
+
+/// `validate health`, as `gsd health` answers it (ADR 0343 D3: the rest of a project's health is `specforge check`).
+#[test]
+fn ledger_health_matches_gsd_tools() {
+    let upstream = tools("validate-health");
+    let compared = ["status", "errors", "warnings", "info", "repairable_count"];
+    accounted("validate health", &upstream, &compared, &[]);
+    let p = collected("rust-test.xml");
+    let twin = answer(&p, "health");
+    for field in compared {
+        assert_eq!(twin[field], upstream[field], "validate health {field}");
+    }
 }

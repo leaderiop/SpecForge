@@ -101,7 +101,7 @@ pub fn build_of(kinds: Vec<EntityKindDescriptor>) -> RegistryBuild {
 }
 
 /// A build in which each of `kinds` declares `contract` and `status` as
-/// headline fields, as `@specforge/software` declares them on `behavior`.
+/// headline fields, as emit_matrix's `@test/software` declares them on `behavior`.
 pub fn headline_build(kinds: &[&str]) -> RegistryBuild {
     build_of(
         kinds

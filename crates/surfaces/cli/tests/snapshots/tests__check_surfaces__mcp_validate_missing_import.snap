@@ -9,9 +9,9 @@ expression: "normalized(&Value::Array(calls), &root)"
       "_meta": {
         "specforge/check": {
           "errors": 1,
-          "infos": 0,
+          "infos": 1,
           "ok": false,
-          "shown": 1,
+          "shown": 2,
           "warnings": 0
         }
       },
@@ -38,6 +38,17 @@ expression: "normalized(&Value::Array(calls), &root)"
               },
               "suggestion": "a use path names a project source: a .spec file under the spec root, not excluded and not under a skipped directory",
               "title": "Import resolution failed"
+            },
+            {
+              "code": "I204",
+              "column": null,
+              "file": null,
+              "line": null,
+              "message": "not in a git repository: nothing is judged against history",
+              "severity": "Info",
+              "span": null,
+              "suggestion": null,
+              "title": "Nothing judged against history"
             }
           ],
           "type": "text"
@@ -54,9 +65,9 @@ expression: "normalized(&Value::Array(calls), &root)"
       "_meta": {
         "specforge/check": {
           "errors": 1,
-          "infos": 0,
+          "infos": 1,
           "ok": false,
-          "shown": 1,
+          "shown": 2,
           "warnings": 0
         }
       },
@@ -83,6 +94,17 @@ expression: "normalized(&Value::Array(calls), &root)"
               },
               "suggestion": "a use path names a project source: a .spec file under the spec root, not excluded and not under a skipped directory",
               "title": "Import resolution failed"
+            },
+            {
+              "code": "I204",
+              "column": null,
+              "file": null,
+              "line": null,
+              "message": "not in a git repository: nothing is judged against history",
+              "severity": "Info",
+              "span": null,
+              "suggestion": null,
+              "title": "Nothing judged against history"
             }
           ],
           "type": "text"
@@ -99,7 +121,7 @@ expression: "normalized(&Value::Array(calls), &root)"
       "_meta": {
         "specforge/check": {
           "errors": 1,
-          "infos": 0,
+          "infos": 1,
           "ok": false,
           "shown": 1,
           "warnings": 0
@@ -144,7 +166,7 @@ expression: "normalized(&Value::Array(calls), &root)"
       "_meta": {
         "specforge/check": {
           "errors": 1,
-          "infos": 0,
+          "infos": 1,
           "ok": false,
           "shown": 0,
           "warnings": 0
@@ -167,15 +189,27 @@ expression: "normalized(&Value::Array(calls), &root)"
       "_meta": {
         "specforge/check": {
           "errors": 1,
-          "infos": 0,
+          "infos": 1,
           "ok": false,
-          "shown": 0,
+          "shown": 1,
           "warnings": 0
         }
       },
       "content": [
         {
-          "text": [],
+          "text": [
+            {
+              "code": "I204",
+              "column": null,
+              "file": null,
+              "line": null,
+              "message": "not in a git repository: nothing is judged against history",
+              "severity": "Info",
+              "span": null,
+              "suggestion": null,
+              "title": "Nothing judged against history"
+            }
+          ],
           "type": "text"
         }
       ],
@@ -191,7 +225,7 @@ expression: "normalized(&Value::Array(calls), &root)"
       "_meta": {
         "specforge/check": {
           "errors": 1,
-          "infos": 0,
+          "infos": 1,
           "ok": false,
           "shown": 1,
           "warnings": 0
@@ -236,7 +270,7 @@ expression: "normalized(&Value::Array(calls), &root)"
       "_meta": {
         "specforge/check": {
           "errors": 1,
-          "infos": 0,
+          "infos": 1,
           "ok": false,
           "shown": 1,
           "warnings": 0

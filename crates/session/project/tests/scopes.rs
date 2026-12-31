@@ -2,24 +2,26 @@
 
 use std::collections::{HashMap, HashSet};
 
-use specforge_component::builtins::Family;
-use specforge_component::committed::pinned_builtin_declarations;
 use specforge_graph::{GraphBuild, written_tokens};
 use specforge_parser::{SpecFile, parse};
 use specforge_project::testing::Assembled;
 use specforge_test_macros::test as specforge_test;
 
-/// The old set's registries, which is what every example project compiles with (a registry is built
-/// from one set of builtins, ADR 0369 D3).
+/// A registry declaring the corpus's most-referenced old kinds, unscoped: `behavior` lists its `invariants` and
+/// `features`, so the frozen pre-swap spec (ADR 0394 D3) writes several hundred references it reads. No blob loads,
+/// and the corpus is parsed, never loaded as a project.
 fn builtins() -> Assembled {
-    let old = Family::Old.names();
-    Assembled::over(specforge_registry::build_registries(
-        pinned_builtin_declarations()
-            .unwrap()
-            .into_iter()
-            .filter(|declaration| old.contains(&declaration.name()))
-            .collect(),
-    ))
+    use serde_json::json;
+    let behavior = json!({"name": "behavior", "keyword": "behavior", "fields": [
+        field("invariants", "reference_list", Some("invariant")),
+        field("features", "reference_list", Some("feature")),
+    ]});
+    let leaf = |name: &str| json!({"name": name, "keyword": name});
+    Assembled::over(specforge_registry::build_registries(vec![declaring(&[
+        behavior,
+        leaf("invariant"),
+        leaf("feature"),
+    ])]))
 }
 
 /// The E002 and W060 (code, id) a flat `(kind, id)` / `id` rule gives `files` in path order: the rule as it was
@@ -53,8 +55,8 @@ fn flat_rule(files: &[SpecFile]) -> Vec<(&'static str, String)> {
     out
 }
 
-/// Check one project's files: ids, edges, rooted values and the duplicate diagnostics.
-fn check(project: &Assembled, files: Vec<SpecFile>) {
+/// Check one project's files: ids, edges and the duplicate diagnostics; the number of edges checked.
+fn check(project: &Assembled, files: Vec<SpecFile>) -> usize {
     let mut files = files;
     files.sort_by_key(|f| f.path.to_string());
     let expected = flat_rule(&files);
@@ -106,6 +108,7 @@ fn check(project: &Assembled, files: Vec<SpecFile>) {
         .map(|(c, id)| (c.to_string(), id))
         .collect();
     assert_eq!(got, expected);
+    graph.edges().len()
 }
 
 #[specforge_test(requirement = "FEATURE-124")]
@@ -124,14 +127,18 @@ fn an_unscoped_project_keeps_each_id_its_name_and_each_edge_its_written_text() {
                 }
             }
         }
-        // The pre-swap root spec, frozen (ADR 0374 D8), is the one project the old builtins compile.
+        // The frozen pre-swap spec is read as text (ADR 0394 D3); its files are checked together as one corpus.
         specs
             .entry(path.starts_with(root.join("fixtures/old-spec/spec")))
             .or_default()
             .push(file.clone());
         check(&project, vec![file]);
     }
-    check(&project, specs.remove(&true).unwrap());
+    let edges = check(&project, specs.remove(&true).unwrap());
+    assert!(
+        edges > 1000,
+        "the frozen spec wrote {edges} references the registry reads: the edge half checks too little"
+    );
 }
 
 // -- K2 pins: a name is unique within its scope; each is ignored until the ticket that fixes it ------------------
@@ -163,7 +170,7 @@ fn codes(build: &GraphBuild, code: &str) -> Vec<String> {
         .diagnostics()
         .iter()
         .filter(|d| d.code == code)
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect()
 }
 
@@ -576,7 +583,7 @@ fn w021(kinds: &[serde_json::Value]) -> Vec<String> {
         .registries()
         .diagnostics()
         .filter(|d| d.code == "W021" && d.message.contains("scoped_by"))
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect()
 }
 
@@ -663,10 +670,12 @@ fn a_test_report_names_an_entity_by_its_short_form() {
                   plan 03-02 \"Plan\" {\n  phase v1.0/03\n  verify unit \"works\"\n}\n";
     let project = Assembled::scoped().sources(&[("a.spec", source)]);
     project.record_passing(&[("03-02", "works")]);
-    let recorded = project.compiled().recorded(&PlainDisk).unwrap();
-    let verdict = recorded
-        .coverage
-        .verdict("v1.0/03/03-02")
-        .expect("a verdict");
-    assert!(verdict.is_proven(), "{verdict:?}");
+    let compiled = project.compiled();
+    let report = compiled.test_report(&PlainDisk).unwrap().expect("a report");
+    let results = report.results(compiled.entities());
+    assert!(
+        results.results.contains_key("v1.0/03/03-02"),
+        "{:?}",
+        results.results.keys().collect::<Vec<_>>()
+    );
 }

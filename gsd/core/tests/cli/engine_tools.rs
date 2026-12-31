@@ -107,8 +107,9 @@ fn every_tool_a_prompt_or_agent_names_is_an_engine_tool() {
                 continue;
             };
             let rest: Vec<&str> = rest.iter().map(String::as_str).collect();
-            // `specforge` and `specforge gsd` alone name the program and the namespace, no tool
-            if rest.is_empty() || rest == ["gsd"] {
+            // `specforge` and `specforge gsd` alone name the program and the namespace, no tool; nor does a gate's verb
+            // read from its hook (`specforge gsd $GATE_VERB`), which its capability extension declares
+            if rest.is_empty() || rest == ["gsd"] || rest.starts_with(&["gsd", "$GATE_VERB"]) {
                 continue;
             }
             checked += 1;

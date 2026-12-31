@@ -393,7 +393,7 @@ fn a_source_root_outside_the_root_is_refused() {
         error.error.message,
         "'../x' lies outside the project root: a source file is named from the project root"
     );
-    assert!(error.error.data.is_none(), "{error:?}");
+    assert!(error.error.data().is_none(), "{error:?}");
     assert!(!project.root().join("specforge-infer.json").exists());
 
     // The project root itself is a root; roots are recorded by the rule.

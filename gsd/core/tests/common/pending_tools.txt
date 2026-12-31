@@ -5,29 +5,14 @@
 # take a row off when its line stops running the tool. Grouped by the building block that answers it.
 # Prose and routing probes are reworded per ADR 0343 (D7, D8), never listed: H and K stay at 0 rows.
 
-# A shape: answers shaped for the shell: --pick [0], --count, --match, --format lines. 17 rows.
-agents/gsd-executor.md	cat	EXPECTED_TL=$(cat "$SENTINEL" 2>/dev/null)
-agents/gsd-phase-researcher.md	head	docker info 2>/dev/null | head -3
-agents/gsd-verifier.md	grep	node $CLI_PATH --help 2>&1 | grep -q "$EXPECTED_SUBCOMMAND"
-gsd-core/references/verification-patterns.md	grep	npx prisma migrate status 2>/dev/null | grep -v "pending"
-gsd-core/references/worktree-path-safety.md	cat	EXPECTED_TL=$(cat "$SENTINEL" 2>/dev/null)
-gsd-core/workflows/resume-project.md	grep	for plan in $(specforge query "$MILESTONE" --depth 3 --kinds plan,summary --pick '.nodes[kind=plan].id' | grep -vxF -f <(specforge query "$MILESTONE" --depth 3 --kinds plan,summary --pick '.nodes[kind=summary].fields.plan')); do   # each plan no summary names
-gsd-core/workflows/ultraplan-phase.md	grep	CC_VERSION="$(claude --version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | head -n1)"
-gsd-core/workflows/ultraplan-phase.md	head	CC_VERSION="$(claude --version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | head -n1)"
-gsd-core/workflows/ultraplan-phase.md	head	if [ -n "$CC_VERSION" ] && [ "$(printf '%s\n' "2.1.91" "$CC_VERSION" | sort -V | head -n1)" = "2.1.91" ]; then
-gsd-core/workflows/ultraplan-phase.md	sort	if [ -n "$CC_VERSION" ] && [ "$(printf '%s\n' "2.1.91" "$CC_VERSION" | sort -V | head -n1)" = "2.1.91" ]; then
-prompt:resume_work	grep	for plan in $(specforge query "$MILESTONE" --depth 3 --kinds plan,summary --pick '.nodes[kind=plan].id' | grep -vxF -f <(specforge query "$MILESTONE" --depth 3 --kinds plan,summary --pick '.nodes[kind=summary].fields.plan')); do   # each plan no summary names
-prompt:ultraplan_phase	grep	CC_VERSION="$(claude --version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | head -n1)"
-prompt:ultraplan_phase	head	CC_VERSION="$(claude --version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | head -n1)"
-prompt:ultraplan_phase	head	if [ -n "$CC_VERSION" ] && [ "$(printf '%s\n' "2.1.91" "$CC_VERSION" | sort -V | head -n1)" = "2.1.91" ]; then
-prompt:ultraplan_phase	sort	if [ -n "$CC_VERSION" ] && [ "$(printf '%s\n' "2.1.91" "$CC_VERSION" | sort -V | head -n1)" = "2.1.91" ]; then
+# A shape: answers shaped for the shell: --pick [0], --count, --match, --format lines. 0 rows.
 
 # B state and time: commands own their state and time: stamps, run dirs, manifests, sentinels, timeouts. 0 rows.
 
 # C rule: a rule that lives in the shell moves into Rust: a grep -q of a value against a pattern. 0 rows.
 
 # D git: git, embedded. 13 rows.
-# Stays: push, fetch, ls-remote, remote show (13 rows) reach a remote: no network git transport yet (ADR 0339 D6).
+# Stays: push and fetch (13 rows) reach a remote: no network git transport yet (ADR 0339 D6).
 gsd-core/workflows/complete-milestone/steps/git-tag.md	git	git push origin v[X.Y]
 gsd-core/workflows/execute-phase.md	git	if ! git fetch --quiet origin "$DEFAULT_BRANCH"; then  # #2916
 gsd-core/workflows/quick.md	git	if ! git fetch --quiet origin "$DEFAULT_BRANCH"; then
@@ -44,49 +29,9 @@ prompt:ship	git	git push origin ${CURRENT_BRANCH} 2>&1 || echo "⚠ track_shippi
 
 # E network: the host HTTP service and a GitHub provider. 0 rows.
 
-# F toolchain: @javascript/* and @rust/* run the project's own toolchain. 38 rows.
-agents/gsd-nyquist-auditor.compact.md	pytest	pytest {file} -v
-agents/gsd-nyquist-auditor.md	pytest	pytest {file} -v
-agents/gsd-phase-researcher.md	cargo	cargo search <pkg>
-agents/gsd-phase-researcher.md	cargo	cargo --version 2>/dev/null
-agents/gsd-phase-researcher.md	docker	docker info 2>/dev/null | head -3
-agents/gsd-phase-researcher.md	node	node --version 2>/dev/null
-agents/gsd-phase-researcher.md	npm	npm view <pkg> version
-agents/gsd-phase-researcher.md	npm	npm view <pkg> scripts.postinstall 2>/dev/null
-agents/gsd-phase-researcher.md	npm	npm --version 2>/dev/null
-agents/gsd-phase-researcher.md	pg_isready	pg_isready 2>/dev/null
-agents/gsd-phase-researcher.md	pip	pip index versions <pkg>
-agents/gsd-phase-researcher.md	pip3	pip3 --version 2>/dev/null
-agents/gsd-phase-researcher.md	python3	python3 --version 2>/dev/null
-agents/gsd-phase-researcher.md	redis-cli	redis-cli ping 2>/dev/null
-agents/gsd-phase-researcher.md	ruby	ruby --version 2>/dev/null
-agents/gsd-planner.md	npm	npm --prefix <dir> run <script>
-agents/gsd-verifier.md	bash	bash "$probe"
-agents/gsd-verifier.md	bash	bash "$probe"
-agents/gsd-verifier.md	node	node $CLI_PATH --help 2>&1 | grep -q "$EXPECTED_SUBCOMMAND"
-gsd-core/references/checkpoints.md	npm	npm run dev &
-gsd-core/references/ios-scaffold.md	brew	brew install xcodegen
-gsd-core/references/ios-scaffold.md	xcodebuild	xcodebuild -project MyApp.xcodeproj -scheme MyApp -destination 'platform=iOS Simulator,name=iPhone 16' build
-gsd-core/references/ios-scaffold.md	xcodegen	xcodegen generate
-gsd-core/references/planner-antipatterns.md	vercel	vercel --yes
-gsd-core/references/planner-verify-command-grounding.md	npm	npm --prefix
-gsd-core/references/planner-verify-command-grounding.md	npm	npm --prefix <dir> run <script>
-gsd-core/references/prohibition-probe.md	eslint	eslint --format json
-gsd-core/references/tdd.md	go	go test ./...  # Go
-gsd-core/references/tdd.md	pytest	pytest    # Python
-gsd-core/references/verification-patterns.md	npx	npx prisma migrate status 2>/dev/null | grep -v "pending"
-gsd-core/references/verification-patterns.md	npx	npx prisma db execute --stdin <<< "SELECT COUNT(*) FROM $table_name"
-gsd-core/references/verify-command-path-resolvability.md	npm	npm --prefix <literal>
-gsd-core/workflows/execute-plan.md	vercel	vercel --yes
-prompt:execute_plan	vercel	vercel --yes
-gsd-core/workflows/execute-phase/steps/post-merge-gate.md	xcodebuild	XCODE_LIST=$(xcodebuild -list -json -project "$XCODEPROJ" 2>/dev/null)
-gsd-core/workflows/execute-phase/steps/post-merge-gate.md	xcodebuild	XCODE_LIST=$(xcodebuild -list -json -project "$XCODEPROJ" 2>/dev/null)
-gsd-core/workflows/execute-phase/steps/post-merge-gate.md	xcrun	XCODE_SIMS=$(xcrun simctl list devices available -j 2>/dev/null)
-gsd-core/workflows/execute-phase/steps/post-merge-gate.md	xcrun	XCODE_SIMS=$(xcrun simctl list devices available -j 2>/dev/null)
+# F toolchain: @javascript/* and @rust/* run the project's own toolchain. 0 rows.
 
-# G reviewer: model providers over HTTP. 2 rows.
-gsd-core/workflows/ultraplan-phase.md	claude	CC_VERSION="$(claude --version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | head -n1)"
-prompt:ultraplan_phase	claude	CC_VERSION="$(claude --version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | head -n1)"
+# G reviewer: model providers over HTTP. 0 rows.
 
 # H routing: an optional integration is never probed: an extension's command says whether it is served, and the user's own program runs through `specforge run --`, whose exit 127 says it is not installed. 0 rows.
 

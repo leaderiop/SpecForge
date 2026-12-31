@@ -3,22 +3,27 @@ source: crates/surfaces/cli/tests/extension_surfaces.rs
 expression: "serde_json::from_slice::<Value>(&output.stdout).unwrap()"
 ---
 {
-  "features": [
+  "git_commits": 0,
+  "git_first_commit_date": null,
+  "last_activity": null,
+  "milestone_name": "One",
+  "milestone_version": "v1.0",
+  "percent": 0,
+  "phase_scope": "complete",
+  "phases": [
     {
-      "id": "f1",
-      "priority": "high",
-      "status": "proposed",
-      "title": "Core Feature"
-    },
-    {
-      "id": "f2",
-      "priority": "medium",
-      "status": "done",
-      "title": "Secondary Feature"
+      "name": "alpha",
+      "number": "01",
+      "plans": 0,
+      "status": "Not Started",
+      "summaries": 0
     }
   ],
-  "has_more": false,
-  "limit": 100,
-  "offset": 0,
-  "total": 2
+  "phases_completed": 0,
+  "phases_total": 1,
+  "plan_percent": 0,
+  "requirements_complete": 0,
+  "requirements_total": 1,
+  "total_plans": 0,
+  "total_summaries": 0
 }

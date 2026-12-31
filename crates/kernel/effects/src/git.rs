@@ -16,6 +16,11 @@ pub use specforge_protocol_types::{
 
 mod reach;
 pub use reach::{LedOutside, locate_within, within_roots};
+mod writing;
+pub use writing::{
+    Author, Committed, ConflictSide, GitConflict, HandedMessage, HeldIndex, Merged, Merging,
+    Picking, Planned, Recording, Removal, ResetMode, Restoring, Staging, SwitchTo,
+};
 
 /// A full commit id (hex).
 #[derive(
@@ -61,6 +66,45 @@ pub struct GitPlace {
     pub shallow: bool,
     /// The index read in place of the git directory's own: a temporary one git hands a hook (`GIT_INDEX_FILE`).
     pub index: Option<PathBuf>,
+    /// Where the verb that asks was typed, for the commands a refusal of it suggests; none where nobody typed one.
+    pub typed: Option<Typed>,
+}
+
+/// Where a verb on a repository was typed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Typed {
+    /// The folder its paths are read from, canonical.
+    pub folder: PathBuf,
+    /// The `--in` that made it that folder, as typed: the shell stands in another, where a command needs it again.
+    pub within: Option<String>,
+}
+
+impl GitPlace {
+    /// The file the index is read from and written to.
+    pub fn index_file(&self) -> PathBuf {
+        (self.index.clone()).unwrap_or_else(|| self.git_dir.join("index"))
+    }
+
+    /// Whether the git directory is the top's own `.git`, and no file there names it.
+    fn own(&self) -> bool {
+        let real = |path: &Path| std::fs::canonicalize(path).ok();
+        let own = self.toplevel.join(".git");
+        own.is_dir() && real(&own) == real(&self.git_dir)
+    }
+
+    /// [`GitPlace::index_file`] as git tells it to the hooks of a commit that stages nothing: from the top where the git
+    /// directory is the top's own `.git`, so that git run by a hook in another repository reads that one's.
+    pub fn index_told(&self) -> PathBuf {
+        match self.index.is_none() && self.own() {
+            true => ".git/index".into(),
+            false => self.index_file(),
+        }
+    }
+
+    /// The git directory as git tells it to a hook: only where a file names it, in a linked worktree or a submodule.
+    pub fn git_dir_told(&self) -> Option<&Path> {
+        (!self.own()).then_some(self.git_dir.as_path())
+    }
 }
 
 /// What locating a repository found.
@@ -368,119 +412,6 @@ pub struct GitSubmodule {
     pub url: Option<String>,
 }
 
-/// What `git add` stages, or a commit before it records the index: paths from the repository's top.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Staging {
-    /// The files at or under each path as the worktree has them, ignore rules kept; a deleted file leaves the index.
-    /// A path that matches no file, on disk or in the index, is refused, as `git add` refuses it; so is an ignored
-    /// one unless [`Staging::force`].
-    pub add: Vec<String>,
-    /// Out of the index at or under each path, the files left on disk (`git rm --cached`).
-    pub remove: Vec<String>,
-    /// Every tracked file as the worktree has it, a deleted one removed; untracked files stay out (`git commit -a`).
-    pub all: bool,
-    /// Stage an ignored path `add` names too (`git add --force`).
-    pub force: bool,
-    /// Left out of `add` and `all`: the files at or under each, whatever else names them (`:!path`).
-    pub except: Vec<String>,
-}
-
-/// Which side of a conflict a file is restored from: the index's stage 2 (`--ours`) or 3 (`--theirs`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ConflictSide {
-    Ours,
-    Theirs,
-}
-
-/// What `git restore` puts back, and from where.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Restoring {
-    /// The commit the paths come from; the index when none, or `HEAD` for `staged`.
-    pub source: Option<Sha>,
-    /// The index's entries (`--staged`).
-    pub staged: bool,
-    /// The files (`--worktree`); with `staged`, both from the source.
-    pub worktree: bool,
-    /// A conflicted file from that side (`--ours`, `--theirs`).
-    pub side: Option<ConflictSide>,
-}
-
-/// How `git merge` merges.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Merging {
-    /// `Some(true)`: a fast-forward or nothing (`--ff-only`); `Some(false)`: always a merge (`--no-ff`).
-    pub fast_forward: Option<bool>,
-    /// The merge commit's message.
-    pub message: String,
-    /// Leave the merge staged, unrecorded (`--no-commit`).
-    pub no_commit: bool,
-    /// Leave the merged tree staged as one change with no second parent (`--squash`).
-    pub squash: bool,
-}
-
-/// How `git rm` removes: what it may take and whether the files go too.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct Removal {
-    /// Every file under a directory named (`-r`); without it a directory is refused.
-    pub recursive: bool,
-    /// The index entries alone, the files left on disk (`--cached`).
-    pub cached: bool,
-    /// Remove a file whose index or worktree differs from `HEAD` too (`-f`).
-    pub force: bool,
-    /// A path that matches no entry is passed over, not refused (`--ignore-unmatch`).
-    pub ignore_unmatch: bool,
-}
-
-/// How a commit records the index.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Recording {
-    /// Record even when the tree matches `HEAD`'s (`--allow-empty`).
-    pub allow_empty: bool,
-    /// Only the index's entries at or under these paths (from the repository's top), over `HEAD`'s tree: the other
-    /// staged changes stay staged (`git commit -- <paths>`).
-    pub only: Vec<String>,
-    /// The commit whose author (name, email and time) this one takes (`git commit -C`).
-    pub author_of: Option<Sha>,
-}
-
-/// A commit the port recorded.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Committed {
-    pub sha: Sha,
-    /// The branch it moved; none when `HEAD` was detached.
-    pub branch: Option<String>,
-    pub parents: Vec<Sha>,
-    /// The paths it changed against its first parent, or every path of a root commit, from the top.
-    pub files: Vec<String>,
-}
-
-/// A path a merge, a cherry-pick, a revert or a stash left in conflict, and how (`both_modified`, `both_added`,
-/// `deleted_by_us`, `deleted_by_them`), as `git status` names it.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-pub struct GitConflict {
-    pub path: String,
-    pub kind: String,
-}
-
-/// What a merge, a cherry-pick or a revert did: the commit `HEAD` is on after it, or none when it stopped on
-/// conflicts, which are left in the index and the files for the user to resolve.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Merged {
-    pub sha: Option<Sha>,
-    /// `HEAD` moved to the other commit and nothing was recorded.
-    pub fast_forward: bool,
-    pub conflicts: Vec<GitConflict>,
-}
-
-/// How far a reset goes: the ref (`soft`), the index too (`mixed`), the files too (`hard`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ResetMode {
-    Soft,
-    Mixed,
-    Hard,
-}
-
 /// One stash entry, newest first.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct GitStash {
@@ -579,6 +510,7 @@ pub trait Git: Send + Sync {
     }
     /// The path `key` names, interpolated as git interpolates a path (`~/` and `~user/` from a home directory): none
     /// when unset. A relative path is returned as written.
+    /// Set to nothing, it is the empty path.
     fn config_path(&self, _place: &GitPlace, _key: &str) -> Result<Option<PathBuf>, GitError> {
         Err(GitError::unanswered())
     }
@@ -626,20 +558,25 @@ pub trait Git: Send + Sync {
     fn writable(&self, _place: &GitPlace) -> Result<(), GitError> {
         Err(GitError::unwritable())
     }
-    /// Write `message` where git hands a commit message to its `commit-msg` hook (`COMMIT_EDITMSG` in the git
-    /// directory): that file's path.
-    fn write_commit_message(&self, _place: &GitPlace, _message: &str) -> Result<PathBuf, GitError> {
+    /// Hold the index at `place` for a commit: its lock is made, so no other git writes the index, and what is staged is
+    /// staged in a copy until the commit is recorded. `Err` when another git holds it, or it cannot be made. Each write
+    /// below that needs the index holds it itself, from before its first change to its end.
+    fn hold_index(&self, _place: &GitPlace) -> Result<Box<dyn HeldIndex + '_>, GitError> {
         Err(GitError::unwritable())
     }
-    /// The message as the `commit-msg` hook left it in `COMMIT_EDITMSG`.
-    fn read_commit_message(&self, _place: &GitPlace) -> Result<String, GitError> {
-        Err(GitError::unanswered())
+    /// `message` in a file the repository's hooks of a commit are handed, this commit's alone.
+    fn hand_message(&self, _place: &GitPlace, _message: &str) -> Result<HandedMessage, GitError> {
+        Err(GitError::unwritable())
+    }
+    /// The message of the merge, the cherry-pick or the revert in progress (`MERGE_MSG`), `given` written there first: a
+    /// merge's hooks are handed that file.
+    fn merge_message(&self, _place: &GitPlace, _given: Option<&str>) -> Result<String, GitError> {
+        Err(GitError::unwritable())
     }
     /// Write `staging` into the index.
     fn stage(&self, _place: &GitPlace, _staging: &Staging) -> Result<(), GitError> {
         Err(GitError::unwritable())
     }
-    /// Create the branch `name` at `at`; `Err` when it exists or is no valid branch name.
     /// Take the index entries at `paths` (from the repository's top; `*` the top itself) out of the index, a
     /// conflicted one's every stage, and unless `removal.cached` their files, as `git rm` does: the paths removed.
     /// Nothing is removed when one is refused: a path matching no entry, a directory without `recursive`, a file
@@ -652,7 +589,15 @@ pub trait Git: Send + Sync {
     ) -> Result<Vec<String>, GitError> {
         Err(GitError::unwritable())
     }
-    fn branch_create(&self, _place: &GitPlace, _name: &str, _at: &Sha) -> Result<(), GitError> {
+    /// Create the branch `name` at `at`, `named` in its reflog as the person named it; `Err` when it exists or is no valid
+    /// branch name.
+    fn branch_create(
+        &self,
+        _place: &GitPlace,
+        _name: &str,
+        _at: &Sha,
+        _named: &str,
+    ) -> Result<(), GitError> {
         Err(GitError::unwritable())
     }
     /// Delete the branch `name`: the commit it named.
@@ -670,9 +615,10 @@ pub trait Git: Send + Sync {
     ) -> Result<Sha, GitError> {
         Err(GitError::unwritable())
     }
-    /// Check out the branch `name` and move `HEAD` to it. A file the worktree changed that the checkout would
-    /// overwrite refuses it, and nothing moves.
-    fn switch(&self, _place: &GitPlace, _name: &str) -> Result<(), GitError> {
+    /// Check out the branch `name`, made first when `to` says so, and move `HEAD` to it. A file the worktree changed that
+    /// the checkout would overwrite refuses it, as does a merge or a pick in progress, and nothing moves. A branch made
+    /// where `HEAD` is changes no file, so it needs no index, as with git.
+    fn switch(&self, _place: &GitPlace, _name: &str, _to: SwitchTo<'_>) -> Result<(), GitError> {
         Err(GitError::unwritable())
     }
     /// Add a linked worktree at `path` (absent or empty) on the existing branch `branch`.
@@ -728,8 +674,15 @@ pub trait Git: Send + Sync {
     ) -> Result<Merged, GitError> {
         Err(GitError::unwritable())
     }
-    /// Move `HEAD` to `to`, and the index (`mixed`) and the files (`hard`) with it.
-    fn reset(&self, _place: &GitPlace, _to: &Sha, _mode: ResetMode) -> Result<(), GitError> {
+    /// Move `HEAD` to `to`, and the index (`mixed`) and the files (`hard`) with it; `named` in the reflog as the person
+    /// named it.
+    fn reset(
+        &self,
+        _place: &GitPlace,
+        _to: &Sha,
+        _named: &str,
+        _mode: ResetMode,
+    ) -> Result<(), GitError> {
         Err(GitError::unwritable())
     }
     /// The files at `paths` back as `restoring` says: the files as the index (or its `source`) has them; with
@@ -743,13 +696,14 @@ pub trait Git: Send + Sync {
     ) -> Result<(), GitError> {
         Err(GitError::unwritable())
     }
-    /// Stash the worktree's and the index's changes (and the untracked files with `untracked`): the stash's commit.
+    /// Stash the worktree's and the index's changes (and the untracked files with `untracked`): the stash's commit,
+    /// none when nothing changed.
     fn stash_push(
         &self,
         _place: &GitPlace,
         _message: Option<&str>,
         _untracked: bool,
-    ) -> Result<Sha, GitError> {
+    ) -> Result<Option<Sha>, GitError> {
         Err(GitError::unwritable())
     }
     /// Apply the stash at `index` and drop it; refused when it would overwrite a changed file.
@@ -760,15 +714,15 @@ pub trait Git: Send + Sync {
     fn stashes(&self, _place: &GitPlace) -> Result<Vec<GitStash>, GitError> {
         Err(GitError::unanswered())
     }
-    /// Apply `commit` onto `HEAD` (`revert`: its inverse) and record it, or the conflicts. Unless `record`, it is
-    /// applied onto the index as it stands and left staged (`--no-commit`), a revert's `REVERT_HEAD` kept as git
-    /// keeps it.
+    /// Apply `commit` onto `HEAD` (`revert`: its inverse) and go as far as `picking` says, or the conflicts. One left
+    /// staged keeps a revert's `REVERT_HEAD`, one applied a cherry-pick's `CHERRY_PICK_HEAD`, as git keeps them; both keep
+    /// the message in `MERGE_MSG`.
     fn pick(
         &self,
         _place: &GitPlace,
         _commit: &Sha,
         _revert: bool,
-        _record: bool,
+        _picking: Picking,
     ) -> Result<Merged, GitError> {
         Err(GitError::unwritable())
     }
@@ -778,17 +732,17 @@ pub trait Git: Send + Sync {
     fn pick_end(&self, _place: &GitPlace, _abort: bool) -> Result<bool, GitError> {
         Err(GitError::unwritable())
     }
-    /// Record the index (or, with `recording.only`, `HEAD`'s tree with the index's entries at those paths) as a
-    /// commit on `HEAD` with `message` (kept byte for byte), committed by the identity the repository's
-    /// configuration names and authored by it or by `recording.author_of`'s author, and move `HEAD`'s branch to it.
-    /// `Err` when the tree matches `HEAD`'s and `allow_empty` is false, or the index holds a conflict.
+    /// Record the index as a commit on `HEAD`, as [`HeldIndex::planned`] and [`HeldIndex::commit`] say, with no hook
+    /// between the two.
     fn commit_index(
         &self,
-        _place: &GitPlace,
-        _message: &str,
-        _recording: &Recording,
+        place: &GitPlace,
+        message: &str,
+        recording: &Recording,
     ) -> Result<Committed, GitError> {
-        Err(GitError::unwritable())
+        let held = self.hold_index(place)?;
+        let planned = held.planned(recording)?;
+        held.commit(message, &planned)
     }
     /// The message of `commit`, byte for byte as it is stored (`git cat-file`'s, after the headers).
     fn message(&self, _place: &GitPlace, _commit: &Sha) -> Result<String, GitError> {

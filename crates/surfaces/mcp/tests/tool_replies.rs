@@ -228,12 +228,21 @@ fn outline_answers_an_object() {
 
 #[specforge_test(requirement = "FEATURE-069")]
 fn suggest_fixes_answers_an_object() {
-    holds_rows(&result_of("specforge.suggest_fixes", json!({})), "fixes");
+    let result = result_of("specforge.suggest_fixes", json!({}));
+    holds_rows(&result, "fixes");
+    // The misspelt `ALPHA-02` is offered its close match.
+    let fixes = result["structuredContent"]["fixes"].as_array().unwrap();
+    assert!(
+        fixes
+            .iter()
+            .any(|f| f["diagnostic_code"] == "E003" && f["title"] == "Replace with 'ALPHA-01'"),
+        "{result}"
+    );
 }
 
 #[specforge_test(requirement = "FEATURE-069")]
 fn an_untitled_entity_has_no_title() {
-    let reply = result_of("specforge.inspect", json!({"entity_id": "untitled_one"}));
+    let reply = result_of("specforge.inspect", json!({"entity_id": "v1.0/02"}));
     let structured = reply["structuredContent"].as_object().expect("an object");
     assert!(!structured.contains_key("title"), "{structured:?}");
     // A reply never carries null: an absent value is an absent key.
@@ -248,12 +257,16 @@ fn inspect_diagnostics_are_validates() {
     let inspected = crate::support::tool(
         &mut served,
         "specforge.inspect",
-        json!({"entity_id": "untitled_one"}),
+        json!({"entity_id": "v1.0/02"}),
     );
     let validated = crate::support::tool(&mut served, "specforge.validate", json!({}));
     let validated = validated.as_array().expect("validate answers an array");
     let diagnostics = inspected["diagnostics"].as_array().expect("an array");
-    assert!(!diagnostics.is_empty(), "{inspected}");
+    // The phase's unresolved `ALPHA-02` is among them.
+    assert!(
+        diagnostics.iter().any(|d| d["code"] == "E003"),
+        "{inspected}"
+    );
     for diagnostic in diagnostics {
         let same = validated
             .iter()

@@ -443,12 +443,12 @@ fn over_mcp_a_commands_output_is_structured_only_when_it_is_one_object() {
     assert_eq!(result["isError"], false, "{result}");
     assert_eq!(result["structuredContent"], json!({"covered": 3}));
 
-    // JSON that is not an object, or an object beside a warning, is text.
-    for stdout in ["[1, 2]", "3", "\"done\""] {
+    // JSON that is not an object, or an object beside a warning, is text: written from its parsed value (D-30(1)).
+    for (stdout, shown) in [("[1, 2]", "[1,2]"), ("3", "3"), ("\"done\"", "\"done\"")] {
         let result = ran(0, stdout, "");
         assert_eq!(
             result,
-            json!({"content": text(&[stdout]), "isError": false}),
+            json!({"content": text(&[shown]), "isError": false}),
             "{stdout}"
         );
     }
@@ -519,7 +519,7 @@ fn a_command_the_cli_refuses_is_no_tool() {
         .diagnostics()
         .iter()
         .filter(|d| d.code == "I017" && !d.message.starts_with("command 'check'"))
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect();
     assert_eq!(
         i017,
@@ -580,7 +580,7 @@ fn explicit_mcp_tool_wins_over_auto_promoted() {
         .diagnostics()
         .iter()
         .filter(|d| d.code == "I017")
-        .map(|d| (d.severity, d.message.clone()))
+        .map(|d| (d.severity, d.message.to_string()))
         .collect();
     assert_eq!(
         i017,
@@ -683,11 +683,11 @@ fn event_commands_auto_promoted() {
 fn one_runtime_serves_extension_calls_until_the_next_compile() {
     let dir = TempDir::new().unwrap();
     let config = json!({"name": "rt", "version": "0.1.0",
-        "extensions": ["@specforge/software", "@specforge/testing"]});
+        "extensions": ["@specforge/checks", "@gsd/core"]});
     fs::write(dir.path().join("specforge.json"), config.to_string()).unwrap();
     fs::write(
         dir.path().join("main.spec"),
-        "behavior greet \"Greet\" {\n  category command\n  contract \"MUST greet\"\n}\n",
+        "requirement greet \"Greet\" {\n  text \"MUST greet\"\n  category \"c\"\n  tier v2\n}\n",
     )
     .unwrap();
     let mut server = McpServer::new();
@@ -721,7 +721,7 @@ fn one_runtime_serves_extension_calls_until_the_next_compile() {
     // The environment changes on disk: the reload may load other modules,
     // so later calls run in its runtime.
     let config = json!({"name": "rt", "version": "0.1.0",
-        "extensions": ["@specforge/software"]});
+        "extensions": ["@specforge/checks"]});
     fs::write(dir.path().join("specforge.json"), config.to_string()).unwrap();
     call_tool(&mut server, "specforge.validate", json!({}));
     assert!(!std::sync::Arc::ptr_eq(&compiled, &runtime(&server)));
@@ -1252,7 +1252,7 @@ fn a_core_named_tool_is_not_served() {
         .diagnostics()
         .iter()
         .filter(|d| d.code == "I017")
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect();
     assert!(
         i017.contains(
@@ -1445,7 +1445,7 @@ fn a_resource_template_a_core_resource_serves_is_not_served() {
         .diagnostics()
         .iter()
         .filter(|d| d.code == "I017" && d.message.starts_with("MCP resource"))
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect();
     assert_eq!(
         i017,

@@ -4,57 +4,68 @@ expression: "shape(&reply, dir.path())"
 ---
 {
   "description": "Get structured context for implementing an entity",
-  "instruction": "You are implementing the entity 'alpha' (kind: behavior). Use the structured context below to guide your implementation. Respect the contract (or the guarantee, rationale or other text in its fields), satisfy verify expectations, and consider upstream/downstream dependencies.",
+  "instruction": "You are implementing the entity 'v1.0/01' (kind: phase). Use the structured context below to guide your implementation. Respect the contract (or the guarantee, rationale or other text in its fields), satisfy verify expectations, and consider upstream/downstream dependencies.",
   "layout": "turns",
   "payload": {
-    "contract_text": "first",
+    "contract_text": "",
     "downstream_entities": [
-      "feat_login"
+      "v1.0",
+      "LOGIN-01"
     ],
-    "entity_id": "alpha",
+    "entity_id": "v1.0/01",
     "fields": {
-      "contract": "first",
-      "features": [
-        "feat_login"
+      "backlog": false,
+      "goal": "first",
+      "inserted": false,
+      "milestone": "v1.0",
+      "plans_complete": "0/0",
+      "requirements": [
+        "LOGIN-01"
+      ],
+      "slug": "alpha",
+      "status": "not_started",
+      "success_criteria": [
+        "alpha starts",
+        "alpha works"
       ]
     },
-    "kind": "behavior",
+    "kind": "phase",
     "structural_constraint_entities": [
       {
-        "entity_id": "inv_session",
+        "entity_id": "SESSION-01",
         "fields": {
-          "guarantee": "sessions expire",
-          "risk": "low"
+          "category": "auth",
+          "text": "Sessions expire",
+          "tier": "v2"
         },
-        "kind": "invariant",
+        "kind": "requirement",
         "title": "Session"
       },
       {
-        "entity_id": "beta",
+        "entity_id": "v1.0/02",
         "fields": {
-          "contract": "second",
-          "features": [
-            "feat_login"
+          "goal": "second",
+          "milestone": "v1.0",
+          "requirements": [
+            "LOGIN-01",
+            "SESSION-01"
           ],
-          "invariants": [
-            "inv_session"
+          "slug": "beta",
+          "success_criteria": [
+            "beta starts",
+            "beta works"
           ]
         },
-        "kind": "behavior",
+        "kind": "phase",
         "title": "Beta"
       }
     ],
     "structural_constraints": [
-      "inv_session",
-      "beta"
+      "SESSION-01",
+      "v1.0/02"
     ],
     "upstream_entities": [],
-    "verify_expectations": [
-      {
-        "kind": "unit",
-        "text": "alpha works"
-      }
-    ]
+    "verify_expectations": []
   },
   "roles": [
     "user",

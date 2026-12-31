@@ -38,7 +38,7 @@
     "| `$gsd-mempalace-recall` | not served on this project |",
     "| `$gsd-mempalace-capture` | not served on this project |"
   ],
-  "bytes": 18901,
+  "bytes": 18915,
   "end": [
     "}",
     "```",
@@ -163,17 +163,17 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 335,
+  "lines": 336,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/ns-context.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:87bb214afb556a3dc7d6621e599960c1d50ec5e581be8366942d4216203461bc",
+    "digest": "sha256:4a0f311e476fcab98ede35d85d4b1cb45c8a8fee0aeed53de59d65692ccd175e",
     "prompt": "@gsd/core@VERSION:ns_context"
   },
-  "sha256": "87bb214afb556a3dc7d6621e599960c1d50ec5e581be8366942d4216203461bc"
+  "sha256": "4a0f311e476fcab98ede35d85d4b1cb45c8a8fee0aeed53de59d65692ccd175e"
 }

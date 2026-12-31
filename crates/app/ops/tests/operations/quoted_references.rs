@@ -2,7 +2,8 @@
 //! navigator's tokens and references, the token at a position and the replace fix read it there.
 
 use crate::fixes::{apply, fixes_of};
-use crate::navigate::{Compiled, SOFTWARE, at, compile};
+use crate::navigate::{Compiled, at};
+use crate::vocabulary::compile;
 use specforge_ops::authoring::fix::{FixQuery, FixSource};
 use specforge_ops::authoring::rename;
 use specforge_ops::read::navigate::{Direction, Precision, ReferenceQuery};
@@ -21,7 +22,7 @@ const QUOTED: &str = "type user \"User\" {\n}\n\n\
                       event ev_two \"E two\" {\n  payload \"usr\"\n}\n";
 
 fn quoted() -> Compiled {
-    compile(SOFTWARE, &[("main.spec", QUOTED)])
+    compile(&[("main.spec", QUOTED)])
 }
 
 #[specforge_test(requirement = "FEATURE-111")]

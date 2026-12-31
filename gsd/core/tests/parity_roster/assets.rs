@@ -1,4 +1,4 @@
-//! The 78 workflow, reference, mode, step, detail and template items of the inventory manifest that `@gsd/core` does
+//! The 86 workflow, reference, mode, step, detail and template items of the inventory manifest that `@gsd/core` does
 //! not embed (D-r44-17): each has the extension that owns it, the typed command that replaced it, or a reason.
 
 /// Why an upstream prompt asset is not in `src/prompts/assets.rs`.
@@ -10,6 +10,8 @@ pub enum Why {
     Command(&'static str),
     /// Not part of `@gsd/core`, with the reason.
     NotApplicable(&'static str),
+    /// Work an adoption row leaves for a later round, with the reason.
+    Later(&'static str),
 }
 
 use Why::{Command, NotApplicable, Owned};
@@ -91,6 +93,7 @@ pub const NOT_EMBEDDED: &[(&str, &str, Why)] = &[
             "the taxonomy of .planning artifacts; the artifacts here are the kinds of `spec/kinds`",
         ),
     ),
+    ("references", "cicd-review-patterns.md", Owned(OPS)),
     ("references", "common-bug-patterns.md", Owned(OPS)),
     ("references", "debugger-bug-taxonomy.md", Owned(OPS)),
     ("references", "debugger-fix-acceptance.md", Owned(OPS)),
@@ -113,6 +116,7 @@ pub const NOT_EMBEDDED: &[(&str, &str, Why)] = &[
             "commits .planning files through gsd-tools' `commit`; spec files are committed with the user's own git and the gsd-git collector reads the commits",
         ),
     ),
+    ("references", "necessity-review.md", Owned(OPS)),
     (
         "references",
         "offer-next.md",
@@ -168,6 +172,13 @@ pub const NOT_EMBEDDED: &[(&str, &str, Why)] = &[
         "workflow_steps",
         "docs-update/steps/dispatch-monorepo-packages.md",
         Owned(CODEBASE),
+    ),
+    (
+        "workflow_steps",
+        "execute-phase/steps/cross-runtime-executor-dispatch.md",
+        NotApplicable(
+            "dispatches a plan to a foreign executor runtime; there is no specforged harness (ADR 0394 D16)",
+        ),
     ),
     (
         "workflow_steps",

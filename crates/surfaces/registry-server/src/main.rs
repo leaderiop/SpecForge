@@ -256,7 +256,9 @@ async fn run(cli: Cli) -> Result<(), String> {
                 match auth::revoke_token(&database, &id) {
                     Ok(true) => println!("Token revoked."),
                     Ok(false) => println!("No token found with id '{id}'."),
-                    Err(refused) => return Err(format!("token not revoked: {refused:?}")),
+                    Err(refused) => {
+                        return Err(format!("token not revoked: {}", refused_words(refused)));
+                    }
                 }
             }
         },
@@ -286,4 +288,14 @@ fn open_database(data_dir: &Path) -> Result<Database, String> {
     let path = data_dir.join("registry.db");
     Database::open(&path)
         .map_err(|e| format!("cannot open the token database {}: {e}", path.display()))
+}
+
+/// Why a token was not revoked, as the operator reads it.
+fn refused_words(refused: specforge_registry_server::db::RevokeRefused) -> String {
+    use specforge_registry_server::db::RevokeRefused;
+    match refused {
+        RevokeRefused::NotAnId => "the id is not 8 lowercase hex digits".to_string(),
+        RevokeRefused::Ambiguous => "two live tokens share the id; neither is revoked".to_string(),
+        RevokeRefused::Storage(why) => why,
+    }
 }

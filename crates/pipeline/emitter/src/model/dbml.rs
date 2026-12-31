@@ -4,7 +4,7 @@ use std::fmt::{self, Write};
 use crate::text;
 
 use super::{Cardinality, GroupBy, ModelIntermediate, ModelOptions};
-use crate::diagram::{dbml_name, escape_dbml_string};
+use crate::diagram::{dbml_name, escape_dbml_string, short_extension_name};
 use specforge_registry::FieldType;
 
 pub(super) fn render_dbml(model: &ModelIntermediate, options: &ModelOptions) -> String {
@@ -83,13 +83,13 @@ fn render_grouped(model: &ModelIntermediate, out: &mut String) -> fmt::Result {
             continue;
         }
 
-        let short_name = ext.name.replace("@specforge/", "");
+        let short_name = short_extension_name(&ext.name);
         writeln!(out)?;
         writeln!(out, "// ── {} ──", one_line(&ext.name))?;
         writeln!(out)?;
 
         // TableGroup
-        writeln!(out, "TableGroup {} {{", dbml_name(&short_name))?;
+        writeln!(out, "TableGroup {} {{", dbml_name(short_name))?;
         for entity in &entities {
             writeln!(out, "  {}", dbml_name(&entity.name))?;
         }

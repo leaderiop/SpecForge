@@ -4,14 +4,16 @@
 //! names and nothing the collector declares.
 
 use super::collector::{
-    ConfigFile, capture_path, captures_stdout, command_line, config_file, read_capture,
-    reads_no_report, report_glob, report_path,
+    ConfigFile, captures_stdout, command_line, config_file, read_capture, reads_no_report,
+    report_glob, report_path,
 };
 use super::dispatch::{read_glob, read_report};
+use super::told::{Told, temporary};
 use super::{Collector, Mode, fail};
 use crate::machine::{CollectorCommand, CollectorMachine, Ran, RunFailure, RunnerOutput};
 use crate::{Containment, Held, OpError, OpErrorKind};
 use specforge_common::codes;
+use specforge_effects::scope::argv_line;
 use specforge_project::file_reads::FileSource;
 use specforge_protocol_types::CollectReportFile;
 use std::path::{Path, PathBuf};
@@ -32,13 +34,12 @@ impl Declared {
     /// lands outside.
     fn of(collector: &Collector, root: &Path, containment: &Containment) -> Result<Self, OpError> {
         let report = report_path(collector, root, containment)?;
-        let capturing = captures_stdout(collector)
+        captures_stdout(collector)
             .map_err(|m| fail(OpErrorKind::PreconditionFailed, codes::E058, m))?;
-        let capture = if capturing {
-            Some(capture_path(collector, &report, containment)?)
-        } else {
-            None
-        };
+        let capture = (collector.files.iter())
+            .find_map(|files| files.capture.as_ref())
+            .map(|at| containment.resolve(&root.join(at)))
+            .transpose()?;
         Ok(Declared {
             report,
             glob: report_glob(collector).map(str::to_string),
@@ -87,6 +88,8 @@ pub(super) enum Source<'m> {
         /// The config file the command reads (ADR 0348 D2).
         config: Option<ConfigFile>,
         argv: Vec<String>,
+        /// The folder the command is told those files are in, there until its report is read.
+        told: Told,
     },
     /// Read the declared report and the capture the runner already wrote.
     Written(Declared),
@@ -110,7 +113,7 @@ pub(super) struct Evidence {
 }
 
 impl<'m> Source<'m> {
-    /// `collector`'s source under `mode`, decided without running anything or writing a file. Under a run
+    /// `collector`'s source under `mode`, decided without running anything or writing a file of the project. Under a run
     /// that it has a command; whether the command may run is settled next, for every collector at once
     /// (`approval::settle_runs`).
     pub(super) fn plan(
@@ -120,6 +123,16 @@ impl<'m> Source<'m> {
         root: &Path,
         containment: &Containment,
     ) -> Result<Self, OpError> {
+        if let Some(why) = &collector.refused {
+            return Err(fail(
+                OpErrorKind::SchemaMismatch,
+                codes::E045,
+                format!(
+                    "collector '{}' of {} is refused (W021): {why}",
+                    collector.name, collector.extension
+                ),
+            ));
+        }
         match mode {
             Mode::Reports(_) if collector.reads_ports() => Err(reads_no_report(collector)),
             Mode::Reports(paths) => Ok(Source::Given(paths)),
@@ -128,20 +141,35 @@ impl<'m> Source<'m> {
             Mode::NoRun => Declared::of(collector, root, containment).map(Source::Written),
             Mode::Run(output) => {
                 let declared = Declared::of(collector, root, containment)?;
-                let config = config_file(collector, root, containment, &declared.report.at)?;
+                let told = match collector.is_told_a_path() {
+                    true => Told::of(root, &temporary()),
+                    false => Told::Itself(root.to_path_buf()),
+                };
+                let files = collector.files.as_ref();
+                let report = told.path(collector.report().unwrap_or_default());
+                let config = config_file(collector, root, containment, &report)?;
                 let argv = command_line(
                     collector,
-                    &declared.report.at,
-                    config.as_ref().map(|config| config.held.at.as_path()),
+                    &report,
+                    files
+                        .and_then(|files| files.config.as_deref())
+                        .map(|config| told.path(config))
+                        .as_deref(),
                     filter,
                 );
                 if argv.is_empty() {
+                    let why = match &collector.capability {
+                        Some(name) => format!(
+                            "its capability '{name}' is refused (W021, `specforge check` says why)"
+                        ),
+                        None => "it declares no command".to_string(),
+                    };
                     return Err(fail(
                         OpErrorKind::SchemaMismatch,
                         codes::E045,
                         format!(
-                            "collector '{}' of {} declares no command, so it cannot run the tests; collect from the \
-                             report they already wrote",
+                            "collector '{}' of {} cannot run the tests: {why}; collect from the report they already \
+                             wrote",
                             collector.name, collector.extension
                         ),
                     ));
@@ -151,6 +179,7 @@ impl<'m> Source<'m> {
                     declared,
                     config,
                     argv,
+                    told,
                 })
             }
         }
@@ -175,6 +204,7 @@ impl<'m> Source<'m> {
                 declared,
                 config,
                 argv,
+                told: _,
             } => {
                 announce(collector, argv);
                 let ran = run_command(
@@ -233,11 +263,22 @@ impl<'m> Source<'m> {
     /// What "no evidence" says for this source.
     fn nothing_found(&self, collector: &Collector) -> String {
         match self {
-            Source::Run { declared, .. } => format!(
-                "{} produced no report at {} (did the tests build?)",
-                collector.name,
-                declared.shown()
-            ),
+            Source::Run { declared, told, .. } => {
+                let mut said = format!(
+                    "{} produced no report at {} (did the tests build?)",
+                    collector.name,
+                    declared.shown()
+                );
+                if matches!(told, Told::Start) {
+                    said.push_str(&format!(
+                        "; its command was told '{}', read from the project's folder, so one that changes folder first \
+                         writes elsewhere: that folder's own path holds what a program could read as code, and no link \
+                         to it could be made in the folder for temporary files",
+                        told.path(collector.report().unwrap_or_default()).display()
+                    ));
+                }
+                said
+            }
             Source::Written(declared) => format!(
                 "no {} report at {}; run the tests to write one (`specforge collect` runs them)",
                 collector.name,
@@ -264,7 +305,7 @@ impl NotRan {
         match self {
             NotRan::Said(message) => message,
             NotRan::NotFound => {
-                let program = argv.first().map_or("", String::as_str);
+                let program = argv_line(&argv[..argv.len().min(1)]);
                 match &collector.install {
                     Some(line) => {
                         format!("`{program}` was not found on PATH; install it: `{line}`")
@@ -348,8 +389,40 @@ fn run_command(
                 NotRan::Said(format!("{}: {e}", held.named.display()))
             }
             (RunFailure::Capture(e) | RunFailure::NotRun(e), _) => {
-                NotRan::Said(format!("failed to run `{}`: {e}", argv.join(" ")))
+                NotRan::Said(format!("failed to run `{}`: {e}", argv_line(argv)))
             }
-            (RunFailure::Stopped { why }, _) => NotRan::Said(format!("`{}` {why}", argv.join(" "))),
+            (RunFailure::Stopped { why }, _) => {
+                NotRan::Said(format!("`{}` {why}", argv_line(argv)))
+            }
         })
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, reason = "a test's unwrap is its assertion")]
+
+    use super::*;
+
+    #[test]
+    fn a_missing_report_says_where_the_command_was_told_it_goes() {
+        let (root, containment) = (Path::new("/p/R&D"), Containment::unbounded());
+        let mut collector = super::super::tests::collector("out/r.txt");
+        collector.run = specforge_common::remedy::Declared::new(vec!["acme".to_string()]);
+        let run = |told| Source::Run {
+            output: RunnerOutput::Discard,
+            declared: Declared::of(&collector, root, &containment).unwrap(),
+            config: None,
+            argv: vec!["acme".to_string()],
+            told,
+        };
+        let plain = "acme produced no report at /p/R&D/out/r.txt (did the tests build?)";
+        let told = Told::Itself(root.to_path_buf());
+        assert_eq!(run(told).nothing_found(&collector), plain);
+        let said = run(Told::Start).nothing_found(&collector);
+        let more = said.strip_prefix(plain).unwrap();
+        assert!(
+            more.contains("told './out/r.txt'") && more.contains("changes folder first"),
+            "{more}"
+        );
+    }
 }

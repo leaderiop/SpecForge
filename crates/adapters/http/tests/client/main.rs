@@ -21,6 +21,7 @@ use specforge_effects::{
 use specforge_http::{Build, Client};
 use specforge_protocol_types::{HttpMethod, Operation};
 
+mod head;
 mod tls;
 
 /// How long a test waits for what must come: a wait ends as soon as it does, so only a failing test spends it, and it
@@ -152,6 +153,48 @@ fn redirects_past_the_limit_are_refused() {
         (OutcomeClass::Redirect(Redirected::Limit), Some("/again")),
         "{unfollowed:?}"
     );
+}
+
+/// A redirect to a `Location` that is no URL is refused, told apart from one a policy refuses; a hop that fails
+/// names itself as the outcome's `final_url`, not the address first called.
+#[test]
+fn a_location_that_is_no_url_is_its_own_cause_and_a_failed_hop_is_named() {
+    // `http::Uri` refuses the first; the url crate refuses the rest after `http::Uri` took them (a port past 65535,
+    // an IPv4 address past 255), when reqwest reads the `Location` before any policy: the server answered all.
+    for location in [
+        "http://[::1",
+        "http://127.0.0.1:99999/x",
+        "http://127.0.0.1:65536/x",
+        "http://300.1.1.1/x",
+    ] {
+        let base = Server::reply(move |_, _| moved(location)).base;
+        let outcome = Client::new().request(&private(&format!("{base}/")), &Any);
+        assert_eq!(
+            (outcome.class, outcome.cause),
+            (
+                OutcomeClass::Redirect(Redirected::Refused),
+                Some(specforge_effects::Cause::LocationNoUrl)
+            ),
+            "{location}: {outcome:?}"
+        );
+    }
+    let policy = Server::reply(|_, _| moved("https://127.0.0.1:1/")).base;
+    let refused = Client::new().request(
+        &private(&format!("{policy}/")),
+        &specforge_effects::http::SameScheme,
+    );
+    assert_eq!(
+        (refused.class, refused.cause),
+        (OutcomeClass::Redirect(Redirected::Refused), None),
+        "{refused:?}"
+    );
+    let hop = Server::reply(|_, _| moved("http://127.0.0.1:1/cdn/x")).base;
+    let failed = Client::new().request(&private(&format!("{hop}/r")), &Any);
+    assert!(
+        matches!(failed.class, OutcomeClass::Unreachable(_)),
+        "{failed:?}"
+    );
+    assert_eq!(failed.final_url, "http://127.0.0.1:1/cdn/x", "{failed:?}");
 }
 
 #[test]

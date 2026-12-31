@@ -4,7 +4,7 @@
   "description": "Write .spec files to build typed entity graphs that give AI agents structured context. Full language support: highlighting, diagnostics, completion, graph visualization, and AI integration.",
   "version": "0.1.0",
   "publisher": "specforge",
-  "license": "MIT",
+  "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/leaderiop/SpecForge"
@@ -151,7 +151,7 @@
           {
             "id": "writeSpec",
             "title": "Write Your First Entity",
-            "description": "Open a .spec file and use snippets to create entities. Type `bhv` + Tab for a behavior, `feat` + Tab for a feature.\n\n[New Spec File](command:specforge.newFile)",
+            "description": "Open a .spec file and use snippets to create entities. Type `req` + Tab for a requirement, `phase` + Tab for a phase.\n\n[New Spec File](command:specforge.newFile)",
             "media": { "markdown": "media/walkthrough/step2-write.md" },
             "completionEvents": ["onLanguage:specforge"]
           },
@@ -281,11 +281,6 @@
         "category": "SpecForge"
       },
       {
-        "command": "specforge.coverage",
-        "title": "Show Coverage",
-        "category": "SpecForge"
-      },
-      {
         "command": "specforge.trace",
         "title": "Trace Entity",
         "category": "SpecForge"
@@ -385,10 +380,6 @@
           "when": "editorLangId == specforge"
         },
         {
-          "command": "specforge.coverage",
-          "when": "specforge:hasEntities"
-        },
-        {
           "command": "specforge.trace",
           "when": "editorLangId == specforge"
         },
@@ -431,8 +422,8 @@
     "vscode:prepublish": "npm run build",
     "build": "node esbuild.mjs --production",
     "watch": "node esbuild.mjs --watch",
-    "compile": "tsc -p ./tsconfig.json",
-    "check": "tsc -p ./tsconfig.json --noEmit",
+    "compile": "tsc -p ./tsconfig.json && tsc -p ./tsconfig.webview.json",
+    "check": "tsc -p ./tsconfig.json --noEmit && tsc -p ./tsconfig.webview.json --noEmit",
     "lint": "eslint src/",
     "package": "vsce package",
     "publish": "vsce publish"

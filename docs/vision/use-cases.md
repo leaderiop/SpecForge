@@ -24,37 +24,37 @@ Or the team follows a method (GSD, BMAD, OpenSpec, SpecKit) whose state lives in
 
 **Today, with the builtin extensions.**
 
-- `@specforge/software` declares behaviors, events, types and ports. `@specforge/governance` adds
-  invariants, decisions, constraints and failure modes; `@specforge/formal` adds properties an SMT solver proves.
-- `specforge check` refuses a broken reference, an invariant no behavior enforces, an event nothing produces, or a
-  missing required field, with the line and a fix hint.
-- Each `verify` line is an obligation. Rust and vitest tests name the obligation they prove;
-  `specforge collect` runs the test command (after you approve it) and `specforge review` shows what is proven
-  and what is still open.
+- `@gsd/core` holds the GSD method's state as entities: the project, its requirements, milestones and phases,
+  plans with their tasks, truths and artifacts, decisions and verifications. `@code/core` and the language packs
+  (`@rust/*`, `@javascript/*`) turn the code, its tests and their runs into facts in the same graph.
+- `specforge check` refuses a broken reference, a v1 requirement no phase delivers, a plan that names no
+  requirement, or a missing required field, with the line and a fix hint.
+- A test names the requirement it proves (`#[specforge_test(requirement = "...")]` in Rust, a `[gsd:<id>]` tag in
+  a node test's name); `specforge collect` runs the test command (after you approve it), and each requirement's
+  computed `proof` and `specforge trace` show what is proven and what is still open.
 - `specforge infer-guide` and `infer-status` guide an agent that writes a spec from an existing codebase.
 - The agent works over MCP: it asks for one entity and its neighbours instead of re-reading the repository.
 
-**Today, with your own extension.** A method is a vocabulary plus rules. You can declare `phase`, `plan` and
-`task` kinds, require every task to belong to a plan, and refuse a phase marked done while a task is open. The
-method's state then lives in `.spec` files, checked on every change.
+**Today, with your own extension.** A method is a vocabulary plus rules, and `@gsd/core` is one written with the
+same SDK. Another method can declare its own kinds, require every task to belong to a plan, and refuse a phase
+marked done while a task is open. The method's state then lives in `.spec` files, checked on every change.
 
-**Roadmap.** A GSD extension family (`@gsd/*`) is being designed, and some of the kernel changes it needs are
-not built yet. BMAD, OpenSpec and SpecKit extensions are not started.
+**Roadmap.** BMAD, OpenSpec and SpecKit extensions are not started.
 
 ## 2. Product and marketing
 
 **The situation.** The product plan is spread across a roadmap deck, a ticket tracker and a brand document. An
-agent asked "which personas does the spring release serve, on which channels?" has to guess.
+agent asked "which requirements does the spring release deliver, and what was decided about them?" has to guess.
 
 **Today, with the builtin extensions.**
 
-- `@specforge/product` declares features, personas, channels, journeys, deliverables, milestones, releases,
-  modules and terms (your team's vocabulary).
-- The check refuses a journey that names a persona or channel that doesn't exist, and warns about a journey no
-  deliverable ships or a deliverable that names no journey.
-- Over MCP an agent can ask product questions directly: which features each persona touches, which milestones
-  are complete, what is on the critical path, which features are unscheduled.
-- [Product getting started](../guides/product-getting-started.md) walks through a first product spec.
+- `@gsd/core` plans product work as it plans software, with no code pack: requirements with their tier and
+  category, a milestone and its phases, decisions with their rationale, a phase's discussion and its verification.
+- The check refuses a v1 requirement no phase delivers, a phase that names a requirement that doesn't exist, or an
+  out-of-scope requirement with no reason.
+- Over MCP an agent can ask product questions directly: which requirements a phase delivers, what a decision
+  settled, which requirements are out of scope and why.
+- The [roadmap example](../../examples/roadmap/) is a product launch written with `@gsd/core`.
 
 **Today, with your own extension.** Marketing has its own things: campaigns, audiences, messages, claims, assets.
 You can declare them and their rules: every campaign names an audience and a channel; every claim in a message
@@ -105,8 +105,8 @@ the business's other systems. Until then, the graph holds what people and agents
 | | Today | Planned |
 |---|---|---|
 | Your own domain | Extension SDK, WASM runtime, `specforge extension init/build/validate`, registry and `publish` | Live connectors to external systems |
-| Builtin extensions | software, product, governance, formal, testing, cargo-test, vitest, rust, typescript | — |
-| Software methods | Your own method as an extension | `@gsd/*` (being designed); BMAD, OpenSpec, SpecKit (not started) |
+| Builtin extensions | `@gsd/core`, `@gsd/import`, `@code/core`, the `@rust/*` and `@javascript/*` packs, `@specforge/checks` | — |
+| Software methods | `@gsd/core`, or your own method as an extension | BMAD, OpenSpec, SpecKit (not started) |
 | Doors | CLI, MCP, LSP and the VS Code extension | AG-UI, HTTP |
 | Proof | Test results, through `specforge collect` | Other kinds of evidence (reviews, executed procedures) |
 | Who uses it | Developers, and anyone working through an AI agent or an editor | Business users in a browser |

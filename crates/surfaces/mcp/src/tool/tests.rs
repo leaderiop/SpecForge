@@ -36,7 +36,7 @@ fn an_error_serializes_as_its_type() {
         None,
         false,
     );
-    let content = reply.result.as_ref().unwrap()["content"][0]["text"].clone();
+    let content = reply.result.as_ref().unwrap().to_value()["content"][0]["text"].clone();
     assert_eq!(content.as_str(), Some(text.as_str()));
 
     // And so is a JSON-RPC error's data.
@@ -220,13 +220,13 @@ fn a_result_meta_titles_a_code_from_the_project_code_book() {
             }],
         )
         .unwrap();
-    let outcome = ToolOutcome::ok(json!({})).with_diagnostics(vec![Diagnostic::from_extension(
+    let outcome = ToolOutcome::ok(&json!({})).with_diagnostics(vec![Diagnostic::from_extension(
         "@sdk/greet",
         "sdk.greet/W901",
         Severity::Warning,
         "m",
     )]);
     let reply = envelope(outcome, &codes, None, false);
-    let meta = &reply.result.unwrap()["_meta"]["diagnostics"];
+    let meta = &reply.result.unwrap().to_value()["_meta"]["diagnostics"];
     assert_eq!(meta[0]["title"], "Greeting missing", "{meta}");
 }

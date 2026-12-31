@@ -1,5 +1,6 @@
-//! The demo cart. Its tests name the spec obligations they prove with
-//! `#[specforge_test]`; `specforge collect` records the results.
+//! The demo cart. Its tests name the requirement they prove with
+//! `#[specforge_test(requirement = ...)]`; `specforge collect --runner rust-test`
+//! records their runs.
 
 /// Add `name` to the cart.
 pub fn add(cart: &mut Vec<String>, name: &str) -> Result<(), &'static str> {
@@ -18,32 +19,23 @@ mod tests {
     use super::*;
     use specforge_test::prelude::*;
 
-    #[specforge_test(type = "cart", verify = "starts empty")]
-    fn starts_empty() {
-        assert!(Vec::<String>::new().is_empty());
-    }
-
-    #[specforge_test(behavior = "add_item", verify = "adds the item")]
+    #[specforge_test(requirement = "CART-01")]
     fn adds_the_item() {
         let mut cart = Vec::new();
         add(&mut cart, "apple").unwrap();
         assert_eq!(cart, ["apple"]);
     }
 
-    #[specforge_test(behavior = "add_item", verify = "rejects an empty name")]
+    #[specforge_test(requirement = "CART-01")]
     fn rejects_an_empty_name() {
         assert!(add(&mut Vec::new(), "").is_err());
     }
 
-    // "rejects a duplicate item" has no test yet: `specforge analyze`
-    // reports it (A015). The invariant's property is tested here.
-    #[specforge_test(
-        invariant = "no_duplicate_items",
-        verify = "a second add of the same item fails"
-    )]
+    #[specforge_test(requirement = "INVARIANT-01")]
     fn a_second_add_fails() {
         let mut cart = Vec::new();
         add(&mut cart, "apple").unwrap();
         assert!(add(&mut cart, "apple").is_err());
+        assert_eq!(cart, ["apple"]);
     }
 }

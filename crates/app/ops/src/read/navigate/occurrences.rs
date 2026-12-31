@@ -3,6 +3,7 @@
 //! holds.
 
 use serde::Serialize;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_common::{SourceSpan, Sym};
 use specforge_graph::field_form::spell;
@@ -139,7 +140,7 @@ impl Occurrence {
 /// occurrence [`Navigator::references`] answers.
 #[derive(Debug, Serialize, Shape)]
 pub struct ReferenceLocations {
-    pub entity_id: String,
+    pub entity_id: Data<String>,
     #[shape(names = DIRECTION)]
     pub direction: String,
     pub locations: Vec<ReferenceLocation>,
@@ -148,11 +149,11 @@ pub struct ReferenceLocations {
 /// One occurrence of the entity's ID (`McpReferenceLocation`).
 #[derive(Debug, Serialize, Shape)]
 pub struct ReferenceLocation {
-    pub referencing_entity_id: String,
-    pub referenced_entity_id: String,
+    pub referencing_entity_id: Data<String>,
+    pub referenced_entity_id: Data<String>,
     /// The field naming the referenced entity; none for its declaration.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub field: Option<String>,
+    pub field: Option<Data<String>>,
     pub role: Role,
     pub precision: Precision,
     pub source_span: SourceSpan,
@@ -162,9 +163,9 @@ impl ReferenceLocation {
     /// One occurrence as a location.
     pub fn of(occurrence: &Occurrence) -> Self {
         ReferenceLocation {
-            referencing_entity_id: occurrence.holder.to_string(),
-            referenced_entity_id: occurrence.target.to_string(),
-            field: occurrence.field.as_ref().map(ToString::to_string),
+            referencing_entity_id: specforge_common::remedy::Data(occurrence.holder.to_string()),
+            referenced_entity_id: specforge_common::remedy::Data(occurrence.target.to_string()),
+            field: occurrence.field.as_ref().map(ToString::to_string).map(Data),
             role: occurrence.role,
             precision: occurrence.precision,
             source_span: occurrence.span.clone(),
@@ -293,7 +294,7 @@ impl Navigator<'_> {
     ) -> Result<ReferenceLocations, Refusal<EntityField>> {
         let occurrences = self.references(id, query)?;
         Ok(ReferenceLocations {
-            entity_id: id.to_string(),
+            entity_id: specforge_common::remedy::Data(id.to_string()),
             direction: DIRECTION.name_of(query.direction).to_string(),
             locations: occurrences.iter().map(ReferenceLocation::of).collect(),
         })

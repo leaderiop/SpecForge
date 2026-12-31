@@ -3,7 +3,7 @@
 use serde::Serialize;
 use specforge_common::shape::Shape;
 use specforge_common::{Diagnostic, codes};
-use specforge_project::coverage::{ReportedEntity, ReportedTest, TestReport};
+use specforge_project::report::{ReportedEntity, ReportedTest, TestReport};
 use specforge_protocol_types::{CollectOutput, TestStatus};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -89,6 +89,8 @@ pub struct MergeStats {
     pub passed: usize,
     pub failed: usize,
     pub skipped: usize,
+    /// Tests linked by naming convention rather than by the report: every one is merged (the collect sets it).
+    pub by_convention: usize,
 }
 
 /// Replace `runner`'s results in `report` with `collected`. Other runners'

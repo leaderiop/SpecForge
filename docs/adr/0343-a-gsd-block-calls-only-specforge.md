@@ -10,6 +10,11 @@ see ADR 0332 D8–D10). D3's guards widened 2026-11-12. D2's glue example amende
 [ADR 0333](0333-gsds-engines-are-ported-commands-and-a-specs-probe-rows-are-entities.md) (the requirements heredoc
 is gone; the regression gate's run step stays the example).
 
+D9 amended by [ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-re-vendored.md): a fence is the person's only when the
+nearest line above it says the step displays it (display, show, print or present), says "not run" or "never run", or
+heads an anti-example (`❌`); "run these yourself" no longer marks one, and every other fence, `text` and untagged ones
+too, is scanned as the agent's (D1, "The review's fixes").
+
 ## Context
 
 - `@gsd/core`'s workflows, agents and references are upstream's text line for line; their shell fences ran `grep`,

@@ -265,7 +265,6 @@ const STATS_TODAY: &str = r#"{
     testable_count: 3,
     declared_count: 2,
     declared_pct: 66.66666666666666,
-    proof_pct: None,
     diagnostic_summary: Counts {
         errors: 1,
         warnings: 1,
@@ -288,39 +287,18 @@ fn stats_today_through_the_registries() {
         .graph(registries_graph());
     let diagnostics = vec![
         specforge_common::Diagnostic::new(specforge_common::codes::E001, "err"),
-        specforge_common::Diagnostic::untyped("W002", Severity::Warning, "warn"),
+        specforge_common::Diagnostic::untyped("W061", Severity::Warning, "warn"),
     ];
-    let stats = specforge_ops::read::stats::stats(&project.view().reporting(&diagnostics)).unwrap();
+    let stats = specforge_ops::read::stats::stats(&project.view().reporting(&diagnostics));
     assert_eq!(debug_body(&stats), STATS_TODAY);
 }
 
-// B:compute_project_statistics — verify unit "the stats document has no proof_pct without recorded test results"
-#[specforge_test(requirement = "FEATURE-025")]
-fn stats_document_leaves_proof_pct_out_without_results() {
-    let mut graph = Graph::new();
-    graph.add_node(node("a", "behavior"));
-    graph.add_node(node("b", "behavior"));
-
-    let stats = crate::view_support::stats_of(&graph, &["behavior"], &[]);
-    let document = serde_json::to_value(&stats).unwrap();
-
-    assert!(document.get("proof_pct").is_none(), "{document}");
-    assert_eq!(
-        document["entity_counts"],
-        serde_json::json!([{"kind": "behavior", "count": 2}])
-    );
-    assert_eq!(
-        document["diagnostic_summary"],
-        serde_json::json!({"errors": 0, "warnings": 0, "infos": 0})
-    );
-}
-
-/// "Verified" is the glossary's word for what counts and is
-/// proven; stats must not print it for entities that only declare.
+/// Stats reports no "verified" count: the host judges no proof (ADR 0394
+/// D5), so an entity that declares obligations is declared, never verified.
 #[specforge_test(requirement = "FEATURE-025")]
 fn stats_calls_no_count_verified() {
     let mut graph = Graph::new();
-    graph.add_node(node_with_verify("a", "behavior")); // declares, nothing proven
+    graph.add_node(node_with_verify("a", "behavior")); // declares, counts
     graph.add_node(node_with_verify("p", "property")); // declares, not testable
     let stats = crate::view_support::stats_of(&graph, &["behavior"], &[]);
     let document = serde_json::to_value(&stats).unwrap();

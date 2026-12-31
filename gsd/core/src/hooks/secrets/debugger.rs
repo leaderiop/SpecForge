@@ -1,85 +1,82 @@
-//! Ported from gsd-core v1.19.0 hooks/gsd-secret-read-guard.js (`findDebuggerCliSpawn`), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 hooks/gsd-secret-read-guard.js (`findDebuggerCliSpawn`), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! The `--agent gsd-debugger` of a `claude` CLI spawn: a debugger started in a shell runs detached and returns nothing.
+//! The walk that finds the secret read finds the launch (`scan::walk`), so a debugger is a spawn wherever a command
+//! that reads a secret would be read: what an `eval`, a shell's `-c`, `watch`, xargs's sub-command or a find action
+//! runs (`[debugger-reads-rereaders]`), a shell's or `source`'s input (`feeds`), a `${…}` default or a brace list of
+//! the command word (`params`), a command variable (`startup`), a git command setting (`git_config`) and an
+//! interpreter's program (`inline::named_spawn`).
+//!
+//! gsd-core v1.24.0 #6439 (`expandOperandWord`, in `names`, and `debuggerAgentInOperands`): bash expands `{a,b}` and `{a..z}` before
+//! `claude` reads its argv, so every operand is expanded into the words bash would produce before the `--agent` scan:
+//! `claude --agent {gsd-debugger,x}` and `claude {--agent,gsd-debugger}` start the debugger. A quoted word is expanded
+//! too, as upstream does: the tokenizer drops the quote marks, and no real agent name holds a brace. A list past the
+//! expander's 64 alternatives, or 256 letter ranges, cannot be ruled out: upstream counts it as a launch, here it is
+//! held as too complex (`[expansion-too-complex]`).
 
-use std::collections::BTreeMap;
+use std::cell::RefCell;
 
-use super::scan::{MAX_NESTING_DEPTH, SHELL_INTERPRETERS, is_dash_c, resolve};
-use super::shell::{Kind, Token, tokenize};
+use super::names::expand_operand_word;
+use super::params;
+use super::rereaders::{Unread, hold};
+use super::shell::Token;
 
-fn is_debugger(value: &str) -> bool {
+pub(super) fn is_debugger(value: &str) -> bool {
     value.rsplit(':').next() == Some("gsd-debugger")
 }
 
-/// The agent name of the first `claude --agent gsd-debugger` in `command`, scanned like `find_secret_read`.
-pub(super) fn find_debugger_spawn(command: &str, depth: usize) -> Option<String> {
-    let (tokens, nested) = tokenize(command);
-    if depth < MAX_NESTING_DEPTH {
-        for sub in &nested {
-            if let Some(hit) = find_debugger_spawn(sub, depth + 1) {
-                return Some(hit);
-            }
+/// Each variant of `text`'s `${…}` defaults, the fields of each (`params::matching` walks them all).
+fn defaults_of(text: &str) -> Vec<String> {
+    let all = RefCell::new(Vec::new());
+    params::matching(text, |v| {
+        all.borrow_mut().push(v.to_string());
+        false
+    });
+    all.into_inner()
+}
+
+/// The agent name of the debugger `claude` started with `operands` runs: each operand read every way, its brace
+/// expansion and that of each of its `${…}` defaults (`--agent ${x:-gsd-debugger}`).
+pub(super) fn launched(operands: &[&Token]) -> Option<String> {
+    let mut expanded = Vec::with_capacity(operands.len());
+    for o in operands {
+        let mut readings = Vec::new();
+        for text in std::iter::once(o.text.to_string()).chain(defaults_of(&o.text)) {
+            let Some(words) = expand_operand_word(&text) else {
+                hold(Unread::Braces);
+                return None;
+            };
+            readings.push(words);
         }
+        expanded.push(readings);
     }
-    let mut by_seg: BTreeMap<usize, Vec<&Token>> = BTreeMap::new();
-    for t in tokens
-        .iter()
-        .filter(|t| matches!(t.kind, Kind::Word | Kind::Op))
-    {
-        by_seg.entry(t.seg).or_default().push(t);
-    }
-    for seg_tokens in by_seg.values() {
-        let mut words = Vec::new();
-        let mut k = 0;
-        while k < seg_tokens.len() {
-            let t = seg_tokens[k];
-            k += 1;
-            if t.kind == Kind::Op {
-                if !t.dup && seg_tokens.get(k).is_some_and(|n| n.kind == Kind::Word) {
-                    k += 1;
+    debugger_agent_in(&expanded)
+}
+
+/// The `--agent` value of a debugger launch among the operands, each read every way (`expanded[i]`): the next word of
+/// the same reading when there is one (`{--agent,x}`), else any word of any reading of the next operand (a superset:
+/// `--agent {x,gsd-debugger}` hands claude only `x` as the value).
+fn debugger_agent_in(expanded: &[Vec<Vec<String>>]) -> Option<String> {
+    for (i, readings) in expanded.iter().enumerate() {
+        for words in readings {
+            for (j, text) in words.iter().enumerate() {
+                if text == "--agent" {
+                    let next = words.get(j + 1).map(std::slice::from_ref);
+                    let hit = match next {
+                        Some(next) => next.iter().find(|c| is_debugger(c)),
+                        None => expanded
+                            .get(i + 1)
+                            .into_iter()
+                            .flatten()
+                            .flatten()
+                            .find(|c| is_debugger(c)),
+                    };
+                    if let Some(hit) = hit {
+                        return Some(hit.clone());
+                    }
+                } else if let Some(v) = text.strip_prefix("--agent=").filter(|v| is_debugger(v)) {
+                    return Some(v.to_string());
                 }
-            } else {
-                words.push(t);
-            }
-        }
-        let Some(cmd) = resolve(&words) else {
-            continue;
-        };
-        let operands = &cmd.operands;
-        if cmd.base == "eval" {
-            if depth < MAX_NESTING_DEPTH {
-                let script = operands
-                    .iter()
-                    .map(|w| w.text.as_str())
-                    .collect::<Vec<_>>()
-                    .join(" ");
-                if let Some(hit) = find_debugger_spawn(&script, depth + 1) {
-                    return Some(hit);
-                }
-            }
-            continue;
-        }
-        if SHELL_INTERPRETERS.contains(&cmd.base.as_str()) {
-            if let Some(c) = operands.iter().position(|w| is_dash_c(&w.text))
-                && let Some(script) = operands.get(c + 1)
-                && depth < MAX_NESTING_DEPTH
-                && let Some(hit) = find_debugger_spawn(&script.text, depth + 1)
-            {
-                return Some(hit);
-            }
-            continue;
-        }
-        let claude = cmd.base == "claude" || cmd.base == "claude.exe";
-        if !claude {
-            continue;
-        }
-        for (k, o) in operands.iter().enumerate() {
-            if o.text == "--agent" {
-                if let Some(v) = operands.get(k + 1).filter(|v| is_debugger(&v.text)) {
-                    return Some(v.text.clone());
-                }
-            } else if let Some(v) = o.text.strip_prefix("--agent=").filter(|v| is_debugger(v)) {
-                return Some(v.to_string());
             }
         }
     }

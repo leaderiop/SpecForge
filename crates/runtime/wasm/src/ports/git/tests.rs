@@ -162,6 +162,25 @@ fn a_guest_log_names_commits_by_sha_only() {
     assert_eq!((git.logs_asked(), git.diffs_asked()), (0, 0));
 }
 
+/// Outside Windows a `\` is a character of a name, so a guest that read `a\b` in a listing can ask for it.
+#[cfg(not(windows))]
+#[test]
+fn a_guest_names_a_file_with_a_backslash() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut fake = FakeGit::repo(dir.path(), SHA, Vec::new());
+    fake.diffs = vec![file("a\\b", DiffStatus::Added)];
+    let git = Arc::new(fake);
+    let mut session = session(&git, dir.path());
+    let diff = session.git_diff(&diff_query()).unwrap();
+    let log = session.git_log(&GitLogQuery {
+        tips: vec![SHA.into()],
+        paths: vec![diff.files[0].path.clone()],
+        ..GitLogQuery::default()
+    });
+    assert!(log.is_ok(), "{log:?}");
+    assert_eq!(git.logs.lock().unwrap()[0].paths, ["a\\b"]);
+}
+
 #[test]
 fn a_pickaxe_over_a_withheld_path_is_refused() {
     let dir = tempfile::tempdir().unwrap();

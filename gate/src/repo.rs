@@ -27,7 +27,7 @@ const ROOT_KINDS: &[&str] = &[
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Member {
     pub name: String,
-    /// Repo-relative, `/`-separated, no trailing slash (`crates/leaf/coverage`).
+    /// Repo-relative, `/`-separated, no trailing slash (`crates/leaf/diagnostics`).
     pub dir: String,
     /// Its path dependencies inside the root, in `cargo metadata`'s order: one per manifest entry, so a crate named
     /// under both `[dependencies]` and `[dev-dependencies]` is here twice.
@@ -61,12 +61,10 @@ pub enum DependencyKind {
 /// The one list of projects the spec checks judge (was `ci.yml:62`, `gate.sh:36` and `:37`).
 pub const PROJECTS: &[&str] = &[
     ".",
-    "integrations/rust/spec",
+    "integrations/rust",
     "examples/todo-app",
     "examples/shop",
-    "examples/product-launch",
-    "examples/regulated-process",
-    "examples/spec-driven-method",
+    "examples/roadmap",
     "examples/marketing",
 ];
 
@@ -216,7 +214,7 @@ impl Repo {
     }
 
     /// The projects the spec checks judge, each with its spec directory read from its `specforge.json`'s
-    /// `spec_root`: `.` is `spec`, `integrations/rust/spec` itself, `examples/*` their `spec`.
+    /// `spec_root`: `.` is `spec`, `integrations/rust` and `examples/*` their `spec`.
     /// Every directory `specforge format` judges: each project's spec directory, then the fixture directories.
     pub fn spec_dirs(&self) -> Result<Vec<String>, String> {
         let mut dirs: Vec<String> = self.projects()?.into_iter().map(|p| p.spec_dir).collect();
@@ -319,8 +317,11 @@ fn dependencies(root: &Path, package: &Value) -> Result<Vec<Dependency>, String>
 
 /// `path` relative to `root`, `/`-separated (`""` for the root itself); None outside it.
 fn relative(root: &Path, path: &Path) -> Option<String> {
-    let inside = path.strip_prefix(root).ok()?;
-    Some(inside.to_string_lossy().replace('\\', "/"))
+    let inside = path.strip_prefix(root).ok()?.to_string_lossy();
+    Some(match cfg!(windows) {
+        true => inside.replace('\\', "/"),
+        false => inside.into_owned(),
+    })
 }
 
 /// `base/rel` as a repo-relative path: `.` segments vanish, so `join(".", "spec")` is `spec` and
@@ -351,7 +352,6 @@ pub(crate) fn this_repo() -> Repo {
     Repo {
         target_dir: root.join("target"),
         members: vec![
-            member("specforge-coverage", "crates/leaf/coverage"),
             member("specforge-diagnostics", "crates/leaf/diagnostics"),
             member("specforge-extension-sdk", "crates/runtime/extension-sdk"),
             member("specforge-formatter", "crates/pipeline/formatter"),
@@ -424,7 +424,7 @@ mod tests {
             "specforge-test"
         );
         assert_eq!(repo.member_of("xtask").unwrap().name, "xtask");
-        assert!(repo.member_of("extensions/governance/src/lib.rs").is_none());
+        assert!(repo.member_of("extensions/rust/test/src/lib.rs").is_none());
         assert!(
             repo.member_of("crates/surfaces/lsp-extra/src/lib.rs")
                 .is_none()
@@ -442,18 +442,10 @@ mod tests {
             dirs,
             [
                 (".", "spec"),
-                ("integrations/rust/spec", "integrations/rust/spec"),
+                ("integrations/rust", "integrations/rust/spec"),
                 ("examples/todo-app", "examples/todo-app/spec"),
                 ("examples/shop", "examples/shop/spec"),
-                ("examples/product-launch", "examples/product-launch/spec"),
-                (
-                    "examples/regulated-process",
-                    "examples/regulated-process/spec"
-                ),
-                (
-                    "examples/spec-driven-method",
-                    "examples/spec-driven-method/spec"
-                ),
+                ("examples/roadmap", "examples/roadmap/spec"),
                 ("examples/marketing", "examples/marketing/spec"),
             ]
         );

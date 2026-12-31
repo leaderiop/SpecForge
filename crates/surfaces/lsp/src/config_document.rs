@@ -4,7 +4,9 @@
 //! environment, and the buffer is checked again against it. The file is never compiled as a source.
 
 use serde_json::Value;
+use specforge_common::credential_shape::redacted_value;
 use specforge_common::json_span;
+use specforge_common::remedy::{Values, printable};
 use specforge_project::{ResolvedSettings, SettingOrigin};
 use specforge_protocol_types::Family;
 use tower_lsp::lsp_types::{
@@ -12,7 +14,7 @@ use tower_lsp::lsp_types::{
     HoverContents, MarkupContent, MarkupKind, Position, Range, Url,
 };
 
-use crate::LspState;
+use crate::{LspState, display};
 
 /// The served project's own `specforge.json`.
 pub fn config_path(state: &LspState) -> std::path::PathBuf {
@@ -26,11 +28,12 @@ pub fn is_config(state: &LspState, uri: &Url) -> bool {
     path == own || matches!((path.canonicalize(), own.canonicalize()), (Ok(a), Ok(b)) if a == b)
 }
 
-/// Whether `diagnostic` is a settings finding about `specforge.json`: published by [`diagnostics`] at its key in
-/// the file, the one publisher, never with the project's diagnostics (which cannot place a span in that file).
+/// Whether `diagnostic` is a finding about `specforge.json` as typed: a member nothing reads (W204) or a settings
+/// finding, published by [`diagnostics`] at its key in the file, the one publisher, never with the project's
+/// diagnostics (which cannot place a span in that file).
 pub fn is_finding(diagnostic: &specforge_common::Diagnostic) -> bool {
     use specforge_common::codes;
-    [codes::E086, codes::E087, codes::W166]
+    [codes::W204, codes::E086, codes::E087, codes::W166]
         .iter()
         .any(|code| diagnostic.is(*code))
         && diagnostic
@@ -47,8 +50,9 @@ fn resolve(state: &LspState, text: &str) -> (ResolvedSettings, Vec<specforge_com
     )
 }
 
-/// The E086, E087 and W166 `specforge.json` has now, as the client receives them: of the open buffer, else of the
-/// file on disk.
+/// The W204, E086, E087 and W166 `specforge.json` has now, as the client receives them: of the open buffer, else of
+/// the file on disk. W204 is the reader's own ([`specforge_common::unread_members`]), as the project's load reports
+/// it.
 pub fn diagnostics(state: &LspState, uri: &Url) -> Vec<Diagnostic> {
     let text = match state.document(uri) {
         Some(document) => document.text().to_string(),
@@ -59,9 +63,12 @@ pub fn diagnostics(state: &LspState, uri: &Url) -> Vec<Diagnostic> {
     };
     let lines = crate::LineIndex::new(&text);
     let codes = state.registries().codes();
-    resolve(state, &text)
-        .1
+    let unread = specforge_common::written_json::ordinary(text.as_bytes())
+        .map(|config| specforge_common::unread_members(&text, &config))
+        .unwrap_or_default();
+    unread
         .iter()
+        .chain(&resolve(state, &text).1)
         .map(|found| {
             crate::publish::diagnostic_to_lsp(found, codes, |span| Some(lines.range(span)))
         })
@@ -70,8 +77,8 @@ pub fn diagnostics(state: &LspState, uri: &Url) -> Vec<Diagnostic> {
 
 /// The word a type's value is started from: its default, else a placeholder of its type.
 fn starter(descriptor: &specforge_protocol_types::SettingDescriptor) -> Value {
-    if let Some(default) = &descriptor.default {
-        return default.clone();
+    if let Some(default) = descriptor.declared_default() {
+        return default.into_exact();
     }
     match descriptor.field_type.as_str() {
         "bool" => Value::Bool(false),
@@ -83,14 +90,18 @@ fn starter(descriptor: &specforge_protocol_types::SettingDescriptor) -> Value {
                 .unwrap_or(0),
         ),
         "number" => Value::Number(descriptor.minimum.clone().unwrap_or_else(|| 0.into())),
-        "enum" => descriptor
-            .enum_values
-            .first()
-            .map_or(Value::from(""), |v| Value::from(v.clone())),
+        "enum" => (descriptor.allowed().into_iter().next())
+            .map_or(Value::from(""), |v| Value::from(v.into_exact())),
         "string_list" | "enum_list" | "block_list" => Value::Array(Vec::new()),
         "block" => Value::Object(Default::default()),
         _ => Value::from(""),
     }
+}
+
+/// `value` as `specforge.json` holds it: JSON, each control and bidirectional character an escape (D-35(7)).
+fn json(value: &Value) -> String {
+    let text = specforge_common::remedy::json_document(value, false);
+    text.expect("a JSON value serializes").into()
 }
 
 /// Every key a family can be written as, when each `*` lists its keys; none when one takes any segment.
@@ -123,6 +134,8 @@ fn closed_keys(descriptor: &specforge_protocol_types::SettingDescriptor) -> Vec<
     keys
 }
 
+/// An item shown as `label` and written as `insert`, or as the label is: said either way, since an editor given no text
+/// writes the label it is shown, which the answer's door masks and escapes.
 fn item(
     label: String,
     kind: CompletionItemKind,
@@ -131,11 +144,11 @@ fn item(
     insert: Option<String>,
 ) -> CompletionItem {
     CompletionItem {
+        insert_text: Some(insert.unwrap_or_else(|| label.clone())),
         label,
         kind: Some(kind),
         detail,
         documentation: documentation.map(Documentation::String),
-        insert_text: insert,
         ..CompletionItem::default()
     }
 }
@@ -186,7 +199,7 @@ pub fn completion(state: &LspState, uri: &Url, position: Position) -> Option<Com
                     if written.contains(&key.as_str()) {
                         continue;
                     }
-                    let value = starter(descriptor);
+                    let value = json(&starter(descriptor));
                     items.push(item(
                         key.clone(),
                         CompletionItemKind::PROPERTY,
@@ -213,9 +226,9 @@ pub fn completion(state: &LspState, uri: &Url, position: Position) -> Option<Com
                     }
                 }
                 "enum" => {
-                    for word in &descriptor.enum_values {
+                    for word in descriptor.allowed() {
                         items.push(item(
-                            format!("\"{word}\""),
+                            json(&Value::from(word.into_exact())),
                             CompletionItemKind::ENUM_MEMBER,
                             Some("enum".into()),
                             None,
@@ -248,23 +261,39 @@ pub fn hover(state: &LspState, uri: &Url, position: Position) -> Option<Hover> {
         ["settings", extension, name] => {
             let declared = state.registries().settings().of(extension)?.find(name)?;
             let setting = resolved.of(extension)?.get(name)?;
-            let mut lines = vec![format!("**{name}** `{}`", declared.descriptor.field_type)];
+            // Every text it quotes is held in its markup: a value in a code span, a name and a guest's description
+            // as markdown text (`crate::display`).
+            let mut lines = vec![format!(
+                "**{}** {}",
+                display::text(name),
+                display::code(&declared.descriptor.field_type)
+            )];
             if let Some(description) = &declared.descriptor.description {
-                lines.push(description.clone());
+                lines.push(display::prose(description));
             }
-            let value = setting
-                .value
-                .as_ref()
-                .map_or_else(|| "unset".to_string(), ToString::to_string);
+            // A value echoed in a hover is masked as the settings listing masks it (`redacted_value`).
+            let value = setting.value.as_ref().map_or_else(
+                || "unset".to_string(),
+                |value| redacted_value(value).to_string(),
+            );
             let origin = match &setting.origin {
                 SettingOrigin::Explicit => "written in specforge.json".to_string(),
-                SettingOrigin::Preset { source, value } => format!("preset by {source} = {value}"),
+                SettingOrigin::Preset { source, value } => {
+                    format!(
+                        "preset by {} = {}",
+                        display::text(source),
+                        display::code_of(printable(value))
+                    )
+                }
                 SettingOrigin::Default => "the default".to_string(),
                 SettingOrigin::Unset => "nothing sets it".to_string(),
             };
-            lines.push(format!("value: `{value}` ({origin})"));
-            if let Some(default) = &declared.descriptor.default {
-                lines.push(format!("default: `{default}`"));
+            lines.push(format!("value: {} ({origin})", display::code(&value)));
+            if let Some(default) = declared.descriptor.declared_default() {
+                lines.push(format!(
+                    "default: {}",
+                    display::code(&redacted_value(default.exact()).to_string())
+                ));
             }
             let descriptor = &declared.descriptor;
             for (code, when) in descriptor.gates.iter().map(|c| (c, "gates")).chain(
@@ -279,14 +308,15 @@ pub fn hover(state: &LspState, uri: &Url, position: Position) -> Option<Hover> {
                 } else {
                     "reported"
                 };
-                lines.push(format!("{when} `{qualified}`: {state}"));
+                lines.push(format!("{when} {}: {state}", display::code(&qualified)));
             }
             lines.join("\n\n")
         }
         ["settings", extension] => {
             let declared = state.registries().settings().of(extension)?;
             format!(
-                "**{extension}**: {} setting(s), {} secret(s)",
+                "**{}**: {} setting(s), {} secret(s)",
+                display::text(extension),
                 declared.settings.len(),
                 declared.secrets.len()
             )

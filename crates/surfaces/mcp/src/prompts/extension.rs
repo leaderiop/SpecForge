@@ -4,25 +4,28 @@
 //! project's view, so a prompt whose `when` setting is off is neither listed nor found.
 
 use serde_json::Value;
+use specforge_common::remedy::{Values, listed};
 use specforge_ops::extension::prompt::{
     ExtensionPrompt, PromptArgs, RenderError, RenderedPrompt, render,
 };
 use specforge_ops::host::Host;
 use specforge_ops::view::ProjectView;
-use specforge_protocol_types::{PromptArgDescriptor, PromptMessage, PromptRole};
+use specforge_protocol_types::{PromptArgDescriptor, PromptRole};
 
-use crate::prompt::{PromptOutcome, Rendered};
+use crate::prompt::{Message, PromptOutcome, Rendered};
 use crate::registry::{PromptArgument, PromptDescriptor};
 use crate::tool::McpError;
 
 /// What an argument takes, in words: its field type, a reference's kinds, an enum's values, an integer's bounds.
+/// Declared data shown (D-33(1)): through the display door.
 fn takes(arg: &PromptArgDescriptor) -> String {
     let mut text = arg.field_type.clone();
     if let Some(kinds) = &arg.target_kind {
         text = format!("{text} of {}", kinds.replace('|', " or "));
     }
-    if !arg.enum_values.is_empty() {
-        text = format!("{text}: {}", arg.enum_values.join(", "));
+    let allowed = arg.allowed();
+    if !allowed.is_empty() {
+        text = format!("{text}: {}", listed(&allowed));
     }
     match (arg.minimum, arg.maximum) {
         (Some(least), Some(most)) => text = format!("{text} {least}..{most}"),
@@ -30,7 +33,7 @@ fn takes(arg: &PromptArgDescriptor) -> String {
         (None, Some(most)) => text = format!("{text} <= {most}"),
         (None, None) => {}
     }
-    text
+    specforge_common::remedy::printable(&text).into()
 }
 
 /// `prompt` as `prompts/list` describes it: each argument's type is in its description, the one place MCP lets a
@@ -70,18 +73,24 @@ pub(crate) fn rendered(
     })
 }
 
-/// What an extension prompt rendered, as the messages of one prompt: what its export said, then the host's payload as
-/// JSON text.
-pub(crate) fn messages(rendered: RenderedPrompt) -> Vec<PromptMessage> {
-    let RenderedPrompt {
-        mut messages,
-        payload,
-    } = rendered;
-    messages.push(PromptMessage {
+/// What an extension prompt rendered, as the messages of one prompt: what its export said (prose the runtime read
+/// whole, D-31, written through MCP's door: prose but what `view`'s project holds, D-29(4)), then the host's payload
+/// as JSON text made for a model (D-28(1)).
+pub(crate) fn messages(view: &ProjectView<'_>, rendered: RenderedPrompt) -> Vec<Message> {
+    let held = crate::held(view);
+    let RenderedPrompt { messages, payload } = rendered;
+    let mut written: Vec<Message> = messages
+        .into_iter()
+        .map(|message| Message {
+            role: message.role,
+            text: crate::ModelText::Made(message.text.for_model(&held)),
+        })
+        .collect();
+    written.push(Message {
         role: PromptRole::User,
-        text: serde_json::to_string(&payload).expect("a payload serializes"),
+        text: crate::ModelText::of(&payload),
     });
-    messages
+    written
 }
 
 /// A `prompts/get` of an extension prompt.
@@ -94,6 +103,6 @@ pub(crate) fn get(
     let named = arguments.as_object().cloned().unwrap_or_default();
     let rendered = rendered(view, prompt, PromptArgs::Named(&named), host)?;
     Ok(Rendered {
-        messages: messages(rendered),
+        messages: messages(view, rendered),
     })
 }

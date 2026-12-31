@@ -5,7 +5,7 @@
 use crate::notes::Notes;
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal, Written};
 use crate::project::ProjectArg;
-use crate::terminal::{Terminal, outln};
+use crate::terminal::{Stream, Terminal, outln};
 use specforge_ops::authoring::apply::Origin;
 use specforge_ops::authoring::edit::{self, Edit, Input, Obligation, Revised};
 use specforge_ops::view::ProjectView;
@@ -77,7 +77,7 @@ pub(crate) fn execute_on(
         }
         OutputFormat::Human => {
             if !report.diff.is_empty() {
-                outln!(terminal, "{}", report.diff.trim_end());
+                terminal.write_document(Stream::Out, &format!("{}\n", report.diff.trim_end()));
             }
             let files = report.affected_files.len();
             match (edited.wrote.previewed(), files) {
@@ -244,7 +244,8 @@ pub(crate) struct LinkArgs {
     #[arg(conflicts_with = "verify")]
     target: Option<String>,
 
-    /// A `verify` obligation: `kind:text` when the kind is one of the entity's verify kinds, else the whole text
+    /// A `verify` obligation, on an entity of any kind: `kind:text` when `kind` is one of that kind's verify kinds,
+    /// else the whole text; on a kind that accepts no verify, W158 reports the statements until they are removed
     #[arg(long, value_name = "KIND:TEXT", required_unless_present = "field")]
     verify: Option<String>,
 
@@ -378,3 +379,37 @@ impl DeleteArgs {
 
 #[cfg(test)]
 mod human;
+
+#[cfg(test)]
+mod tests {
+    use super::LinkArgs;
+    use clap::Parser;
+
+    #[derive(Parser)]
+    struct Line {
+        #[command(flatten)]
+        args: LinkArgs,
+    }
+
+    fn parsed(words: &[&str]) -> Result<LinkArgs, clap::Error> {
+        Line::try_parse_from(std::iter::once("link").chain(words.iter().copied())).map(|l| l.args)
+    }
+
+    #[specforge_test_macros::test(requirement = "FEATURE-131")]
+    fn a_verify_text_excludes_a_field_and_a_target() {
+        let verify = parsed(&["e", "--verify", "unit:works"]).expect("--verify alone parses");
+        assert_eq!(verify.verify.as_deref(), Some("unit:works"));
+        assert!(verify.field.is_none() && verify.target.is_none());
+        for words in [
+            &["e", "f", "t", "--verify", "x"][..],
+            &["e", "f", "--verify", "x"],
+            &["e", "f"],
+            &["e"],
+        ] {
+            let refused = parsed(words)
+                .err()
+                .unwrap_or_else(|| panic!("{words:?} parsed"));
+            assert_eq!(refused.exit_code(), 2, "{words:?}: {refused}");
+        }
+    }
+}

@@ -1,4 +1,4 @@
-//! Ported from gsd-core v1.19.0 src/runtime-artifact-conversion.cts, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 src/runtime-artifact-conversion.cts, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! Upstream's runtime adapters (D-r42-12): the text rewrites `convertClaudeToCodexMarkdown` and
 //! `convertClaudeToCursorMarkdown` apply to a Claude Code workflow so it reads right on Codex and Cursor, and the two
@@ -7,10 +7,12 @@
 //! naming of a skill (the host's install writes those), `rewriteBareGsdToolsCommandsForCodex` (a rendered text names no
 //! `gsd-tools` command, the port rule and `assert_clean` see to it) and the stamp of `_applyRuntimeRewrites` (the
 //! workflow's `RUNTIME` line takes the host as its fallback instead, `setting::fill`). Cursor's path rewrite is done.
-//! Checked against v1.19.0's diff: #5501's bare-form rewrite (`rewriteClaudeHomeForms` in `slash-tilde-restore`, and
+//! #5501's bare-form rewrite (`rewriteClaudeHomeForms` in `slash-tilde-restore`, and
 //! `restoreClaudeGlobalAtRefTilde`'s `anchorBare`) changes bytes only for a `--config-dir` Claude install, and the host
 //! installs into the project's `.claude/`, so `to_claude` keeps the bare forms as a default install does; #5447 and the
-//! Pi converters are for hosts this port does not render for; Codex's converter and Cursor's profile did not change.
+//! Pi converters are for hosts this port does not render for; what v1.20.0 to v1.24.0 changed in the conversions has
+//! its row in `gsd/parity/backlog/v1.24.0.md` (host-conversion); the Codex and Cursor conversions keep `~/.claude.json`
+//! and `.claude-plugin` as they are (D-24).
 
 mod headers;
 #[cfg(test)]
@@ -34,7 +36,7 @@ pub fn convert(host: &str, text: &str) -> String {
     }
 }
 
-/// The names of upstream's `commands/gsd/*.md` at v1.19.0 (`readGsdCommandNames`): only these are rewritten from the
+/// The names of upstream's `commands/gsd/*.md` at v1.24.0 (`readGsdCommandNames`): only these are rewritten from the
 /// colon form, as `transformContentToHyphen` does; `/gsd:transition` and the like name no command and stay.
 const COMMAND_NAMES: &[&str] = &[
     "add-tests",
@@ -362,8 +364,8 @@ fn codex_paths(content: &str) -> String {
     ] {
         c = c.replace(from, to);
     }
-    c = replace_bounded(&c, "$HOME/.claude", "$HOME/.codex", false, true);
-    c = replace_bounded(&c, "~/.claude", "~/.codex", false, true);
+    c = replace_config_dir(&c, "$HOME/.claude", "$HOME/.codex");
+    c = replace_config_dir(&c, "~/.claude", "~/.codex");
     c = bare_dot_claude(&c);
     replace_bounded(&c, ".claudeignore", ".codexignore", false, true)
 }
@@ -509,13 +511,21 @@ pub fn to_cursor(content: &str) -> String {
     cursor_paths(&brand_swap(&c, "Cursor"))
 }
 
-/// `from` -> `to` where no word character or `-` follows (JavaScript's `(?![\w-])`).
-fn replace_not_followed(text: &str, from: &str, to: &str) -> String {
+/// `from` -> `to` where the config dir ends: no word character, `-`, or `.` and a word character follows
+/// (`CLAUDE_HOME_BARE_BOUNDARY`, `(?![\w-]|\.\w)`, #5715), so Claude Code's own `.claude.json`, `.claude-plugin` and
+/// `.claude.d` keep their bytes (#5906). That boundary is upstream's for `cursor_paths` (`_applyRuntimeRewrites`). For
+/// `codex_paths` it is ours: v1.24.0's `convertClaudeToCodexMarkdown` still ends the home forms at `\b` and rewrites
+/// those names, a divergence named `[codex-config-dir-boundary]` in ACCEPTANCE.
+fn replace_config_dir(text: &str, from: &str, to: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(at) = rest.find(from) {
-        let next = rest[at + from.len()..].chars().next();
-        let ok = !next.is_some_and(|c| is_word(c) || c == '-');
+        let mut next = rest[at + from.len()..].chars();
+        let ok = match next.next() {
+            Some(c) if is_word(c) || c == '-' => false,
+            Some('.') => !next.next().is_some_and(is_word),
+            _ => true,
+        };
         out.push_str(&rest[..at]);
         out.push_str(if ok { to } else { from });
         rest = &rest[at + from.len()..];
@@ -540,7 +550,7 @@ fn cursor_paths(content: &str) -> String {
         ("$HOME/.claude", "~/.cursor"),
         ("./.claude", "./.cursor"),
     ] {
-        c = replace_not_followed(&c, from, to);
+        c = replace_config_dir(&c, from, to);
     }
     c
 }

@@ -61,7 +61,7 @@
     "",
     "**Always available:**"
   ],
-  "bytes": 28393,
+  "bytes": 28407,
   "end": [
     "```",
     "</file>",
@@ -186,16 +186,16 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 576,
+  "lines": 577,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/milestone-summary.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:39559373299177fdc72f88a560cc297f1275fb5b780090de698b79e742ab3013",
+    "digest": "sha256:72e1f9c7ce4f00cbea313b99e2d523b988c0f1b1d85a96540329c2630f5b8622",
     "prompt": "@gsd/core@VERSION:milestone_summary",
     "steps": [
       {
@@ -207,5 +207,5 @@
       }
     ]
   },
-  "sha256": "39559373299177fdc72f88a560cc297f1275fb5b780090de698b79e742ab3013"
+  "sha256": "72e1f9c7ce4f00cbea313b99e2d523b988c0f1b1d85a96540329c2630f5b8622"
 }

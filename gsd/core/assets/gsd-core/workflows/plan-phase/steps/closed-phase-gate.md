@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/workflows/plan-phase/steps/closed-phase-gate.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/workflows/plan-phase/steps/closed-phase-gate.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 # Closed-Phase Gate (#3569)
 
 A phase moves through six states (`Pending`, `Planned`, `In Progress`, `Executed`, `Complete`, `Needs Review`), and this step finds the current one under `phase_status` in the init JSON. A phase counts as `Complete` once every plan has its summary AND its verification has passed. Replanning a closed phase silently rewrites plan docs that no longer match the shipped code, so the workflow must hard-stop here unless the operator explicitly overrides.

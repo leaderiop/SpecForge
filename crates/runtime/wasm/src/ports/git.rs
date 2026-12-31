@@ -32,8 +32,8 @@ pub(super) fn git_path(text: &str) -> Result<PathBuf, HostError> {
     let normal = Path::new(text)
         .components()
         .all(|part| matches!(part, Component::Normal(_) | Component::CurDir));
-    // A backslash is a separator on one platform and a name on another: what `withheld` judged may not be what opens.
-    if normal && !text.contains('\\') {
+    // On Windows a backslash separates, and what `withheld` judged would not be what opens.
+    if normal && !(cfg!(windows) && text.contains('\\')) {
         Ok(path)
     } else {
         Err(out_of_scope(format!(
@@ -448,9 +448,7 @@ fn named(sha: Option<Sha>) -> Option<String> {
 }
 
 /// A repository path as a guest reads it, whatever the platform's separator.
-pub(super) fn posix(path: &Path) -> String {
-    path.to_string_lossy().replace('\\', "/")
-}
+pub(super) use specforge_common::slashed as posix;
 
 pub(super) fn git_failed(error: specforge_effects::git::GitError) -> HostError {
     failed(UNAVAILABLE, error.0)

@@ -1,7 +1,7 @@
 use crate::notes::Notes;
 use crate::options;
 use crate::outcome::{Exit, Refusal};
-use crate::terminal::{Terminal, out};
+use crate::terminal::{Stream, Terminal};
 use specforge_ops::read::model::{FieldLevel, GroupBy, ModelFormat, ModelOptions};
 use specforge_ops::view::ProjectView;
 
@@ -67,6 +67,7 @@ impl Args {
                 .collect(),
             // clap's `requires` refuses a depth without a root first; the reading is the operation's.
             root: specforge_ops::read::model::root(self.root.clone(), self.depth)?,
+            reader: specforge_common::remedy::Reader::Program,
         })
     }
 
@@ -85,7 +86,11 @@ impl Args {
         match specforge_ops::read::model::model(&ProjectView::of(&project), &options) {
             Ok(document) => {
                 let document = Notes::fixed(terminal).noticed(document);
-                out!(terminal, "{}", document);
+                if self.format == ModelFormat::Json {
+                    terminal.write_json_text(Stream::Out, &document);
+                } else {
+                    terminal.write_document(Stream::Out, &document);
+                }
                 Exit::Passed
             }
             Err(error) => Refusal::fixed().report(terminal, &error),

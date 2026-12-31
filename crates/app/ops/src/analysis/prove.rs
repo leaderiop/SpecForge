@@ -334,6 +334,7 @@ pub(crate) fn run(graph: &Graph, fields: &FieldRegistry, solver: &dyn Solver) ->
     }
 
     if let Some(after) = solver_timed_out {
+        let after: std::time::Duration = after;
         findings.push(
             Diagnostic::new(
                 codes::W098,

@@ -9,7 +9,7 @@ use crate::specforge_only::{inline_runs, shell_assets, shell_blocks};
 
 /// The flags `specforge files <action> --help` names, long and short.
 fn flags_of(action: &str) -> Vec<String> {
-    let bin = std::env::var_os("SPECFORGE_BIN").expect("SPECFORGE_BIN (see harness.rs)");
+    let bin = crate::harness::specforge_bin();
     let out = Command::new(bin)
         .args(["files", action, "--help"])
         .stdin(Stdio::null())

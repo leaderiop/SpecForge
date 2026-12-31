@@ -8,8 +8,10 @@
 A `ref` names a resource outside the graph: an issue, a ticket, a design, a standard operating procedure, a
 document. It answers: **"What outside resource is this connected to?"**
 
-Refs carry no contract. They are anchors: any entity lists them in its `refs` field, and prose can cite them
-inline as `[gh.issue:42]`.
+Refs carry no contract. They are anchors: prose cites them inline as `[gh.issue:42]`, and an entity whose kind
+declares a `refs` field lists them there. No builtin kind declares one today (`@gsd/core`, `@code/core` and
+`@specforge/checks` have none; writing `refs` on a requirement is W020), so only an extension kind that declares it
+can link a ref.
 
 ## Syntax
 
@@ -29,13 +31,36 @@ ref sop.doc:QA-017 "Batch release SOP" {
 }
 ```
 
-Entities name refs in `refs`, and prose can cite them in brackets:
+Prose can cite a ref in brackets; the citation is text, read by people, not an edge:
 
 ```spec
-invariant audit_integrity "Audit Trail Integrity" {
-  guarantee "The audit log is append-only. See [gh.issue:42]."
-  refs      [gh.issue:42, jira.epic:PROJ-123]
+requirement AUTH-03 "Session timeout" {
+  category "Authentication"
+  tier     v1
+  text     "A session ends after 30 minutes idle. See [gh.issue:42]."
 }
+```
+
+Only a `refs` field makes the link an edge. A ref no field lists is W012, whatever the prose cites, so in a project
+on the builtins every ref is W012, and `specforge check --strict` fails on it. In an `init --extensions @gsd/core`
+project, the ref above and the requirement citing it check as:
+
+```console
+$ specforge check
+[W012] Warning: unreferenced ref 'gh.issue:42' has no incoming edges
+   ╭─[ spec/r.spec:1:1 ]
+   │
+ 1 │ ref gh.issue:42 "Track login timeout bug"
+   │ ────────────────────┬────────────────────
+   │                     ╰──────────────────────
+───╯
+
+info[I204]: not in a git repository: nothing is judged against history
+0 errors, 1 warning, 1 info
+  I204 (1)
+  W012 (1)
+
+hint: run `specforge explain <code>` for details on any diagnostic code
 ```
 
 ## Providers

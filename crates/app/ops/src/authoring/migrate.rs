@@ -9,6 +9,7 @@
 //! written as one project change (each source and the record staged, each backup a name the migration owns, ADR 0171).
 
 use serde::Serialize;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_common::{Diagnostic, DiagnosticList, Severity, codes};
 use specforge_formatter::FormatConfig;
@@ -177,8 +178,8 @@ pub struct MigrateDocument {
     pub ok: bool,
     /// Some file was behind `to_version`; when false nothing else ran.
     pub pending: bool,
-    pub from_version: String,
-    pub to_version: String,
+    pub from_version: Data<String>,
+    pub to_version: Data<String>,
     /// One E069 per problem in `specforge.json` the run went around; any
     /// fails `ok`.
     pub diagnostics: DiagnosticList,
@@ -192,7 +193,7 @@ pub struct MigrateDocument {
     pub diffs: Vec<MigrationDiff>,
     pub backups: Vec<MigrationBackup>,
     /// `extension:hook` for each migration hook that ran.
-    pub hooks_invoked: Vec<String>,
+    pub hooks_invoked: Vec<Data<String>>,
     /// Why each failing hook failed.
     pub hook_failures: Vec<String>,
     /// How the migrated graph differs from the one before (W054).
@@ -219,8 +220,8 @@ impl Outcome {
         MigrateDocument {
             ok: self.ok(),
             pending: self.pending,
-            from_version: self.from.to_string(),
-            to_version: self.to.to_string(),
+            from_version: specforge_common::remedy::Data(self.from.to_string()),
+            to_version: specforge_common::remedy::Data(self.to.to_string()),
             diagnostics: DiagnosticList::from(self.diagnostics.clone()),
             migrated: self.migrated(),
             dry_run: self.dry_run,
@@ -230,7 +231,13 @@ impl Outcome {
             results: self.summary.results.clone(),
             diffs: self.summary.diffs.clone(),
             backups: self.summary.backups.clone(),
-            hooks_invoked: self.verdict.hooks_invoked.clone(),
+            hooks_invoked: self
+                .verdict
+                .hooks_invoked
+                .clone()
+                .into_iter()
+                .map(Data)
+                .collect(),
             hook_failures: self.verdict.hook_failures.clone(),
             structural_differences: DiagnosticList::from(self.structural_differences()),
             post_migration_validated: self.verdict.compared,
@@ -275,10 +282,9 @@ impl Outcome {
     /// the run left changed ([`Self::writes`]). `None` when [`Self::failure`] is.
     pub fn failed(&self) -> Option<OpError> {
         let failure = self.failure()?;
-        let data = serde_json::to_value(self.document()).expect("a migration document serializes");
         Some(
             OpError::from(failure)
-                .with_data(data)
+                .with_data(&self.document())
                 .with_writes(self.writes.clone()),
         )
     }

@@ -1,27 +1,41 @@
 //! The builtins' candidate vocabulary is generated beside them (ADR 0122).
 
-use specforge_component::builtins::{BUILTIN_VOCABULARY, BUILTINS, Family};
+use specforge_component::builtins::{BUILTIN_VOCABULARY, BUILTINS};
 use specforge_component::committed::{key_of, pinned_builtin_declarations};
 use specforge_protocol_types::ExtensionDeclaration;
 use specforge_registry::CandidateVocabulary;
 
-/// The pinned declarations of the old set, the fourteen `@specforge/*` starter-set builtins. The
-/// declaration rules below hold for them (ADR 0373 D7); `@gsd/core` scopes its kinds (ADR 0370),
-/// declares settings, members and baselines by design.
-fn old_set_declarations() -> Vec<ExtensionDeclaration> {
+/// The builtins the declaration rules below hold for (ADR 0373 D7): the surviving builtins other than the two that
+/// scope kinds or declare settings by design, `@gsd/core` (ADR 0370: settings, members and baselines) and
+/// `@gsd/import`. The rules' own floors guard against the set collapsing.
+fn shared_names() -> &'static [&'static str] {
+    static NAMES: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
+    NAMES.get_or_init(|| {
+        BUILTINS
+            .iter()
+            .map(|builtin| builtin.name)
+            .filter(|name| !["@gsd/core", "@gsd/import"].contains(name))
+            .collect()
+    })
+}
+
+/// The pinned declarations of the shared builtins.
+fn shared_declarations() -> Vec<ExtensionDeclaration> {
+    let names = shared_names();
     let mut declarations = pinned_builtin_declarations().unwrap();
-    declarations.retain(|d| Family::Old.names().contains(&d.name()));
-    assert_eq!(declarations.len(), Family::Old.names().len());
+    declarations.retain(|d| names.contains(&d.name()));
+    assert_eq!(declarations.len(), names.len());
     declarations
 }
 
-/// Whether a snapshot directory is a builtin's outside the old set (ADR 0373 D7, ADR 0370): the
-/// rules that read every snapshot directory hold for the old set and the pinned examples.
-fn outside_the_old_set(dir: &std::path::Path) -> bool {
+/// Whether a snapshot directory is a builtin's outside the shared builtins (ADR 0373 D7, ADR 0370): the
+/// rules that read every snapshot directory hold for the shared builtins and the pinned examples.
+fn outside_the_shared_builtins(dir: &std::path::Path) -> bool {
     let key = dir.file_name().unwrap().to_string_lossy();
+    let names = shared_names();
     BUILTINS
         .iter()
-        .any(|b| !Family::Old.names().contains(&b.name) && key_of(b.name) == key)
+        .any(|b| !names.contains(&b.name) && key_of(b.name) == key)
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-140")]
@@ -54,8 +68,8 @@ fn no_builtin_reference_field_declares_a_default() {
 
 #[specforge_test_macros::test(requirement = "FEATURE-109")]
 fn no_builtin_kind_is_scoped() {
-    // The old set only: @gsd/core scopes, sets and pins by design (ADR 0373 D7, ADR 0370).
-    let declarations = old_set_declarations();
+    // The shared builtins only: @gsd/core scopes, sets and pins by design (ADR 0373 D7, ADR 0370).
+    let declarations = shared_declarations();
     let text = serde_json::to_string(&declarations).unwrap();
     assert!(
         !text.contains("scoped_by"),
@@ -85,8 +99,8 @@ fn no_builtin_field_declares_a_k3_attribute() {
     let mut files = 0;
     for dir in std::fs::read_dir(specforge_component::committed::snapshots()).unwrap() {
         let dir = dir.unwrap().path();
-        // The old set and the pinned examples only (ADR 0373 D7, ADR 0370).
-        if outside_the_old_set(&dir) {
+        // The shared builtins and the pinned examples only (ADR 0373 D7, ADR 0370).
+        if outside_the_shared_builtins(&dir) {
             continue;
         }
         for file in std::fs::read_dir(&dir).unwrap() {
@@ -136,8 +150,8 @@ fn no_builtin_declares_a_writer_or_history_flag() {
     let mut files = 0;
     for dir in std::fs::read_dir(specforge_component::committed::snapshots()).unwrap() {
         let dir = dir.unwrap().path();
-        // The old set and the pinned examples only (ADR 0373 D7, ADR 0370).
-        if outside_the_old_set(&dir) {
+        // The shared builtins and the pinned examples only (ADR 0373 D7, ADR 0370).
+        if outside_the_shared_builtins(&dir) {
             continue;
         }
         for file in std::fs::read_dir(&dir).unwrap() {
@@ -175,8 +189,8 @@ fn no_builtin_declares_a_writer_or_history_flag() {
 
 #[specforge_test_macros::test(requirement = "FEATURE-028")]
 fn only_checks_and_cargo_declare_settings() {
-    // The old set only: @gsd/core scopes, sets and pins by design (ADR 0373 D7, ADR 0370).
-    let declarations = old_set_declarations();
+    // The shared builtins only: @gsd/core scopes, sets and pins by design (ADR 0373 D7, ADR 0370).
+    let declarations = shared_declarations();
     for declaration in &declarations {
         assert!(
             declaration.feature_flags.is_empty(),

@@ -129,7 +129,9 @@ pub fn finding(found: Option<&OnPath>, view: &ProjectView) -> Option<Finding> {
     ));
     Some(Finding::of(
         About::Host {
-            path: Some(found.program.display().to_string()),
+            path: Some(specforge_common::remedy::Data(
+                found.program.display().to_string(),
+            )),
         },
         &diagnostic,
         view.registries().codes(),

@@ -7,7 +7,6 @@ use std::path::Path;
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 use tokio::task::JoinHandle;
-use tower_lsp::Server;
 
 /// A client of an in-process LSP server, over memory streams.
 pub struct Session {
@@ -15,6 +14,8 @@ pub struct Session {
     reader: DuplexStream,
     next_id: i64,
     server: JoinHandle<()>,
+    /// Whether the client answers what the server asks of it.
+    answers: bool,
     /// Server notifications and server-to-client requests (already
     /// answered) not yet taken by `notification`.
     pending: Vec<Value>,
@@ -35,7 +36,7 @@ pub fn uri_of(path: &Path) -> String {
 
 /// A project of the vendored docref extension (`fixtures/docref-extension`:
 /// a `gadget` kind whose `docs` field names files, `@sdk/docref=ext/docref.wasm`
-/// beside `@specforge/software`): spec root `spec/`, `spec/a.spec` holding
+/// beside `@code/core`): spec root `spec/`, `spec/a.spec` holding
 /// `spec`, and an empty `docs/` beside it.
 pub fn docref_project(spec: &str) -> tempfile::TempDir {
     let dir = tempfile::TempDir::new().unwrap();
@@ -47,7 +48,7 @@ pub fn docref_project(spec: &str) -> tempfile::TempDir {
         "name": "p",
         "version": "0.1.0",
         "spec_root": "spec",
-        "extensions": ["@specforge/software", "@specforge/checks", "@sdk/docref=ext/docref.wasm"],
+        "extensions": ["@code/core", "@specforge/checks", "@sdk/docref=ext/docref.wasm"],
     });
     std::fs::write(root.join("specforge.json"), config.to_string()).unwrap();
     std::fs::copy(
@@ -94,15 +95,14 @@ impl Session {
             specforge_project::SESSION_PARSE_DEADLINE,
         );
         let server = tokio::spawn(async move {
-            Server::new(server_stdin, server_stdout, socket)
-                .serve(service)
-                .await;
+            specforge_lsp::transport::serve(server_stdin, server_stdout, service, socket).await;
         });
         Session {
             writer: client_to_server,
             reader: server_to_client,
             next_id: 1,
             server,
+            answers: true,
             pending: Vec::new(),
         }
     }
@@ -201,6 +201,20 @@ impl Session {
         (session, uri, dir, init)
     }
 
+    /// From now on the client leaves what the server asks of it unanswered.
+    pub fn silent(mut self) -> Session {
+        self.answers = false;
+        self
+    }
+
+    /// Whether the server ends within `wait`, the client's end of its input open, or closed first.
+    pub async fn ends_within(mut self, wait: Duration, closed: bool) -> bool {
+        if closed {
+            self.writer.shutdown().await.unwrap();
+        }
+        tokio::time::timeout(wait, &mut self.server).await.is_ok()
+    }
+
     async fn write(&mut self, msg: &Value) {
         let body = serde_json::to_string(msg).unwrap();
         let frame = format!("Content-Length: {}\r\n\r\n{body}", body.len());
@@ -227,8 +241,16 @@ impl Session {
             .unwrap();
         let mut body = vec![0u8; length];
         self.reader.read_exact(&mut body).await.unwrap();
+        // Every message the server writes is the safe serializer's JSON (ADR 0230): no raw control or bidirectional
+        // character reaches the client, whatever a file or a message holds.
+        let text = std::str::from_utf8(&body).unwrap();
+        assert_eq!(
+            specforge_common::remedy::unprintable_in_lines(text),
+            None,
+            "a raw control or bidirectional character on the wire: {text:?}"
+        );
         let msg: Value = serde_json::from_slice(&body).unwrap();
-        if msg.get("method").is_some() && msg.get("id").is_some() {
+        if self.answers && msg.get("method").is_some() && msg.get("id").is_some() {
             let reply = json!({"jsonrpc": "2.0", "id": msg["id"], "result": null});
             self.write(&reply).await;
         }
@@ -256,6 +278,11 @@ impl Session {
                 self.pending.push(msg);
             }
         }
+    }
+
+    /// Every notification (and answered server-to-client request) read and not yet taken: taken now.
+    pub fn kept(&mut self) -> Vec<Value> {
+        std::mem::take(&mut self.pending)
     }
 
     pub async fn notify(&mut self, method: &str, params: Value) {
@@ -353,9 +380,26 @@ impl Session {
         self.initialize_with(root_uri, json!({})).await
     }
 
-    /// `initialize` as a client declaring `capabilities`; the whole
-    /// response.
-    pub async fn initialize_with(&mut self, root_uri: Option<&str>, capabilities: Value) -> Value {
+    /// `initialize` as a client declaring `capabilities`, and, unless they say otherwise, that it takes file watchers
+    /// from the server and shows its progress; the whole response.
+    pub async fn initialize_with(
+        &mut self,
+        root_uri: Option<&str>,
+        mut capabilities: Value,
+    ) -> Value {
+        for (area, method, member) in [
+            ("workspace", "didChangeWatchedFiles", "dynamicRegistration"),
+            ("window", "workDoneProgress", ""),
+        ] {
+            let declared = &mut capabilities[area][method];
+            let declared = match member {
+                "" => declared,
+                member => &mut declared[member],
+            };
+            if declared.is_null() {
+                *declared = json!(true);
+            }
+        }
         let root = root_uri.map(|r| {
             tower_lsp::lsp_types::Url::from_file_path(r)
                 .unwrap()

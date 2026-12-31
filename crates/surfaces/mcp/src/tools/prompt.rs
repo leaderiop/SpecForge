@@ -32,7 +32,10 @@ pub struct Reply {
     /// What the prompt says, in order.
     messages: Vec<Message>,
     /// An extension prompt's: its version, digest, attribution, subject and steps with their gates; a core prompt's
-    /// is its own payload. An open value.
+    /// is its own payload. An open value, made for the model where the payload was made ([`crate::for_model`] of its
+    /// type, D-28(1)), so it is written as it is.
+    #[serde(serialize_with = "specforge_common::remedy::data")]
+    #[shape(as = Value)]
     payload: Value,
 }
 
@@ -40,6 +43,10 @@ pub struct Reply {
 #[derive(Debug, Serialize, Shape)]
 pub struct Message {
     role: String,
+    /// The text as the prompt's door wrote it for a model ([`specforge_common::remedy::Prose::for_model`]; an extension's through
+    /// `Held`, D-31), so it is written as it is.
+    #[serde(serialize_with = "specforge_common::remedy::data")]
+    #[shape(as = String)]
     text: String,
 }
 
@@ -91,10 +98,13 @@ impl CoreTool for Tool {
             }
             let rendered = spec.get(view, &given)?;
             let mut texts = rendered.messages.into_iter().map(|m| m.text);
-            let instruction = texts.next().unwrap_or_default();
+            let instruction = texts.next().map(|text| text.written()).unwrap_or_default();
+            // The payload as the prompt made it for a model.
             let payload = texts
                 .next()
-                .and_then(|text| serde_json::from_str(&text).ok())
+                .and_then(|text| {
+                    specforge_common::written_json::ordinary(text.text().as_bytes()).ok()
+                })
                 .unwrap_or(Value::Null);
             return Ok(Reply {
                 messages: vec![Message {
@@ -107,9 +117,24 @@ impl CoreTool for Tool {
         }
         let served = ExtensionPrompts::build(&view);
         let Some(prompt) = served.by_mcp_name(&args.name) else {
+            let unknown = match specforge_ops::extension::undeclared(view.env()) {
+                Some(why) => format!(
+                    "no prompt '{}' (the project cannot say everything its extensions declare: {why})",
+                    args.name
+                ),
+                None => format!("no prompt '{}'", args.name),
+            };
             return Err(Box::new(
-                McpError::invalid_input("name", format!("no prompt '{}'", args.name))
-                    .with_data(serde_json::json!({ "prompts": served.all().iter().map(|p| p.mcp_name()).collect::<Vec<_>>() })),
+                McpError::invalid_input("name", unknown)
+                    // The prompts, by the name a later call passes: data (D-29(3)).
+                    .with_data_field(
+                        "prompts",
+                        &served
+                            .all()
+                            .iter()
+                            .map(|p| specforge_common::remedy::Data(p.mcp_name()))
+                            .collect::<Vec<_>>(),
+                    ),
             ));
         };
         let spelled;
@@ -125,7 +150,8 @@ impl CoreTool for Tool {
             }
         };
         let rendered = extension::rendered(&view, prompt, given, host)?;
-        let payload = serde_json::to_value(&rendered.payload).expect("a payload serializes");
+        let payload = crate::for_model(&rendered.payload);
+        let held = crate::held(&view);
         Ok(Reply {
             messages: rendered
                 .messages
@@ -135,7 +161,7 @@ impl CoreTool for Tool {
                         .ok()
                         .and_then(|r| r.as_str().map(str::to_string))
                         .unwrap_or_default(),
-                    text: m.text,
+                    text: m.text.for_model(&held),
                 })
                 .collect(),
             payload,

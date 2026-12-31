@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/references/planner-reversibility.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/references/planner-reversibility.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 # Planner: Reversibility Tagging
 
 > Loaded by `gsd-planner`. Owns the canonical reversibility taxonomy — the
@@ -110,6 +110,8 @@ these records the human choosing this exact option:
 - the phase `CONTEXT.md` `<decisions>` block (discuss-phase output);
 - an ADR ingested with `--ingest`;
 - a `checkpoint:decision` earlier in this phase's plans that was already answered.
+
+Decisions smart discuss chose without asking (the context's decisions marked `autonomous`, `gsd-core/references/autonomous-smart-discuss.md`) are not human-settled. If one of them turns out to be `one-way`, it is newly surfaced and earns a checkpoint. Otherwise the planner follows them like any other decision of the context; only this checkpoint exemption does not apply.
 
 Only a **newly surfaced** `one-way` decision — one nothing above records — earns a
 fresh checkpoint before the implementing task. If you cannot point at the record,

@@ -34,14 +34,14 @@ fn write_lock_file(dir: &std::path::Path, entries: &[(&str, &str, &str)]) {
     .unwrap();
 }
 
-/// Helper: create a specforge.json enabling `@specforge/testing` (which
+/// Helper: create a specforge.json enabling `@specforge/checks` (which
 /// contributes no providers) with `providers` configured.
 fn write_config_with_providers(dir: &std::path::Path, providers: &[serde_json::Value]) {
     let config = serde_json::json!({
         "name": "test-project",
         "version": "0.1.0",
         "spec_root": "spec",
-        "extensions": ["@specforge/testing"],
+        "extensions": ["@specforge/checks"],
         "providers": providers,
     });
 
@@ -106,30 +106,30 @@ fn remove_updates_lock_file() {
     write_lock_file(
         dir.root(),
         &[
-            ("@specforge/software", "1.0.0", "registry"),
-            ("@specforge/governance", "1.0.0", "registry"),
+            ("@acme/tool", "1.0.0", "registry"),
+            ("@acme/other", "1.0.0", "registry"),
         ],
     );
 
     // Create extension directories
-    for name in &["@specforge/software", "@specforge/governance"] {
+    for name in &["@acme/tool", "@acme/other"] {
         let ext_dir = dir.root().join(".specforge").join("extensions").join(name);
         fs::create_dir_all(&ext_dir).unwrap();
         fs::write(ext_dir.join("extension.wasm"), b"fake").unwrap();
     }
 
-    // Remove software
+    // Remove one
     Cli::on(&dir)
-        .command(&["remove", "@specforge/software"])
+        .command(&["remove", "@acme/tool"])
         .assert()
         .success();
 
-    // Lock file should only have governance remaining
+    // Lock file should only have the other remaining
     let lock_content = fs::read_to_string(dir.root().join("specforge.lock")).unwrap();
     let lock: serde_json::Value = serde_json::from_str(&lock_content).unwrap();
     let entries = lock["entries"].as_array().unwrap();
     assert_eq!(entries.len(), 1);
-    assert_eq!(entries[0]["name"], "@specforge/governance");
+    assert_eq!(entries[0]["name"], "@acme/other");
 }
 
 #[specforge_test(requirement = "FEATURE-028")]
@@ -141,18 +141,18 @@ fn remove_does_not_modify_spec_files() {
     let spec_content = "behavior my_behavior \"test\" {\n  description \"hello\"\n}\n";
     fs::write(spec_dir.join("test.spec"), spec_content).unwrap();
 
-    write_lock_file(dir.root(), &[("@specforge/software", "1.0.0", "registry")]);
+    write_lock_file(dir.root(), &[("@acme/tool", "1.0.0", "registry")]);
 
     let ext_dir = dir
         .root()
         .join(".specforge")
         .join("extensions")
-        .join("@specforge/software");
+        .join("@acme/tool");
     fs::create_dir_all(&ext_dir).unwrap();
     fs::write(ext_dir.join("extension.wasm"), b"fake").unwrap();
 
     Cli::on(&dir)
-        .command(&["remove", "@specforge/software"])
+        .command(&["remove", "@acme/tool"])
         .assert()
         .success();
 
@@ -175,9 +175,9 @@ fn extensions_lists_alphabetically() {
     write_lock_file(
         dir.root(),
         &[
-            ("@specforge/software", "1.0.0", "registry"),
-            ("@specforge/governance", "1.0.0", "registry"),
-            ("@specforge/product", "1.0.0", "registry"),
+            ("@acme/zeta", "1.0.0", "registry"),
+            ("@acme/alpha", "1.0.0", "registry"),
+            ("@acme/mid", "1.0.0", "registry"),
         ],
     );
 
@@ -187,16 +187,16 @@ fn extensions_lists_alphabetically() {
     let stdout = String::from_utf8_lossy(&output.stdout);
 
     // Verify all three appear
-    assert!(stdout.contains("@specforge/governance"));
-    assert!(stdout.contains("@specforge/product"));
-    assert!(stdout.contains("@specforge/software"));
+    assert!(stdout.contains("@acme/alpha"));
+    assert!(stdout.contains("@acme/mid"));
+    assert!(stdout.contains("@acme/zeta"));
 
-    // Verify alphabetical ordering: governance < product < software
-    let gov_pos = stdout.find("@specforge/governance").unwrap();
-    let prod_pos = stdout.find("@specforge/product").unwrap();
-    let sw_pos = stdout.find("@specforge/software").unwrap();
+    // Verify alphabetical ordering: alpha < mid < zeta
+    let alpha_pos = stdout.find("@acme/alpha").unwrap();
+    let mid_pos = stdout.find("@acme/mid").unwrap();
+    let zeta_pos = stdout.find("@acme/zeta").unwrap();
     assert!(
-        gov_pos < prod_pos && prod_pos < sw_pos,
+        alpha_pos < mid_pos && mid_pos < zeta_pos,
         "extensions should be listed alphabetically"
     );
 }
@@ -257,7 +257,7 @@ fn extensions_no_lock_file() {
     let dir = TestProject::new().without_config();
     fs::write(
         dir.root().join("specforge.json"),
-        r#"{"name":"p","version":"0.1.0","extensions":["@specforge/software","@specforge/product","@specforge/governance"]}"#,
+        r#"{"name":"p","version":"0.1.0","extensions":["@specforge/checks","@gsd/core","@code/core"]}"#,
     )
     .unwrap();
     let json = list(&dir);
@@ -268,14 +268,7 @@ fn extensions_no_lock_file() {
         .iter()
         .map(|e| e["name"].as_str().unwrap())
         .collect();
-    assert_eq!(
-        names,
-        [
-            "@specforge/governance",
-            "@specforge/product",
-            "@specforge/software"
-        ]
-    );
+    assert_eq!(names, ["@code/core", "@gsd/core", "@specforge/checks"]);
 }
 
 #[specforge_test(requirement = "FEATURE-028")]
@@ -285,8 +278,8 @@ fn extensions_contract() {
     write_lock_file(
         dir.root(),
         &[
-            ("@specforge/governance", "1.0.0", "registry"),
-            ("@specforge/software", "2.0.0", "local:ext/y.wasm"),
+            ("@acme/alpha", "1.0.0", "registry"),
+            ("@acme/beta", "2.0.0", "local:ext/y.wasm"),
         ],
     );
 
@@ -305,10 +298,10 @@ fn extensions_contract() {
     // Postcondition: output_deterministic (sorted alphabetically)
     let extensions = json["extensions"].as_array().unwrap();
     assert_eq!(
-        extensions[0]["name"], "@specforge/governance",
+        extensions[0]["name"], "@acme/alpha",
         "ensures: output_deterministic — alphabetical"
     );
-    assert_eq!(extensions[1]["name"], "@specforge/software");
+    assert_eq!(extensions[1]["name"], "@acme/beta");
 }
 
 // ===============================================================
@@ -328,7 +321,7 @@ fn providers_lists_alias_extension_schemes() {
         dir.root(),
         &[
             serde_json::json!({"scheme": "gh", "alias": "work", "extension": "@acme/github"}),
-            serde_json::json!({"scheme": "file", "alias": "junit", "extension": "@specforge/testing"}),
+            serde_json::json!({"scheme": "file", "alias": "junit", "extension": "@specforge/checks"}),
         ],
     );
 
@@ -340,7 +333,7 @@ fn providers_lists_alias_extension_schemes() {
         stdout.contains("  work (extension: @acme/github)\n    scheme: gh [extension_not_loaded]"),
         "{stdout}"
     );
-    let junit = "  junit (extension: @specforge/testing)\n    scheme: file [not_a_provider]";
+    let junit = "  junit (extension: @specforge/checks)\n    scheme: file [not_a_provider]";
     assert!(stdout.contains(junit), "{stdout}");
     // Why neither is registered, as the scheme registry reports it.
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -382,7 +375,7 @@ fn providers_includes_scheme_and_kind() {
     write_config_with_providers(
         dir.root(),
         &[
-            serde_json::json!({"scheme": "file", "alias": "junit", "extension": "@specforge/testing"}),
+            serde_json::json!({"scheme": "file", "alias": "junit", "extension": "@specforge/checks"}),
         ],
     );
 
@@ -400,7 +393,7 @@ fn write_two_providers(dir: &std::path::Path) {
         dir,
         &[
             serde_json::json!({"scheme": "http", "alias": "beta", "extension": "@specforge/python"}),
-            serde_json::json!({"scheme": "file", "alias": "alpha", "extension": "@specforge/testing"}),
+            serde_json::json!({"scheme": "file", "alias": "alpha", "extension": "@specforge/checks"}),
         ],
     );
 }
@@ -454,7 +447,7 @@ fn providers_contract() {
         json["providers"],
         serde_json::json!([
             {"scheme": "http", "alias": "beta", "extension": "@specforge/python", "status": "extension_not_loaded"},
-            {"scheme": "file", "alias": "alpha", "extension": "@specforge/testing", "status": "not_a_provider"},
+            {"scheme": "file", "alias": "alpha", "extension": "@specforge/checks", "status": "not_a_provider"},
         ])
     );
     assert_eq!(providers_json(&dir).0, first);
@@ -673,11 +666,11 @@ fn doctor_healthy_lock_entry() {
     );
 }
 
-/// A project with the software and product builtins enabled (no lock
+/// A project with `@gsd/core` and its required peer `@specforge/checks` enabled (no lock
 /// entries: builtins ship inside the binary), plus optional spec sources.
 fn builtin_project(spec: Option<&str>) -> TestProject {
     let dir = scratch();
-    write_config_with_extensions(dir.root(), &["@specforge/software", "@specforge/product"]);
+    write_config_with_extensions(dir.root(), &["@specforge/checks", "@gsd/core"]);
     let spec_dir = dir.root().join("spec");
     fs::create_dir_all(&spec_dir).unwrap();
     if let Some(spec) = spec {
@@ -686,9 +679,9 @@ fn builtin_project(spec: Option<&str>) -> TestProject {
     dir
 }
 
-/// An entity whose ID is the kind keyword the software builtin registers:
+/// An entity whose ID is a kind keyword `@gsd/core` registers:
 /// the compiler reports the shadowing as E013.
-const SHADOWING_ID: &str = "type behavior \"Shadow\" {\n}\n";
+const SHADOWING_ID: &str = "milestone phase \"Shadow\" {\n}\n";
 
 fn doctor_json(dir: &TestProject) -> (serde_json::Value, i32) {
     let output = Cli::on(dir)
@@ -731,18 +724,16 @@ fn doctor_lists_enabled_builtins_and_lock_entries_with_enhancement_counts() {
 
     let (report, code) = doctor_json(&dir);
 
-    // software enhances module (ports, ports_defined) and milestone
-    // (behaviors); product enhances nothing.
-    let software = extension(&report, "@specforge/software");
-    assert_eq!(software["source"], "builtin", "{report}");
-    assert_eq!(software["enhancement_count"], 2, "{report}");
-    assert!(
-        !software["version"].as_str().unwrap_or_default().is_empty(),
-        "{report}"
-    );
-    let product = extension(&report, "@specforge/product");
-    assert_eq!(product["source"], "builtin", "{report}");
-    assert_eq!(product["enhancement_count"], 0, "{report}");
+    // Each enabled builtin is listed; neither enhances a kind.
+    for name in ["@specforge/checks", "@gsd/core"] {
+        let builtin = extension(&report, name);
+        assert_eq!(builtin["source"], "builtin", "{report}");
+        assert_eq!(builtin["enhancement_count"], 0, "{report}");
+        assert!(
+            !builtin["version"].as_str().unwrap_or_default().is_empty(),
+            "{report}"
+        );
+    }
     let installed = extension(&report, "test-ext");
     assert_eq!(installed["source"], "registry", "{report}");
     assert_eq!(installed["version"], "1.2.3", "{report}");
@@ -758,54 +749,12 @@ fn doctor_lists_enabled_builtins_and_lock_entries_with_enhancement_counts() {
             .unwrap_or_else(|| panic!("{name} not in: {human}"))
             .to_string()
     };
+    assert!(line("@gsd/core").contains("0 enhancement(s)"), "{human}");
     assert!(
-        line("@specforge/software").contains("2 enhancement(s)"),
-        "{human}"
-    );
-    assert!(
-        line("@specforge/product").contains("0 enhancement(s)"),
+        line("@specforge/checks").contains("0 enhancement(s)"),
         "{human}"
     );
     assert!(line("test-ext").contains("1.2.3"), "{human}");
-}
-
-#[specforge_test(requirement = "FEATURE-021")]
-fn doctor_groups_enhancements_by_target_entity_kind() {
-    let dir = builtin_project(None);
-
-    let (report, code) = doctor_json(&dir);
-    assert_eq!(code, 0, "{report}");
-
-    let by_kind = report["enhancements"]
-        .as_object()
-        .unwrap_or_else(|| panic!("enhancements is not an object: {report}"));
-    let kinds: Vec<&String> = by_kind.keys().collect();
-    assert_eq!(kinds, ["milestone", "module"], "{report}");
-    let module = &by_kind["module"][0];
-    assert_eq!(module["extension"], "@specforge/software", "{report}");
-    assert_eq!(
-        module["fields"],
-        serde_json::json!(["ports", "ports_defined"]),
-        "{report}"
-    );
-    let milestone = &by_kind["milestone"][0];
-    assert_eq!(milestone["extension"], "@specforge/software", "{report}");
-    assert_eq!(
-        milestone["fields"],
-        serde_json::json!(["behaviors"]),
-        "{report}"
-    );
-
-    let (human, _) = doctor_human(&dir);
-    let module_at = human.find("  module:").unwrap_or_else(|| panic!("{human}"));
-    let milestone_at = human
-        .find("  milestone:")
-        .unwrap_or_else(|| panic!("{human}"));
-    assert!(milestone_at < module_at, "kinds are sorted: {human}");
-    assert!(
-        human[module_at..].contains("@specforge/software: ports, ports_defined"),
-        "{human}"
-    );
 }
 
 // Conflicts are proven at the shared report's seam (src/doctor.rs): no
@@ -832,7 +781,7 @@ fn doctor_reports_a_keyword_shadowing_an_extension_entity_kind() {
 
     let shadowed = findings_about(&report, "shadowing");
     assert_eq!(shadowed.len(), 1, "{report}");
-    assert_eq!(shadowed[0]["keyword"], "behavior", "{report}");
+    assert_eq!(shadowed[0]["keyword"], "phase", "{report}");
     assert_eq!(shadowed[0]["code"], "E013", "{report}");
     assert!(
         shadowed[0]["remediation"]
@@ -851,7 +800,7 @@ fn doctor_reports_a_keyword_shadowing_an_extension_entity_kind() {
     let section = human
         .find("Shadowed constructs")
         .unwrap_or_else(|| panic!("{human}"));
-    assert!(human[section..].contains("'behavior'"), "{human}");
+    assert!(human[section..].contains("'phase'"), "{human}");
 }
 
 #[specforge_test(requirement = "FEATURE-021")]
@@ -906,9 +855,9 @@ fn doctor_contract() {
 
     assert_eq!(code, 0, "{report}");
     assert_eq!(
-        extension(&report, "@specforge/software")["enhancement_count"],
-        2,
-        "requires: enhancement_registered_fired: {report}"
+        extension(&report, "@gsd/core")["source"],
+        "builtin",
+        "requires: builtins registered: {report}"
     );
     assert_eq!(
         report["installed_count"], 1,
@@ -1193,13 +1142,13 @@ fn add_validates_local_specifier() {
 fn remove_extension_keywords_produce_e024() {
     let dir = TestProject::new().without_config();
     // Set up a project with an extension
-    write_lock_file(dir.root(), &[("@specforge/software", "1.0.0", "registry")]);
+    write_lock_file(dir.root(), &[("@acme/tool", "1.0.0", "registry")]);
 
     let ext_dir = dir
         .root()
         .join(".specforge")
         .join("extensions")
-        .join("@specforge/software");
+        .join("@acme/tool");
     fs::create_dir_all(&ext_dir).unwrap();
     fs::write(ext_dir.join("extension.wasm"), b"fake").unwrap();
 
@@ -1214,14 +1163,14 @@ fn remove_extension_keywords_produce_e024() {
 
     // Remove the extension
     Cli::on(&dir)
-        .command(&["remove", "@specforge/software"])
+        .command(&["remove", "@acme/tool"])
         .assert()
         .success();
 
     // Lock file should no longer contain that extension
     let lock_content = fs::read_to_string(dir.root().join("specforge.lock")).unwrap();
     assert!(
-        !lock_content.contains("@specforge/software"),
+        !lock_content.contains("@acme/tool"),
         "extension should be removed from lock file"
     );
 }
@@ -1230,19 +1179,19 @@ fn remove_extension_keywords_produce_e024() {
 fn remove_extension_contract() {
     let dir = TestProject::new().without_config();
     // Precondition: extension is installed
-    write_lock_file(dir.root(), &[("@specforge/software", "1.0.0", "registry")]);
+    write_lock_file(dir.root(), &[("@acme/tool", "1.0.0", "registry")]);
 
     let ext_dir = dir
         .root()
         .join(".specforge")
         .join("extensions")
-        .join("@specforge/software");
+        .join("@acme/tool");
     fs::create_dir_all(&ext_dir).unwrap();
     fs::write(ext_dir.join("extension.wasm"), b"fake").unwrap();
 
     // Act
     Cli::on(&dir)
-        .command(&["remove", "@specforge/software"])
+        .command(&["remove", "@acme/tool"])
         .assert()
         .success();
 
@@ -1263,10 +1212,10 @@ fn remove_extension_contract() {
     );
 }
 
-/// A project enabling `@specforge/software` and the installed `extensions`,
+/// A project enabling `@code/core` and the installed `extensions`,
 /// each locked with the peers it recorded at install.
 fn project_with_installed(dir: &std::path::Path, installed: &[(&str, &[&str])]) {
-    let mut enabled = vec!["@specforge/software".to_string()];
+    let mut enabled = vec!["@code/core".to_string()];
     let mut entries = Vec::new();
     for (name, peers) in installed {
         enabled.push(name.to_string());
@@ -1315,7 +1264,7 @@ fn remove_installed_extension_drops_its_config_entry() {
         .assert()
         .success();
 
-    assert_eq!(enabled_extensions(dir.root()), ["@specforge/software"]);
+    assert_eq!(enabled_extensions(dir.root()), ["@code/core"]);
     assert!(!dir.root().join(".specforge/extensions/@acme/base").exists());
 }
 
@@ -1332,7 +1281,7 @@ fn remove_no_lock_file() {
 #[specforge_test(requirement = "FEATURE-028")]
 fn remove_nonexistent_extension() {
     let dir = TestProject::new().without_config();
-    write_lock_file(dir.root(), &[("@specforge/software", "1.0.0", "registry")]);
+    write_lock_file(dir.root(), &[("@acme/tool", "1.0.0", "registry")]);
 
     Cli::on(&dir)
         .command(&["remove", "@specforge/other"])
@@ -1366,20 +1315,20 @@ fn read_config(dir: &std::path::Path) -> serde_json::Value {
 #[specforge_test(requirement = "FEATURE-106")]
 fn add_builtin_enables_it_in_specforge_json() {
     let dir = TestProject::new().without_config();
-    write_config_with_extensions(dir.root(), &["@specforge/software"]);
+    write_config_with_extensions(dir.root(), &["@code/core"]);
 
     Cli::on(&dir)
-        .command(&["add", "@specforge/product"])
+        .command(&["add", "@gsd/core"])
         .assert()
         .success()
         .stdout(predicates::str::contains(
-            "enabled builtin @specforge/product",
+            "enabled builtin @specforge/checks (required by @gsd/core)\nenabled builtin @gsd/core",
         ));
 
     let config = read_config(dir.root());
     assert_eq!(
         config["extensions"],
-        serde_json::json!(["@specforge/software", "@specforge/product"])
+        serde_json::json!(["@code/core", "@specforge/checks", "@gsd/core"])
     );
     assert_eq!(config["name"], "test-project", "other fields preserved");
     assert!(
@@ -1390,34 +1339,40 @@ fn add_builtin_enables_it_in_specforge_json() {
 
 #[specforge_test(requirement = "FEATURE-106")]
 fn add_enables_required_peers_only() {
-    // software's peer on product is optional: software alone is enabled.
+    // @gsd/core's peer @code/core is optional: only the required @specforge/checks comes with it.
     let dir = TestProject::new().without_config();
     write_config_with_extensions(dir.root(), &[]);
     Cli::on(&dir)
-        .command(&["add", "@specforge/software"])
+        .command(&["add", "@gsd/core"])
         .assert()
         .success();
     assert_eq!(
         read_config(dir.root())["extensions"],
-        serde_json::json!(["@specforge/software"])
+        serde_json::json!(["@specforge/checks", "@gsd/core"])
     );
 
-    // cargo-test requires @specforge/testing: it is enabled first.
+    // @rust/test requires @code/core and @rust/source, and @rust/source requires @rust/cargo: each is
+    // enabled before the builtin that requires it.
     let dir = TestProject::new().without_config();
-    write_config_with_extensions(dir.root(), &["@specforge/software"]);
+    write_config_with_extensions(dir.root(), &["@specforge/checks"]);
     Cli::on(&dir)
-        .command(&["add", "@specforge/cargo-test"])
+        .command(&["add", "@rust/test"])
         .assert()
         .success()
         .stdout(predicates::str::contains(
-            "enabled builtin @specforge/testing (required by @specforge/cargo-test)",
+            "enabled builtin @code/core (required by @rust/test)\n\
+             enabled builtin @rust/cargo (required by @rust/test)\n\
+             enabled builtin @rust/source (required by @rust/test)\n\
+             enabled builtin @rust/test",
         ));
     assert_eq!(
         read_config(dir.root())["extensions"],
         serde_json::json!([
-            "@specforge/software",
-            "@specforge/testing",
-            "@specforge/cargo-test"
+            "@specforge/checks",
+            "@code/core",
+            "@rust/cargo",
+            "@rust/source",
+            "@rust/test"
         ])
     );
 }
@@ -1425,17 +1380,17 @@ fn add_enables_required_peers_only() {
 #[specforge_test(requirement = "FEATURE-106")]
 fn add_enabled_builtin_is_a_no_op() {
     let dir = TestProject::new().without_config();
-    write_config_with_extensions(dir.root(), &["@specforge/software"]);
+    write_config_with_extensions(dir.root(), &["@code/core"]);
 
     Cli::on(&dir)
-        .command(&["add", "@specforge/software@latest"])
+        .command(&["add", "@code/core@latest"])
         .assert()
         .success()
         .stdout(predicates::str::contains("already enabled"));
 
     assert_eq!(
         read_config(dir.root())["extensions"],
-        serde_json::json!(["@specforge/software"])
+        serde_json::json!(["@code/core"])
     );
 }
 
@@ -1443,7 +1398,7 @@ fn add_enabled_builtin_is_a_no_op() {
 fn add_builtin_without_project_fails() {
     let dir = TestProject::new().without_config();
     Cli::on(&dir)
-        .command(&["add", "@specforge/product"])
+        .command(&["add", "@gsd/core"])
         .assert()
         .code(1)
         .stderr(predicates::str::contains("specforge init"));
@@ -1452,7 +1407,7 @@ fn add_builtin_without_project_fails() {
 #[specforge_test(requirement = "FEATURE-028")]
 fn extensions_lists_enabled_builtins() {
     let dir = TestProject::new().without_config();
-    write_config_with_extensions(dir.root(), &["@specforge/software", "@specforge/formal"]);
+    write_config_with_extensions(dir.root(), &["@code/core", "@rust/cargo"]);
     write_lock_file(dir.root(), &[("@acme/widget", "1.0.0", "registry")]);
 
     let output = Cli::on(&dir)
@@ -1474,8 +1429,8 @@ fn extensions_lists_enabled_builtins() {
         listed,
         [
             ("@acme/widget", "registry"),
-            ("@specforge/formal", "builtin"),
-            ("@specforge/software", "builtin"),
+            ("@code/core", "builtin"),
+            ("@rust/cargo", "builtin"),
         ]
     );
 }
@@ -1483,19 +1438,19 @@ fn extensions_lists_enabled_builtins() {
 #[specforge_test(requirement = "FEATURE-028")]
 fn remove_builtin_disables_it() {
     let dir = TestProject::new().without_config();
-    write_config_with_extensions(dir.root(), &["@specforge/software", "@specforge/product"]);
+    write_config_with_extensions(dir.root(), &["@specforge/checks", "@gsd/core"]);
 
     Cli::on(&dir)
-        .command(&["remove", "@specforge/product"])
+        .command(&["remove", "@gsd/core"])
         .assert()
         .success();
     assert_eq!(
         read_config(dir.root())["extensions"],
-        serde_json::json!(["@specforge/software"])
+        serde_json::json!(["@specforge/checks"])
     );
 
     Cli::on(&dir)
-        .command(&["remove", "@specforge/product"])
+        .command(&["remove", "@gsd/core"])
         .assert()
         .code(1)
         .stderr(predicates::str::contains("is not enabled"));
@@ -1506,13 +1461,13 @@ fn extensions_list_each_extensions_kinds_and_entities() {
     let dir = TestProject::new().without_config();
     fs::write(
         dir.root().join("specforge.json"),
-        r#"{"name":"p","version":"0.1.0","extensions":["@specforge/software","@specforge/product"]}"#,
+        r#"{"name":"p","version":"0.1.0","extensions":["@specforge/checks","@gsd/core","@code/core"]}"#,
     )
     .unwrap();
     fs::create_dir_all(dir.root().join("spec")).unwrap();
     fs::write(
         dir.root().join("spec/app.spec"),
-        "behavior login \"L\" {\n  contract \"c\"\n  features [auth]\n}\n\nbehavior logout \"O\" {\n  contract \"c\"\n  features [auth]\n}\n\nfeature auth \"A\" {\n  problem \"p\"\n}\n",
+        "milestone v1 \"V\" {\n}\n\nrequirement login \"L\" {\n  text \"t\"\n  category \"Auth\"\n  tier v1\n}\n\nrequirement logout \"O\" {\n  text \"t\"\n  category \"Auth\"\n  tier v1\n}\n",
     )
     .unwrap();
 
@@ -1531,35 +1486,36 @@ fn extensions_list_each_extensions_kinds_and_entities() {
             .unwrap_or_else(|| panic!("{name} missing: {json}"))
             .clone()
     };
-    let software = find("@specforge/software");
-    let kinds: Vec<&str> = software["entity_kinds"]
+    let gsd = find("@gsd/core");
+    let kinds: Vec<&str> = gsd["entity_kinds"]
         .as_array()
         .unwrap()
         .iter()
         .map(|k| k.as_str().unwrap())
         .collect();
     assert!(
-        kinds.contains(&"behavior") && kinds.contains(&"port"),
+        kinds.contains(&"requirement") && kinds.contains(&"milestone"),
         "{kinds:?}"
     );
-    assert!(!kinds.contains(&"feature"), "{kinds:?}");
-    assert_eq!(software["entity_count"], 2, "{software}");
-    let product = find("@specforge/product");
+    assert!(!kinds.contains(&"item"), "{kinds:?}");
+    assert_eq!(gsd["entity_count"], 3, "{gsd}");
+    let code = find("@code/core");
     assert!(
-        product["entity_kinds"]
+        code["entity_kinds"]
             .as_array()
             .unwrap()
-            .contains(&serde_json::json!("feature")),
-        "{product}"
+            .contains(&serde_json::json!("item")),
+        "{code}"
     );
-    assert_eq!(product["entity_count"], 1, "{product}");
+    assert_eq!(code["entity_count"], 0, "{code}");
 
     let human = Cli::on(&dir).command(&["extensions"]).output().unwrap();
     let text = String::from_utf8_lossy(&human.stdout);
-    assert!(
-        text.contains("@specforge/software v1.0.0 (builtin): 2 entities"),
-        "{text}"
+    let line = format!(
+        "@gsd/core v{} (builtin): 3 entities",
+        gsd["version"].as_str().unwrap()
     );
+    assert!(text.contains(&line), "{text}");
 }
 
 // ===============================================================
@@ -1570,11 +1526,11 @@ fn extensions_list_each_extensions_kinds_and_entities() {
 #[specforge_test(requirement = "FEATURE-028")]
 fn removing_a_builtin_with_an_unreadable_config_is_config_invalid() {
     let dir = TestProject::new().without_config();
-    let config = r#"{ "extensions": ["@specforge/product",  }"#;
+    let config = r#"{ "extensions": ["@gsd/core",  }"#;
     fs::write(dir.root().join("specforge.json"), config).unwrap();
 
     let output = Cli::on(&dir)
-        .command(&["remove", "@specforge/product", "--format", "json"])
+        .command(&["remove", "@gsd/core", "--format", "json"])
         .output()
         .unwrap();
 
@@ -1612,7 +1568,7 @@ fn add_update_and_remove_refuse_an_unusable_config_alike() {
 
         let mut refusals = Vec::new();
         for args in [
-            vec!["add", "@specforge/product"],
+            vec!["add", "@gsd/core"],
             vec!["update"],
             vec!["remove", "@acme/x"],
         ] {
@@ -1649,7 +1605,7 @@ fn add_update_and_remove_refuse_an_unusable_config_alike() {
 #[specforge_test(requirement = "FEATURE-028")]
 fn a_legacy_entry_that_did_not_load_is_listed_with_its_written_version() {
     let dir = TestProject::new().without_config();
-    write_config_with_extensions(dir.root(), &["@specforge/product", "@acme/missing@1.2.0"]);
+    write_config_with_extensions(dir.root(), &["@code/core", "@acme/missing@1.2.0"]);
 
     let output = Cli::on(&dir)
         .command(&["extensions", "--format", "json"])
@@ -1742,9 +1698,9 @@ fn doctor_reports_a_corrupt_lock_as_an_error_finding() {
 /// `specforge.json` texts that are there and can't be used: not JSON, not
 /// an object, an `extensions` value that is not an array.
 const UNUSABLE_CONFIGS: [&str; 3] = [
-    r#"{ "extensions": ["@specforge/product",  }"#,
+    r#"{ "extensions": ["@gsd/core",  }"#,
     "[1,2]",
-    r#"{"extensions": "@specforge/product"}"#,
+    r#"{"extensions": "@gsd/core"}"#,
 ];
 
 // A specforge.json that is there and can't be used fails
@@ -1795,7 +1751,7 @@ fn an_unusable_config_fails_check_with_e069() {
         found[0]["message"]
             .as_str()
             .unwrap()
-            .contains("is not valid JSON: expected value at line 1 column 41"),
+            .contains("is not valid JSON: expected value at line 1 column 32"),
         "{found:?}"
     );
 }
@@ -1827,7 +1783,7 @@ fn add_json_lists_the_files_it_wrote() {
     let root = dir.root();
 
     let before = files_under(root);
-    let builtin = json_of(&["add", "@specforge/product"], &dir);
+    let builtin = json_of(&["add", "@code/core"], &dir);
     assert_eq!(files_written(&builtin), ["specforge.json"]);
     assert_eq!(changed_since(root, &before), files_written(&builtin));
 
@@ -1849,7 +1805,7 @@ fn add_json_lists_the_files_it_wrote() {
     assert_eq!(again["added"][0]["action"], "already_present", "{again}");
     assert_eq!(files_written(&again), Vec::<String>::new());
     assert_eq!(changed_since(root, &before), Vec::<String>::new());
-    let enabled = json_of(&["add", "@specforge/product"], &dir);
+    let enabled = json_of(&["add", "@code/core"], &dir);
     assert_eq!(files_written(&enabled), Vec::<String>::new());
 }
 
@@ -1864,7 +1820,7 @@ fn add_with_several_specifiers_is_one_change() {
     let missing = missing.to_str().unwrap();
     for format in ["human", "json"] {
         let output = Cli::on(&dir)
-            .command(&["add", "@specforge/product", missing, "--format", format])
+            .command(&["add", "@code/core", missing, "--format", format])
             .output()
             .unwrap();
         assert!(!output.status.success(), "{format}: {output:?}");
@@ -1881,10 +1837,7 @@ fn add_with_several_specifiers_is_one_change() {
     }
 
     // All accepted: one entry per specifier, the files of the whole set.
-    let added = json_of(
-        &["add", "@specforge/product", &wasm, "@specforge/product"],
-        &dir,
-    );
+    let added = json_of(&["add", "@code/core", &wasm, "@code/core"], &dir);
     let actions: Vec<&str> = added["added"]
         .as_array()
         .unwrap()
@@ -1905,13 +1858,13 @@ fn add_with_several_specifiers_is_one_change() {
 
     // The human surface tells each specifier on its own line.
     let output = Cli::on(&dir)
-        .command(&["add", "@specforge/product", &wasm])
+        .command(&["add", "@code/core", &wasm])
         .output()
         .unwrap();
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
-        stdout.contains("@specforge/product is already enabled")
+        stdout.contains("@code/core is already enabled")
             && stdout.contains("@sdk/greet 0.1.0 is already installed"),
         "{stdout}"
     );
@@ -1925,7 +1878,7 @@ fn add_with_several_specifiers_is_one_change() {
 fn remove_json_lists_the_files_it_wrote() {
     let (dir, _blobs, wasm) = empty_project();
     let root = dir.root();
-    json_of(&["add", "@specforge/product"], &dir);
+    json_of(&["add", "@code/core"], &dir);
     json_of(&["add", &wasm], &dir);
 
     let before = files_under(root);
@@ -1941,7 +1894,7 @@ fn remove_json_lists_the_files_it_wrote() {
     assert_eq!(changed_since(root, &before), files_written(&installed));
 
     let before = files_under(root);
-    let builtin = json_of(&["remove", "@specforge/product"], &dir);
+    let builtin = json_of(&["remove", "@code/core"], &dir);
     assert_eq!(files_written(&builtin), ["specforge.json"]);
     assert_eq!(changed_since(root, &before), files_written(&builtin));
 }
@@ -1977,7 +1930,7 @@ fn findings_about<'a>(report: &'a serde_json::Value, about: &str) -> Vec<&'a ser
 #[specforge_test(requirement = "FEATURE-021")]
 fn doctor_json_is_one_report_on_both_surfaces() {
     let dir = TestProject::new().without_config();
-    write_config_with_extensions(dir.root(), &["@specforge/software", "@acme/missing"]);
+    write_config_with_extensions(dir.root(), &["@code/core", "@acme/missing"]);
 
     let (cli, code) = doctor_json(&dir);
     assert_eq!(code, 1, "{cli}");

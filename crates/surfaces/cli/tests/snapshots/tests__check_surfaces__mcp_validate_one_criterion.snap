@@ -1,0 +1,337 @@
+---
+source: crates/surfaces/cli/tests/check_surfaces.rs
+expression: "normalized(&Value::Array(calls), &root)"
+---
+[
+  {
+    "arguments": {},
+    "result": {
+      "_meta": {
+        "specforge/check": {
+          "errors": 0,
+          "infos": 1,
+          "ok": true,
+          "shown": 2,
+          "warnings": 1
+        }
+      },
+      "content": [
+        {
+          "text": [
+            {
+              "code": "gsd/W103",
+              "column": 1,
+              "data": {
+                "entity": "v1.0/01",
+                "kind": "subject"
+              },
+              "file": "main.spec",
+              "line": 12,
+              "message": "phase 'v1.0/01' has 1 success criteria; a phase has 2 to 5",
+              "origin": "@gsd/core",
+              "severity": "Warning",
+              "span": {
+                "end_col": 2,
+                "end_line": 18,
+                "file": "main.spec",
+                "start_col": 1,
+                "start_line": 12
+              },
+              "suggestion": "add the observable behaviours that show the phase is done",
+              "title": "Phase success criteria out of range"
+            },
+            {
+              "code": "I204",
+              "column": null,
+              "file": null,
+              "line": null,
+              "message": "not in a git repository: nothing is judged against history",
+              "severity": "Info",
+              "span": null,
+              "suggestion": null,
+              "title": "Nothing judged against history"
+            }
+          ],
+          "type": "text"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "arguments": {
+      "strict": true
+    },
+    "result": {
+      "_meta": {
+        "specforge/check": {
+          "errors": 1,
+          "infos": 1,
+          "ok": false,
+          "shown": 2,
+          "warnings": 0
+        }
+      },
+      "content": [
+        {
+          "text": [
+            {
+              "code": "gsd/W103",
+              "column": 1,
+              "data": {
+                "entity": "v1.0/01",
+                "kind": "subject"
+              },
+              "file": "main.spec",
+              "line": 12,
+              "message": "phase 'v1.0/01' has 1 success criteria; a phase has 2 to 5",
+              "origin": "@gsd/core",
+              "severity": "Error",
+              "span": {
+                "end_col": 2,
+                "end_line": 18,
+                "file": "main.spec",
+                "start_col": 1,
+                "start_line": 12
+              },
+              "suggestion": "add the observable behaviours that show the phase is done",
+              "title": "Phase success criteria out of range"
+            },
+            {
+              "code": "I204",
+              "column": null,
+              "file": null,
+              "line": null,
+              "message": "not in a git repository: nothing is judged against history",
+              "severity": "Info",
+              "span": null,
+              "suggestion": null,
+              "title": "Nothing judged against history"
+            }
+          ],
+          "type": "text"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "arguments": {
+      "severity_filter": "error"
+    },
+    "result": {
+      "_meta": {
+        "specforge/check": {
+          "errors": 0,
+          "infos": 1,
+          "ok": true,
+          "shown": 0,
+          "warnings": 1
+        }
+      },
+      "content": [
+        {
+          "text": [],
+          "type": "text"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "arguments": {
+      "severity_filter": "warning"
+    },
+    "result": {
+      "_meta": {
+        "specforge/check": {
+          "errors": 0,
+          "infos": 1,
+          "ok": true,
+          "shown": 1,
+          "warnings": 1
+        }
+      },
+      "content": [
+        {
+          "text": [
+            {
+              "code": "gsd/W103",
+              "column": 1,
+              "data": {
+                "entity": "v1.0/01",
+                "kind": "subject"
+              },
+              "file": "main.spec",
+              "line": 12,
+              "message": "phase 'v1.0/01' has 1 success criteria; a phase has 2 to 5",
+              "origin": "@gsd/core",
+              "severity": "Warning",
+              "span": {
+                "end_col": 2,
+                "end_line": 18,
+                "file": "main.spec",
+                "start_col": 1,
+                "start_line": 12
+              },
+              "suggestion": "add the observable behaviours that show the phase is done",
+              "title": "Phase success criteria out of range"
+            }
+          ],
+          "type": "text"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "arguments": {
+      "severity_filter": "info"
+    },
+    "result": {
+      "_meta": {
+        "specforge/check": {
+          "errors": 0,
+          "infos": 1,
+          "ok": true,
+          "shown": 1,
+          "warnings": 1
+        }
+      },
+      "content": [
+        {
+          "text": [
+            {
+              "code": "I204",
+              "column": null,
+              "file": null,
+              "line": null,
+              "message": "not in a git repository: nothing is judged against history",
+              "severity": "Info",
+              "span": null,
+              "suggestion": null,
+              "title": "Nothing judged against history"
+            }
+          ],
+          "type": "text"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "arguments": {
+      "severity_filter": "error",
+      "strict": true
+    },
+    "result": {
+      "_meta": {
+        "specforge/check": {
+          "errors": 1,
+          "infos": 1,
+          "ok": false,
+          "shown": 1,
+          "warnings": 0
+        }
+      },
+      "content": [
+        {
+          "text": [
+            {
+              "code": "gsd/W103",
+              "column": 1,
+              "data": {
+                "entity": "v1.0/01",
+                "kind": "subject"
+              },
+              "file": "main.spec",
+              "line": 12,
+              "message": "phase 'v1.0/01' has 1 success criteria; a phase has 2 to 5",
+              "origin": "@gsd/core",
+              "severity": "Error",
+              "span": {
+                "end_col": 2,
+                "end_line": 18,
+                "file": "main.spec",
+                "start_col": 1,
+                "start_line": 12
+              },
+              "suggestion": "add the observable behaviours that show the phase is done",
+              "title": "Phase success criteria out of range"
+            }
+          ],
+          "type": "text"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "arguments": {
+      "severity_filter": "Error"
+    },
+    "result": {
+      "_meta": {
+        "specforge/check": {
+          "errors": 0,
+          "infos": 1,
+          "ok": true,
+          "shown": 0,
+          "warnings": 1
+        }
+      },
+      "content": [
+        {
+          "text": [],
+          "type": "text"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "arguments": {
+      "severity_filter": "errors"
+    },
+    "result": {
+      "_meta": "<absent>",
+      "content": [
+        {
+          "text": {
+            "argument": "severity_filter",
+            "code": "invalid_input",
+            "data": {
+              "suggestion": "did you mean 'error'?"
+            },
+            "message": "Unknown severity 'errors' (available: error, warning, info)",
+            "tool": "specforge.validate"
+          },
+          "type": "text"
+        }
+      ],
+      "isError": true
+    }
+  },
+  {
+    "arguments": {
+      "lint": [
+        "nonsense"
+      ]
+    },
+    "result": {
+      "_meta": "<absent>",
+      "content": [
+        {
+          "text": {
+            "argument": "lint",
+            "code": "invalid_input",
+            "message": "Unknown lint profile 'nonsense' (available: inferred, pedantic)",
+            "tool": "specforge.validate"
+          },
+          "type": "text"
+        }
+      ],
+      "isError": true
+    }
+  }
+]

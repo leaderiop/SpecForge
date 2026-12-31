@@ -4,326 +4,733 @@ expression: "shape(&reply, dir.path())"
 ---
 {
   "description": "Get inference guidance for discovering spec entities from code",
-  "instruction": "You are inferring spec entities from this codebase. Use the inference guides below to identify entities in the code, create them with specforge.edit, and validate the project with specforge.validate. Each kind has signals describing what to look for in code. Do not duplicate entities that already exist.",
+  "instruction": "You are inferring spec entities from this codebase. Use the inference guides below to identify entities in the code, create them with specforge.edit, and validate the project with specforge.validate. Each kind has signals describing what to look for in code. Do not duplicate entities that already exist. The kinds under not_inferred are not inferred from a codebase: create none of their entities from code.",
   "layout": "turns",
   "payload": {
     "existing_entities": {
-      "behavior": 3,
-      "feature": 1,
-      "invariant": 1
+      "milestone": 1,
+      "phase": 3,
+      "requirement": 2
     },
     "installed_extensions": [
-      "@specforge/product",
-      "@specforge/software",
-      "@specforge/governance",
-      "@specforge/testing"
+      "@specforge/checks",
+      "@gsd/core"
     ],
     "kinds": [
       {
-        "description": "A user-facing capability that solves a specific problem",
-        "extension": "@specforge/product",
+        "description": "The project: what it is, its core value, context and constraints (GSD PROJECT.md)",
+        "extension": "@gsd/core",
         "fields": [
-          "acceptance",
-          "contributors",
-          "depends_on",
-          "description",
-          "effort",
-          "features",
-          "owner",
-          "priority",
-          "problem*",
-          "reason",
-          "refs",
-          "solution",
-          "status",
-          "tags",
-          "tests"
+          "active",
+          "constraints*",
+          "context*",
+          "core_value*",
+          "customer",
+          "key_decisions",
+          "name*",
+          "out_of_scope",
+          "project_code",
+          "revenue_model",
+          "success_metric",
+          "updated",
+          "validated",
+          "what*",
+          "windows_fixed",
+          "windows_open",
+          "windows_total",
+          "windows_waived"
         ],
         "inference_guide": "[guide]",
-        "kind": "feature"
+        "kind": "project"
       },
       {
-        "description": "A user journey through the product experience",
-        "extension": "@specforge/product",
+        "description": "A requirement, named by its GSD id such as AUTH-01 (GSD REQUIREMENTS.md)",
+        "extension": "@gsd/core",
         "fields": [
-          "channels",
-          "description",
-          "features",
-          "flow*",
-          "persona",
-          "priority",
-          "tags"
+          "category*",
+          "defined",
+          "proof",
+          "reason",
+          "satisfied_by",
+          "shapes",
+          "status",
+          "text*",
+          "text_en",
+          "tier*"
         ],
         "inference_guide": "[guide]",
-        "kind": "journey"
+        "kind": "requirement"
       },
       {
-        "description": "A shippable unit of work with dependencies and milestones",
-        "extension": "@specforge/product",
+        "description": "A milestone: a shippable version of the project (GSD ROADMAP.md, MILESTONES.md)",
+        "extension": "@gsd/core",
         "fields": [
-          "artifact_type*",
-          "contributors",
-          "depends_on",
-          "description",
-          "journeys",
-          "milestones",
-          "modules",
-          "owner",
-          "reason",
-          "status",
-          "tags",
-          "version"
-        ],
-        "inference_guide": "[guide]",
-        "kind": "deliverable"
-      },
-      {
-        "description": "A significant project checkpoint with tracked progress",
-        "extension": "@specforge/product",
-        "fields": [
-          "behaviors",
-          "blockers",
-          "contributors",
-          "depends_on",
-          "description",
-          "exit_criteria",
-          "features",
-          "modules",
-          "owner",
-          "priority",
-          "reason",
-          "refs",
-          "start_date",
-          "status",
-          "tags",
-          "target_date"
+          "abandoned",
+          "accomplishments",
+          "api_breaks",
+          "branch",
+          "completion",
+          "delivered",
+          "first_commit",
+          "git_range",
+          "goal",
+          "progress",
+          "release",
+          "shipped",
+          "state",
+          "stats",
+          "tag",
+          "target_features",
+          "whats_next",
+          "workstream"
         ],
         "inference_guide": "[guide]",
         "kind": "milestone"
       },
       {
-        "description": "A logical grouping of related features and behaviors",
-        "extension": "@specforge/product",
+        "description": "A phase of a milestone, named 03, 03.1 (inserted) or 999.1 (backlog) (GSD ROADMAP.md)",
+        "extension": "@gsd/core",
         "fields": [
+          "backlog",
+          "branch",
+          "completed",
+          "critical_path",
+          "critical_weight",
           "depends_on",
-          "description",
-          "family",
-          "features",
-          "ports",
-          "ports_defined",
-          "reason",
-          "tags"
-        ],
-        "inference_guide": "[guide]",
-        "kind": "module"
-      },
-      {
-        "description": "A glossary entry defining domain-specific vocabulary",
-        "extension": "@specforge/product",
-        "fields": [
-          "aliases",
-          "context",
-          "definition*",
-          "module",
-          "see_also",
-          "tags"
-        ],
-        "inference_guide": "[guide]",
-        "kind": "term"
-      },
-      {
-        "description": "A user archetype representing a target audience segment",
-        "extension": "@specforge/product",
-        "fields": [
-          "description*",
-          "goals",
-          "key_features",
-          "pain_points",
-          "reason",
+          "frontend",
+          "goal*",
+          "inserted",
+          "milestone*",
+          "mode",
+          "plans_complete",
+          "requirements",
+          "slug*",
           "status",
-          "tags",
-          "technical_level"
+          "success_criteria*"
         ],
         "inference_guide": "[guide]",
-        "kind": "persona"
+        "kind": "phase"
       },
       {
-        "description": "A communication or distribution channel for the product",
-        "extension": "@specforge/product",
+        "description": "A workstream: a scope with its own milestones and phases (GSD workstreams)",
+        "extension": "@gsd/core",
         "fields": [
-          "description*",
-          "interaction_model",
-          "reason",
-          "status",
-          "tags",
-          "url"
+          "purpose*",
+          "status"
         ],
         "inference_guide": "[guide]",
-        "kind": "channel"
+        "kind": "workstream"
       },
       {
-        "description": "A versioned product release bundling deliverables",
-        "extension": "@specforge/product",
+        "description": "A recorded methodology (GSD METHODOLOGY.md)",
+        "extension": "@gsd/core",
         "fields": [
-          "changelog",
-          "contributors",
-          "deliverables",
-          "depends_on",
-          "description",
-          "milestones",
-          "owner",
-          "reason",
-          "refs",
-          "release_date",
-          "status",
-          "tags",
-          "target_date",
-          "version*"
+          "apply_when",
+          "diagnoses",
+          "name*",
+          "recommends"
         ],
         "inference_guide": "[guide]",
-        "kind": "release"
+        "kind": "methodology"
       },
       {
-        "description": "A testable unit of system functionality with a defined contract",
-        "extension": "@specforge/software",
+        "description": "A phase's or a quick plan's context: its boundary, canonical references and discretion (GSD NN-CONTEXT.md, <quick_id>-CONTEXT.md)",
+        "extension": "@gsd/core",
         "fields": [
-          "category",
-          "consumes",
-          "contract*",
-          "description",
-          "diagnostic",
-          "features",
-          "invariants",
-          "ports",
-          "produces",
-          "refs",
-          "severity",
-          "status",
-          "types"
+          "boundary*",
+          "canonical_refs",
+          "discretion",
+          "gathered",
+          "integration_points",
+          "patterns",
+          "phase",
+          "plan",
+          "reusable_assets",
+          "specifics",
+          "status"
         ],
         "inference_guide": "[guide]",
-        "kind": "behavior"
+        "kind": "context"
       },
       {
-        "description": "A significant occurrence in the system that triggers reactions",
-        "extension": "@specforge/software",
+        "description": "A decision, named D-01 within its phase or the project (GSD CONTEXT.md, PROJECT.md Key Decisions)",
+        "extension": "@gsd/core",
         "fields": [
-          "category",
-          "channel",
-          "channel_type",
-          "contract",
-          "description",
-          "payload",
-          "refs"
-        ],
-        "inference_guide": "[guide]",
-        "kind": "event"
-      },
-      {
-        "description": "A data structure or domain model definition",
-        "extension": "@specforge/software",
-        "fields": [
-          "composed_types",
-          "description",
-          "extends",
-          "refs"
-        ],
-        "inference_guide": "[guide]",
-        "kind": "type"
-      },
-      {
-        "description": "An interface boundary between system components",
-        "extension": "@specforge/software",
-        "fields": [
-          "category",
-          "description",
-          "direction*",
-          "methods",
-          "refs",
-          "types"
-        ],
-        "inference_guide": "[guide]",
-        "kind": "port"
-      },
-      {
-        "description": "An architectural or design decision with rationale and status",
-        "extension": "@specforge/governance",
-        "fields": [
-          "affects_features",
-          "alternatives",
-          "authors",
-          "consequences",
-          "constraints",
-          "context*",
-          "date",
-          "deciders",
-          "decision*",
-          "description",
-          "invariants",
-          "reason",
-          "refs",
-          "status*",
-          "superseded_by",
-          "tags"
+          "area",
+          "autonomous",
+          "origin*",
+          "outcome",
+          "phase",
+          "plan",
+          "rationale",
+          "reversibility",
+          "settled",
+          "text*"
         ],
         "inference_guide": "[guide]",
         "kind": "decision"
       },
       {
-        "description": "A technical or business constraint that limits design choices",
-        "extension": "@specforge/governance",
+        "description": "An idea deferred out of a phase (GSD CONTEXT.md <deferred>)",
+        "extension": "@gsd/core",
         "fields": [
-          "category",
-          "constrains",
+          "origin*",
+          "phase*",
+          "status",
+          "text*",
+          "why"
+        ],
+        "inference_guide": "[guide]",
+        "kind": "deferred_idea"
+      },
+      {
+        "description": "A phase's spec: what it delivers, falsifiably (GSD NN-SPEC.md)",
+        "extension": "@gsd/core",
+        "fields": [
+          "acceptance",
+          "background",
+          "constraints",
+          "context_pack",
+          "created",
+          "goal*",
+          "in_scope",
+          "out_of_scope",
+          "phase*",
+          "scores"
+        ],
+        "inference_guide": "[guide]",
+        "kind": "phase_spec"
+      },
+      {
+        "description": "A locked requirement of a phase spec (GSD NN-SPEC.md)",
+        "extension": "@gsd/core",
+        "fields": [
+          "acceptance*",
+          "current*",
+          "shapes",
+          "spec*",
+          "target*",
+          "text_en",
+          "title*",
+          "traces"
+        ],
+        "inference_guide": "[guide]",
+        "kind": "locked_req"
+      },
+      {
+        "description": "One edge-coverage row of a phase spec (GSD NN-SPEC.md ## Edge Coverage)",
+        "extension": "@gsd/core",
+        "fields": [
+          "category*",
+          "reason",
+          "requirement*",
+          "resolution",
+          "spec*",
+          "status*",
+          "verification"
+        ],
+        "inference_guide": "[guide]",
+        "kind": "edge"
+      },
+      {
+        "description": "One must-NOT row of a phase spec (GSD NN-SPEC.md ## Prohibitions)",
+        "extension": "@gsd/core",
+        "fields": [
+          "check_clean_fixture",
+          "check_kind",
+          "check_rule",
+          "check_target",
+          "check_violation_fixture",
+          "reason",
+          "requirement*",
+          "spec*",
+          "statement*",
+          "status*",
+          "verification"
+        ],
+        "inference_guide": "[guide]",
+        "kind": "spec_prohibition"
+      },
+      {
+        "description": "Research for a phase, a quick plan or the project (GSD NN-RESEARCH.md, <quick_id>-RESEARCH.md, research/*.md)",
+        "extension": "@gsd/core",
+        "fields": [
+          "confidence*",
+          "context_pack",
+          "domain",
+          "phase",
+          "plan",
+          "researched",
+          "responsibility_map",
+          "summary*",
+          "user_constraints"
+        ],
+        "inference_guide": "[guide]",
+        "kind": "research"
+      },
+      {
+        "description": "A finding of a research (GSD ## Summary, project research files)",
+        "extension": "@gsd/core",
+        "fields": [
+          "confidence*",
+          "research*",
+          "sources",
+          "text*",
+          "topic"
+        ],
+        "inference_guide": "[guide]",
+        "kind": "finding"
+      },
+      {
+        "description": "A technology a research recommends (GSD ## Standard Stack)",
+        "extension": "@gsd/core",
+        "fields": [
+          "name*",
+          "purpose*",
+          "rejected_because",
+          "research*",
+          "tier",
+          "version"
+        ],
+        "inference_guide": "[guide]",
+        "kind": "stack_choice"
+      },
+      {
+        "description": "An architecture pattern, or an anti-pattern, of a research (GSD ## Architecture Patterns)",
+        "extension": "@gsd/core",
+        "fields": [
+          "anti",
+          "example",
+          "name*",
+          "research*",
+          "what*",
+          "when"
+        ],
+        "inference_guide": "[guide]",
+        "kind": "pattern"
+      },
+      {
+        "description": "A common pitfall of a research (GSD ## Common Pitfalls)",
+        "extension": "@gsd/core",
+        "fields": [
+          "avoid*",
+          "goes_wrong*",
+          "name*",
+          "research*",
+          "warning_signs",
+          "why*"
+        ],
+        "inference_guide": "[guide]",
+        "kind": "pitfall"
+      },
+      {
+        "description": "A problem a research says to solve with an existing library (GSD ## Don't Hand-Roll)",
+        "extension": "@gsd/core",
+        "fields": [
+          "instead*",
+          "problem*",
+          "research*",
+          "why*"
+        ],
+        "inference_guide": "[guide]",
+        "kind": "dont_hand_roll"
+      },
+      {
+        "description": "An open question of a research (GSD ## Open Questions)",
+        "extension": "@gsd/core",
+        "fields": [
+          "known",
+          "question*",
+          "recommendation",
+          "research*",
+          "resolved_by",
+          "unclear*"
+        ],
+        "inference_guide": "[guide]",
+        "kind": "open_question"
+      },
+      {
+        "description": "A source a research cites (GSD ## Sources)",
+        "extension": "@gsd/core",
+        "fields": [
+          "checked",
+          "research*",
+          "tier*",
+          "url*"
+        ],
+        "inference_guide": "[guide]",
+        "kind": "source"
+      },
+      {
+        "description": "A plan: the work of one phase in tasks, with its must-haves (GSD NN-MM-PLAN.md)",
+        "extension": "@gsd/core",
+        "fields": [
+          "agent_hint",
+          "autonomous",
+          "context_pack",
+          "context_refs",
+          "coupling_justified",
+          "depends_on",
+          "estimate",
+          "estimate_error",
+          "estimate_slices",
+          "executor_runtime",
+          "files_deleted",
+          "files_modified*",
+          "files_touched",
+          "gap_closure",
+          "objective*",
+          "output",
+          "phase",
+          "purpose",
+          "quick",
+          "requirements",
+          "slug",
+          "status",
+          "strict_wave",
+          "success_criteria",
+          "summarized",
+          "type*",
+          "verification",
+          "wave",
+          "wave0"
+        ],
+        "inference_guide": "[guide]",
+        "kind": "plan"
+      },
+      {
+        "description": "A task of a plan (GSD <task>)",
+        "extension": "@gsd/core",
+        "fields": [
+          "acceptance",
+          "action*",
+          "done*",
+          "files",
+          "plan*",
+          "precondition",
+          "read_first",
+          "reversibility",
+          "status",
+          "type*",
+          "verify",
+          "verify_human",
+          "verify_paths",
+          "verify_text"
+        ],
+        "inference_guide": "[guide]",
+        "kind": "task"
+      },
+      {
+        "description": "A checkpoint of a plan: a point where a human verifies, decides or acts (GSD <task type=\"checkpoint:*\">)",
+        "extension": "@gsd/core",
+        "fields": [
+          "action",
+          "after",
+          "answer",
+          "auto_select",
+          "decision",
+          "gate",
+          "how_to_verify",
+          "instructions",
+          "kind*",
+          "options",
+          "plan*",
+          "resume_signal*",
+          "verification",
+          "what_built"
+        ],
+        "inference_guide": "[guide]",
+        "kind": "checkpoint"
+      },
+      {
+        "description": "A user-observable truth the plan makes true (GSD must_haves.truths)",
+        "extension": "@gsd/core",
+        "fields": [
+          "plan*",
+          "text*",
+          "verification"
+        ],
+        "inference_guide": "[guide]",
+        "kind": "truth"
+      },
+      {
+        "description": "A file the plan provides (GSD must_haves.artifacts)",
+        "extension": "@gsd/core",
+        "fields": [
+          "contains",
+          "exports",
+          "min_lines",
+          "path*",
+          "plan*",
+          "provides*",
+          "state"
+        ],
+        "inference_guide": "[guide]",
+        "kind": "artifact"
+      },
+      {
+        "description": "A wiring between two files the plan creates (GSD must_haves.key_links)",
+        "extension": "@gsd/core",
+        "fields": [
+          "from*",
+          "pattern",
+          "plan*",
+          "state",
+          "to*",
+          "via*"
+        ],
+        "inference_guide": "[guide]",
+        "kind": "key_link"
+      },
+      {
+        "description": "Something the plan must not do (GSD must_haves.prohibitions)",
+        "extension": "@gsd/core",
+        "fields": [
+          "plan*",
+          "statement*",
+          "test",
+          "verification*"
+        ],
+        "inference_guide": "[guide]",
+        "kind": "prohibition"
+      },
+      {
+        "description": "A setup step only a human can do: an account, an environment variable, a dashboard setting (GSD user_setup)",
+        "extension": "@gsd/core",
+        "fields": [
+          "dashboard",
+          "done",
+          "env_vars",
+          "local_dev",
+          "plan*",
+          "service*",
+          "why*"
+        ],
+        "inference_guide": "[guide]",
+        "kind": "user_setup"
+      },
+      {
+        "description": "How a phase's tasks are sampled by tests (GSD NN-VALIDATION.md)",
+        "extension": "@gsd/core",
+        "fields": [
+          "approval",
+          "config_file",
+          "context_pack",
+          "framework",
+          "full_cmd",
+          "max_latency_s",
+          "nyquist_compliant",
+          "phase*",
+          "quick_cmd",
+          "status",
+          "wave_0_complete"
+        ],
+        "inference_guide": "[guide]",
+        "kind": "validation"
+      },
+      {
+        "description": "How one task is verified (GSD Per-Task Verification Map)",
+        "extension": "@gsd/core",
+        "fields": [
+          "command",
+          "file",
+          "file_exists",
+          "requirement",
+          "status",
+          "task*",
+          "test_type*",
+          "validation*",
+          "wave"
+        ],
+        "inference_guide": "[guide]",
+        "kind": "validation_row"
+      },
+      {
+        "description": "A file wave 0 must create before the tasks can be sampled (GSD Wave 0 Requirements)",
+        "extension": "@gsd/core",
+        "fields": [
+          "done",
+          "for",
+          "kind*",
+          "path*",
+          "validation*"
+        ],
+        "inference_guide": "[guide]",
+        "kind": "wave0_item"
+      },
+      {
+        "description": "A behaviour with no automated check (GSD Manual-Only Verifications)",
+        "extension": "@gsd/core",
+        "fields": [
+          "behavior*",
+          "instructions*",
+          "requirement",
+          "validation*",
+          "why_manual*"
+        ],
+        "inference_guide": "[guide]",
+        "kind": "manual_check"
+      },
+      {
+        "description": "A defect left in the code, open until it is fixed or waived (GSD WINDOWS.md)",
+        "extension": "@gsd/core",
+        "fields": [
           "description*",
-          "enforced_by",
-          "governs_features",
-          "metric",
-          "priority",
-          "protects",
-          "refs",
-          "scope",
-          "threshold"
+          "file",
+          "fixed_at",
+          "kind*",
+          "line",
+          "milestone",
+          "phase*",
+          "recorded_at",
+          "refactor",
+          "status",
+          "waiver"
         ],
         "inference_guide": "[guide]",
-        "kind": "constraint"
+        "kind": "broken_window"
+      }
+    ],
+    "not_inferred": [
+      {
+        "extension": "@specforge/checks",
+        "kind": "check_outcome",
+        "why": "facts a collector writes with `specforge collect`, never a spec file"
       },
       {
-        "description": "A potential failure scenario with severity and mitigation",
-        "extension": "@specforge/governance",
-        "fields": [
-          "affected_behaviors",
-          "cause*",
-          "description",
-          "detection",
-          "effect*",
-          "invariant",
-          "mitigation",
-          "occurrence",
-          "post_detection",
-          "post_mitigation",
-          "post_occurrence",
-          "post_severity",
-          "refs",
-          "risk",
-          "rpn",
-          "severity*",
-          "threatens_features"
-        ],
-        "inference_guide": "[guide]",
-        "kind": "failure_mode"
+        "extension": "@gsd/core",
+        "kind": "retrospective",
+        "why": "records of the work, written by their extension's commands"
       },
       {
-        "description": "A rule that must always hold",
-        "extension": "@specforge/governance",
-        "fields": [
-          "description",
-          "guarantee*",
-          "refs",
-          "risk"
-        ],
-        "inference_guide": "[guide]",
-        "kind": "invariant"
+        "extension": "@gsd/core",
+        "kind": "lesson",
+        "why": "records of the work, written by their extension's commands"
+      },
+      {
+        "extension": "@gsd/core",
+        "kind": "interview",
+        "why": "records of the work, written by their extension's commands"
+      },
+      {
+        "extension": "@gsd/core",
+        "kind": "discussion",
+        "why": "records of the work, written by their extension's commands"
+      },
+      {
+        "extension": "@gsd/core",
+        "kind": "package_audit",
+        "why": "records of the work, written by their extension's commands"
+      },
+      {
+        "extension": "@gsd/core",
+        "kind": "disposition",
+        "why": "records of the work, written by their extension's commands"
+      },
+      {
+        "extension": "@gsd/core",
+        "kind": "review",
+        "why": "records of the work, written by their extension's commands"
+      },
+      {
+        "extension": "@gsd/core",
+        "kind": "review_concern",
+        "why": "records of the work, written by their extension's commands"
+      },
+      {
+        "extension": "@gsd/core",
+        "kind": "revision_conflict",
+        "why": "records of the work, written by their extension's commands"
+      },
+      {
+        "extension": "@gsd/core",
+        "kind": "plan_start",
+        "why": "records of the work, written by their extension's commands"
+      },
+      {
+        "extension": "@gsd/core",
+        "kind": "summary",
+        "why": "records of the work, written by their extension's commands"
+      },
+      {
+        "extension": "@gsd/core",
+        "kind": "deliverable",
+        "why": "records of the work, written by their extension's commands"
+      },
+      {
+        "extension": "@gsd/core",
+        "kind": "deviation",
+        "why": "records of the work, written by their extension's commands"
+      },
+      {
+        "extension": "@gsd/core",
+        "kind": "commit",
+        "why": "records of the work, written by their extension's commands"
+      },
+      {
+        "extension": "@gsd/core",
+        "kind": "pause",
+        "why": "records of the work, written by their extension's commands"
+      },
+      {
+        "extension": "@gsd/core",
+        "kind": "handoff",
+        "why": "records of the work, written by their extension's commands"
+      },
+      {
+        "extension": "@gsd/core",
+        "kind": "blocker",
+        "why": "records of the work, written by their extension's commands"
+      },
+      {
+        "extension": "@gsd/core",
+        "kind": "quick_batch",
+        "why": "records of the work, written by their extension's commands"
+      },
+      {
+        "extension": "@gsd/core",
+        "kind": "verification",
+        "why": "records of the work, written by their extension's commands"
+      },
+      {
+        "extension": "@gsd/core",
+        "kind": "verify_gap",
+        "why": "records of the work, written by their extension's commands"
+      },
+      {
+        "extension": "@gsd/core",
+        "kind": "override",
+        "why": "records of the work, written by their extension's commands"
+      },
+      {
+        "extension": "@gsd/core",
+        "kind": "human_item",
+        "why": "records of the work, written by their extension's commands"
+      },
+      {
+        "extension": "@gsd/core",
+        "kind": "uat_session",
+        "why": "records of the work, written by their extension's commands"
+      },
+      {
+        "extension": "@gsd/core",
+        "kind": "uat_test",
+        "why": "records of the work, written by their extension's commands"
+      },
+      {
+        "extension": "@gsd/core",
+        "kind": "uat_gap",
+        "why": "records of the work, written by their extension's commands"
+      },
+      {
+        "extension": "@gsd/core",
+        "kind": "milestone_audit",
+        "why": "records of the work, written by their extension's commands"
+      },
+      {
+        "extension": "@gsd/core",
+        "kind": "refactor_proposal",
+        "why": "records of the work, written by their extension's commands"
       }
     ],
     "output_format": "Create entities with specforge.edit, one `create` edit per entity (kind, id, title, a `file` under the spec/ directory, its fields and verify statements); it writes the `.spec` text. Entity IDs are names: words of letters, digits and underscores, joined by single '-' or '.' (snake_case by default, AUTH-01 and v1.0 allowed), 2-60 chars.",

@@ -5,6 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
+use specforge_common::slashed;
 use specforge_effects::contained::in_host_state;
 use specforge_effects::fs::LIST_VISITS;
 use specforge_effects::{
@@ -22,7 +23,7 @@ fn placed(roots: &Roots, place: &Place) -> Result<Resolved, FsChanged> {
         ));
     }
     let resolved = Contained::new(roots, &RealFs)
-        .resolve(&place.path, name)
+        .on_disk(&place.path, name)
         .map_err(|_| refuse(OutcomeClass::Outside, "it leads out of its root"))?;
     if resolved.withheld {
         return Err(refuse(
@@ -178,7 +179,7 @@ fn landed(to: &Place, target: &Path, source: &Resolved, roots: &Roots) -> Place 
         .unwrap_or_default();
     let rel = target
         .strip_prefix(&base)
-        .map(|rel| rel.to_string_lossy().replace('\\', "/"))
+        .map(slashed)
         .unwrap_or_else(|_| source.rel.clone());
     Place {
         root: to.root.clone(),
@@ -251,7 +252,7 @@ fn copy(from: &Path, to: &Path, budget: &mut usize) -> std::io::Result<()> {
         })?;
         let name = entry.file_name().to_string_lossy().into_owned();
         // The whole path: `.ssh/deploy_key` is a credential by its directory.
-        let path = entry.path().to_string_lossy().replace('\\', "/");
+        let path = slashed(&entry.path());
         if in_host_state(&name) || specforge_effects::contained::credential(&path) {
             continue;
         }
@@ -288,7 +289,7 @@ pub(crate) fn digest(roots: &Roots, at: &Place) -> FsDigest {
     let Some(name) = Root::parse(&at.root) else {
         return FsDigest::of(OutcomeClass::Outside);
     };
-    let held = match Contained::new(roots, &RealFs).resolve(&at.path, name) {
+    let held = match Contained::new(roots, &RealFs).on_disk(&at.path, name) {
         Ok(held) if held.withheld => return FsDigest::of(OutcomeClass::Denied),
         Ok(held) if held.exists && held.case.is_none() => held,
         Ok(_) => return FsDigest::of(OutcomeClass::Missing),

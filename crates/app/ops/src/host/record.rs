@@ -36,7 +36,8 @@ impl Record {
         let Ok(Some(text)) = disk.read(&path(renderer.host())) else {
             return Record::default();
         };
-        let Ok(Value::Object(map)) = serde_json::from_str::<Value>(&text) else {
+        let Ok(Value::Object(map)) = specforge_common::written_json::ordinary(text.as_bytes())
+        else {
             return Record::default();
         };
         if map.get("format").and_then(Value::as_u64) != Some(FORMAT) {
@@ -94,11 +95,8 @@ impl Record {
             .filter(|(_, places)| !places.is_empty())
             .map(|(file, places)| (file.clone(), json!(places)))
             .collect();
-        let mut text = serde_json::to_string_pretty(
-            &json!({"format": FORMAT, "dirs": self.dirs, "made": made}),
-        )
-        .expect("a record serializes");
-        text.push('\n');
-        text
+        let record = json!({"format": FORMAT, "dirs": self.dirs, "made": made});
+        let text = specforge_common::remedy::json_document(&record, true);
+        String::from(text.expect("a record serializes")) + "\n"
     }
 }

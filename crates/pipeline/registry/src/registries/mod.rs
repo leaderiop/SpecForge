@@ -11,7 +11,7 @@ pub(crate) use context::build as build_contexts;
 pub use context::{ContextRecord, ContextRegistry, ContextRoute, ContextSection, SkippedSection};
 pub use edge::{EdgeRegistry, EdgeRegistryEntry, EdgeWriter};
 pub use field::{FieldProblem, FieldRegistry, FieldRegistryEntry, UnknownFieldType};
-pub use kind::{KindRegistry, KindRegistryEntry};
+pub use kind::{KindRegistry, KindRegistryEntry, NotInferred};
 pub(crate) use kind::{no_scheme, read_complete_when, read_result, read_writer};
 pub(crate) use route::build as build_routes;
 pub use route::{Parent, Route, RouteAnnotation, RouteRegistry, RouteStep, Skipped};

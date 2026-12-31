@@ -2,23 +2,6 @@
 source: crates/surfaces/cli/tests/outcome.rs
 expression: table
 ---
-C1 | specforge stats
-exit 2
--- stdout:
--- stderr:
-error[E045]: invalid test results [ROOT]/specforge-report.json: EOF while parsing an object at line 1 column 1 (expected the RES-15 specforge-report.json shape)
-  hint: run `specforge collect` again to rewrite the report, or fix or remove the file
-
-C2 | specforge stats --format json
-exit 2
--- stdout:
-{
-  "error": "invalid test results [ROOT]/specforge-report.json: EOF while parsing an object at line 1 column 1 (expected the RES-15 specforge-report.json shape)",
-  "code": "E045",
-  "suggestion": "run `specforge collect` again to rewrite the report, or fix or remove the file"
-}
--- stderr:
-
 C3 | specforge analyze --format json
 exit 2
 -- stdout:
@@ -33,7 +16,7 @@ C4 | specforge analyze nope
 exit 2
 -- stdout:
 -- stderr:
-error[unknown_pass]: Unknown analysis pass 'nope' (available: all, coverage, contracts, @specforge/testing:coverage)
+error[unknown_pass]: Unknown analysis pass 'nope' (available: all, contracts)
 
 C5 | specforge trace nope --format json
 exit 1
@@ -61,12 +44,12 @@ exit 1
 }
 -- stderr:
 
-C8 | specforge schema --kind behavor
+C8 | specforge schema --kind requirment
 exit 1
 -- stdout:
 -- stderr:
-error[unknown_kind]: unknown entity kind 'behavor'
-  hint: did you mean 'behavior'?
+error[unknown_kind]: unknown entity kind 'requirment'
+  hint: did you mean 'requirement'?
 
 C9 | specforge export --scope nope
 exit 1

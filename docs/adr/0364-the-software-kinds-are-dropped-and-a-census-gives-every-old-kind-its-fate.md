@@ -12,6 +12,10 @@ and ledgered with its reason, and absorb reads the four software kinds too). Bui
 No protocol or SDK change comes with this decision. The drift tests of the types and events left by
 [ADR 0374](0374-the-root-spec-runs-on-gsd-core-and-its-tests-name-requirements.md) D7.
 
+D2, D4 and the Consequences amended by [ADR 0394](0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md):
+absorb reads 22 old kinds (the five formal kinds dropped whole), its census test reads the convert and hand-author
+allowlist and goes with absorb at phase 20, and the old set's last commit is recorded by SHA, not tagged (D2, D20).
+
 ## Context
 
 **The rule.** On 2026-11-16 the owner decided how the self-spec moves to `@gsd/core`: with entities, fields and

@@ -37,7 +37,18 @@ impl CoreTool for Tool {
     type Returns = Answered<Text>;
 
     fn call(view: ProjectView<'_>, args: Args) -> Answered<Text> {
-        Ok(Text(model::outline(&view, &options(&args))).into())
+        // What the loaded extensions declare, in the format asked: its JSON made for a model as it is written, a
+        // diagram prose to a model.
+        let text = model::outline(
+            &view,
+            &options(&args),
+            specforge_common::remedy::Reader::Model,
+        );
+        Ok(Text(match args.format {
+            OutlineFormat::Json => crate::ModelText::Made(text),
+            _ => crate::ModelText::Prose(text),
+        })
+        .into())
     }
 }
 

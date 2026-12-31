@@ -8,13 +8,22 @@ use crate::support::{Cli, TestProject};
 
 mod diff;
 mod except;
+mod handed;
+mod held;
 mod hooks;
+mod locked;
 mod picking;
+#[cfg(unix)]
+mod placed;
 mod redirects;
+mod reflog;
 mod repos;
 mod roots;
 mod signing;
 mod staging;
+#[cfg(unix)]
+mod suggested;
+mod worktree;
 mod writes;
 
 /// A project in a repository with one commit, `HEAD` on `main`.
@@ -32,7 +41,12 @@ fn git(project: &TestProject, args: &[&str]) -> crate::support::Run {
     let empty = tempfile::tempdir().unwrap();
     let mut all = vec!["git"];
     all.extend_from_slice(args);
-    Cli::on(project).env("PATH", empty.path()).run(&all)
+    let cli = Cli::on(project).env("PATH", empty.path());
+    // the harness's trailing --path would land after `--`, among the paths
+    match args.contains(&"--") {
+        true => cli.bare(&all),
+        false => cli.run(&all),
+    }
 }
 
 #[test]
@@ -187,9 +201,9 @@ fn rev_names_each_revision_or_that_it_names_nothing() {
             .exits(0)
             .answer(),
         json!({"revs": [
-            {"rev": "HEAD", "sha": sha, "kind": "commit", "exists": true},
-            {"rev": "main:a.txt", "sha": blob, "kind": "blob", "exists": true},
-            {"rev": "nosuch", "sha": null, "kind": null, "exists": false},
+            {"rev": "HEAD", "sha": sha, "kind": "commit", "exists": true, "remote_branch": null},
+            {"rev": "main:a.txt", "sha": blob, "kind": "blob", "exists": true, "remote_branch": null},
+            {"rev": "nosuch", "sha": null, "kind": null, "exists": false, "remote_branch": null},
         ]})
     );
     assert_eq!(
@@ -198,6 +212,42 @@ fn rev_names_each_revision_or_that_it_names_nothing() {
             .stdout,
         "false\n"
     );
+}
+
+/// A revision written `<remote>/<branch>` names `<branch>` on the longest configured remote that fits, whether or not
+/// the ref exists: what `gh pr create --base` takes (upstream #5972). A local name, a remote that is only a prefix of a
+/// word, an empty or option-like rest, the remote's `HEAD` and a rest no branch can be named (a revision expression:
+/// `~`, `^`, `:`, `@{`, `..`) name none.
+#[test]
+fn rev_names_the_branch_a_remote_revision_is_on() {
+    let (project, repo, _) = committed();
+    repo.remote("origin", "https://example.com/acme/widgets.git")
+        .remote("up/stream", "https://example.com/acme/up.git")
+        .remote("up", "https://example.com/acme/other.git");
+    let picked = |rev: &str| {
+        git(&project, &["rev", rev, "--pick", ".revs[0].remote_branch"])
+            .exits(0)
+            .stdout
+    };
+    for (rev, branch) in [
+        ("origin/main", "main\n"),
+        ("origin/feature/x", "feature/x\n"),
+        ("up/stream/dev", "dev\n"),
+        ("up/dev", "dev\n"),
+        ("main", ""),
+        ("feature/x", ""),
+        ("originx/main", ""),
+        ("origin/", ""),
+        ("origin/-x", ""),
+        ("origin/HEAD", ""),
+        ("origin/main~1", ""),
+        ("origin/main^", ""),
+        ("origin/main:a.txt", ""),
+        ("origin/main@{1}", ""),
+        ("origin/main..x", ""),
+    ] {
+        assert_eq!(picked(rev), branch, "{rev}");
+    }
 }
 
 #[test]

@@ -24,11 +24,12 @@ use crate::host::Host;
 use crate::view::ProjectView;
 use crate::{Caller, OpError};
 use serde_json::{Map, Value, json};
+use specforge_common::remedy::{Declared, Values, listed};
 use specforge_protocol_types::Operation;
 use specforge_protocol_types::command_args::{self, ArgError, normalize_arg, option_name};
 use specforge_protocol_types::{
     CommandArgDescriptor, CommandArgType, CommandDescriptor, CommandError, CommandEvidence,
-    CommandInput, CommandOutput, EntityEvidence, RawGraph,
+    CommandInput, CommandOutput, EntityEvidence, RawGraph, TestStatus,
 };
 use specforge_registry::{CommandRoute, RegistryBuild};
 use specforge_wasm::{CallError, CallFailure, ExtensionCalls, PortCall};
@@ -51,13 +52,27 @@ pub use specforge_protocol_types::command_args::ArgRefusal as Refusal;
 /// (`--path`, `--format`, `--help`), which no declared arg may take: the
 /// one list the SDK checks too.
 pub use specforge_protocol_types::command_args::HOST_OPTIONS;
+use specforge_protocol_types::command_args::WRITE_HOST_OPTIONS;
+
+/// The name of the host's option on a writing command (ADR 0289) as the CLI's flag (`--dry-run`): the one name the
+/// protocol reserves against a declared arg of a writing command, read from there.
+pub const DRY_RUN_FLAG: &str = WRITE_HOST_OPTIONS[0];
+
+/// [`DRY_RUN_FLAG`] as the MCP tool's input property: the same name with `_` for `-`, as every tool property is
+/// spelled. Both surfaces read these two names and [`DRY_RUN_HELP`], so none is written anywhere else.
+pub const DRY_RUN_PROPERTY: &str = "dry_run";
+
+/// The description of the host's `dry_run` option on a writing command (ADR 0289): the one sentence both surfaces
+/// read, the MCP tool's input schema ([`ExtensionCommand::input_schema`]) and the CLI's `--dry-run` help, so a person
+/// and an agent are told the same.
+pub const DRY_RUN_HELP: &str = "Plan the command's edits and write nothing";
 
 /// One command an extension declares, derived once for every surface.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExtensionCommand {
-    /// The declaring extension's name (`@specforge/product`).
+    /// The declaring extension's name (`@rust/test`).
     extension: String,
-    /// The extension's short name (`product`): its declared `ext_short`,
+    /// The extension's short name (`test`): its declared `ext_short`,
     /// else its name's last segment.
     short: String,
     /// The command as declared.
@@ -68,7 +83,7 @@ pub struct ExtensionCommand {
 }
 
 /// One declared arg of a command, as both surfaces present it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct ExtensionArg {
     /// As declared: `sort_order`.
     pub name: String,
@@ -77,12 +92,26 @@ pub struct ExtensionArg {
     /// The declared default, typed (normalized once from `default_value`);
     /// `None` without one, or with one its type refuses (the command is
     /// then refused).
-    pub default: Option<Value>,
+    pub default: Option<Declared<Value>>,
     pub description: Option<String>,
 }
 
+/// Its declared values are shown as a message shows them: a test's output is a place that shows one.
+impl std::fmt::Debug for ExtensionArg {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let default = self.default.as_ref().map(|d| String::from(d.printable()));
+        f.debug_struct("ExtensionArg")
+            .field("name", &self.name)
+            .field("value", &self.value)
+            .field("shape", &self.shape)
+            .field("default", &default)
+            .field("description", &self.description)
+            .finish()
+    }
+}
+
 /// What values an arg takes.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum ArgValue {
     Text,
     Path,
@@ -93,7 +122,19 @@ pub enum ArgValue {
     /// `true` or `false`: `false` unless set.
     Flag,
     /// One of these values.
-    OneOf(Vec<String>),
+    OneOf(Vec<Declared>),
+}
+
+impl std::fmt::Debug for ArgValue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ArgValue::Text => f.write_str("Text"),
+            ArgValue::Path => f.write_str("Path"),
+            ArgValue::Integer { minimum } => write!(f, "Integer {{ minimum: {minimum:?} }}"),
+            ArgValue::Flag => f.write_str("Flag"),
+            ArgValue::OneOf(values) => write!(f, "OneOf({})", listed(values)),
+        }
+    }
 }
 
 /// Where an arg is on the command line.
@@ -117,7 +158,7 @@ impl ExtensionArg {
                 minimum: declared.minimum,
             },
             CommandArgType::Bool => ArgValue::Flag,
-            CommandArgType::Enum { values } => ArgValue::OneOf(values.clone()),
+            CommandArgType::Enum { .. } => ArgValue::OneOf(declared.allowed()),
         };
         let long = option_name(&declared.name);
         let shape = match &value {
@@ -130,9 +171,11 @@ impl ExtensionArg {
             }
             _ => ArgShape::Option { long },
         };
-        let default = match (&value, &declared.default_value) {
+        let default = match (&value, declared.declared_default()) {
             (ArgValue::Flag, _) | (_, None) => None,
-            (_, Some(default)) => normalize_arg(declared, &Value::String(default.clone())).ok(),
+            (_, Some(default)) => normalize_arg(declared, &Value::String(default.into_exact()))
+                .ok()
+                .map(Declared::new),
         };
         ExtensionArg {
             name: declared.name.clone(),
@@ -156,10 +199,13 @@ impl ExtensionArg {
                 property
             }
             ArgValue::Flag => json!({"type": "boolean", "default": false}),
-            ArgValue::OneOf(values) => json!({"type": "string", "enum": values}),
+            ArgValue::OneOf(values) => {
+                let values: Vec<&str> = values.iter().map(|v| v.exact().as_str()).collect();
+                json!({"type": "string", "enum": values})
+            }
         };
         if let Some(default) = &self.default {
-            property["default"] = default.clone();
+            property["default"] = default.exact().clone();
         }
         if let Some(description) = &self.description {
             property["description"] = json!(description);
@@ -294,9 +340,9 @@ impl ExtensionCommand {
         });
         if self.writes() {
             // The host's option on a writing command's tool (ADR 0289), beside the command's own args.
-            schema["properties"]["dry_run"] = json!({
+            schema["properties"][DRY_RUN_PROPERTY] = json!({
                 "type": "boolean",
-                "description": "Plan the command's edits and write nothing",
+                "description": DRY_RUN_HELP,
             });
         }
         let required: Vec<&str> = self
@@ -378,33 +424,39 @@ impl ExtensionCommands {
     }
 }
 
-/// What the view's recorded test report proves, as a command's input
-/// carries it: `none` without a report, `unreadable` (with why) when the
-/// report is there and cannot be used, else every entity that counts toward
-/// coverage (its standing, ADR 0004 D2-b) scored by the one coverage rule
-/// (`ProjectView::coverage`, the numbers `specforge stats` reports).
+/// What the view's recorded test report holds, as a command's input carries
+/// it: `none` without a report, `unreadable` (with why) when the report is
+/// there and cannot be used, else every entity that counts toward coverage
+/// (its standing, ADR 0004 D2-b) with the obligations it declares and its
+/// recorded failing tests. The host proves nothing (ADR 0394 D5), so
+/// `proven` is 0 until the protocol drops it.
 fn evidence(view: &ProjectView<'_>) -> CommandEvidence {
-    let recorded = match view.recorded() {
-        Ok(recorded) => recorded,
+    let report = match view.test_report() {
+        Ok(Some(report)) => report,
+        Ok(None) => return CommandEvidence::None,
         Err(error) => {
             return CommandEvidence::Unreadable {
                 reason: error.to_string(),
             };
         }
     };
-    if recorded.report.is_none() {
-        return CommandEvidence::None;
-    }
+    let results = report.results(view.entities());
     let entities = view
         .entities()
         .iter()
         .filter(|(_, standing)| standing.counts())
-        .map(|(record, _)| {
-            let verdict = recorded.coverage.verdict(&record.id);
+        .map(|(record, standing)| {
+            let failing = results.results.get(&record.id).map_or(0, |entity| {
+                entity
+                    .tests
+                    .iter()
+                    .filter(|t| t.status == TestStatus::Failed)
+                    .count()
+            });
             let evidence = EntityEvidence {
-                obligations: verdict.map_or(0, |v| v.obligations),
-                proven: verdict.map_or(0, |v| v.proven),
-                failing: verdict.map_or(0, |v| v.failing),
+                obligations: standing.declared,
+                proven: 0,
+                failing,
             };
             (record.id.clone(), evidence)
         })
@@ -437,6 +489,16 @@ pub enum RunError {
     State(Box<OpError>),
 }
 
+/// What a refused argument is told on every surface: the arg rule's error object, whose message also says that a value
+/// it lists masked cannot be sent as shown (D-35(12)).
+pub fn refused(error: &ArgError) -> CommandError {
+    let mut told = error.to_command_error();
+    if let ArgError::NotOneOf { values, .. } = error {
+        told.message += specforge_common::credential_shape::not_sent(&values.join("\n"));
+    }
+    told
+}
+
 impl RunError {
     /// The error object a command writes for this failure (ADR 0011 B):
     /// `{code, message, suggestion?}`. `INVALID_INPUT` for args, the E028
@@ -444,7 +506,7 @@ impl RunError {
     /// with its hint for a rootless view.
     pub fn to_command_error(&self) -> CommandError {
         match self {
-            RunError::Args(error) => error.to_command_error(),
+            RunError::Args(error) => refused(error),
             RunError::NoProject(error) => CommandError {
                 suggestion: error.suggestion.clone(),
                 ..CommandError::new(error.code.to_string(), error.message.clone())
@@ -456,7 +518,7 @@ impl RunError {
             RunError::Call(error) => {
                 let diagnostic = error.diagnostic();
                 CommandError {
-                    suggestion: diagnostic.suggestion,
+                    suggestion: diagnostic.suggestion.map(String::from),
                     ..CommandError::new(diagnostic.code, diagnostic.message)
                 }
             }

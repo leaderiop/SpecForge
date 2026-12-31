@@ -210,7 +210,8 @@ fn every_divergence_tag_the_crate_names_is_listed_in_acceptance() {
     }
 }
 
-/// The divergences of `@gsd/security` from upstream 1.19.0: the ones known before the port and the ones it found.
+/// The divergences of `@gsd/security` from upstream (checked against v1.24.0): the ones known before the port and the
+/// ones it found.
 pub fn gsd_divergences() -> [&'static str; 16] {
     [
         "blocking-needs-security",

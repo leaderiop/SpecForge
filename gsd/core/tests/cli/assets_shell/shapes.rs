@@ -215,9 +215,10 @@ fn a_quick_tasks_changed_files_are_its_commits_files() {
         &p,
         &format!("quick_id=v1.0/01/01-01\n{code}\nprintf '[%s]' \"$CHANGED_FILES\""),
     );
-    // one path per line: a space stays in its name, and a newline in a name never reads as two paths
+    // one path per line: a space stays in its name, and a newline in a name never reads as two paths (a computed
+    // value is data, whose escape is `\u{a}`)
     assert_eq!(
-        out, "[src/a.js\nsrc/b.js\nsrc/my file.js\nsrc/two\\nlines.js]",
+        out, "[src/a.js\nsrc/b.js\nsrc/my file.js\nsrc/two\\u{a}lines.js]",
         "{err}"
     );
     assert!(text.contains("Files (one path per line; a path may hold spaces): ${CHANGED_FILES}"));

@@ -1,4 +1,4 @@
-//! Ported from gsd-core v1.19.0 tests/workflow-guard.test.cjs and tests/workflow-guard-registration.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 tests/workflow-guard.test.cjs and tests/workflow-guard-registration.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! Upstream's guard cases run the hook in a temp git repo. The advisory cases decide on facts (the tool, the path, the
 //! session) and are ported, and so is the `git add -f` block over the commands and the branch the host reads; the node
@@ -32,13 +32,14 @@ fn edit_of(class: &str, file: &str, session: Option<Value>) -> Facts<'static> {
             Value::Object(m) => Some(m),
             _ => None,
         }),
+        session: Some("s1".into()),
         ..Facts::default()
     }
 }
 
 /// A shell call of `commands` (each split at `&&`, `;`, `|`, `||` and into words by whitespace) on `branch`.
 fn on_branch(branch: &str, commands: &[&str]) -> Facts<'static> {
-    let words = commands
+    let words: Vec<Vec<String>> = commands
         .iter()
         .flat_map(|c| c.split(['&', ';', '|']))
         .map(|c| c.split_whitespace().map(String::from).collect::<Vec<_>>())
@@ -49,7 +50,7 @@ fn on_branch(branch: &str, commands: &[&str]) -> Facts<'static> {
         class: "shell".into(),
         tool: "Bash".into(),
         input: json!({"command": commands.join(" ")}),
-        commands: words,
+        commands: words.into(),
         git: Some(crate::hooks::facts::Git {
             toplevel: "/t".into(),
             git_dir: "/t/.git".into(),
@@ -247,6 +248,17 @@ fn what_upstream_exempts_is_silent() {
     assert!(!advises(&none));
 }
 
+/// An input with no session has no marker to read: a subagent's, whose session the host adapter withholds (upstream
+/// skips subagents), is not warned. With a session and no marker the advisory holds.
+#[test]
+fn a_write_with_no_session_is_not_warned() {
+    let mut f = edit_of("write", "src/app.js", None);
+    f.session = None;
+    assert_eq!(workflow_guard(&f), HookOutput::default());
+    f.session = Some("s1".into());
+    assert!(advises(&f));
+}
+
 #[test]
 fn a_gsd_prompt_marks_the_session() {
     assert_eq!(
@@ -328,13 +340,111 @@ fn only_a_git_add_with_a_force_flag_before_the_double_dash_is_a_force_add() {
         ["git", "-cuser.name=a b", "add", "-f", "x"]
             .map(String::from)
             .to_vec(),
-    ];
+    ]
+    .into();
     assert!(denied(&f), "a glued -c value may hold spaces");
     assert!(!blocks("git add -f x", "feature"), "not an agent branch");
     assert!(!blocks("git add -f x", ""), "detached");
     let mut f = on_branch("agent-1", &["git add -f x"]);
     f.git = None;
     assert!(!denied(&f), "no repository");
+}
+
+/// git-cmd.js 1.24 (#5821): `--config-env` and `--attr-source` take a value, `--no-advice` none; a force-add behind
+/// any of them is still a force-add.
+#[test]
+fn a_force_add_behind_the_new_git_globals_is_refused() {
+    for command in [
+        "git --no-advice add -f .env",
+        "git --config-env core.x=ENVVAR add -f .env",
+        "git --attr-source HEAD add --force .env",
+        "git --attr-source=HEAD add -f .env",
+    ] {
+        assert!(blocks(command, "agent-1"), "{command}");
+    }
+    assert!(!blocks("git --attr-source HEAD status", "agent-1"));
+}
+
+/// Every global option git takes before `add -f .env` and still force-adds the ignored file (each checked on git
+/// 2.54): the shared grammar's value options in both spellings, its flags, the hidden `--shallow-file` and
+/// `--no-literal-pathspecs`, which git(1) does not list.
+#[test]
+fn a_force_add_behind_any_global_option_git_takes_is_refused() {
+    let mut missed = Vec::new();
+    for globals in [
+        "--shallow-file x",
+        "--no-literal-pathspecs",
+        "-C d",
+        "-c k=v",
+        "--git-dir d",
+        "--git-dir=d",
+        "--work-tree d",
+        "--work-tree=d",
+        "--namespace n",
+        "--namespace=n",
+        "--exec-path=p",
+        "--config-env k=V",
+        "--config-env=k=V",
+        "--attr-source r",
+        "--attr-source=r",
+        "-p",
+        "--paginate",
+        "-P",
+        "--no-pager",
+        "--no-replace-objects",
+        "--no-lazy-fetch",
+        "--no-optional-locks",
+        "--no-advice",
+        "--literal-pathspecs",
+        "--glob-pathspecs",
+        "--noglob-pathspecs",
+        "--icase-pathspecs",
+        "--shallow-file x -C d --no-literal-pathspecs -c k=v",
+    ] {
+        let command = format!("git {globals} add -f .env");
+        if !blocks(&command, "agent-1") {
+            missed.push(command.clone());
+        }
+        assert!(!blocks(&command, "main"), "{command}");
+    }
+    assert!(missed.is_empty(), "not refused: {missed:?}");
+}
+
+/// An option no table holds may take the next word or not, so the walk reads both and is never looser than
+/// `git-cmd.js`, which takes the next word after each of its argument flags: `--super-prefix` (git before 2.42 took
+/// `--super-prefix <path>`), `--html-path` and `--help`; a reading that never reaches `add` stays allowed.
+#[test]
+fn an_option_no_table_holds_is_read_both_ways() {
+    for command in [
+        "git --super-prefix p add -f .env",
+        "git --super-prefix=p add -f .env",
+        "git --super-prefix -C add -f .env",
+        "git --html-path x add -f .env",
+        "git --help add -f .env",
+    ] {
+        assert!(blocks(command, "agent-1"), "{command}");
+    }
+    for command in [
+        "git -C add -f .env",
+        "git --super-prefix p status add -f .env",
+    ] {
+        assert!(!blocks(command, "agent-1"), "{command}");
+    }
+}
+
+/// The guard keeps no table of git's options: every quoted `-…` literal in its source is one of `git add`'s (`--`,
+/// `--force`); git's global options are the shared grammar's (`secrets/grammar.rs`).
+#[test]
+fn the_guard_holds_no_git_option_of_its_own() {
+    let mut literals: Vec<&str> = include_str!("../workflow.rs")
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .filter(|s| s.starts_with('-'))
+        .collect();
+    literals.sort_unstable();
+    literals.dedup();
+    assert_eq!(literals, ["--", "--force"]);
 }
 
 /// The Workflow backend's branches are an agent's here as they are to isolation (`[agent-namespace-one-rule]`).

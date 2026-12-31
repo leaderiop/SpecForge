@@ -127,3 +127,8 @@ entries:
     status: active
     date: 2026-09-23
     depends_on: [RES-31]
+  - id: RES-32
+    file: RES-32-extension-ecosystem-vision.md
+    title: "The Extension Ecosystem Vision"
+    status: partially-superseded
+    date: 2026-11-09

@@ -3,7 +3,7 @@
 //! (ADR 0243).
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use specforge_common::remedy::printable;
+use specforge_common::remedy::holds_unprintable;
 use specforge_package::{Sha256, Version};
 use specforge_protocol_types::PeerDependency;
 
@@ -11,7 +11,10 @@ use specforge_protocol_types::PeerDependency;
 pub(super) fn version<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Version, D::Error> {
     let text = String::deserialize(deserializer)?;
     Version::parse(&text).map_err(|why| {
-        serde::de::Error::custom(format!("version {text:?} is not a SemVer version: {why}"))
+        serde::de::Error::custom(format!(
+            "version '{}' is not a SemVer version: {why}",
+            specforge_common::remedy::printable(&text)
+        ))
     })
 }
 
@@ -27,9 +30,9 @@ pub(super) fn wasm_hash<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Sh
 pub fn recordable_peers(peers: &[PeerDependency]) -> Result<(), String> {
     for peer in peers {
         for (what, text) in [("name", &peer.name), ("range", &peer.version)] {
-            if printable(text) != text.as_str() {
+            if holds_unprintable(text) {
                 return Err(format!(
-                    "peer {:?} has a {what} holding a character a terminal acts on",
+                    "peer \"{}\" has a {what} holding a character a terminal acts on",
                     peer.name
                 ));
             }
@@ -60,7 +63,7 @@ impl KeyId {
             Ok(KeyId(text.to_string()))
         } else {
             Err(format!(
-                "{text:?} is not a publisher key id (16 lowercase hex characters)"
+                "\"{text}\" is not a publisher key id (16 lowercase hex characters)"
             ))
         }
     }

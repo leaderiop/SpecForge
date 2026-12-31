@@ -12,20 +12,21 @@ use specforge_registry::PlainDisk;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use crate::fakes::{self, PLANNING};
 use crate::value_probes::Scene;
 
 const CHECKS: &str = "@specforge/checks";
-const PRODUCT: &str = "@specforge/product";
 
 /// A project with one feature, its `owner` written as `owner` and checked by `checks`.
 pub(crate) fn feature(owner: &str, checks: Value) -> TestProject {
     TestProject::new()
         .config(|c| c["checks"] = json!({ "fields": { "feature.owner": checks } }))
-        .enabling(&[PRODUCT, CHECKS])
+        .enabling(&[PLANNING, CHECKS])
+        .serving(fakes::beside_builtins(&[PLANNING]))
         .file(
             "a.spec",
             format!(
-                "feature f \"F\" {{\n  status planned\n  problem \"p\"\n  solution \"s\"\n  owner \"{owner}\"\n}}\n"
+                "feature f \"F\" {{\n  status proposed\n  problem \"p\"\n  solution \"s\"\n  owner \"{owner}\"\n}}\n"
             ),
         )
 }
@@ -89,11 +90,12 @@ fn checks_files_e016_sits_on_the_values_span() {
     let refs = r#"  refs ["here.md", "missing.md"]"#;
     let project = TestProject::new()
         .config(|c| c["checks"] = json!({ "fields": { "feature.refs": ["@specforge/checks:file"] } }))
-        .enabling(&[PRODUCT, CHECKS])
+        .enabling(&[PLANNING, CHECKS])
+        .serving(fakes::beside_builtins(&[PLANNING]))
         .file("here.md", "here")
         .file(
             "a.spec",
-            format!("feature f \"F\" {{\n  status planned\n  problem \"p\"\n  solution \"s\"\n{refs}\n}}\n"),
+            format!("feature f \"F\" {{\n  status proposed\n  problem \"p\"\n  solution \"s\"\n{refs}\n}}\n"),
         )
         .compile();
     let diagnostics = project.diagnostics();
@@ -113,11 +115,12 @@ fn refs_project(refs: &[&str], checker: &str, args: Value) -> TestProject {
             c["spec_root"] = "spec".into();
             c["checks"] = json!({ "fields": { "feature.refs": [{ "checker": checker, "args": args }] } });
         })
-        .enabling(&[PRODUCT, CHECKS])
+        .enabling(&[PLANNING, CHECKS])
+        .serving(fakes::beside_builtins(&[PLANNING]))
         .file(
             "spec/a.spec",
             format!(
-                "feature f \"F\" {{\n  status planned\n  problem \"p\"\n  solution \"s\"\n  refs [{}]\n}}\n",
+                "feature f \"F\" {{\n  status proposed\n  problem \"p\"\n  solution \"s\"\n  refs [{}]\n}}\n",
                 items.join(", ")
             ),
         )
@@ -190,11 +193,12 @@ fn links_project(refs: &[&str], owner: &str, checks: Value) -> TestProject {
     let items: Vec<String> = refs.iter().map(|r| format!("\"{r}\"")).collect();
     TestProject::new()
         .config(|c| c["checks"] = json!({ "fields": checks }))
-        .enabling(&[PRODUCT, CHECKS])
+        .enabling(&[PLANNING, CHECKS])
+        .serving(fakes::beside_builtins(&[PLANNING]))
         .file(
             "a.spec",
             format!(
-                "feature f \"F\" {{\n  status planned\n  problem \"p\"\n  solution \"s\"\n  owner \"{owner}\"\n  refs [{}]\n}}\n",
+                "feature f \"F\" {{\n  status proposed\n  problem \"p\"\n  solution \"s\"\n  owner \"{owner}\"\n  refs [{}]\n}}\n",
                 items.join(", ")
             ),
         )
@@ -203,8 +207,8 @@ fn links_project(refs: &[&str], owner: &str, checks: Value) -> TestProject {
 /// `dir` with the builtins, over `http`.
 fn over(dir: TestProject, http: FakeHttp) -> Scene {
     Scene {
+        runtime: dir.runtime(),
         dir,
-        runtime: specforge_project::testing::component_runtime(),
         http: Arc::new(http),
     }
 }

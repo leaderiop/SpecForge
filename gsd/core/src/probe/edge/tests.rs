@@ -1,4 +1,4 @@
-//! Ported from gsd-core v1.19.0 tests/edge-probe.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 tests/edge-probe.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! edge-probe.test.cjs's describe blocks, one test each, on the helpers and the case roster of the engine's tests
 //! (`super::super::tests`).

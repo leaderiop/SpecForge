@@ -2,7 +2,6 @@ use specforge_ops::view::ProjectView;
 
 use crate::resource::{CoreResource, ReadOutcome, ResourceText};
 use crate::subscriptions::Watched;
-use crate::tool::{ErrorCode, McpError};
 use crate::uri_template::Matched;
 
 /// `specforge://entities/{kind}`: what `specforge.list {kind}` lists, the
@@ -27,11 +26,8 @@ impl CoreResource for EntitiesResource {
                 ..Default::default()
             },
         );
-        let text = listing
-            .try_map(|entities| serde_json::to_string(&crate::tools::list::rows(&entities)))
-            .map_err(|error| {
-                Box::new(McpError::new(ErrorCode::InternalError, error.to_string()))
-            })?;
-        Ok(ResourceText::noticed(text))
+        Ok(ResourceText::noticed(listing.map(|entities| {
+            crate::ModelText::of(&crate::tools::list::rows(&entities))
+        })))
     }
 }

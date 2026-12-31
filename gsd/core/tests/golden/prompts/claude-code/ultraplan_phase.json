@@ -50,18 +50,18 @@
     "",
     "```bash",
     "if [ \"$CLAUDECODE\" = \"1\" ] || [ -n \"$CLAUDE_CODE_ENTRYPOINT\" ]; then",
-    "  CC_VERSION=\"$(claude --version 2>/dev/null | grep -Eo '[0-9]+\\.[0-9]+\\.[0-9]+' | head -n1)\"",
-    "  if [ -n \"$CC_VERSION\" ] && [ \"$(printf '%s\\n' \"2.1.91\" \"$CC_VERSION\" | sort -V | head -n1)\" = \"2.1.91\" ]; then",
-    "    echo \"claude-code:${CC_VERSION}\"",
+    "  # what `claude --version` printed: empty when claude is not installed (the run's `.exit` reads 127)",
+    "  V=$(specforge run --pick .stdout -- claude --version)",
+    "  if [ \"$(specforge gsd version-at-least --version \"$V\" --min 2.1.91 --pick .at_least)\" = \"true\" ]; then",
+    "    echo \"claude-code:$(specforge gsd version-at-least --version \"$V\" --min 2.1.91 --pick .found)\"",
     "  else",
     "    echo \"\"",
     "  fi",
     "else",
     "  echo \"\"",
-    "fi",
-    "```"
+    "fi"
   ],
-  "bytes": 20782,
+  "bytes": 20914,
   "end": [
     "| Phase | Status | Plans | Progress |",
     "|-------|--------|-------|----------|",
@@ -172,7 +172,6 @@
     "  \"audit.enabled\": false,",
     "  \"claude_orchestration.enabled\": false,",
     "  \"claude_orchestration.execution_backend\": \"auto\",",
-    "  \"claude_orchestration.min_agent_sdk_version\": \"0.3.149\",",
     "  \"context_window\": 200000,",
     "  \"effort.default\": \"high\",",
     "  \"executor.stall_detect_interval_minutes\": 5,",
@@ -184,18 +183,19 @@
     "  \"external_job.submit_timeout_ms\": 30000,",
     "  \"fast_mode.enabled\": false,",
     "  \"features.global_learnings\": false,",
-    "  \"features.thinking_partner\": false,"
+    "  \"features.thinking_partner\": false,",
+    "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 621,
+  "lines": 623,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/ultraplan-phase.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:37d32718324c27312eb245efaaa027bf494aa14d7956d4f38e272194f2da00eb",
+    "digest": "sha256:e8ca24e8740f52aec11addddbb900925241c315d2f8a8e6244828df93688f2a3",
     "prompt": "@gsd/core@VERSION:ultraplan_phase",
     "steps": [
       {
@@ -213,5 +213,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "37d32718324c27312eb245efaaa027bf494aa14d7956d4f38e272194f2da00eb"
+  "sha256": "e8ca24e8740f52aec11addddbb900925241c315d2f8a8e6244828df93688f2a3"
 }

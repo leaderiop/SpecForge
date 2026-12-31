@@ -6,12 +6,17 @@ use std::path::Path;
 
 /// `(command stem, our hint)`: upstream's hint says `[phase]` or takes free text where the prompt has typed arguments.
 const ADAPTED: &[(&str, &str)] = &[
+    // v1.24.0's `[--interactive=exceptions|all]` reviews re-grafted patches hunk by hunk (#5836): not applicable, as
+    // specforge updates extensions through its lockfile and install refuses an edited file (adopt-v1.20 #14)
+    ("update", "[--sync | --reapply | --next | --rc]"),
+    // v1.24.0's `[--role <text>]` (#6796) names a per-session pause, which comes later (adopt-v1.24 #7)
+    ("pause-work", "[--report]"),
     ("extract-learnings", "<phase>"),
     ("milestone-summary", "[--milestone <version>]"),
     ("pr-branch", "[--target <branch>]"),
     (
         "review",
-        "<phase> [--claude] [--codex] [--opencode] [--qwen] [--cursor] [--agy] [--all]",
+        "<phase> [--claude] [--codex] [--opencode] [--qwen] [--cursor] [--agy] [--all] [--cycle-summary]",
     ),
     ("ultraplan-phase", "<phase>"),
     ("verify-work", "<phase> [--ws <name>]"),

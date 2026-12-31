@@ -71,6 +71,11 @@
   "current_phase": "2",
   "next_phase": "02.1",
   "checkbox_conflict": [],
+  "roadmap_record": {
+    "1": true,
+    "2": false,
+    "3": false
+  },
   "missing_phase_details": null,
   "scope": "complete"
 }

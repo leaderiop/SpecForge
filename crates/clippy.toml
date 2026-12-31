@@ -1,0 +1,32 @@
+# The host crates' clippy configuration (every crate under `crates/` reads it: clippy takes the nearest `clippy.toml`
+# above a crate). Its settings are the workspace root's (`../clippy.toml`, which the guests under `gsd/`, `extensions/`
+# and `examples/` and the tools `gate/` and `xtask/` read), kept equal by a CLI test
+# (`crates/surfaces/cli/tests/printed_text/clippy_escapes.rs`); below them, the escapes no crate here writes by itself.
+
+# `specforge_common::Diagnostic` (152 bytes: 128 plus the `origin` string) is the error type of ~40 `Result`s across
+# the workspace: see the root's reason.
+large-error-threshold = 153
+
+# A unit test's `unwrap` is its assertion (ADR 0089 D3): see the root's reason.
+allow-unwrap-in-tests = true
+
+# Every escape Rust has writes text escaped and masks nothing (D-25, D-26(2)); the display door's mask still reads its
+# escapes as boundaries (D-27(2)), but one copy of each escape, in common's doors, keeps one place to fix. A crate shows text through `specforge_common::remedy`'s display door
+# (`printable`, `printable_lines`, `command`, `printable_json`), which masks first, and writes data through its data door
+# (`exact`, `exact_lines`, `json_document`, `exact_json`), whose escapes end a token; only those doors call these, each
+# under an `#[expect]` that says why. A method, a path call (`str::escape_debug(t)`) and a function value
+# (`.flat_map(char::escape_default)`) are each named. serde_json's text writers are not listed: the blob inputs
+# (`crates/leaf/protocol-types`, `crates/runtime/extension-sdk`) and crates below common write JSON with them; JSON
+# quoted into a message, like a `{:?}` of text, is masked by the display door, whose mask reads each backslash escape
+# as a boundary (D-27(2)).
+disallowed-methods = [
+    { path = "str::escape_debug", reason = "it escapes and masks nothing: show text through specforge_common::remedy::printable, or write data through remedy::exact" },
+    { path = "str::escape_default", reason = "it escapes and masks nothing: show text through specforge_common::remedy::printable, or write data through remedy::exact" },
+    { path = "str::escape_unicode", reason = "it escapes and masks nothing: show text through specforge_common::remedy::printable, or write data through remedy::exact" },
+    { path = "char::escape_debug", reason = "it escapes and masks nothing: show text through specforge_common::remedy::printable, or write data through remedy::exact" },
+    { path = "char::escape_default", reason = "it escapes and masks nothing: show text through specforge_common::remedy::printable, or write data through remedy::exact" },
+    { path = "char::escape_unicode", reason = "it escapes and masks nothing: show text through specforge_common::remedy::printable, or write data through remedy::exact" },
+    { path = "u8::escape_ascii", reason = "it escapes and masks nothing: show text through specforge_common::remedy::printable, or write data through remedy::exact" },
+    { path = "slice::escape_ascii", reason = "it escapes and masks nothing: show text through specforge_common::remedy::printable, or write data through remedy::exact" },
+    { path = "std::ascii::escape_default", reason = "it escapes and masks nothing: show text through specforge_common::remedy::printable, or write data through remedy::exact" },
+]

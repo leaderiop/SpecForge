@@ -18,6 +18,9 @@ D4 amended by [ADR 0387](0387-a-phase-is-named-by-its-title-alone-and-a-pass-rea
 release's title is its milestone's title, and a listed milestone's title, less a leading `Phase N:`, is its phase's
 title; no `name` is written.
 
+D1 amended by [ADR 0394](0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md): the table gains
+five `Dropped` rows (22 kinds) and is deleted with absorb at phase 20; D5 stands (D2, D7).
+
 ## Context
 
 **What was left.** ADR 0364 decided that the software kinds are dropped and that a census gives every old kind its

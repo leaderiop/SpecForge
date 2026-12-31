@@ -164,7 +164,11 @@ fn a_prompt_renders_alike_on_the_command_line_and_over_mcp() {
 fn the_extension_command_line_lists_its_prompts() {
     let runtime: SharedRuntime = Arc::new(GsdPrompts::new().runtime());
     let env = project("fine", "ok").environment_in(runtime);
-    let cli = super::with_commands_of(clap::Command::new("specforge"), &env);
+    let cli = super::with_commands_of(
+        clap::Command::new("specforge"),
+        &env,
+        clap_complete::Shell::Elvish,
+    );
     let ext = cli.find_subcommand("t").expect("the extension is listed");
     let plan = ext
         .find_subcommand("plan-phase")
@@ -183,6 +187,32 @@ fn the_extension_command_line_lists_its_prompts() {
         ext.find_subcommand("record-plan").is_some(),
         "and its commands"
     );
+}
+
+/// A prompt with arguments of the host's option names (`ingest-docs`' own `path`) builds: before, clap found the name
+/// taken twice, and `specforge completions` ended in a panic (a debug build) or listed one option twice.
+#[specforge_test(requirement = "FEATURE-071")]
+fn a_prompt_whose_argument_has_a_host_option_s_name_is_listed_once() {
+    let declared: specforge_protocol_types::PromptDescriptor =
+        serde_json::from_value(serde_json::json!({
+            "id": "ingest", "title": "Ingest", "description": "d", "export": "prompt__ingest",
+            "args": [
+                {"name": "format", "field_type": "string", "required": true},
+                {"name": "path", "field_type": "string", "rest": true},
+                {"name": "host", "field_type": "bool"},
+                {"name": "depth", "field_type": "integer"},
+            ],
+        }))
+        .unwrap();
+    let tree = crate::prompt::subcommand("ingest", &declared);
+    tree.clone().debug_assert();
+    let options: Vec<&str> = tree.get_arguments().filter_map(|a| a.get_long()).collect();
+    assert_eq!(options, ["depth", "host", "path", "format"]);
+    let positional: Vec<&str> = tree
+        .get_positionals()
+        .map(|a| a.get_id().as_str())
+        .collect();
+    assert_eq!(positional, ["format_argument"]);
 }
 
 #[specforge_test(requirement = "FEATURE-071")]
@@ -210,6 +240,73 @@ fn specforge_prompt_refuses_what_it_cannot_render() {
             out.is_empty() && err.contains(said),
             "{words:?}: {out} {err}"
         );
+    }
+}
+
+/// Every refusal and failure under `--format json` is one line of JSON on stderr, wherever the format stands
+/// (D-34(11)): before, an unknown prompt, a host's own option and an export that failed were written for a person.
+#[specforge_test(requirement = "FEATURE-071")]
+fn a_prompt_refuses_in_the_format_asked_for() {
+    let ok = project("fine", "ok");
+    let refusal = |err: &str| -> Value {
+        assert_eq!(err.trim_end().lines().count(), 1, "{err}");
+        let refusal: Value = serde_json::from_str(err).unwrap_or_else(|e| panic!("{e}: {err}"));
+        assert!(refusal["message"].is_string(), "{err}");
+        refusal
+    };
+    for (words, code, named) in [
+        (&["t.nope", "--format", "json"][..], 2, "unknown_prompt"),
+        (&["nope", "--format=json"][..], 2, "unknown_prompt"),
+        (
+            &["t.plan_phase", "03", "--host", "vim", "--format", "json"],
+            2,
+            "invalid_input",
+        ),
+        (
+            &["t.plan_phase", "--format", "json", "03", "--host"],
+            2,
+            "invalid_input",
+        ),
+        (
+            &["t.plan_phase", "03", "--depth", "9", "--format", "json"],
+            2,
+            "invalid_input",
+        ),
+    ] {
+        let (exit, out, err) = prompt(&ok, words);
+        assert_eq!((exit, out.as_str()), (code, ""), "{words:?}: {err}");
+        assert_eq!(refusal(&err)["code"], named, "{words:?}");
+    }
+    assert!(refusal(&prompt(&ok, &["t.nope", "--format", "json"]).2)["data"]["prompts"].is_array());
+    // The word an option repeats is held.
+    let (_, _, err) = prompt(&ok, &["t.\u{202e}\nx", "--format", "json"]);
+    assert!(!err.contains('\u{202e}'), "{err}");
+
+    // An export that does not answer.
+    let failing: SharedRuntime = Arc::new(
+        fixture()
+            .answering(
+                CORE,
+                "prompt__plan_phase",
+                specforge_wasm::WasmCallResult::Ok(b"no answer".to_vec()),
+            )
+            .runtime(),
+    );
+    let compiled = CompiledProject::of(ok.environment_in(failing));
+    for (format, asked) in [
+        (OutputFormat::Json, &[][..]),
+        (OutputFormat::Human, &["--format", "json"]),
+    ] {
+        let (terminal, capture) = Terminal::captured("", Facts::PIPED);
+        let words = ["03"]
+            .iter()
+            .chain(asked)
+            .map(ToString::to_string)
+            .collect();
+        let exit = crate::prompt::run_in(&compiled, "t.plan_phase", words, format, &terminal);
+        assert_eq!((exit.code(), capture.stdout()), (1, String::new()));
+        let code = specforge_diagnostics::codes::E028.to_string();
+        assert_eq!(refusal(&capture.stderr())["code"], code);
     }
 }
 

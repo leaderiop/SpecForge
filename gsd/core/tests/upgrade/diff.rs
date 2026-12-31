@@ -184,6 +184,56 @@ pub fn backlog(
     rows
 }
 
+pub const SPANS: &str = "## Port spans the tag changes";
+const HAND: &str = "## Beyond the manifest";
+
+/// A backlog re-written over `existing`: `fresh`, then the existing file's text from its line `## Beyond the manifest`
+/// to its end (written by hand), byte for byte. `spans` (after the move: the first run's spans, each read where it
+/// stands in the lock, `spans::section`) replaces the fresh port-span section: the lock then holds the new tag's line
+/// numbers while the diff names the old tag's, so the first run's spans are the true ones (parity README, step 6).
+pub fn kept(existing: Option<&str>, fresh: &str, spans: Option<&str>) -> String {
+    let mut out = fresh.to_string();
+    if let Some(section) = spans {
+        // a fresh backlog without the heading compared a tag with itself: the first run's spans would vanish
+        let at = line_at(&out, SPANS).unwrap_or_else(|| {
+            panic!("the fresh backlog has no `{SPANS}` heading for the first run's spans")
+        });
+        let end = section_end(&out, at);
+        out.replace_range(at..end, section);
+    }
+    let Some(old) = existing else {
+        return out;
+    };
+    if let Some(hand) = line_at(old, HAND) {
+        out = format!("{}\n\n{}", out.trim_end_matches('\n'), &old[hand..]);
+    }
+    out
+}
+
+/// The byte offset of the line `line` in `text`.
+fn line_at(text: &str, line: &str) -> Option<usize> {
+    let mut at = 0;
+    for l in text.split_inclusive('\n') {
+        if l.trim_end_matches('\n') == line {
+            return Some(at);
+        }
+        at += l.len();
+    }
+    None
+}
+
+/// The end of the section whose heading line starts at `from`: the next `## ` heading, or the end of `text`.
+fn section_end(text: &str, from: usize) -> usize {
+    let mut at = from;
+    for (k, l) in text[from..].split_inclusive('\n').enumerate() {
+        if k > 0 && l.starts_with("## ") {
+            return at;
+        }
+        at += l.len();
+    }
+    text.len()
+}
+
 /// The backlog as `gsd/parity/backlog/<tag>.md`, with the port spans (`port.lock` rows) the tag's changes touch.
 pub fn render(tag: &str, tracked: &str, rows: &[Row], spans: &[&super::port_map::Row]) -> String {
     let mut out = format!("# Parity backlog: gsd-core {tag} against {tracked}\n\n");

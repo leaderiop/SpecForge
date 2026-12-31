@@ -32,10 +32,11 @@ pub struct Args {
 /// (ADR 0007), its nodes carrying `coverage_status` when asked. Its schema
 /// is the emitter's derived document schemas
 /// ([`specforge_ops::read::query::document_schema`]); the document reaches MCP as
-/// the text the emitter wrote, read once into the structured result.
+/// the text the emitter wrote for a model (its prose masked, its ids, kinds, files and edges exact, D-28(1)), read once
+/// into the structured result and written as it was made.
 #[derive(Debug, Serialize)]
 #[serde(transparent)]
-pub struct Reply(Value);
+pub struct Reply(specforge_common::remedy::Data<Value>);
 
 impl Shape for Reply {
     fn body(defs: &mut specforge_common::shape::Definitions) -> Value {
@@ -84,11 +85,16 @@ impl CoreTool for Tool {
             kinds: args.kinds.iter().map(String::as_str).collect(),
             format: Some(args.format),
             include_coverage: args.include_coverage,
+            reader: specforge_common::remedy::Reader::Model,
         };
         Ok(Answer::noticed(
             query(&view, &request)
                 .map_err(Self::refused)?
-                .map(|document| Reply(serde_json::from_str(&document).expect("an export is JSON"))),
+                .map(|document| {
+                    Reply(specforge_common::remedy::Data(
+                        serde_json::from_str(&document).expect("an export is JSON"),
+                    ))
+                }),
         ))
     }
 }

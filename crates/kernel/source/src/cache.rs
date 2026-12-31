@@ -84,7 +84,7 @@ impl SyntaxCache {
         let Some(path) = self.path(key) else {
             return Ok(());
         };
-        let bytes = serde_json::to_vec(entry).map_err(|e| e.to_string())?;
+        let bytes = specforge_common::remedy::json_file(entry, false);
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }

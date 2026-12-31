@@ -3,18 +3,17 @@
 // one W053 per breaking change), as `specforge export` does (ADR 0111).
 
 use crate::support::{Cli, TestProject};
-use specforge_project::testing::specs;
+use specforge_ops::testing::specs;
 use specforge_test::prelude::*;
 use std::fs;
 
-const SOFTWARE_ONLY: &str =
-    r#"{"name":"t","version":"0.1.0","spec_root":"spec","extensions":["@specforge/software"]}"#;
-const SOFTWARE_AND_GOVERNANCE: &str = r#"{"name":"t","version":"0.1.0","spec_root":"spec","extensions":["@specforge/software","@specforge/governance"]}"#;
+const GSD_ONLY: &str = r#"{"name":"t","version":"0.1.0","spec_root":"spec","extensions":["@specforge/checks","@gsd/core"]}"#;
+const GSD_AND_CODE: &str = r#"{"name":"t","version":"0.1.0","spec_root":"spec","extensions":["@specforge/checks","@gsd/core","@code/core"]}"#;
 
-fn software_project(config: &str) -> TestProject {
+fn roadmap_project(config: &str) -> TestProject {
     TestProject::new()
         .raw_config(config)
-        .file("spec/main.spec", specs::SOFTWARE)
+        .file("spec/main.spec", specs::ROADMAP)
 }
 
 /// The stderr of a command that must exit 0.
@@ -27,7 +26,7 @@ fn stderr_of(dir: &TestProject, args: &[&str]) -> String {
 
 /// A project that exported once, whose record was then corrupted.
 fn project_with_unreadable_record() -> TestProject {
-    let dir = software_project(SOFTWARE_ONLY);
+    let dir = roadmap_project(GSD_ONLY);
     stderr_of(&dir, &["export"]);
     fs::write(
         dir.root().join(".specforge").join("schema-cache.json"),
@@ -56,14 +55,14 @@ fn schema_and_its_publication_report_an_unreadable_record() {
 #[specforge_test(requirement = "FEATURE-048")]
 fn trace_and_model_report_an_unreadable_record() {
     let dir = project_with_unreadable_record();
-    assert_reports_i016(&dir, &["trace", "parse_input"]);
+    assert_reports_i016(&dir, &["trace", "v1/01"]);
     assert_reports_i016(&dir, &["model", "--format", "json"]);
 }
 
 #[specforge_test(requirement = "FEATURE-048")]
 fn query_reports_an_unreadable_record() {
     let dir = project_with_unreadable_record();
-    assert_reports_i016(&dir, &["query", "parse_input", "--format", "graph"]);
+    assert_reports_i016(&dir, &["query", "v1/01", "--format", "graph"]);
 }
 
 fn w053_lines(dir: &TestProject, args: &[&str]) -> Vec<String> {
@@ -76,16 +75,16 @@ fn w053_lines(dir: &TestProject, args: &[&str]) -> Vec<String> {
 
 #[specforge_test(requirement = "FEATURE-048")]
 fn every_reader_reports_a_breaking_change_as_export_does() {
-    let dir = software_project(SOFTWARE_AND_GOVERNANCE);
+    let dir = roadmap_project(GSD_AND_CODE);
     stderr_of(&dir, &["export"]);
-    fs::write(dir.root().join("specforge.json"), SOFTWARE_ONLY).unwrap();
+    fs::write(dir.root().join("specforge.json"), GSD_ONLY).unwrap();
 
     let readers: [&[&str]; 5] = [
         &["schema"],
         &["schema", "--publish"],
-        &["trace", "parse_input"],
+        &["trace", "v1/01"],
         &["model"],
-        &["query", "parse_input"],
+        &["query", "v1/01"],
     ];
     let reads: Vec<Vec<String>> = readers.iter().map(|args| w053_lines(&dir, args)).collect();
     // Export records, so it goes last.
@@ -101,10 +100,10 @@ fn every_reader_reports_a_breaking_change_as_export_does() {
 fn every_trace_reports_an_unreadable_record() {
     let dir = project_with_unreadable_record();
     assert_reports_i016(&dir, &["trace"]);
-    assert_reports_i016(&dir, &["trace", "parse_input", "--format", "json"]);
+    assert_reports_i016(&dir, &["trace", "v1/01", "--format", "json"]);
     // ADR 0120 D1: the trace document carries no notices, so stderr says them.
     let output = Cli::on(&dir)
-        .command(&["trace", "parse_input", "--format", "json"])
+        .command(&["trace", "v1/01", "--format", "json"])
         .output()
         .unwrap();
     let document: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();

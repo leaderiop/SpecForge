@@ -7,7 +7,7 @@
 //! print nothing, and are not an error.
 
 use crate::outcome::{Exit, OutputFormat};
-use crate::terminal::{Terminal, errln, out};
+use crate::terminal::{Stream, Terminal, errln};
 use serde_json::Value;
 
 /// The rules every surface's long help states.
@@ -223,15 +223,7 @@ impl<R: Rows> Picked<R> {
         let lines = self.shape.shaped(texts);
         // A picked string is a file's text, a commit subject or a response: exact into a pipe, which a script
         // reads, but escaped before a terminal, where an escape sequence would act (ADR 0339 D4).
-        if terminal.facts().out_terminal {
-            out!(
-                terminal,
-                "{}",
-                specforge_common::remedy::printable_lines(&lines)
-            );
-        } else {
-            out!(terminal, "{lines}");
-        }
+        terminal.write_document(Stream::Out, &lines);
         Ok(())
     }
 }
@@ -383,7 +375,7 @@ fn field_is(item: &Value, key: &[String], wanted: &str) -> bool {
         Some(Value::String(text)) => text == wanted,
         // the wanted text read as JSON: `2` is 2 and `true` is true; the integer 2 is not the float 2.0
         Some(scalar @ (Value::Bool(_) | Value::Number(_) | Value::Null)) => {
-            serde_json::from_str::<Value>(wanted).is_ok_and(|w| w == *scalar)
+            specforge_common::written_json::ordinary(wanted.as_bytes()).is_ok_and(|w| w == *scalar)
         }
         _ => false,
     }
@@ -427,12 +419,22 @@ impl Fields {
                     None => Ok(text.clone()),
                     Some(what) => Err(uncarried_refusal(&key.join("."), item, at, what)),
                 },
-                // compact JSON writes a control character in a string as its escape: one line
-                Some(other) => Ok(other.to_string()),
+                // compact JSON from the safe serializer: one line, its control and bidirectional characters escaped
+                Some(other) => Ok(json_text(other)),
             }
         });
         Ok(cells.collect::<Result<Vec<_>, _>>()?.join("\u{1f}"))
     }
+}
+
+/// `value` (a boolean, a number, an object or an array) as compact JSON from the data door
+/// (`remedy::json_document`): exact, valid JSON with no raw control or bidirectional character, so a pipe gets the
+/// value a program acts on (a picked `span` names its file as written, D-26) and a terminal the same text, which
+/// `write_document` writes as a person reads it (serde's own `Display` leaves C1 and bidi raw).
+fn json_text(value: &Value) -> String {
+    String::from(
+        specforge_common::remedy::json_document(value, false).expect("a JSON value serializes"),
+    )
 }
 
 /// What `c` is, when a row cannot carry it on one line.
@@ -447,12 +449,11 @@ fn uncarried(c: char) -> Option<&'static str> {
 
 /// The refusal of a cell holding `what`: the item is named by its `id`, or by where it was reached.
 fn uncarried_refusal(key: &str, item: &Value, at: usize, what: &str) -> String {
-    use specforge_common::remedy::printable;
     let item = match item.get("id").and_then(Value::as_str) {
-        Some(id) => format!("item '{}'", printable(id)),
+        Some(id) => format!("item '{}'", crate::shown::line(id)),
         None => format!("item {at}"),
     };
-    let key = printable(key);
+    let key = crate::shown::line(key);
     format!(
         "error: --fields: key '{key}' of {item} holds {what}, which a row cannot carry on one line; read it with --pick alone\n"
     )
@@ -574,7 +575,7 @@ impl Pick {
             .filter_map(|value| match value {
                 Value::Null => None,
                 Value::String(s) => Some(s.clone()),
-                other => Some(other.to_string()),
+                other => Some(json_text(other)),
             })
             .collect()
     }
@@ -600,7 +601,7 @@ impl Pick {
         if answer.trim().is_empty() {
             return Ok(String::new());
         }
-        let document = serde_json::from_str(answer)
+        let document = specforge_common::written_json::ordinary(answer.as_bytes())
             .map_err(|e| format!("error: --pick: the answer is not JSON ({e})\n"))?;
         let lines = match fields {
             Some(fields) => self.rows(&document, fields)?,

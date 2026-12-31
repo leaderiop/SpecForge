@@ -88,7 +88,8 @@ impl SchemaCache {
                 debug_assert_eq!(
                     changes.is_empty(),
                     canonical(&recorded) == canonical(&generated),
-                    "the diff compares every attribute: {changes:?}"
+                    "the diff compares every attribute: {} changes",
+                    changes.len()
                 );
                 generated.schema_version = diff::bumped(&recorded.schema_version, &changes);
                 Since::Recorded {
@@ -109,9 +110,8 @@ impl SchemaCache {
             content_hash: versioned.content_hash().to_string(),
             schema: versioned.schema().clone(),
         };
-        let json = serde_json::to_string_pretty(&record).map_err(io::Error::other)?;
-
-        specforge_common::fresh::replace_file(&self.dir.join(CACHE_FILE), json.as_bytes())
+        let json = specforge_common::remedy::json_file(&record, true);
+        specforge_common::fresh::replace_file(&self.dir.join(CACHE_FILE), &json)
     }
 
     /// What the previous export recorded, read through `disk`: `None` for no file.

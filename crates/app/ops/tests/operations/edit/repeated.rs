@@ -4,8 +4,6 @@
 use super::*;
 use serde_json::{Value, json};
 
-const SOFTWARE_FORMAL: &[&str] = &["@specforge/software", "@specforge/formal"];
-
 const REPEATED: &str = r#"port port_one "P1" {
   direction inbound
   direction outbound
@@ -45,7 +43,7 @@ fn block_lines<'t>(text: &'t str, block_id: &str) -> Vec<&'t str> {
 
 #[specforge_test_macros::test(requirement = "FEATURE-131")]
 fn every_verb_leaves_a_field_written_twice_written_once() {
-    let c = compile(SOFTWARE_FORMAL, &[("g.spec", REPEATED)]);
+    let c = project(&[("g.spec", REPEATED)]);
     // (edit, entity, field the graph is read at, what it holds after, key whose lines are counted, how many, writes)
     let rows: Vec<(Edit, &str, &str, Value, &str, usize, bool)> = vec![
         (
@@ -126,7 +124,7 @@ fn every_verb_leaves_a_field_written_twice_written_once() {
             .after()
             .remove("g.spec")
             .unwrap_or_else(|| REPEATED.to_string());
-        let after = compile(SOFTWARE_FORMAL, &[("g.spec", &text)]);
+        let after = project(&[("g.spec", &text)]);
         // The graph JSON, as export and query write a node's fields.
         let value = after.project.graph().node(id).map_or(Value::Null, |n| {
             specforge_graph::Members::new(&n.fields, &[])

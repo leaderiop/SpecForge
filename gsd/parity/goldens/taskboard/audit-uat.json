@@ -29,6 +29,7 @@
     "total_files": 1,
     "total_items": 2,
     "parse_gap_files": 0,
+    "files_scanned": 2,
     "by_category": {
       "issue": 1,
       "unknown": 1

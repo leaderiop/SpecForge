@@ -55,7 +55,7 @@ impl Site<'_> {
             .field_forms()
             .reading(self.kind, field)
         {
-            Reading::Undeclared => Err(self.unknown_field(field, target)),
+            Reading::Unrecognized | Reading::Undeclared => Err(self.unknown_field(field, target)),
             reading => Ok(reading),
         }
     }

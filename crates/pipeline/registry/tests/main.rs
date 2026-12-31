@@ -8,6 +8,7 @@ mod checks;
 mod command_routes;
 mod contributions;
 mod declarations;
+mod manifest_checks;
 mod plain_disk;
 mod prompt_checks;
 mod prompt_judges;

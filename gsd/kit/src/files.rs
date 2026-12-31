@@ -133,7 +133,8 @@ pub const PLANNING_FILES: &[(&str, &str)] = &[
     ("*-session-report.md", SHOWN),
     // the names upstream's text keeps under `.planning/` that the table lacks
     ("*continue-here*.md", "handoff"),
-    ("HANDOFF.json", "handoff"),
+    ("HANDOFF*.json", "handoff"),
+    (".handoff-claim.*", "handoff (session state)"),
     ("*HANDOFF*.md", "handoff"),
     ("agent-history.json", "handoff (session state)"),
     ("current-agent-id.txt", "handoff (session state)"),

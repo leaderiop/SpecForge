@@ -96,7 +96,7 @@ fn without_a_runtime_nothing_loads_and_each_entry_is_enabled_as_written() {
     let root = dir.path();
     std::fs::write(
         root.join("specforge.json"),
-        r#"{"extensions": ["@specforge/product", "x=ext.wasm"], "spec_root": "spec"}"#,
+        r#"{"extensions": ["@gsd/core", "x=ext.wasm"], "spec_root": "spec"}"#,
     )
     .unwrap();
 
@@ -123,7 +123,7 @@ fn without_a_runtime_nothing_loads_and_each_entry_is_enabled_as_written() {
     assert_eq!(
         enabled,
         [
-            ("@specforge/product", None, Origin::Builtin, false, false),
+            ("@gsd/core", None, Origin::Builtin, false, false),
             ("x", Some("ext.wasm"), file, false, false)
         ]
     );

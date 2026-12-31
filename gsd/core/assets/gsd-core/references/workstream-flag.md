@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/references/workstream-flag.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/references/workstream-flag.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 # Workstream Flag (`--ws`)
 
 ## Overview
@@ -120,7 +120,6 @@ first. The reserved list has a single owner
 the spec
 ├── PROJECT.md          # Shared
 ├── config.json         # Shared
-├── milestones/         # Shared
 ├── codebase/           # Shared
 ├── active-workstream   # Shared marker; inherited when a session has no pointer of its own
 └── workstreams/
@@ -128,11 +127,13 @@ the spec
     │   ├── STATE.md
     │   ├── ROADMAP.md
     │   ├── REQUIREMENTS.md
+    │   ├── milestones/     # Per workstream: archived phases (`phase_archive_path`)
     │   └── phases/
     └── feature-b/      # Workstream B
         ├── STATE.md
         ├── ROADMAP.md
         ├── REQUIREMENTS.md
+        ├── milestones/
         └── phases/
 ```
 

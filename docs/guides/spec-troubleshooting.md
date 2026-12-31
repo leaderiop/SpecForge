@@ -1,14 +1,17 @@
 # SpecForge Troubleshooting
 
 A symptom-first reference for the diagnostics you'll hit most while authoring `.spec` files.
-Core codes (parse errors, unresolved references, typed-edit refusals) hold in every project; the
-kind-specific ones below (`W001` "behavior implements no feature", `W041` "unreferenced feature", …) come
-from the builtin extensions that declare those kinds, and your own extensions add codes
-under their namespace (`example.marketing/E903`). `specforge explain <CODE>` names each code's owner; run in
-your project, it also explains the codes your extensions list in their `codes` catalog.
+Core codes (parse errors, unresolved references, typed-edit refusals) hold in every project. An
+extension's rules report codes under its namespace: `@gsd/core`'s planning rules are `gsd/E101` "requirement
+in no phase", `gsd/W103` "success criteria out of range", …, and your own extensions add theirs
+(`example.marketing/E903`). `specforge explain <CODE>` names each code's owner; run in your project, it also
+explains the codes your extensions list in their `codes` catalog.
 Find the code or symptom, read the cause, apply the fix. For a guided introduction see the
-**[tutorial](authoring-spec-files.md)**; for the complete diagnostic catalog see
-**[entity-model.md](../entity-model.md)**.
+**[tutorial](authoring-spec-files.md)**; for the complete catalog of core codes see
+**[diagnostics.md](../diagnostics.md)**.
+
+Every example below comes from one `@gsd/core` project (`specforge init --extensions @gsd/core`) holding two
+requirements, `TASK-01` and `TASK-02`, a milestone `v1.0` and its phase `01`.
 
 > 💡 `specforge explain <CODE>` prints a description of any diagnostic. The compiler reports
 > **all** diagnostics at once — fix them in batches and re-run.
@@ -18,17 +21,25 @@ Find the code or symptom, read the cause, apply the fix. For a guided introducti
 ## Reading a diagnostic
 
 ```
-[E003] Error: unresolved reference 'Tsak' in entity 'create_task'
-   ╭─[ tasks.spec ]
-   │  types    [Tsak]
-   │           ──┬─
-   │             ╰── 'Tsak' does not resolve to any entity
+[E003] Error: unresolved reference 'TSAK-01' in entity 'v1.0/01'
+   ╭─[ spec/v1.0.spec:8:17 ]
+   │
+ 8 │   requirements [TSAK-01, TASK-02]
+   │                 ───┬───
+   │                    ╰─────
+   │
+   │ Help: did you mean 'TASK-01'?
+───╯
 ```
 
 - **Code** (`E003`) — look it up below or run `specforge explain E003`.
 - **Severity** — `E` error (blocks), `W` warning (doesn't block), `I` info (advice).
 - **Message** — what's wrong.
-- **Span** — which file and line.
+- **Span** — which file, line and column.
+- **Help** — the fix the compiler suggests, when it has one.
+
+One mistake often reports twice: the misspelt reference above also leaves `TASK-01` in no phase, so the same
+run reports `gsd/E101` for it. Fix the first and both go.
 
 ---
 
@@ -36,43 +47,36 @@ Find the code or symptom, read the cause, apply the fix. For a guided introducti
 
 | Code | Symptom | Cause | Fix |
 |------|---------|-------|-----|
-| **E001** | a parse / syntax error | A `.spec` file could not be parsed (missing brace, unclosed string, invalid field syntax). | Fix the syntax at the reported span. |
-| **E082** | `field 'F' of K 'X' is set by the verdict of rule R and was written by hand` | A field bound to a judged rule's verdict holds a hand-written value. | Remove it; the verdict sets it. |
-| **E083** | `verdict of K 'X' has no line in specforge-harness` | A verdict statement was written by hand (no ledger line). | Remove it and record the verdict through the rule's command. |
-| **E003** | `unresolved reference 'X' in entity 'Y'` | A reference list points at an entity that doesn't exist (often a typo or a missing `use`). | Correct the name, or `use` the file that defines it. |
-| **E006** | `entity 'X' is missing required field 'F'` | A required field is absent (e.g. `constraint` without `description`, `feature` without `problem`, `persona`/`channel` without `description`, `journey` without `flow`, `term` without `definition`). | Add the required field. |
-| **E022** | `reference 'X' in field 'F' of 'Y' targets a 'A', but this field expects 'B'` | A reference points to the wrong *kind* of entity (e.g. `term.see_also` pointing at a behavior — it only accepts terms). | Point the field at an entity of the expected kind. |
-| **E024** | `unknown entity kind 'K' for entity 'X'` | No enabled extension declares that keyword (the grammar itself knows only `spec`, `ref`, `use`, `defaults`). | `specforge add` an extension that declares it (the message names each one it knows; `specforge extensions` lists what each enabled one declares), or fix the keyword. |
-| **E061** | `field 'status' of feature 'X' is declared enum (…), but was given …` | A value outside the field's vocabulary (status, priority, effort, technical_level, FMEA ratings, property_type, …). | Use one of the values the message lists; the suggestion names the closest. |
-| **E061** (date) | a date field that is no calendar day | A decision `date`, milestone `target_date` / `start_date` or release `release_date` that is not one calendar day. | Write one calendar day, `YYYY-MM-DD`, bare. |
-| **E080** | `the edit would leave the project with N error(s) it does not have; nothing was written` | A typed edit (`specforge new`/`set`/`link`/…, or MCP `specforge.edit`) would add an error. | Fix what it lists first (create the target, give the required field), or make both changes in one `specforge.edit` call. A judged rule's finding (no verdict, stale, failing) is never one of them: the write is made and the finding reported (ADR 0297). |
+| **E001** | `syntax error: unclosed string — missing closing '"'; …` | A `.spec` file could not be parsed (missing brace, unclosed string, invalid field syntax). The parser recovers, so follow-on errors (a field read as another, a required field "missing") may come with it. | Fix the syntax at the reported span first, then re-run. |
+| **E002** | `duplicate entity ID 'TASK-01' (first declared at spec/requirements.spec:1:1)` | Two entities of one kind declare the same ID. | Rename one of them. |
+| **E003** | `unresolved reference 'TSAK-01' in entity 'v1.0/01'` | A reference points at an entity that doesn't exist (often a typo; the help names the closest ID). | Correct the name, or declare the entity. |
+| **E006** | `requirement 'TASK-01' is missing required field 'category'` | A required field is absent (a requirement without `text`, `category` or `tier`; a phase without `goal` or `success_criteria`). | Add the field. `specforge schema --kind <kind>` marks each required one. |
+| **E022** | `reference 'TASK-01' in field 'milestone' of phase 'TASK-01/01' targets a requirement, but this field expects milestone` | A reference points at an entity of the wrong *kind*. | Point the field at an entity of the expected kind. |
+| **E024** | `unknown entity kind 'story' for entity 'S1'` | No enabled extension declares that keyword (the grammar itself knows only `spec`, `ref`, `use`, `defaults` and the reserved `define`). | Fix the keyword, or `specforge add` an extension that declares it. `specforge extensions` lists what each enabled one declares, and the [extension inventory](../extension-inventory.md) every builtin's kinds; with a registry configured, `specforge extensions search <keyword>` searches it. |
+| **E061** | `field 'tier' of requirement 'TASK-01' is declared enum (v1, v2, out_of_scope), but was given v4` | A value outside the field's vocabulary. | Use one of the values the message lists. |
+| **E061** (date) | `field 'defined' of requirement 'TASK-01' is declared date, but was given 2026-13-01` | A date field (a requirement's `defined`, a context's `gathered`) that is no calendar day. | Write one calendar day, `YYYY-MM-DD`, bare. |
+| **E080** | `the edit would leave the project with 2 errors it does not have; nothing was written` | A typed edit (`specforge new`/`set`/`link`/…, or MCP `specforge.edit`) would add an error; the errors it would add are listed under it. | Fix what it lists first (give the required field, put the requirement in a phase), or make both changes in one `specforge.edit` call. A judged rule's finding (no verdict, stale, failing) is never one of them: the write is made and the finding reported (ADR 0297). |
+| **E082** | `field 'satisfied_by' of requirement 'TASK-01' is computed by pass 'derive' of '@gsd/core', and is not written in a spec file` | A computed field holds a hand-written value (a requirement's `satisfied_by` or `proof`, a field bound to a judged rule's verdict). | Delete the line; the pass or the verdict gives the value when you check. |
+| **E083** | `harness field 'raised' of blocker 'B1' has no line in specforge-harness: only a command's plan sets it` | A harness field, or a `verdict` statement, was written by hand (no ledger line). | Restore it from git, or set it through the command that owns it. |
+| **gsd/E101** | `requirement 'TASK-02' is in no phase` | Once any phase exists, every v1 requirement sits in exactly one phase's `requirements`. | Add the requirement to the phase that delivers it. |
+| **gsd/E102** | `phase 'v1.0/01' depends on 'v1.0/02', which is not an earlier phase` / `… is on a dependency cycle` | A phase's (or plan's) `depends_on` names a later one, or the chain loops. | Depend on earlier phases only; remove one `depends_on` to break a cycle. |
 
 ---
 
 ## Warnings (likely problems)
 
-These don't block compilation, but most indicate a missing edge or coverage gap. Use
+These don't block compilation, but most indicate a missing edge or a value in the wrong form. Use
 `specforge check --strict` to treat them as errors in CI.
 
 | Code | Symptom | Cause | Fix |
 |------|---------|-------|-----|
-| **W001** | `behavior 'X' does not implement any feature` | The behavior has no `features [...]` edge. | Add `features [some_feature]` (or accept it if intentional during early authoring). |
-| **W020** | `unrecognized field 'F' on entity 'X' of kind 'K'` | The kind declares no such field (often a field another kind has, or one an enhancing extension adds that isn't enabled). | Fix the name; `specforge model` lists every kind's fields. |
-| **W158** | `entity 'X' of kind 'K' declares verify statements, which its kind does not accept` | `verify` lines on a kind that takes none, or `@specforge/testing` isn't enabled. | Remove them, or enable `@specforge/testing`. |
-| **W168** | `verdict of K 'X': ...` | A `verdict` statement the host cannot read: an unknown rule or outcome, a second verdict of one rule, or a value its field refuses. | Record it again through the rule's command ([judged rules](judged-rules.md)). |
-| **W002** | `type 'X' is not referenced by any behavior, port, or type` | Unreferenced type. | Reference it from a behavior/port, or remove it. |
-| **W003** (governance) | `invariant 'X' is referenced by nothing` | No behavior enforces it, no decision or constraint protects it, no failure mode threatens it, no axiom or property relies on it. | Reference it where it is kept (a behavior's `invariants [...]`, a decision's `invariants`, ...), or remove it. |
-| **W061** | reference cycle | A reference chain forms a cycle (A → B → A). | Break the cycle — references must form a DAG. |
-| **W113** (import) | `circular import detected: a.spec -> b.spec` | A `use` chain forms a cycle. | Break the cycle, or extract shared entities into a third file both import. |
-| **W005** | `port 'X' is not referenced by any behavior` | Unreferenced port. | Add it to a behavior's `ports [...]`, or remove it. |
-| **W006** | `behavior 'X' has no category` | Missing `category` (agents use it for task routing). | Add `category command` / `query` / `handler` / etc. |
-| **W007** | `event 'X' is not produced by any behavior` | Unreferenced event. | Add it to a behavior's `produces [...]`. |
-| **W008** | `feature 'X' is not implemented by any behavior` | No behavior points up to the feature. | Add `features [X]` to an implementing behavior. |
-| **W041 / W042 / W044** | `<feature/journey/module> 'X' has no incoming edges` | Product entity isn't referenced by anything upstream. | Reference it from a journey/milestone/deliverable, as appropriate. |
-| **W045 / W092** | `<feature/release> dependency cycle detected` | Cyclic `depends_on`. | Break the cycle. |
-| **W043 / W046** | `deliverable 'X' supports no journeys` / `contains no modules` | The deliverable lists no journeys / no modules. | Add `journeys [...]` / `modules [...]`. |
-| **W049** | `milestone 'X' has no features — it may be empty` | The milestone has no `features` field (modules don't count). | Add `features [...]`. |
-| **W093** | `release 'X' has invalid version format` | `version` is not valid semver. | Use a semver string like `1.0.0`, `2.1.0-rc.1`, or `1.0.0+build.5`. |
+| **W020** | `unrecognized field 'owner' on entity 'TASK-01' of kind 'requirement'` | The kind declares no such field (often a field another kind has, or one an enhancing extension adds that isn't enabled). | Fix the name; `specforge schema --kind <kind>` lists the kind's fields. |
+| **W061** | `reference cycle detected: v1.0/01 -> v1.0/02 -> v1.0/01` | A reference chain forms a cycle (A → B → A). | Break the cycle by removing or inverting one reference. |
+| **W113** (import) | `circular import detected: spec/requirements.spec -> spec/v1.0.spec` | A `use` chain forms a cycle. | Break the cycle, or extract shared entities into a third file both import. |
+| **W158** | `entity 'TASK-01' of kind 'requirement' declares verify statements, which its kind does not accept` | `verify` lines on a kind that takes none; no surviving builtin kind accepts them. | Remove them. A test names the requirement it proves, and a runner pack (`@rust/test`, `@javascript/vitest`) records the run. |
+| **W159** | `an item of field 'requirements' of phase 'v1.0/01' is a word: write it bare, as requirements [TASK-01, TASK-02]` | A reference written in quotes (`["TASK-01"]`), or another value not in its field's form. | Write it as the message shows, or run `specforge format`. |
+| **W168** | `verdict of plan 'v1.0/01/01-01': 'gsd/W999' is not a judged rule` | A `verdict` statement the host cannot read: an unknown rule or outcome, a second verdict of one rule, or a value its field refuses. | Record it again through the rule's command ([judged rules](judged-rules.md)). |
+| **gsd/W103** | `phase 'v1.0/01' has 1 success criteria; a phase has 2 to 5` | A phase's `success_criteria` list is too short or too long. | Write 2 to 5 observable criteria. |
 
 ---
 
@@ -83,13 +87,8 @@ are suggestions, not problems.
 
 | Code | Meaning |
 |------|---------|
-| **I010** | A `term` has no edges — it may be unreferenced. |
-| **I046 / I047** | A `persona` / `channel` has no incoming journey edges. |
-| **I059 / I060 / I066 / I069 / I070 / I089** | An entity has a `deferred`/`blocked`/`deprecated`/`recalled` status but no `reason`/`blockers` explaining it. |
-| **I057** | A `blocked` milestone has no `depends_on`. |
-| **I048 / I050 / I054 / I055 / I067 / I082 / I083** | A feature without acceptance criteria, a journey with `flow []`, without a persona or channels, a module without features, a release without deliverables or milestones. |
-| **I061 / I068** | A deliverable `version` that isn't semver, a tag that isn't lowercase-hyphenated. |
-| **I080 / I081** | A feature, milestone, deliverable or release without `owner`; a feature without `effort`. |
+| **I004** | A reference field targets a kind no enabled extension declares (a requirement's `satisfied_by` names `@code/core` items); the help names the `specforge add` that enables it. |
+| **I204** | `not in a git repository: nothing is judged against history`. `@gsd/core` declares fields that must not change once written; outside a git repository there is no baseline to judge them against. `check` still exits 0. |
 
 ---
 
@@ -103,7 +102,8 @@ specforge check --severity error # show only errors (the exit code still counts 
 specforge check --severity info  # show only the info-level advice
 specforge check --format=json    # machine-readable diagnostics
 
-specforge explain W008           # describe any diagnostic code
+specforge explain gsd/E101       # describe any diagnostic code
+specforge schema --kind phase    # one kind's fields, which are required, which are computed
 specforge trace <id>             # see an entity's full traceability chain
 specforge query <id> --depth 2   # inspect an entity's neighborhood
 specforge model                  # render the logical data model (what kinds/fields exist)
@@ -122,15 +122,15 @@ than `0` turns it on even when the output is not a terminal. When both are set,
 
 1. `specforge check` — read every diagnostic, top to bottom.
 2. Fix errors first (they block); then warnings, top down.
-3. For an unreferenced warning, decide: add the missing edge, or delete the dead entity.
-4. For an enum/required-field error, read the values E061's message lists, run `specforge model` (every kind's fields), or consult the [tutorial's tour of the builtin extensions](authoring-spec-files.md#act-iii--a-tour-of-the-builtin-extensions) or the [quick reference](../quick-reference.md) for valid values.
+3. For a missing edge (a requirement in no phase), decide: add the edge, or delete the dead entity.
+4. For an enum/required-field error, read the values E061's message lists, run `specforge schema --kind <kind>` (the kind's fields, required ones marked), or consult the [tutorial's tour of the builtin extensions](authoring-spec-files.md#act-iii--a-tour-of-the-builtin-extensions) or the [quick reference](../quick-reference.md) for valid values.
 5. Re-run until clean. Use `--strict` to confirm CI will pass.
 
 ---
 
 **See also:** [tutorial](authoring-spec-files.md) · [cookbook](spec-cookbook.md) ·
-[best practices](spec-best-practices.md) · [entity-model.md](../entity-model.md) (full
-diagnostic catalog).
+[best practices](spec-best-practices.md) · [diagnostics.md](../diagnostics.md) (the catalog of core
+codes) · [entity-model.md](../entity-model.md).
 
 ## Formatter on broken files
 

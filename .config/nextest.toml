@@ -50,11 +50,3 @@ slow-timeout = { period = "60s", terminate-after = 3 }
 [[profile.default.overrides]]
 filter = "package(gate) & test(=dogfood::tests::x2_floor_fails_a_ledger_copy_missing_one_case)"
 slow-timeout = { period = "120s", terminate-after = 3 }
-
-# absorb's end-to-end tests load `@gsd/core` and the old builtins cold on a
-# Windows runner, where a compile takes longer than the default kill bound
-# allows (ADR 0375 D4). Windows only: the Linux and macOS bounds are unchanged.
-[[profile.default.overrides]]
-platform = 'cfg(windows)'
-filter = "binary_id(xtask::absorb_e2e)"
-slow-timeout = { period = "60s", terminate-after = 10 }

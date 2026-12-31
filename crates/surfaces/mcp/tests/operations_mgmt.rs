@@ -38,8 +38,8 @@ fn server_over(config: Value) -> (Served, std::path::PathBuf) {
     (server, root)
 }
 
-fn software_project() -> (Served, std::path::PathBuf) {
-    server_over(json!({"name": "t", "version": "0.1.0", "extensions": ["@specforge/software"]}))
+fn code_project() -> (Served, std::path::PathBuf) {
+    server_over(json!({"name": "t", "version": "0.1.0", "extensions": ["@code/core"]}))
 }
 
 /// `specforge.extensions`' entries as (name, status).
@@ -70,23 +70,26 @@ fn invoked(server: &impl Logs, tool: &str) -> bool {
 // B:provide_mcp_extensions_tool — verify unit "returns extensions list"
 #[specforge_test(requirement = "FEATURE-070")]
 fn extensions_returns_list() {
-    let (mut server, _root) = software_project();
+    let (mut server, _root) = code_project();
     let resp = call_tool(&mut server, "specforge.extensions", json!({}));
     let text = tool_text(&resp);
     let parsed: Value = serde_json::from_str(&text).unwrap();
     let extensions = parsed["extensions"].as_array().unwrap();
     assert_eq!(extensions.len(), 1, "{parsed}");
-    let software = &extensions[0];
-    assert_eq!(software["name"], "@specforge/software");
-    assert_eq!(software["status"], "loaded");
-    assert!(
-        !software["version"].as_str().unwrap().is_empty(),
-        "{software}"
-    );
+    let code = &extensions[0];
+    assert_eq!(code["name"], "@code/core");
+    assert_eq!(code["status"], "loaded");
+    assert!(!code["version"].as_str().unwrap().is_empty(), "{code}");
+    // The keywords its kinds registered, sorted, as the CLI lists them.
+    let kinds: Vec<&str> = code["entity_kinds"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|k| k.as_str().unwrap())
+        .collect();
     assert_eq!(
-        software["entity_kinds"],
-        // The keywords its kinds registered, sorted, as the CLI lists them.
-        json!(["behavior", "event", "port", "type"])
+        kinds.join(" "),
+        "api_item coverage dependency item package static_finding test test_run vulnerability"
     );
 
     // With nothing configured, nothing is listed.
@@ -133,29 +136,36 @@ fn doctor_returns_report() {
 
 // --- specforge.collect ---
 
-/// A project whose Rust tests `@specforge/cargo-test` collects, with a
-/// report already written by an earlier `cargo test`: the directory, which
-/// lives as long as the value.
+/// Where `@rust/test` reads the JUnit report nextest wrote, under the project root.
+pub(crate) const RUST_TEST_REPORT: &str = ".specforge/reports/rust-test.xml";
+/// Where a collect outside a git repository files `@rust/test`'s facts, under the project root.
+pub(crate) const RUST_TEST_FACTS: &str = ".specforge/facts/worktree/rust-test.json";
+/// Where any collect files its facts, whatever the key (`worktree`, or a commit inside a git repository): what
+/// "nothing was collected" is checked on.
+pub(crate) const FACTS: &str = ".specforge/facts";
+
+/// The JUnit report nextest wrote for the Rust packs' fixture crate.
+pub(crate) fn rust_packs_junit() -> String {
+    std::fs::read_to_string(rust_packs().join("junit.xml")).unwrap()
+}
+
+fn rust_packs() -> std::path::PathBuf {
+    specforge_repo_root::repo_root().join("crates/app/ops/tests/fixtures/rust-packs")
+}
+
+/// The Rust packs' fixture crate, whose test names the requirement `rs_mark_tests`, collected by `@rust/test` with
+/// its real peers, with the report an earlier nextest run left: the directory, which lives as long as the value.
 pub(crate) fn collect_project() -> tempfile::TempDir {
-    TestProject::new()
+    TestProject::copy_of(rust_packs())
         .enabling(&[
-            "@specforge/software",
-            "@specforge/testing",
-            "@specforge/cargo-test",
+            "@specforge/checks",
+            "@gsd/core",
+            "@code/core",
+            "@rust/cargo",
+            "@rust/source",
+            "@rust/test",
         ])
-        .file(
-            "app.spec",
-            "behavior alpha \"Alpha\" {\n  verify unit \"works\"\n}\n",
-        )
-        .file("Cargo.toml", "")
-        .file(
-            "target/specforge/t.json",
-            json!({"entries": [
-                {"entity_id": "alpha", "test_name": "works", "status": "passed"},
-                {"entity_id": "ghost", "test_name": "stale", "status": "passed"}
-            ]})
-            .to_string(),
-        )
+        .file(RUST_TEST_REPORT, rust_packs_junit())
         .into_dir()
 }
 
@@ -165,21 +175,23 @@ fn collect_returns_result() {
     let mut server = test_server();
     let project = within(server.root(), collect_project());
     let root = project.path();
-    let resp = call_tool(
-        &mut server,
-        "specforge.collect",
-        json!({"path": root.to_str().unwrap()}),
-    );
+    let path = root.to_str().unwrap();
+    let resp = call_tool(&mut server, "specforge.collect", json!({"path": path}));
     let parsed: Value = serde_json::from_str(&tool_text(&resp)).unwrap();
     assert_eq!(parsed["status"], "collected");
-    assert_eq!(parsed["runners"][0]["name"], "cargo-test");
-    assert_eq!(parsed["runners"][0]["ran"], false);
-    assert_eq!(parsed["runners"][0]["passed"], 1);
-    assert_eq!(parsed["diagnostics"][0]["code"], "W115");
-    let report: Value =
-        serde_json::from_str(&std::fs::read_to_string(root.join("specforge-report.json")).unwrap())
-            .unwrap();
-    assert_eq!(report["results"]["alpha"]["tests"][0]["status"], "passed");
+    let test = &parsed["runners"][2];
+    assert_eq!(test["name"], "rust-test", "{parsed}");
+    assert_eq!(test["ran"], false, "{parsed}");
+    assert_eq!(test["files"], 1, "{parsed}");
+    assert!(test["facts"].as_u64() > Some(0), "{parsed}");
+    assert_eq!(parsed["diagnostics"][1]["code"], "I209", "{parsed}");
+    // The report's test is a stored fact naming the requirement its attribute names.
+    let facts = std::fs::read_to_string(root.join(RUST_TEST_FACTS)).unwrap();
+    let facts: Value = serde_json::from_str(&facts).unwrap();
+    assert!(
+        facts.to_string().contains(r#""names":["rs_mark_tests"]"#),
+        "{facts}"
+    );
 }
 
 #[test]
@@ -223,9 +235,12 @@ fn collected(project: tempfile::TempDir) -> (Value, Nested, Served) {
 
 #[test]
 fn collect_result_is_an_mcp_collect_result() {
-    let (result, _project, _server) = collected(collect_project());
-    assert_eq!(result["report"], "specforge-report.json");
-    assert_eq!(result["diagnostics"][0]["code"], "W115", "{result}");
+    let (result, project, _server) = collected(collect_project());
+    assert_eq!(result["status"], "collected", "{result}");
+    assert_eq!(result["diagnostics"][1]["code"], "I209", "{result}");
+    // Facts only: no test results to merge, so no report is named or written.
+    assert!(result.get("report").is_none(), "{result}");
+    assert!(!project.path().join("specforge-report.json").exists());
 }
 
 #[test]
@@ -234,6 +249,7 @@ fn each_collect_runner_is_an_mcp_collect_runner() {
 
     let runner = &result["runners"][0];
     // Read, not run: no exit code.
+    assert_eq!(runner["ran"], false, "{runner}");
     assert!(runner.get("exit_code").is_none(), "{runner}");
 }
 
@@ -251,10 +267,12 @@ fn collect_refuses_unapproved_command() {
     );
     let error = crate::tool_errors::mcp_error(&resp);
     assert_eq!(error["diagnostic"]["code"], "E059", "{error}");
-    assert!(
-        root.join("target/specforge/t.json").exists(),
+    assert_eq!(
+        std::fs::read_to_string(root.join(RUST_TEST_REPORT)).unwrap(),
+        rust_packs_junit(),
         "nothing ran, so the old report is untouched"
     );
+    assert!(!root.join(FACTS).exists(), "nothing was collected");
 }
 
 // B:provide_mcp_collect_tool — verify unit "no collector is an error"
@@ -273,11 +291,15 @@ fn collect_contract() {
     let project = within(server.root(), collect_project());
     let root = project.path();
     let path = root.to_str().unwrap();
-    // Delegated to the enabled extension's collector; the report is written.
-    let ok = call_tool(&mut server, "specforge.collect", json!({"path": path}));
+    // Delegated to the enabled extension's collector; its facts are stored.
+    let ok = call_tool(
+        &mut server,
+        "specforge.collect",
+        json!({"path": path, "runner": "rust-test"}),
+    );
     let parsed: Value = serde_json::from_str(&tool_text(&ok)).unwrap();
-    assert_eq!(parsed["runners"][0]["extension"], "@specforge/cargo-test");
-    assert!(root.join("specforge-report.json").is_file());
+    assert_eq!(parsed["runners"][0]["extension"], "@rust/test");
+    assert!(root.join(RUST_TEST_FACTS).is_file());
     // Never prompts: running an unapproved command is an error.
     let err = call_tool(
         &mut server,
@@ -314,14 +336,14 @@ fn providers_entry_fields() {
 #[specforge_test(requirement = "FEATURE-070")]
 fn extensions_contract() {
     // compiler_api_available: the server compiled the project.
-    let (mut server, root) = software_project();
+    let (mut server, root) = code_project();
     assert!(!server.state().registries().declarations().is_empty());
 
     // extensions_listed: name, version, entity kinds and status.
     let resp = call_tool(&mut server, "specforge.extensions", json!({}));
     let parsed: Value = serde_json::from_str(&tool_text(&resp)).unwrap();
     let entry = &parsed["extensions"][0];
-    assert_eq!(entry["name"], "@specforge/software");
+    assert_eq!(entry["name"], "@code/core");
     assert!(entry["version"].is_string(), "{entry}");
     assert!(
         !entry["entity_kinds"].as_array().unwrap().is_empty(),
@@ -329,17 +351,21 @@ fn extensions_contract() {
     );
     assert_eq!(entry["status"], "loaded");
 
-    // config_reflected: specforge.json now drops software and adds testing.
+    // config_reflected: specforge.json now drops @code/core and adds @gsd/core with its required peer.
     std::fs::write(
         root.join("specforge.json"),
-        json!({"name": "t", "version": "0.1.0", "extensions": ["@specforge/testing"]}).to_string(),
+        json!({"name": "t", "version": "0.1.0", "extensions": ["@specforge/checks", "@gsd/core"]})
+            .to_string(),
     )
     .unwrap();
     // The call serves the project as it is on disk now: only the
-    // configured extension is loaded.
+    // configured extensions are loaded.
     assert_eq!(
         listed_extensions(&mut server),
-        vec![("@specforge/testing".to_string(), "loaded".to_string())]
+        vec![
+            ("@gsd/core".to_string(), "loaded".to_string()),
+            ("@specforge/checks".to_string(), "loaded".to_string()),
+        ]
     );
 
     // tool_invoked_emitted
@@ -352,7 +378,7 @@ fn providers_contract() {
     // compiler_api_available: a compiled project configuring one provider
     // whose scheme no loaded extension serves.
     let (mut server, _root) = server_over(json!({
-        "name": "t", "version": "0.1.0", "extensions": ["@specforge/software"],
+        "name": "t", "version": "0.1.0", "extensions": ["@code/core"],
         "providers": [{"alias": "tracker", "scheme": "jira", "extension": "@acme/jira"}]
     }));
     assert!(!server.state().registries().declarations().is_empty());
@@ -554,14 +580,14 @@ fn doctor_reports_an_extension_that_fails_to_load() {
 
 #[specforge_test(requirement = "FEATURE-070")]
 fn doctor_reports_the_project_as_it_is_on_disk() {
-    let (mut server, root) = software_project();
+    let (mut server, root) = code_project();
     assert!(finding(&doctor(&mut server), "E028").is_none());
 
     // The agent enables an extension by editing the config directly.
     std::fs::write(
         root.join("specforge.json"),
         json!({"name": "t", "version": "0.1.0",
-               "extensions": ["@specforge/software", "@acme/missing"]})
+               "extensions": ["@code/core", "@acme/missing"]})
         .to_string(),
     )
     .unwrap();
@@ -580,13 +606,16 @@ fn doctor_lists_extension_conflicts_from_the_compile() {
     // E026. And an unrelated warning, a check-phase pass's.
     let mut server = TestProject::new().file("test.spec", TEST_SPEC).serve(&[
         TestExtension::software()
-            .reporting(PassDiagnostic::warning("W001", "an unrelated warning")),
+            .reporting(PassDiagnostic::warning("W907", "an unrelated warning")),
         TestExtension::named("@test/other").kind("feature", false),
     ]);
+    let validated = tool_text(&call_tool(&mut server, "specforge.validate", json!({})));
+    assert!(validated.contains("test.ext/W907"), "{validated}");
 
     let resp = call_tool(&mut server, "specforge.doctor", json!({}));
     let report: Value = serde_json::from_str(&tool_text(&resp)).unwrap();
 
+    // The unrelated warning is reported, and is no conflict.
     let conflicts = report["conflicts"].as_array().unwrap();
     assert_eq!(conflicts.len(), 1, "{report}");
     // The first registration wins: @test/other's `feature` is refused.

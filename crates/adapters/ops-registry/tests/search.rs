@@ -103,10 +103,10 @@ fn search_asks_every_registry() {
 #[specforge_test(requirement = "FEATURE-030")]
 fn one_entry_per_name_and_version_from_the_first_registry() {
     let world = World::with(&["reg-a", "reg-b"]);
-    world.store("reg-a", "@specforge/software", "1.0.0", "From A", false);
-    world.store("reg-b", "@specforge/software", "1.0.0", "From B", false);
+    world.store("reg-a", "@acme/widgets", "1.0.0", "From A", false);
+    world.store("reg-b", "@acme/widgets", "1.0.0", "From B", false);
 
-    let searched = world.registry().search("software", None).unwrap();
+    let searched = world.registry().search("widgets", None).unwrap();
 
     assert_eq!(searched.found.len(), 1, "{searched:?}");
     assert_eq!(searched.found[0].registry, "reg-a");
@@ -220,7 +220,7 @@ fn each_registry_is_asked_with_its_own_credential() {
     let world = World::with(&["a", "b"]);
     std::fs::write(
         world.project.home().join("credentials.json"),
-        r#"{"registries":{"https://a.invalid":{"token":"ta"},"https://b.invalid":{"token":"tb"}}}"#,
+        r#"{"format_version":2,"registries":{"https://a.invalid":{"token":"ta"},"https://b.invalid":{"token":"tb"}}}"#,
     )
     .unwrap();
 

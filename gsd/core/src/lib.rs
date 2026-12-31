@@ -49,6 +49,8 @@ impl Contributions for GsdCore {
         c.optional_peer("@code/core", CODE_CORE_RANGE);
         // A path field is read by `@specforge/checks:file`.
         c.peer("@specforge/checks", "^1.0");
+        // The file `specforge init` writes for a new project that enables @gsd/core (ADR 0394 D10).
+        c.starter_template(include_str!("starter.spec"));
         agents::declare(c);
         kinds::declare(c);
         rules::declare(c);

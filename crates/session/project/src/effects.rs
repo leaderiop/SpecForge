@@ -69,7 +69,7 @@ pub fn grants(env: &Environment, root: &Path, consent: &dyn Consent) -> Vec<Gran
     env.registries()
         .declarations()
         .iter()
-        .filter(|declaration| !declaration.sound_capabilities().is_empty())
+        .filter(|declaration| !specforge_effects::sound_capabilities(declaration).is_empty())
         .map(|declaration| {
             Grant::decide(
                 declaration,

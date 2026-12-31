@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde_json::{Map, Value};
-use specforge_common::remedy::printable;
+use specforge_common::remedy::{Escaped, Values, printable};
 use specforge_common::{ChecksConfig, Diagnostic, SourceSpan, codes};
 use specforge_diagnostics::{Codebook, letter_level};
 use specforge_graph::FieldForm;
@@ -136,7 +136,7 @@ impl CheckRegistry {
             .and_then(|arg| {
                 Root::named_by(args, arg).or_else(|| {
                     let declared = checker.args.iter().find(|a| a.name == arg)?;
-                    Root::parse(declared.default_value.as_deref()?)
+                    Root::parse(declared.declared_default()?.exact())
                 })
             })
             .unwrap_or(Root::Project)
@@ -208,7 +208,7 @@ pub(crate) fn build(
 }
 
 /// `registry` with what `config` attaches added after each field's declared checks, and the W019 and W189 of each key,
-/// spanned at the key by `at` (the path of a member of `specforge.json`).
+/// spanned at the key by `at` (the path of a member of `specforge.json`), a credential's shape they quote masked.
 pub(crate) fn attach(
     registry: CheckRegistry,
     config: &ChecksConfig,
@@ -232,12 +232,23 @@ pub(crate) fn attach(
 }
 
 impl Resolving<'_> {
+    /// W019, on one line: a key of `checks.fields` it quotes is decoded JSON, whose `\n` forges no line here.
     fn w019(&mut self, message: String) {
-        self.diagnostics.push(Diagnostic::new(codes::W019, message));
+        let shown = self.shown(&message);
+        self.diagnostics.push(Diagnostic::new(codes::W019, shown));
     }
 
+    /// W189, on one line as [`Self::w019`].
     fn w189(&mut self, message: String) {
-        self.diagnostics.push(Diagnostic::new(codes::W189, message));
+        let shown = self.shown(&message);
+        self.diagnostics.push(Diagnostic::new(codes::W189, shown));
+    }
+
+    /// `message`, built from the raw text it quotes (a key, a checker, an argument of `specforge.json` or a
+    /// declaration), on one line through the display door: a credential's shape masked first, then every control
+    /// character escaped (D-19, D-25).
+    fn shown(&self, message: &str) -> Escaped {
+        printable(message)
     }
 
     /// The owner gate `field` declares on `kind` at `path` (ADR 0350), kept, or refused with W199 (the gate is dropped,
@@ -549,8 +560,7 @@ impl Resolving<'_> {
             && Root::parse(name).is_none()
         {
             self.w189(format!(
-                "{on} gives the checker '{written}' the root '{}', which is no root's name: the check is dropped",
-                printable(name)
+                "{on} gives the checker '{written}' the root '{name}', which is no root's name: the check is dropped"
             ));
             return None;
         }

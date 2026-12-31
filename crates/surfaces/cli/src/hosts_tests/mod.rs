@@ -5,7 +5,12 @@ mod config;
 mod golden;
 mod hook;
 mod install;
+mod plans;
+mod prose;
+mod refused;
 mod safety;
+mod shell;
+mod unsaid;
 
 use std::collections::BTreeMap;
 
@@ -118,9 +123,19 @@ fn run(
     project: &TestProject,
     command: impl FnOnce(&specforge_project::CompiledProject, &Terminal) -> crate::outcome::Exit,
 ) -> Out {
-    let runtime: SharedRuntime = Arc::new(GsdHosts::new().runtime());
+    run_on(project, GsdHosts::new(), Facts::PIPED, command)
+}
+
+/// [`run`] with `fixture`'s extensions, on a terminal of `facts`.
+fn run_on(
+    project: &TestProject,
+    fixture: GsdHosts,
+    facts: Facts,
+    command: impl FnOnce(&specforge_project::CompiledProject, &Terminal) -> crate::outcome::Exit,
+) -> Out {
+    let runtime: SharedRuntime = Arc::new(fixture.runtime());
     let compiled = project.compile_in(runtime);
-    let (terminal, capture) = Terminal::captured("", Facts::PIPED);
+    let (terminal, capture) = Terminal::captured("", facts);
     let exit = command(&compiled, &terminal);
     Out {
         code: exit.code(),
@@ -175,6 +190,38 @@ pub fn hook_bytes(
     args: &[&str],
     stdin: &[u8],
 ) -> Hooked {
+    hook_read(project, id, host, args, Ok(stdin.to_vec()))
+}
+
+/// [`hook`] over what reading stdin gave: its bytes, or why it was not read.
+pub fn hook_read(
+    project: &TestProject,
+    id: &str,
+    host: &str,
+    args: &[&str],
+    stdin: Result<Vec<u8>, String>,
+) -> Hooked {
+    hook_on(
+        project,
+        GsdHosts::new(),
+        Facts::PIPED,
+        id,
+        host,
+        args,
+        stdin,
+    )
+}
+
+/// [`hook_read`] with `fixture`'s extensions, on a terminal of `facts`.
+pub fn hook_on(
+    project: &TestProject,
+    fixture: GsdHosts,
+    facts: Facts,
+    id: &str,
+    host: &str,
+    args: &[&str],
+    stdin: Result<Vec<u8>, String>,
+) -> Hooked {
     let mut argv = vec![
         "specforge".to_string(),
         id.to_string(),
@@ -183,12 +230,16 @@ pub fn hook_bytes(
     ];
     argv.extend(args.iter().map(ToString::to_string));
     let cli = HookCli::parse_from(argv);
-    let runtime = Arc::new(GsdHosts::new().runtime());
+    let runtime = Arc::new(fixture.runtime());
     let compiled_at = std::cell::Cell::new(None);
-    let (terminal, capture) = Terminal::captured("", Facts::PIPED);
+    let (terminal, capture) = Terminal::captured("", facts);
     let exit = cli.args.run_with(
         stdin,
-        project.root(),
+        &crate::hook::Started {
+            process: project.root().to_path_buf(),
+            host: None,
+            everywhere: Vec::new(),
+        },
         |_| {
             let env = project.environment_in(Arc::clone(&runtime) as SharedRuntime);
             compiled_at.set(Some(runtime.calls().len()));

@@ -12,22 +12,31 @@ use std::path::{Path, PathBuf};
 
 use gix::bstr::ByteSlice as _;
 use gix::sec::trust::DefaultForLevel as _;
+use specforge_common::slashes;
 use specforge_effects::git::{
-    Blob, CommitFile, Committed, DiffQuery, DiffSide, Git, GitBlob, GitBranch, GitBranchRef,
-    GitError, GitFileDiff, GitLog, GitPlace, GitRemote, GitStash, GitStatus, GitSubmodule,
-    GitWorktree, Located, LogQuery, Merged, Merging, ObjectKind, RENAME_PAIRS, Recording, Removal,
-    ResetMode, Restoring, Sha, Sized, Staging, TreeEntry,
+    Blob, CommitFile, DiffQuery, DiffSide, Git, GitBlob, GitBranch, GitBranchRef, GitError,
+    GitFileDiff, GitLog, GitPlace, GitRemote, GitStash, GitStatus, GitSubmodule, GitWorktree,
+    HandedMessage, HeldIndex, Located, LogQuery, Merged, Merging, ObjectKind, Picking,
+    RENAME_PAIRS, Removal, ResetMode, Restoring, Sha, Sized, Staging, SwitchTo, TreeEntry,
 };
 
 mod branching;
+mod comparing;
+mod files;
+mod head;
+mod held;
 mod history;
+mod letters;
 mod locate;
 mod merging;
 mod racy;
 mod redirects;
 mod refs;
 use refs::{branch_of, local_branch};
+mod shared;
+mod staging;
 mod status;
+mod suggesting;
 #[cfg(feature = "testing")]
 pub mod testing;
 mod write;
@@ -90,19 +99,23 @@ fn open(place: &GitPlace) -> Result<gix::Repository, GitError> {
         gix::sec::Trust::from_path_ownership(&place.git_dir).unwrap_or(gix::sec::Trust::Reduced);
     let mut repo = gix::open_opts(&place.toplevel, options(trust))
         .map_err(|e| failed("open the repository", &e))?;
-    without_drivers(&mut repo)?;
+    for_reading(&mut repo)?;
     Ok(repo)
 }
 
-/// `repo` with no filter or diff driver: each names a program (`filter.<x>.clean`, `smudge`, `process`,
+/// `repo` as this adapter reads it. A read records nothing, so `core.safecrlf`, which has git refuse to record line ends
+/// that would not come back, holds none: gix would fail the whole status on the first such file. And with no filter or
+/// diff driver: each names a program (`filter.<x>.clean`, `smudge`, `process`,
 /// `diff.<x>.textconv`, `command`) that gix would run through `sh` with no deadline when it hashes a worktree file, and
 /// a committed or cloned config, or a global LFS install, would run it on every status. Only the in-memory config
 /// changes. gix has no fsmonitor and no network here, so `core.fsmonitor`, `core.sshCommand` and credential helpers
 /// run nothing either; hooks are run only by `commit`, which a person asks for.
 // shortcut: a worktree file whose clean filter changes its bytes (LFS, a custom filter) reads as modified once its
 // stat changes, where git, running the filter, sees it clean. Upgrade if a person needs LFS worktrees clean.
-fn without_drivers(repo: &mut gix::Repository) -> Result<(), GitError> {
+fn for_reading(repo: &mut gix::Repository) -> Result<(), GitError> {
     let mut config = repo.config_snapshot_mut();
+    let wrong = |e: &dyn std::fmt::Display| failed("read the config", e);
+    (config.set_raw_value("core.safecrlf", "false")).map_err(|e| wrong(&e))?;
     for name in ["filter", "diff"] {
         let drivers: Vec<_> = config
             .sections_and_ids_by_name(name)
@@ -115,10 +128,7 @@ fn without_drivers(repo: &mut gix::Repository) -> Result<(), GitError> {
             config.remove_section_by_id(id);
         }
     }
-    config
-        .commit()
-        .map(drop)
-        .map_err(|e| failed("read the config", &e))
+    config.commit().map(drop).map_err(|e| wrong(&e))
 }
 
 /// Whether a diff from `old` to `new` with `budget` may search renames by similarity: unbounded (a person's diff), or
@@ -169,9 +179,30 @@ fn id(sha: &Sha) -> Result<gix::ObjectId, GitError> {
     gix::ObjectId::from_hex(sha.as_str().as_bytes()).map_err(|e| failed("read a commit id", &e))
 }
 
+/// What of `search` names `path`, `folder` when that is known, and no exclude takes it back. A tree made by hand may hold
+/// a name that begins with `/`: it is no file of a worktree, nothing names it, and gix panics on it (RR23-10).
+fn matched<'s>(
+    search: &'s mut gix::pathspec::Search,
+    path: &[u8],
+    folder: Option<bool>,
+) -> Option<gix::pathspec::search::Match<'s>> {
+    if path.starts_with(b"/") {
+        return None;
+    }
+    search
+        .pattern_matching_relative_path(path.into(), folder, &mut |_, _, _, _| false)
+        .filter(|found| !found.is_excluded())
+}
+
+/// Whether `repo` reads the names of this disk composed.
+fn composes(repo: &gix::Repository) -> bool {
+    cfg!(target_os = "macos")
+        && (repo.config_snapshot()).boolean("core.precomposeUnicode") == Some(true)
+}
+
 /// `path` as a slash-separated tree path; `None` when it is not UTF-8 (a tree path the host could not name back).
 fn tree_path(path: &Path) -> Option<String> {
-    path.to_str().map(|p| p.replace('\\', "/"))
+    path.to_str().map(|p| slashes(p).into_owned())
 }
 
 /// The tree of `commit`, and its subtree at `dir` (`None` when the commit holds no directory there).
@@ -192,7 +223,7 @@ fn tree_under<'r>(
         GitError("the project's directory is not valid UTF-8, so git cannot list it".into())
     })?;
     let Some(entry) = tree
-        .lookup_entry_by_path(&dir)
+        .lookup_entry_by_path(comparing::composed(&dir, composes(repo)))
         .map_err(|e| failed("read a tree", &e))?
     else {
         return Ok(None);
@@ -231,7 +262,9 @@ fn listing(repo: &gix::Repository, commit: &Sha, dir: &Path) -> Result<Vec<Liste
 
 /// The object at `path` (from the top) in a commit's `tree`, when it holds a blob there (a file or a link).
 fn blob_at(tree: &gix::Tree<'_>, path: &Path) -> Option<gix::ObjectId> {
-    let entry = tree.lookup_entry_by_path(tree_path(path)?).ok()??;
+    let path = tree_path(path)?;
+    let found = |path: &str| tree.lookup_entry_by_path(path).ok().flatten();
+    let entry = found(&path).or_else(|| found(&comparing::composed(&path, composes(tree.repo))))?;
     entry.mode().is_blob_or_symlink().then(|| entry.object_id())
 }
 
@@ -415,11 +448,14 @@ impl Git for Gix {
     fn config_path(&self, place: &GitPlace, key: &str) -> Result<Option<PathBuf>, GitError> {
         let repo = open(place)?;
         let config = repo.config_snapshot();
-        config
-            .trusted_path(key)
-            .transpose()
-            .map(|path| path.map(std::borrow::Cow::into_owned))
-            .map_err(|e| failed(&format!("read the path {key}"), &e))
+        let path = (config.trusted_path(key).transpose())
+            .map_err(|e| failed(&format!("read the path {key}"), &e))?;
+        // gix says a path set to nothing is unset
+        let empty = || {
+            let value = config.string(key)?;
+            value.is_empty().then(PathBuf::new)
+        };
+        Ok(path.map(std::borrow::Cow::into_owned).or_else(empty))
     }
 
     fn config_flag(&self, place: &GitPlace, key: &str) -> Result<Option<bool>, GitError> {
@@ -437,7 +473,7 @@ impl Git for Gix {
     fn date(&self, text: &str) -> Result<i64, GitError> {
         gix::date::parse(text, Some(std::time::SystemTime::now()))
             .map(|time| time.seconds)
-            .map_err(|e| GitError(format!("{text:?} is no date git reads: {e}")))
+            .map_err(|e| GitError(format!("\"{text}\" is no date git reads: {e}")))
     }
 
     fn diff(&self, place: &GitPlace, query: &DiffQuery) -> Result<Vec<GitFileDiff>, GitError> {
@@ -449,7 +485,7 @@ impl Git for Gix {
             Some(base) => tree_of(&repo, base)?,
             None => repo.empty_tree().id,
         };
-        let paths = wanted_paths(&query.paths);
+        let paths = wanted_paths(&repo, &query.paths);
         // the bound twice over: once for the worktree's files on disk, once for the repository's sides
         let (on_disk, reads) = (Reads::up_to(query.budget), Reads::up_to(query.budget));
         let (head, disk) = match &query.head {
@@ -516,7 +552,8 @@ impl Git for Gix {
 
     fn blob(&self, place: &GitPlace, revision: &str) -> Result<Option<GitBlob>, GitError> {
         let repo = open(place)?;
-        let Ok(id) = repo.rev_parse_single(revision) else {
+        let revision = comparing::composed(revision, composes(&repo));
+        let Ok(id) = repo.rev_parse_single(revision.as_str()) else {
             return Ok(None);
         };
         // the header first: a blob over the cap is sized, never inflated
@@ -583,16 +620,26 @@ impl Git for Gix {
         write::writable(place)
     }
 
-    fn write_commit_message(&self, place: &GitPlace, message: &str) -> Result<PathBuf, GitError> {
-        write::write_commit_message(place, message)
+    fn hold_index(&self, place: &GitPlace) -> Result<Box<dyn HeldIndex + '_>, GitError> {
+        Ok(Box::new(held::Lent {
+            port: self,
+            only: None,
+            held: held::Held::of(place, "commit")?,
+        }))
     }
 
-    fn read_commit_message(&self, place: &GitPlace) -> Result<String, GitError> {
-        write::read_commit_message(place)
+    fn hand_message(&self, place: &GitPlace, message: &str) -> Result<HandedMessage, GitError> {
+        write::hand_message(place, message)
+    }
+
+    fn merge_message(&self, place: &GitPlace, given: Option<&str>) -> Result<String, GitError> {
+        merging::message(place, given)
     }
 
     fn stage(&self, place: &GitPlace, staging: &Staging) -> Result<(), GitError> {
-        write::stage(place, staging)
+        held::under(place, "stage the files", |repo| {
+            staging::stage(repo, place, staging)
+        })
     }
 
     fn remove(
@@ -604,28 +651,22 @@ impl Git for Gix {
         write::remove(place, paths, removal)
     }
 
-    fn commit_index(
+    fn message(&self, place: &GitPlace, commit: &Sha) -> Result<String, GitError> {
+        let repo = write::libgit2_read(place)?;
+        let found = repo
+            .find_commit(head::oid(commit)?)
+            .map_err(|e| failed(&format!("read {}", commit.short()), &e))?;
+        letters::taken(&found, found.message_raw_bytes())
+    }
+
+    fn branch_create(
         &self,
         place: &GitPlace,
-        message: &str,
-        recording: &Recording,
-    ) -> Result<Committed, GitError> {
-        write::commit(self, place, message, recording)
-    }
-
-    fn message(&self, place: &GitPlace, commit: &Sha) -> Result<String, GitError> {
-        let repo = open(place)?;
-        let found = repo
-            .find_commit(id(commit)?)
-            .map_err(|e| failed(&format!("read {}", commit.short()), &e))?;
-        let message = found
-            .message_raw()
-            .map_err(|e| failed(&format!("read {}", commit.short()), &e))?;
-        Ok(String::from_utf8_lossy(message).into_owned())
-    }
-
-    fn branch_create(&self, place: &GitPlace, name: &str, at: &Sha) -> Result<(), GitError> {
-        branching::branch_create(place, name, at)
+        name: &str,
+        at: &Sha,
+        named: &str,
+    ) -> Result<(), GitError> {
+        branching::branch_create(place, name, at, named)
     }
 
     fn branch_delete(&self, place: &GitPlace, name: &str) -> Result<Sha, GitError> {
@@ -642,8 +683,8 @@ impl Git for Gix {
         branching::tag(place, name, at, message)
     }
 
-    fn switch(&self, place: &GitPlace, name: &str) -> Result<(), GitError> {
-        racy::kept(place, || branching::switch(place, name))
+    fn switch(&self, place: &GitPlace, name: &str, to: SwitchTo<'_>) -> Result<(), GitError> {
+        branching::switch(place, name, to)
     }
 
     fn worktree_add(&self, place: &GitPlace, path: &Path, branch: &str) -> Result<(), GitError> {
@@ -677,11 +718,17 @@ impl Git for Gix {
     }
 
     fn merge(&self, place: &GitPlace, theirs: &Sha, merging: &Merging) -> Result<Merged, GitError> {
-        racy::kept(place, || merging::merge(self, place, theirs, merging))
+        merging::merge(self, place, theirs, merging)
     }
 
-    fn reset(&self, place: &GitPlace, to: &Sha, mode: ResetMode) -> Result<(), GitError> {
-        racy::kept(place, || merging::reset(place, to, mode))
+    fn reset(
+        &self,
+        place: &GitPlace,
+        to: &Sha,
+        named: &str,
+        mode: ResetMode,
+    ) -> Result<(), GitError> {
+        merging::reset(place, to, named, mode)
     }
 
     fn restore(
@@ -690,7 +737,7 @@ impl Git for Gix {
         paths: &[String],
         restoring: &Restoring,
     ) -> Result<(), GitError> {
-        racy::kept(place, || merging::restore(place, paths, restoring))
+        merging::restore(place, paths, restoring)
     }
 
     fn stash_push(
@@ -698,12 +745,12 @@ impl Git for Gix {
         place: &GitPlace,
         message: Option<&str>,
         untracked: bool,
-    ) -> Result<Sha, GitError> {
-        racy::kept(place, || merging::stash_push(place, message, untracked))
+    ) -> Result<Option<Sha>, GitError> {
+        merging::stash_push(place, message, untracked)
     }
 
     fn stash_pop(&self, place: &GitPlace, index: usize) -> Result<(), GitError> {
-        racy::kept(place, || merging::stash_pop(place, index))
+        merging::stash_pop(place, index)
     }
 
     fn stashes(&self, place: &GitPlace) -> Result<Vec<GitStash>, GitError> {
@@ -715,19 +762,17 @@ impl Git for Gix {
         place: &GitPlace,
         commit: &Sha,
         revert: bool,
-        record: bool,
+        picking: Picking,
     ) -> Result<Merged, GitError> {
-        racy::kept(place, || {
-            if record {
-                merging::pick(self, place, commit, revert)
-            } else {
-                merging::pick_staged(place, commit, revert)
-            }
-        })
+        match picking {
+            Picking::Recorded => merging::pick(self, place, commit, revert, true),
+            Picking::Applied => merging::pick(self, place, commit, revert, false),
+            Picking::Staged => merging::pick_staged(place, commit, revert),
+        }
     }
 
     fn pick_end(&self, place: &GitPlace, abort: bool) -> Result<bool, GitError> {
-        racy::kept(place, || merging::pick_end(place, abort))
+        merging::pick_end(place, abort)
     }
 
     fn names_a_remote(&self, source: &str) -> bool {

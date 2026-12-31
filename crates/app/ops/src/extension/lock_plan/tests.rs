@@ -82,6 +82,28 @@ fn runtime() -> InProcessRuntime {
         )
 }
 
+/// `runtime`, also serving `@gsd/core` 1.1.0 with its real peers (`@specforge/checks` ^1.0
+/// required, `@code/core` ^1.0 optional) and `@specforge/checks` 1.0.0, from their embedded bytes.
+fn with_gsd_core(runtime: InProcessRuntime) -> InProcessRuntime {
+    let runtime = crate::testing::serving_builtin(
+        runtime,
+        "@gsd/core",
+        declaring(
+            "@gsd/core",
+            "1.1.0",
+            &[
+                ("@code/core", "^1.0", true),
+                ("@specforge/checks", "^1.0", false),
+            ],
+        ),
+    );
+    crate::testing::serving_builtin(
+        runtime,
+        "@specforge/checks",
+        declaring("@specforge/checks", "1.0.0", &[]),
+    )
+}
+
 /// `@acme/base` 1.0.0, 1.4.0 and 2.0.0 published.
 fn base_registry() -> MemoryRegistry {
     let published = |version: &str, bytes: &[u8]| {
@@ -236,7 +258,7 @@ fn an_enabling_plan_accepts_an_unreadable_lock() {
     );
     // One that would install refuses: writing a lock would drop what it records. `Names::ask` asks first.
     assert_eq!(enabling.can_install().unwrap_err().code, "E033");
-    enabling.enable(Ask(0), "@specforge/software");
+    enabling.enable(Ask(0), "@code/core");
     assert!(enabling.check().is_ok());
 }
 

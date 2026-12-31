@@ -11,8 +11,8 @@ use serde::{Deserialize, Serialize};
 use specforge_package::Sha256;
 use specforge_protocol_types::{Operation, PortScope};
 
-use crate::Provenance;
-use crate::scope::{http_line, posts_queries, rules};
+use crate::scope::{http_line, posts_queries, rules, word};
+use crate::{CollectorRun, Provenance};
 
 /// What an approval is keyed by of a provenance: a builtin's name alone, a third-party blob's digest.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -59,6 +59,9 @@ pub struct CapabilityApproval {
     pub scope: String,
     /// The scope as the ceiling left it when approved.
     pub granted: PortScope,
+    /// The files of the collectors that run it (D-36(1)): another report or collector name asks again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub runs: Vec<CollectorRun>,
     /// The call kinds it was approved for; empty: every kind the gate allows.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub call_kinds: Vec<Operation>,
@@ -86,6 +89,7 @@ impl CapabilityApproval {
                         .iter()
                         .all(|k| self.call_kinds.contains(k))))
             && self.secret_env == wanted.secret_env
+            && self.runs == wanted.runs
             && rules(&self.granted).covers(&wanted.granted)
     }
 
@@ -93,6 +97,7 @@ impl CapabilityApproval {
     pub fn summary(&self) -> String {
         approval_line(
             &self.granted,
+            &self.runs,
             self.secret_env.as_deref(),
             posts_queries(&self.granted, &self.call_kinds),
         )
@@ -107,18 +112,28 @@ impl CapabilityApproval {
     }
 }
 
-/// The line a person approves: `scope` in one line, its POST read `POST (query)` when it `queries`
-/// ([`posts_queries`]), and the variable it sends as a header, by name.
-pub fn approval_line(scope: &PortScope, secret_env: Option<&str>, queries: bool) -> String {
+/// The line a person approves: `scope` in one line with the files of the collectors that run it (`runs`), its POST read
+/// `POST (query)` when it `queries` ([`posts_queries`]), and the variable it sends as a header, by name, after the
+/// scheme it declares.
+pub fn approval_line(
+    scope: &PortScope,
+    runs: &[CollectorRun],
+    secret_env: Option<&str>,
+    queries: bool,
+) -> String {
     let (line, header) = match scope {
-        PortScope::Http(http) => (
-            http_line(http, queries),
-            http.secret_header.as_ref().map(|h| h.header.as_str()),
-        ),
-        _ => (rules(scope).summary(), None),
+        PortScope::Http(http) => (http_line(http, queries), http.secret_header.as_ref()),
+        _ => (rules(scope).summary(runs), None),
     };
     match (secret_env, header) {
-        (Some(env), Some(header)) => format!("{line}, sends `${env}` as the `{header}` header"),
+        (Some(env), Some(sent)) => {
+            let after = (sent.scheme.as_ref())
+                .map_or(String::new(), |scheme| format!(", after {}", word(scheme)));
+            format!(
+                "{line}, sends `${env}` as the `{}` header{after}",
+                sent.header
+            )
+        }
         _ => line,
     }
 }

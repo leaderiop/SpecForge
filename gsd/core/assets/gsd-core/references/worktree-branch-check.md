@@ -1,11 +1,11 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/references/worktree-branch-check.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/references/worktree-branch-check.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 # Worktree branch check (spawn-time guard)
 
 Canonical, fail-closed, **verify-only** guard embedded into every worktree sub-agent
 prompt at dispatch. This is the single source of truth for the `worktree_branch_check`
 block — do not inline a copy elsewhere. History of coordinated edits: #2924, #2015, #3174, #48.
 
-**Contract for orchestrators:** before dispatch, capture `EXPECTED_BASE=$(git rev-parse HEAD)`,
+**Contract for orchestrators:** before dispatch, capture `EXPECTED_BASE=$(specforge git head --pick .sha)`,
 then embed the block below into the sub-agent prompt verbatim, substituting `{EXPECTED_BASE}`
 with that captured SHA. Orchestrators that intentionally create a docs-only pre-dispatch
 plan commit may also substitute `{EXPECTED_BASE_ALTERNATE}` with that commit's immediate

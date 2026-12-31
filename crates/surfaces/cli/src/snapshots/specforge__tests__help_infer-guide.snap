@@ -8,7 +8,7 @@ Usage: specforge infer-guide [OPTIONS] [KIND]
 
 Arguments:
   [KIND]
-          Entity kind (omit for every declared kind)
+          Entity kind (omit for the guides of the kinds an agent infers, and the names of the others)
 
 Options:
       --path <PATH>

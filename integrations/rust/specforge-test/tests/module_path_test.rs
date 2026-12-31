@@ -10,10 +10,7 @@ use specforge_test::guard::TestGuard;
 use specforge_test::registry;
 use specforge_test_macros::test as specforge_test;
 
-#[specforge_test(
-    behavior = "record_test_via_drop_guard",
-    verify = "the recorded entry carries the test's module path"
-)]
+#[specforge_test(requirement = "GUARD-01")]
 fn the_recorded_entry_carries_the_module_path() {
     registry::drain();
     drop(TestGuard::new(

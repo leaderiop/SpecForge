@@ -74,13 +74,13 @@ fn two_guests_sharing_a_slug_are_refused() {
         ])
     );
     let err = slugged(manifests(&[
-        "extensions/cargo-test/Cargo.toml",
-        "extensions/cargo/test/Cargo.toml",
+        "extensions/rust-test/Cargo.toml",
+        "extensions/rust/test/Cargo.toml",
     ]))
     .unwrap_err();
     assert!(
         err.starts_with(
-            "extensions/cargo-test/Cargo.toml and extensions/cargo/test/Cargo.toml share the guest slug `cargo-test`"
+            "extensions/rust-test/Cargo.toml and extensions/rust/test/Cargo.toml share the guest slug `rust-test`"
         ),
         "{err}"
     );

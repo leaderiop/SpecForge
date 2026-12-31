@@ -206,6 +206,7 @@ impl Repo {
             let kind = match entry.mode {
                 Mode::SYMLINK => EntryKind::Link,
                 Mode::FILE_EXECUTABLE => EntryKind::BlobExecutable,
+                Mode::COMMIT => EntryKind::Commit,
                 _ => EntryKind::Blob,
             };
             tree.upsert(entry.path(&index).to_str().unwrap(), kind, entry.id)
@@ -349,9 +350,10 @@ impl Repo {
     }
 }
 
-/// `path` as git writes it into a `gitdir` file, `/` separated on Windows too: libgit2 splits such a path on `/` only.
+/// `path` as git writes it, `/` separated on Windows too: libgit2 splits the path of a `gitdir` file on `/` only.
 fn slashed(path: &Path) -> String {
-    path.display().to_string().replace('\\', "/")
+    let path = gix::path::to_unix_separators_on_windows(gix::path::into_bstr(path));
+    path.to_str().unwrap().into()
 }
 
 /// Every file under `dir` but the git directory, from `top`, `/` separated.
@@ -370,12 +372,7 @@ fn walk(top: &Path, dir: &Path, out: &mut Vec<String>) {
         if kind.is_dir() {
             walk(top, &path, out);
         } else {
-            let rel = path
-                .strip_prefix(top)
-                .unwrap()
-                .to_string_lossy()
-                .replace('\\', "/");
-            out.push(rel);
+            out.push(slashed(path.strip_prefix(top).unwrap()));
         }
     }
 }

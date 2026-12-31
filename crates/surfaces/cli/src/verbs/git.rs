@@ -1,6 +1,7 @@
 //! `specforge git` (ADR 0339): the `Git` port for people and agents, in process, on the repository the project is in:
 //! reads, and writes under the ceiling's `git` `write`.
 
+use specforge_common::remedy::{command, operand};
 use specforge_effects::Ports;
 use specforge_effects::git::DiffStatus;
 use specforge_ops::OpError;
@@ -10,7 +11,7 @@ mod args;
 
 use super::{VerbArgs, shown};
 use crate::outcome::Exit;
-use crate::terminal::{Terminal, errln, outln};
+use crate::terminal::{Stream, Terminal, errln, outln};
 use args::*;
 
 /// `specforge git [--in <dir>] <action>`: with `--in`, the action runs as if typed in `dir`, as `git -C` runs one
@@ -28,11 +29,13 @@ pub(crate) fn run(
         let at = match held {
             Ok(at) => at,
             Err(error) => {
-                let error = error.with_suggestion(format!(
-                    "run it from that directory's own project: cd {} && specforge git {}",
-                    shown(&dir.to_string_lossy()),
-                    shown(&without_in().join(" "))
-                ));
+                let dir = dir.to_string_lossy();
+                let mut line = command("cd {} && specforge git", &[&operand(&dir)]).to_string();
+                for word in without_in() {
+                    line += &command(" {}", &[&word]).to_string();
+                }
+                let error = error
+                    .with_suggestion(format!("run it from that directory's own project: {line}"));
                 return super::refusal(crate::outcome::OutputFormat::Human, true)
                     .report(terminal, &error);
             }
@@ -45,6 +48,7 @@ pub(crate) fn run(
             );
             return Exit::Unjudged;
         }
+        let _ = super::IN_DIR.set(dir.to_string_lossy().into_owned());
     }
     action.run(terminal, ports)
 }
@@ -293,11 +297,11 @@ impl Action {
                     terminal,
                     ports,
                     |v| git::show(v, &object),
+                    // A blob's text is what stdout's reader acts on: into a pipe data, exact (D-26).
                     |t, a| match &a.text {
-                        Some(text) => outln!(
-                            t,
-                            "{}",
-                            specforge_common::remedy::printable_lines(text.trim_end_matches('\n'))
+                        Some(text) => t.write_document(
+                            Stream::Out,
+                            &format!("{}\n", t.out_text(text.trim_end_matches('\n'))),
                         ),
                         None => outln!(t, "{} ({} bytes, binary)", a.sha, a.bytes),
                     },
@@ -577,7 +581,10 @@ impl Action {
                 terminal,
                 ports,
                 |v| git::stash_push(v, args.message.as_deref(), args.include_untracked),
-                |t, a| outln!(t, "stashed {}", &a.sha[..a.sha.len().min(7)]),
+                |t, a| match &a.sha {
+                    Some(sha) => outln!(t, "stashed {}", &sha[..sha.len().min(7)]),
+                    None => outln!(t, "nothing to stash"),
+                },
             ),
             Action::Stash(StashAction::Pop(args)) => answer(
                 &args.verb,
@@ -589,7 +596,12 @@ impl Action {
             Action::Stash(StashAction::List(args)) => {
                 answer(&args.verb, terminal, ports, git::stash_list, |t, a| {
                     for stash in &a.stashes {
-                        outln!(t, "stash@{{{}}}: {}", stash.index, shown(&stash.message));
+                        outln!(
+                            t,
+                            "stash@{{{}}}: {}",
+                            stash.index,
+                            crate::shown::line(&stash.message)
+                        );
                     }
                 })
             }
@@ -643,29 +655,38 @@ fn diff_human(t: &Terminal, a: &git::DiffAnswer, (patch, stat, shortstat): (bool
     if !patch {
         return;
     }
+    // A patch is what stdout's reader acts on (`git apply`, `patch`): into a pipe data, its names and text exact;
+    // before a terminal a person reads it, masked (D-26).
     for git::DiffFile { file, .. } in &a.files {
         let old = file.old_path.as_deref().unwrap_or(&file.path);
         let side = |prefix: &str, path: &str, absent: bool| match absent {
             true => "/dev/null".to_string(),
-            false => format!("{prefix}{}", shown(path)),
+            false => format!("{prefix}{}", t.out_line(path)),
         };
         let (from, to) = (
             side("a/", old, file.status == DiffStatus::Added),
             side("b/", &file.path, file.status == DiffStatus::Deleted),
         );
-        outln!(t, "diff --git a/{} b/{}", shown(old), shown(&file.path));
+        let header = format!(
+            "diff --git a/{} b/{}",
+            t.out_line(old),
+            t.out_line(&file.path)
+        );
         if file.binary {
-            outln!(t, "Binary files {from} and {to} differ");
+            t.write_document(
+                Stream::Out,
+                &format!("{header}\nBinary files {from} and {to} differ\n"),
+            );
             continue;
         }
-        outln!(t, "--- {from}\n+++ {to}");
-        if let Some(text) = &file.patch {
-            outln!(
-                t,
-                "{}",
-                specforge_common::remedy::printable_lines(text.trim_end_matches('\n'))
-            );
-        }
+        let patch = match &file.patch {
+            Some(text) => format!("{}\n", t.out_text(text.trim_end_matches('\n'))),
+            None => String::new(),
+        };
+        t.write_document(
+            Stream::Out,
+            &format!("{header}\n--- {from}\n+++ {to}\n{patch}"),
+        );
     }
 }
 

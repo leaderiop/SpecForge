@@ -1,5 +1,5 @@
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal};
-use crate::terminal::{Terminal, out};
+use crate::terminal::{Stream, Terminal};
 use serde::Serialize;
 use specforge_ops::analysis::doctor::on_path::{self, OnPath};
 use specforge_ops::analysis::doctor::{
@@ -75,10 +75,9 @@ impl Args {
                     specforge_on_path: path_binary.as_ref(),
                 });
             }
-            OutputFormat::Human => out!(
-                terminal,
-                "{}",
-                render_human(&report, path_binary.as_ref(), &credentials)
+            OutputFormat::Human => terminal.write_document(
+                Stream::Out,
+                &render_human(&report, path_binary.as_ref(), &credentials),
             ),
         }
 
@@ -98,7 +97,7 @@ fn render_human(
     let mut out = String::new();
     macro_rules! line {
         () => { out.push('\n') };
-        ($($arg:tt)*) => {{ out.push_str(&format!($($arg)*)); out.push('\n'); }};
+        ($($arg:tt)*) => {{ out.push_str(&crate::shown::held(format_args!($($arg)*))); out.push('\n'); }};
     }
     // The config itself, when doctor has something to say about it (E069,
     // or no specforge.json at the root).
@@ -135,10 +134,11 @@ fn render_human(
             Status::Loaded => String::new(),
             other => format!(" [{}]", other.as_str()),
         };
+        // An entry's name and a file entry's source (its path) are as specforge.json writes them: on one line.
         line!(
             "  {}{version} ({}){status} — {} enhancement(s)",
-            ext.name,
-            ext.source,
+            crate::shown::line(&ext.name),
+            crate::shown::line(&ext.source),
             ext.enhancement_count
         );
         for read in &ext.inputs {
@@ -164,9 +164,11 @@ fn render_human(
     for (kind, entries) in &report.enhancements {
         line!("  {kind}:");
         for entry in entries {
-            let mut contributed = entry.fields.clone();
+            let mut contributed: Vec<String> =
+                entry.fields.iter().map(ToString::to_string).collect();
             contributed.extend(entry.edge_types.iter().map(|e| format!("edge {e}")));
             if let Some(kinds) = &entry.verify_kinds {
+                let kinds: Vec<&str> = kinds.iter().map(|kind| kind.as_str()).collect();
                 contributed.push(format!("verify [{}]", kinds.join(", ")));
             }
             line!("    {}: {}", entry.extension, contributed.join(", "));
@@ -319,8 +321,15 @@ fn finding_lines(out: &mut String, finding: &Finding) {
         FindingStatus::Warn => "WARN",
         FindingStatus::Info => "INFO",
     };
-    out.push_str(&format!("  [{tag}] [{}] {}\n", finding.code, finding.check));
-    out.push_str(&format!("    fix: {}\n", finding.remediation));
+    // A finding quotes a diagnostic's message and help: escaped as every human renderer escapes them.
+    out.push_str(&crate::shown::held(format_args!(
+        "  [{tag}] [{}] {}\n",
+        finding.code, finding.check
+    )));
+    out.push_str(&crate::shown::held(format_args!(
+        "    fix: {}\n",
+        finding.remediation
+    )));
 }
 
 #[cfg(test)]
@@ -388,6 +397,64 @@ mod tests {
         );
     }
 
+    /// The plain render groups each enhancement under the kind it targets, the kinds sorted, naming the extension and
+    /// what it adds; the extension's row counts its enhancements.
+    #[test]
+    fn doctor_groups_enhancements_under_their_target_kind() {
+        let render = |enhancements| {
+            let mut enhancer = declaring_feature_and_uses("@acme/notes");
+            enhancer.entities.clear();
+            enhancer.edges.clear();
+            enhancer.enhancements = enhancements;
+            let project =
+                specforge_project::testing::Assembled::over(specforge_registry::build_registries(
+                    vec![declaring_feature_and_uses("acme"), enhancer],
+                ));
+            let report = specforge_ops::analysis::doctor::diagnose(
+                &ProjectView::of(project.compiled()),
+                &specforge_ops::testing::ScriptedSolver::ready(),
+            );
+            let none = CredentialHealth {
+                lines: Vec::new(),
+                failures: 0,
+                signing_key_present: false,
+            };
+            let row = report.extensions.iter().find(|e| e.name == "@acme/notes");
+            let count = row.expect("the enhancer's row").enhancement_count;
+            (render_human(&report, None, &none), count)
+        };
+        let adding =
+            |kind: &str, field: &str| specforge_protocol_types::EntityEnhancementDescriptor {
+                target_kind: kind.into(),
+                fields: vec![specforge_protocol_types::FieldDescriptor {
+                    name: field.into(),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            };
+
+        let (shown, count) = render(vec![adding("module", "owner"), adding("feature", "note")]);
+        let (bare, none) = render(Vec::new());
+
+        assert_eq!((count, none), (2, 0));
+        let row = shown.lines().find(|l| l.starts_with("  @acme/notes "));
+        assert!(
+            row.is_some_and(|l| l.ends_with(" — 2 enhancement(s)")),
+            "{shown}"
+        );
+        assert!(
+            shown.contains(
+                "Enhancements by entity kind:\n  feature:\n    @acme/notes: note\n  module:\n    @acme/notes: owner\n"
+            ),
+            "{shown}"
+        );
+        assert!(
+            bare.contains("Enhancements by entity kind:\n  none\n")
+                && !bare.contains("@acme/notes: "),
+            "{bare}"
+        );
+    }
+
     // No shipped builtin set produces an extension conflict (all of them
     // together compile clean), so the conflicts come in at the registry
     // build's seam: two declarations that claim one kind and one edge type.
@@ -396,7 +463,7 @@ mod tests {
         let project = specforge_project::testing::Assembled::over(
             specforge_registry::build_registries(vec![
                 declaring_feature_and_uses("acme"),
-                declaring_feature_and_uses("@specforge/product"),
+                declaring_feature_and_uses("@code/core"),
             ]),
         );
         let view = ProjectView::of(project.compiled());
@@ -434,7 +501,8 @@ mod tests {
         let human = render_human(&report, None, &none);
         let section = &human[human.find("Conflicts:").expect("conflicts section")..];
         assert!(
-            section.contains("[ERROR] [E026] entity kind 'feature'"),
+            section.contains("[ERROR] [E026] entity kind 'feature'")
+                && section.contains("'@code/core'"),
             "{human}"
         );
         assert!(

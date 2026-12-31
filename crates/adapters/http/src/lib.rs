@@ -6,7 +6,6 @@
 //! holds the whole request to one timeout and reads at most the body cap. A transport failure is an outcome class,
 //! never a panic.
 
-use std::error::Error as StdError;
 use std::io::Read as _;
 use std::net::IpAddr;
 use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError};
@@ -17,18 +16,20 @@ use reqwest::blocking::{Client as Reqwest, Response};
 use reqwest::header::{HeaderValue, LOCATION};
 use reqwest::{Method, Url};
 use specforge_effects::http::{
-    BODY_CEILING, CONNECT_TIMEOUT, TIMEOUT_CEILING, hop_method, status_class,
+    BODY_CEILING, CONNECT_TIMEOUT, MAX_HEAD_BYTES, TIMEOUT_CEILING, hop_method, status_class,
 };
 use specforge_effects::{
-    Http, HttpOutcome, HttpRequest, OutcomeClass, Private, Redirected, Redirects, ResolveOutcome,
-    ResolveRequest, TlsOutcome, TlsRequest, Unreachable,
+    Cause, Http, HttpOutcome, HttpRequest, OutcomeClass, Private, Redirected, Redirects,
+    ResolveOutcome, ResolveRequest, TlsOutcome, TlsRequest, Unreachable,
 };
 
 mod address;
+mod failure;
 mod handshake;
 
 pub use address::public;
-use address::{Failed, PublicOnly, destination};
+use address::{PublicOnly, destination};
+use failure::{cause_of, chain, class_of, head_bytes};
 
 /// The `Http` port over the network. Its two reqwest clients (one that refuses private addresses, one that allows
 /// them) and the TLS configuration both they and a handshake use are built on first use, so a command that never
@@ -412,8 +413,32 @@ impl Http for Client {
                 asked = asked.body(body.clone());
             }
             let response = match asked.send() {
+                // hyper parses a head that arrived in one read before it weighs it, and refuses one that arrived in
+                // pieces past its buffer: weighed here, a head past the bound reads the same every time (D-26(5)).
+                Ok(response) if head_bytes(&response) > MAX_HEAD_BYTES => {
+                    return HttpOutcome::unreachable(
+                        &url,
+                        Unreachable::Reset,
+                        format!(
+                            "the answer's head is {} bytes, more than the {MAX_HEAD_BYTES} this client reads",
+                            head_bytes(&response)
+                        ),
+                    )
+                    .caused_by(Some(Cause::NotHttp));
+                }
                 Ok(response) => response,
                 Err(e) => {
+                    let cause = cause_of(&e);
+                    // reqwest reads a redirect's `Location` with the url crate before any policy (none included), and
+                    // fails the request when it is no URL there: the server answered, with a redirect.
+                    if cause == Some(Cause::LocationNoUrl) {
+                        return HttpOutcome::failed(
+                            &url,
+                            OutcomeClass::Redirect(Redirected::Refused),
+                            chain(&e),
+                        )
+                        .caused_by(cause);
+                    }
                     // Through a proxy, no connection made is the proxy's: it was the one connected to.
                     let class = match class_of(&e) {
                         Unreachable::Connect if self.proxy_host(&parsed).is_some() => {
@@ -421,7 +446,7 @@ impl Http for Client {
                         }
                         class => class,
                     };
-                    return HttpOutcome::unreachable(&url, class, chain(&e));
+                    return HttpOutcome::unreachable(&url, class, chain(&e)).caused_by(cause);
                 }
             };
             let status = response.status().as_u16();
@@ -445,11 +470,17 @@ impl Http for Client {
                 // The redirect not followed keeps its status and kept headers (its `location`): with
                 // `max_redirects` 0, it is what the caller asked for.
                 Err((why, detail)) => {
+                    // A `Location` that is no URL is refused too: told apart from a policy's refusal.
+                    let cause = parsed
+                        .join(location)
+                        .is_err()
+                        .then_some(Cause::LocationNoUrl);
                     return HttpOutcome {
                         status: Some(status),
                         headers: kept_headers(&response, request),
                         ..HttpOutcome::failed(&url, OutcomeClass::Redirect(why), detail)
-                    };
+                    }
+                    .caused_by(cause);
                 }
             };
             if parsed.origin() != to.origin() {
@@ -562,6 +593,7 @@ fn answer(
         headers,
         body: Vec::new(),
         detail: None,
+        cause: None,
     };
     let cap = request.body_cap.min(BODY_CEILING);
     if response.content_length().is_some_and(|n| n > cap) {
@@ -618,51 +650,6 @@ fn body_of(
             return Err((Unreachable::Timeout, "the body was still arriving".into()));
         }
     }
-}
-
-/// Why a request got no answer, the same on every OS: any rustls or verifier rejection is `tls`.
-fn class_of(error: &reqwest::Error) -> Unreachable {
-    let mut source: Option<&(dyn StdError + 'static)> = Some(error);
-    while let Some(e) = source {
-        match e.downcast_ref::<Failed>() {
-            Some(Failed::Dns(_)) => return Unreachable::Dns,
-            Some(Failed::Refused(_)) => return Unreachable::RefusedAddress,
-            None => {}
-        }
-        if e.is::<rustls::Error>() {
-            return Unreachable::Tls;
-        }
-        // An `io::Error`'s `source` skips the error it wraps: step into it.
-        source = match e
-            .downcast_ref::<std::io::Error>()
-            .and_then(|io| io.get_ref())
-        {
-            Some(inner) => Some(inner as &(dyn StdError + 'static)),
-            None => e.source(),
-        };
-    }
-    if error.is_timeout() {
-        Unreachable::Timeout
-    } else if error.is_connect() {
-        Unreachable::Connect
-    } else {
-        Unreachable::Reset
-    }
-}
-
-/// `error` and its causes, for a person.
-fn chain(error: &dyn StdError) -> String {
-    let mut text = error.to_string();
-    let mut source = error.source();
-    while let Some(e) = source {
-        let cause = e.to_string();
-        if !text.contains(&cause) {
-            text.push_str(": ");
-            text.push_str(&cause);
-        }
-        source = e.source();
-    }
-    text
 }
 
 #[cfg(test)]

@@ -1,5 +1,5 @@
-// No contract: the software extension's required-field rule reports it.
-behavior greet "Greet" {
-  category command
-  verify   unit "greets the user"
+// No category: the required-field rule reports it.
+requirement GREET-01 "Greet the user" {
+  text "The system greets the user"
+  tier v2
 }

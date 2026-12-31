@@ -69,8 +69,8 @@ works from the checked graph, not from prose, and every edit it proposes goes th
                      └─────────────┬──────────────┘   same verdict, every time
                                    │ kinds, fields, links, rules, commands
      ┌─────────────────────────────┴───────────────────────────────┐
-     │ extensions: @specforge/software, product, governance, …     │
-     │             your own: @acme/quality, @gsd/core, …           │
+     │ extensions: @gsd/core, @code/core, @rust/*, @javascript/*   │
+     │             your own: @acme/quality, @lab/trials, …         │
      └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -82,9 +82,9 @@ The core grammar knows five structural words: `spec`, `ref`, `use`, `define` and
 what a "behavior", a "persona", a "campaign" or a "batch" is. Every kind of entity, every field, every link and
 every rule comes from an extension. The core parses, links, checks and serves the graph. That is all.
 
-The extensions that ship inside the binary (`@specforge/software`, `product`, `governance`, `formal`, `testing`,
-and the runner and language extensions) are a starter set. They are good examples of what an extension can
-declare, and they cover software and product work well. They are not the base: a project can load none of them
+The extensions that ship inside the binary (`@gsd/core` and `@gsd/import`, `@code/core` with the `@rust/*` and
+`@javascript/*` language and runner packs, and `@specforge/checks`) are a starter set. They are good examples of what
+an extension can declare, and they cover software and product planning well. They are not the base: a project can load none of them
 and use only its own.
 
 The test of this decision is simple: if a new domain needs a change to the core rather than a new extension, the
@@ -123,8 +123,8 @@ Anyone whose work has rules worth checking and who wants AI to help without gues
 - **Software teams** who want agents to build against a checked spec instead of a Markdown file they may skip,
   and teams who want their own method (GSD, BMAD, OpenSpec, SpecKit, or their own) to be checked, not just
   documented.
-- **Product and marketing teams** who want one checked map of features, personas, journeys, channels and
-  releases that an agent can report from.
+- **Product and marketing teams** who want one checked plan of requirements, milestones, phases and decisions
+  that an agent can report from.
 - **Regulated industries** (pharma, medical devices, safety engineering) where "the AI drafts, the rules check,
   a qualified person signs" is how the work has to be done.
 - **Any business** with entities and rules it wants an AI to respect.

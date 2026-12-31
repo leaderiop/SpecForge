@@ -53,7 +53,9 @@ a check, a CLI verb or the host's own baseline. It has four ports, each an objec
   (`spec`, `project` or a named root), not in the project; `"<root>/rest"` names the root inside the string. It checks
   lexically (an absolute path or a `..` that climbs is **E094**), then for real, hop by hop (a link that lands outside
   is **E094**), and compares each name with the directory listing (a case variant is **W174** on every OS). A
-  backslash is read as `/` and reported (**W175**). An unknown `<name>` is **E095**. It applies the ADR 0293 D3a
+  backslash in a spec's text is read as `/` and reported (**W175**): a spec is read alike on every OS. In a path a person
+  typed, a guest asks for or the disk listed it is a separator on Windows alone (`Contained::on_disk`): elsewhere
+  `logs\out` is a file of that name, never `logs/out`. An unknown `<name>` is **E095**. It applies the ADR 0293 D3a
   credential deny-list. A suggestion is only ever drawn from a parent `Contained` holds.
 - **A `spec_root` outside the project** (ADR 0145 D4) is its own root: `spec`-rooted paths are contained in it, and
   `Roots` flags it as outside, so a grant can treat it as an outside root.
@@ -89,7 +91,10 @@ allows, what the project's effects ceiling leaves, and what this machine approve
   `secret_header`), `fs` (roots and ops: stat, read, walk, write), `process` (an argv template and a deadline) or
   `git` (read, write). A collector with a command names its `process` capability (`capability`); the SDK's
   `.run(argv)` declares that capability for it. A bad capability is W021 and grants nothing. `Operation`, the call
-  kind, is a wire type.
+  kind, is a wire type. What a person approves of a `process` scope is its words, not the program they find: a bare
+  name is looked up in `PATH`'s absolute entries at each run and a relative one from the project root, so another file
+  put there runs under the same approval, as it would from a shell. An approval trusts the extension's command on this
+  machine; it is no check of the machine's programs or of the project's own scripts.
 - **D2.2 Gated.** A fixed table of the host says which ports each call kind may use: a pass, validator or hook reads
   files and git; a prompt, render, scan or migrate reads files; collect may use every port; a command every port but
   process; an MCP tool or resource reads files and git and may use http; handshake and describe none.

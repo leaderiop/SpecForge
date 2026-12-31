@@ -1,7 +1,8 @@
 //! `specforge://prompts/trace`: the dependency chain of a plan or of one
-//! entity, and what in it is unverified.
+//! entity, and what in it owes proof.
 
 use serde::Serialize;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_ops::read::plan::AgentPlan;
 use specforge_ops::read::trace::{self, Ask, Gap, Target, TraceField, TraceRequest};
@@ -50,12 +51,12 @@ impl CorePrompt for Prompt {
 }
 
 /// The trace prompt's payload: the dependency chain of a plan or of one
-/// entity, and what in it is unverified.
+/// entity, and what in it owes proof.
 #[derive(Debug, Serialize, Shape)]
 pub struct Payload {
     pub coverage_gaps: Vec<Gap>,
-    pub unverified_entities: Vec<String>,
-    pub affected_entities: Vec<String>,
+    pub owing_entities: Vec<Data<String>>,
+    pub affected_entities: Vec<Data<String>>,
 }
 
 /// `specforge://prompts/trace`'s arguments.
@@ -80,7 +81,12 @@ fn render(view: ProjectView<'_>, args: Args) -> Result<Prompted<Payload>, Box<Mc
         Ask::Plan(plan) => {
             let outcome = specforge_ops::read::plan::check(&view, plan);
             let gaps = outcome.gaps.iter().map(Gap::from).collect();
-            (outcome.resolved_entries, gaps, "the plan".to_string())
+            let resolved = outcome
+                .resolved_entries
+                .into_iter()
+                .map(String::from)
+                .collect();
+            (resolved, gaps, "the plan".to_string())
         }
         Ask::Trace(Target::Entity(entity_id), _) => {
             // As the trace tool traces it: its chain and missing links.
@@ -101,19 +107,21 @@ fn render(view: ProjectView<'_>, args: Args) -> Result<Prompted<Payload>, Box<Mc
         }
     };
 
-    // What the seeds' chains reach, and which of it is unverified.
+    // What the seeds' chains reach, and which of it owes proof.
     let affected = trace::affected(&view, seeds.iter().map(String::as_str))
         .map_err(|error| Box::new(McpError::from(error)))?;
     let payload = Payload {
         coverage_gaps,
-        unverified_entities: affected.unverified,
-        affected_entities: affected.entities,
+        owing_entities: affected.owing.into_iter().map(Data).collect(),
+        affected_entities: affected.entities.into_iter().map(Data).collect(),
     };
 
     let instruction = format!(
         "Trace the dependency chain for {}. \
-         The data below shows all affected entities, unverified entities in the chain, \
-         and coverage gaps. Prioritize addressing unverified entities that are on critical paths.",
+         The data below shows all affected entities, the entities in the chain that count \
+         (they owe proof; no test result is read), \
+         and the links the chain or the plan is missing ('coverage_gaps'). \
+         Check that the entities owing proof on critical paths have passing tests.",
         subject
     );
 

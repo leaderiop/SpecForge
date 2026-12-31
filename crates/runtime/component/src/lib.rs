@@ -14,12 +14,13 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use specforge_common::remedy::printable;
 use specforge_protocol_types::Operation;
 use specforge_wasm::runtime::{ExtensionSettings, LoadError, WasmCallResult, WasmRuntime};
 use specforge_wasm::sandbox::Limits;
 use specforge_wasm::{PortCall, PortSession, Provenance};
 use wasmtime::component::{Component, Linker, Resource};
-use wasmtime::{Config, Engine, Store};
+use wasmtime::{Config, Engine, Store, WasmFeatures};
 use wasmtime_wasi::p2::DynPollable;
 use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
@@ -147,7 +148,7 @@ fn no_capabilities() -> WasiCtx {
 /// stream or socket that can block.
 fn refuse_timers(linker: &mut Linker<HostState>) -> wasmtime::Result<()> {
     linker.allow_shadowing(true);
-    // shortcut: the version wasmtime-wasi 49 links; a wasmtime upgrade that
+    // shortcut: the version wasmtime-wasi 51 links; a wasmtime upgrade that
     // changes it fails `an_extension_waiting_on_a_timer_does_not_block_the_host`.
     let mut clock = linker.instance("wasi:clocks/monotonic-clock@0.2.12")?;
     for subscribe in ["subscribe-duration", "subscribe-instant"] {
@@ -273,7 +274,7 @@ impl Drop for EpochTicker {
     }
 }
 
-/// A `WasmRuntime` backed by wasmtime 49 Component Model instances.
+/// A `WasmRuntime` backed by wasmtime 51 Component Model instances.
 pub struct ComponentRuntime {
     engine: Engine,
     /// Loaded plugins. The map lock guards membership only; each plugin has
@@ -290,6 +291,24 @@ pub struct ComponentRuntime {
     /// Drives epoch interruption; must outlive every `Store`.
     _ticker: EpochTicker,
 }
+
+/// The WebAssembly proposals no vendored builtin uses that wasmtime 51 turns on by default (Wasm 3.0's and wide
+/// arithmetic), and stack switching, whose cargo feature it builds. The builtins are built for Wasm 2.0 (bulk memory,
+/// reference types, sign extension, saturating conversions, multi-value, SIMD), which stays on. Each proposal is code a
+/// third-party component could reach that no builtin exercises, so a component using one is refused at load
+/// (`tests/wasm_proposals.rs`), as one using the async component model is. The runtime setting holds whatever cargo
+/// features a dependency turns on.
+const UNUSED_PROPOSALS: WasmFeatures = WasmFeatures::THREADS
+    .union(WasmFeatures::GC)
+    .union(WasmFeatures::EXCEPTIONS)
+    .union(WasmFeatures::FUNCTION_REFERENCES)
+    .union(WasmFeatures::TAIL_CALL)
+    .union(WasmFeatures::MULTI_MEMORY)
+    .union(WasmFeatures::MEMORY64)
+    .union(WasmFeatures::RELAXED_SIMD)
+    .union(WasmFeatures::EXTENDED_CONST)
+    .union(WasmFeatures::WIDE_ARITHMETIC)
+    .union(WasmFeatures::STACK_SWITCHING);
 
 impl ComponentRuntime {
     /// Runtime without a compilation cache (unit tests, one-shot tooling).
@@ -321,6 +340,10 @@ impl ComponentRuntime {
     fn construct(cache_dir: Option<PathBuf>) -> Self {
         let mut config = Config::new();
         config.wasm_component_model(true);
+        // No guest of ours uses the async component model, which wasmtime 51 turns on by default and calls "very
+        // incomplete": a third-party component must not reach it (RUSTSEC-2026-0635, -0647).
+        config.concurrency_support(false);
+        config.wasm_features(UNUSED_PROPOSALS, false);
         config.consume_fuel(true);
         // Epoch interruption enforces each plugin's `max_execution_ms`
         // wall-clock budget (audit C7-10): stores get a deadline in ticks
@@ -345,8 +368,11 @@ impl ComponentRuntime {
             && let Err(e) = enable_compile_cache(&mut config, dir)
         {
             eprintln!(
-                "warning: wasm compile cache disabled ({}: {e})",
-                dir.display()
+                "{}",
+                printable(&format!(
+                    "warning: wasm compile cache disabled ({}: {e})",
+                    dir.display()
+                ))
             );
         }
         let engine = Engine::new(&config).expect("engine initializes");
@@ -363,8 +389,12 @@ impl ComponentRuntime {
             Ok(None) => runtime,
             Err(value) => {
                 eprintln!(
-                    "warning: {WORK_BUDGET_ENV}={value:?} is not a positive number of \
-                     instructions; it is ignored"
+                    "{}",
+                    printable(&format!(
+                        "warning: {WORK_BUDGET_ENV}='{}' is not a positive number of \
+                         instructions; it is ignored",
+                        value.to_string_lossy()
+                    ))
                 );
                 runtime
             }
@@ -494,7 +524,8 @@ impl WasmRuntime for ComponentRuntime {
     /// atomically replacing any existing plugin (hot reload / H1).
     fn load(&self, name: &str, bytes: &[u8], provenance: Provenance) -> Result<(), LoadError> {
         let component = Component::from_binary(&self.engine, bytes)
-            .map_err(|e| LoadError::Unloadable(format!("failed to compile component: {e}")))?;
+            // the cause chain: wasmtime names the refused feature only in a cause
+            .map_err(|e| LoadError::Unloadable(format!("failed to compile component: {e:#}")))?;
         // Read before instantiating: the linker would refuse an unknown port as a missing implementation.
         imports::admit(
             component

@@ -7,7 +7,7 @@ use std::fs::File;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use specforge_effects::git::{
-    Git, GitChange, Merging, Removal, ResetMode, Restoring, Sha, Staging,
+    Git, GitChange, Merging, Picking, Removal, ResetMode, Restoring, Sha, Staging, SwitchTo,
 };
 use specforge_git::Gix;
 use specforge_git::testing::Repo;
@@ -99,12 +99,17 @@ fn an_unchanged_racy_entry_is_not_smudged() {
 }
 
 /// `HEAD`'s commit with `d.txt` added, on the branch `side`; the worktree and the index are left as they are.
-fn side(repo: &Repo) -> String {
+pub(super) fn side(repo: &Repo) -> String {
+    beside(repo, "side", "d.txt", "d\n")
+}
+
+/// `HEAD`'s commit with `text` at `path`, on the branch `branch`; the worktree and the index are left as they are.
+fn beside(repo: &Repo, branch: &str, path: &str, text: &str) -> String {
     let git = repo.open();
     let head = git.head_commit().unwrap();
-    let blob = git.write_blob("d\n").unwrap().detach();
+    let blob = git.write_blob(text).unwrap().detach();
     let mut tree = git.edit_tree(head.tree_id().unwrap()).unwrap();
-    tree.upsert("d.txt", gix::objs::tree::EntryKind::Blob, blob)
+    tree.upsert(path, gix::objs::tree::EntryKind::Blob, blob)
         .unwrap();
     let tree = tree.write().unwrap().detach();
     let who = gix::actor::SignatureRef {
@@ -112,9 +117,131 @@ fn side(repo: &Repo) -> String {
         email: "test@example.com".into(),
         time: "1700000100 +0000",
     };
-    git.commit_as(who, who, "refs/heads/side", "side\n", tree, [head.id])
+    let branch = format!("refs/heads/{branch}");
+    git.commit_as(who, who, branch.as_str(), "side\n", tree, [head.id])
         .unwrap()
         .to_string()
+}
+
+/// `a.txt` as it was staged, and as its attributes write it.
+const WAS: &str = "one\r\ntwo\nend\r\n";
+const BACK: &str = "one\r\ntwo\r\nend\r\n";
+
+/// How `a.txt` was edited, and whether git calls that a change.
+const EDITS: [(&str, &str, bool); 4] = [
+    ("its ends, to another size", "one\ntwo\nend\n", true),
+    ("its ends, to the same size", "one\ntwo\r\nend\r\n", false),
+    ("its text, to the same size", "onf\r\ntwo\nend\r\n", true),
+    ("its text, to another size", "one more\r\n", true),
+];
+
+/// When, in nanoseconds into [`second`]: the file's time, then the index's. The entry was read at 0.
+const TIMES: [(&str, u64, u64); 4] = [
+    ("in the instant of the index", 0, 0),
+    ("in the second of the index", 0, 500),
+    ("later than an index as old", 5_000_000_000, 500),
+    ("before the index", 5_000_000_000, 10_000_000_000),
+];
+
+/// `a.txt`, written with CRLF by its attributes, then edited to `text` at a time of [`TIMES`]; `side` changes it, and
+/// `other` adds a file. `o.txt` is new.
+fn edited(text: &str, file: u64, index: u64) -> (tempfile::TempDir, Repo) {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = Repo::init(dir.path());
+    repo.config("[core]\n\ttrustctime = false");
+    repo.write(".gitattributes", "*.txt text eol=crlf\n")
+        .write("a.txt", WAS);
+    stamp(&repo, Some("a.txt"), 0);
+    let staging = Staging {
+        add: vec!["*".into()],
+        ..Staging::default()
+    };
+    Gix::default().stage(&place(&repo), &staging).unwrap();
+    repo.commit("first");
+    beside(&repo, "side", "a.txt", "side\n");
+    beside(&repo, "other", "n.txt", "n\n");
+    repo.write("a.txt", text).write("o.txt", "o\r\n");
+    stamp(&repo, Some("a.txt"), file);
+    stamp(&repo, None, index);
+    (dir, repo)
+}
+
+/// A file of another size than its entry's has changed, whatever its text, and in whatever second: git reads the text of
+/// none but one whose size and time are the entry's, and smudges no other.
+#[test]
+fn an_edit_is_told_the_same_in_the_second_of_the_index_and_after_it() {
+    let git = Gix::default();
+    let mut wrong = Vec::new();
+    for (how, text, changes) in EDITS {
+        for (when, file, index) in TIMES {
+            let made = || edited(text, file, index);
+            let reads = |repo: &Repo| std::fs::read_to_string(repo.dir().join("a.txt")).ok();
+            let mut is = |verb: &str, right: bool| {
+                if !right {
+                    wrong.push(format!("{verb}: {how}, {when}"));
+                }
+            };
+            let seen = |repo: &Repo| (worktree_change(repo, "a.txt").is_some()) == changes;
+
+            // the edit stays, and is still told once the index is written again
+            let (_dir, repo) = made();
+            is("status", seen(&repo));
+            let staging = Staging {
+                add: vec!["o.txt".into()],
+                ..Staging::default()
+            };
+            git.stage(&place(&repo), &staging).unwrap();
+            is("add of another", seen(&repo));
+            let kept = repo.open().index().unwrap();
+            let smudged = kept.entry_by_path("a.txt".into()).unwrap().stat.size == 0;
+            let hidden = changes && text.len() == WAS.len() && file == 0;
+            is("the size kept", smudged == hidden);
+            let (_dir, repo) = made();
+            let head = Sha::new(repo.sha("HEAD"));
+            (git.reset(&place(&repo), &head, "HEAD", ResetMode::Mixed)).unwrap();
+            is("reset", seen(&repo));
+            let (_dir, repo) = made();
+            (git.switch(&place(&repo), "other", SwitchTo::Existing)).unwrap();
+            is(
+                "switch",
+                seen(&repo) && reads(&repo).as_deref() == Some(text),
+            );
+
+            // the file is put back
+            let from = Restoring {
+                source: Some(head),
+                ..Restoring::default()
+            };
+            for (verb, restoring) in [("restore", Restoring::default()), ("restore -s", from)] {
+                let (_dir, repo) = made();
+                (git.restore(&place(&repo), &["a.txt".into()], &restoring)).unwrap();
+                is(verb, !changes || reads(&repo).as_deref() == Some(BACK));
+            }
+            let (_dir, repo) = made();
+            let stash = git.stash_push(&place(&repo), None, false).unwrap();
+            let back = if changes { BACK } else { text };
+            is(
+                "stash push",
+                stash.is_some() == changes && reads(&repo).as_deref() == Some(back),
+            );
+
+            // an edit that would be lost refuses
+            let (_dir, repo) = made();
+            let switched = git.switch(&place(&repo), "side", SwitchTo::Existing);
+            let after = if changes { text } else { "side\r\n" };
+            is(
+                "switch over it",
+                switched.is_err() == changes && reads(&repo).as_deref() == Some(after),
+            );
+            let (_dir, repo) = made();
+            let removed = git.remove(&place(&repo), &["a.txt".into()], Removal::default());
+            is(
+                "rm",
+                removed.is_err() == changes && reads(&repo).is_some() == changes,
+            );
+        }
+    }
+    assert!(wrong.is_empty(), "not as git:\n{}", wrong.join("\n"));
 }
 
 #[test]
@@ -122,7 +249,7 @@ fn a_mixed_reset_keeps_a_racy_rewrite_seen() {
     let (_dir, repo) = raced();
     let head = Sha::new(repo.sha("HEAD"));
     Gix::default()
-        .reset(&place(&repo), &head, ResetMode::Mixed)
+        .reset(&place(&repo), &head, "side", ResetMode::Mixed)
         .unwrap();
     assert_eq!(worktree_change(&repo, "a.txt"), Some(GitChange::Modified));
 }
@@ -131,7 +258,9 @@ fn a_mixed_reset_keeps_a_racy_rewrite_seen() {
 fn a_switch_keeps_a_racy_rewrite_seen() {
     let (_dir, repo) = raced();
     side(&repo);
-    Gix::default().switch(&place(&repo), "side").unwrap();
+    Gix::default()
+        .switch(&place(&repo), "side", SwitchTo::Existing)
+        .unwrap();
     assert!(repo.dir().join("d.txt").exists(), "the checkout ran");
     assert_eq!(worktree_change(&repo, "a.txt"), Some(GitChange::Modified));
 }
@@ -174,7 +303,7 @@ fn a_hard_reset_over_a_racy_rewrite_leaves_the_commit_and_reads_clean() {
     let (_dir, repo) = raced();
     let head = Sha::new(repo.sha("HEAD"));
     Gix::default()
-        .reset(&place(&repo), &head, ResetMode::Hard)
+        .reset(&place(&repo), &head, "side", ResetMode::Hard)
         .unwrap();
     assert_eq!(
         std::fs::read_to_string(repo.dir().join("a.txt")).unwrap(),
@@ -278,17 +407,17 @@ fn a_stash_takes_a_racy_rewrite_and_its_pop_brings_it_back_seen() {
 
 #[test]
 fn a_pick_recorded_or_staged_keeps_a_racy_rewrite_seen() {
-    for record in [true, false] {
+    for picking in [Picking::Recorded, Picking::Applied, Picking::Staged] {
         let (_dir, repo, side) = forked("c\n", "m\n");
         let picked = Gix::default()
-            .pick(&place(&repo), &Sha::new(side), false, record)
+            .pick(&place(&repo), &Sha::new(side), false, picking)
             .unwrap();
         assert!(picked.conflicts.is_empty(), "{picked:?}");
         assert!(repo.dir().join("d.txt").exists(), "the pick ran");
         assert_eq!(
             worktree_change(&repo, "a.txt"),
             Some(GitChange::Modified),
-            "record {record}"
+            "{picking:?}"
         );
     }
 }
@@ -297,7 +426,7 @@ fn a_pick_recorded_or_staged_keeps_a_racy_rewrite_seen() {
 fn an_aborted_pick_keeps_a_racy_rewrite_seen() {
     let (_dir, repo, side) = forked("s\n", "m\n");
     let picked = Gix::default()
-        .pick(&place(&repo), &Sha::new(side), false, true)
+        .pick(&place(&repo), &Sha::new(side), false, Picking::Recorded)
         .unwrap();
     assert!(!picked.conflicts.is_empty(), "c.txt conflicts: {picked:?}");
     assert!(Gix::default().pick_end(&place(&repo), true).unwrap());

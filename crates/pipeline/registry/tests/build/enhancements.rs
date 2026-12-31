@@ -97,7 +97,7 @@ fn an_enhancement_of_an_unknown_kind_is_i004() {
 fn an_enhancement_of_a_kind_whose_optional_peer_is_not_loaded_is_skipped_silently() {
     let enhancing = || {
         declare("@test/ext", |c| {
-            c.optional_peer("@specforge/product", "^1");
+            c.optional_peer("@test/product", "^1");
             c.enhance("module", |e| {
                 e.field("layer", |f| {
                     f.field_type(FieldType::String);
@@ -113,7 +113,7 @@ fn an_enhancement_of_a_kind_whose_optional_peer_is_not_loaded_is_skipped_silentl
     assert!(!build.fields().contains("module", "layer"));
 
     // The peer is loaded, yet declares no such kind: a real mismatch, I004.
-    let product = declare("@specforge/product", |c| {
+    let product = declare("@test/product", |c| {
         c.kind("Feature", |k| {
             k.keyword("feature");
         });
@@ -126,12 +126,12 @@ fn an_enhancement_of_a_kind_whose_optional_peer_is_not_loaded_is_skipped_silentl
 
 #[spec(requirement = "FEATURE-021")]
 fn an_enhancement_with_verify_kinds_makes_its_target_testable() {
-    let untestable = declare("@specforge/software", |c| {
+    let untestable = declare("@test/software", |c| {
         c.kind("Behavior", |k| {
             k.keyword("behavior").testable(false).supports_verify(false);
         });
     });
-    let testing = declare("@specforge/testing", |c| {
+    let testing = declare("@test/testing", |c| {
         c.enhance("behavior", |e| {
             e.verify_kinds(&["unit", "contract"]);
         });
@@ -146,7 +146,7 @@ fn an_enhancement_with_verify_kinds_makes_its_target_testable() {
     assert!(behavior.testable && behavior.supports_verify);
     assert_eq!(behavior.allowed_verify_kinds, ["unit", "contract"]);
     assert_eq!(
-        behavior.source_extension, "@specforge/software",
+        behavior.source_extension, "@test/software",
         "the kind stays its declarer's"
     );
 }
@@ -159,7 +159,7 @@ fn an_enhancement_field_never_overwrites_a_kind_field() {
     assert!(diagnostics(&build).is_empty(), "{:?}", diagnostics(&build));
     let contract = build.fields().get("behavior", "contract").unwrap();
     assert_eq!(contract.field_type(), FieldType::Block);
-    assert_eq!(contract.source_extension(), "@specforge/software");
+    assert_eq!(contract.source_extension(), "@test/software");
 }
 
 /// Two extensions each adding `owner` to `behavior`, with different types,

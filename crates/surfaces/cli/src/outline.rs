@@ -1,6 +1,6 @@
 use crate::options;
 use crate::outcome::{Exit, Refusal};
-use crate::terminal::{Terminal, out};
+use crate::terminal::{Stream, Terminal};
 use specforge_ops::read::model::{DependencyDepth, OutlineDetail, OutlineFormat, OutlineOptions};
 use specforge_ops::view::ProjectView;
 
@@ -52,11 +52,16 @@ impl Args {
             Ok(project) => project,
             Err(error) => return Refusal::fixed().report(terminal, &error),
         };
-        out!(
-            terminal,
-            "{}",
-            specforge_ops::read::model::outline(&ProjectView::of(&project), &self.options())
+        let outline = specforge_ops::read::model::outline(
+            &ProjectView::of(&project),
+            &self.options(),
+            specforge_common::remedy::Reader::Program,
         );
+        if self.format == OutlineFormat::Json {
+            terminal.write_json_text(Stream::Out, &outline);
+        } else {
+            terminal.write_document(Stream::Out, &outline);
+        }
         Exit::Passed
     }
 }

@@ -2,20 +2,16 @@
 //! member's removal takes it (ADR 0274).
 
 use super::*;
-use crate::navigate::compile;
 
 /// A behavior whose body ends with a comment run, and no verify statement.
 const CLOSING: &str = "behavior keep \"Keep\" {\n  category command\n  contract \"c\"\n  // TODO: ask legal about retention\n}\n";
 /// A block that writes no field and no statement, only a comment.
 const BARE: &str = "event ev_one \"E1\" {\n  // TODO: pick a category\n}\n";
-/// A block field whose body ends with a comment run (`requires` is `@specforge/formal`'s).
+/// A block field whose body ends with a comment run.
 const NESTED: &str = "behavior check_graph \"Check the Graph\" {\n  category command\n  requires {\n    graph_ready \"Graph built\"\n    // TODO: a disk precondition?\n  }\n  contract \"c\"\n}\n";
 
 fn nested() -> Compiled {
-    compile(
-        &["@specforge/software", "@specforge/formal"],
-        &[("g.spec", NESTED)],
-    )
+    project(&[("g.spec", NESTED)])
 }
 
 fn add_verify() -> Edit {

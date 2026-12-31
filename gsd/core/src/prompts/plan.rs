@@ -170,6 +170,7 @@ const CONVERGENCE_ARGS: &[Arg] = &[
     Arg::text("ws"),
     Arg::flag("all"),
     Arg::integer("max_cycles"),
+    Arg::one_of("on_escalation", &["ask", "exit"]),
     // autonomous --converge's dispatch carries it to bypass the feature setting (#4600); not in the hint
     Arg::flag("override_gate"),
 ];
@@ -187,7 +188,7 @@ const CONVERGENCE_STEPS: &[Step] = &[
     },
 ];
 
-const CONVERGENCE_HINT: &str = "<phase> [--claude] [--codex] [--coderabbit] [--opencode] [--qwen] [--cursor] [--antigravity] [--agy] [--ollama] [--lm-studio] [--llama-cpp] [--kimi-code] [--text] [--ws <name>] [--all] [--max-cycles N]";
+const CONVERGENCE_HINT: &str = "<phase> [--claude] [--codex] [--coderabbit] [--opencode] [--qwen] [--cursor] [--antigravity] [--agy] [--ollama] [--lm-studio] [--llama-cpp] [--kimi-code] [--text] [--ws <name>] [--all] [--max-cycles N] [--on-escalation ask|exit]";
 
 static PLAN_REVIEW_CONVERGENCE: Spec = Spec {
     id: "plan_review_convergence",

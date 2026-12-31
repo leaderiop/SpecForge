@@ -18,6 +18,14 @@
     "<file path=\"gsd-core/workflows/review.md\">",
     "`specforge gsd reference gsd-core/references/response-language-directive.md --host cursor`",
     "",
+    "<!-- gsd-loop-host",
+    "step: review",
+    "points: review:pre",
+    "agent-roles: reviewer",
+    "produces:",
+    "consumes: PLAN.md",
+    "-->",
+    "",
     "<purpose>",
     "Cross-AI peer review — invoke external AI CLIs to independently review phase plans.",
     "Each CLI gets the same prompt (PROJECT.md context, phase plans, requirements) and",
@@ -41,7 +49,7 @@
     "# hosts come from the review.*_host settings (there is no lane descriptor: no lane runner here)",
     "for lane in \"ollama http://localhost:11434 http://localhost:11434\" \"lm_studio http://localhost:1234 http://localhost:1234\" \"llama_cpp http://localhost:8080 http://localhost:8080\"; do read -r name def host <<<\"$lane\"; { [ -z \"$host\" ] || [ \"$host\" = null ]; } && host=$def; [ \"$(specforge http get \"$host/v1/models\" --timeout 2s --pick .ok 2>/dev/null)\" = true ] && echo \"$name:available\" || echo \"$name:missing\"; done",
     "",
-    "# No JSON tool here (#2589): the config, model and budget lookups read --pick, and",
+    "# No JSON tool here (#2589): the config and model lookups read --pick, and",
     "# a structured lane answer (an OpenAI-compatible /v1/chat/completions response,",
     "# opencode's JSONL event stream, agy's conversation cache) is written raw to the",
     "# lane's output file for the agent to read, so no lane has a jq prerequisite.",
@@ -51,23 +59,14 @@
     "**Structured reviewer lanes.** The `ollama`, `lm_studio`, `llama_cpp`, `opencode` and",
     "`antigravity` lanes answer in JSON. Write each lane's raw answer to its output file and read",
     "the review text there (the response's message content; opencode's event text; agy's last",
-    "reply). A lane is undetected only when its binary is missing or its server does not answer,",
-    "and follows the same \"known-but-undetected\" path as a missing CLI. Which path that is",
-    "depends on how the lane was selected (see the precedence rules below): reached",
-    "through `review.default_reviewers` or `--all` it is an info note and the lane is",
-    "ignored; named by an explicit flag it is an **error**, because the user asserted",
-    "that lane.",
-    "",
-    "",
-    "Parse flags from `02 --codex`:"
+    "reply). A lane is undetected only when its binary is missing or its server does not answer,"
   ],
-  "bytes": 57157,
+  "bytes": 64242,
   "end": [
-    "- [ ] At least one external CLI invoked successfully",
-    "- [ ] The review round recorded with its concerns",
-    "- [ ] Consensus summary synthesized from multiple reviewers",
     "- [ ] Temp files cleaned up",
     "- [ ] User knows how to use feedback (/gsd-plan-phase --reviews)",
+    "- [ ] With `--cycle-summary`: the final response ends with `CYCLE_SUMMARY: current_high=<N> current_actionable=<M>` followed by the two `## Current ...` sections, the round's `open.high` and `open.actionable` (step `cycle_summary`); without the flag, none of that is emitted",
+    "- [ ] With `--cycle-summary` and no review run (every lane failed or refused): no CYCLE_SUMMARY line at all, never zero counts",
     "</success_criteria>",
     "</file>",
     "</execution_context>",
@@ -83,6 +82,7 @@
     "- `--cursor` — Include Cursor agent review",
     "- `--agy` / `--antigravity` — Include Antigravity CLI review",
     "- `--all` — Include all available CLIs",
+    "- `--cycle-summary` — Not a reviewer. End the run with the machine-readable counters `CYCLE_SUMMARY: current_high=<N> current_actionable=<M>` followed by the `## Current HIGH Concerns` and `## Current Actionable Non-HIGH Concerns` sections (#4617). Callers that drive review and replanning themselves read the same counts the convergence loop uses. Absent when no review ran.",
     "",
     "**No flags** — if `review.default_reviewers` is set, review with only those configured",
     "reviewers that are detected; otherwise review with all available CLIs. Configured",
@@ -102,7 +102,7 @@
     "",
     "## The reviewers",
     "",
-    "The reviewers are the CLIs of the flags (`claude`, `codex`, `coderabbit`, `opencode`, `qwen`, `cursor`, `agy`, `kimi`) and the local servers (`ollama`, `lm-studio`, `llama-cpp`), run through the shell. Their invocation is the CLI's own: there is no lane manifest, no prompt budget and no lane runner here, so read each CLI's `--help` for the flag that takes a prompt. The settings `review.models.*`, `review.timeouts.*`, `review.effort.*` and `review.max_prompt_tokens*` are declared but inert for that reason: nothing reads them (`review.default_reviewers` is read)."
+    "The reviewers are the CLIs of the flags (`claude`, `codex`, `coderabbit`, `opencode`, `qwen`, `cursor`, `agy`, `kimi`) and the local servers (`ollama`, `lm-studio`, `llama-cpp`), run through the shell. Their invocation is the CLI's own: there is no lane manifest and no lane runner here, so read each CLI's `--help` for the flag that takes a prompt. A lane's prompt cap is `specforge gsd review-lane-cap`'s answer, from `review.max_prompt_tokens_per_reviewer.*`, `review.max_prompt_tokens` and `review.context_window_tokens.*`: a prompt over its cap is refused, never trimmed. The settings `review.models.*`, `review.timeouts.*` and `review.effort.*` are declared but inert for that reason: nothing reads them (`review.default_reviewers` is read)."
   ],
   "head": [
     "<cursor_skill_adapter>",
@@ -186,18 +186,18 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 1034,
+  "lines": 1121,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/review.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:8b30d7cc37999833c84dfaef7a049b127ae4ed3e0320ae2707b99f85cc0ecf5c",
+    "digest": "sha256:6f3e2d3c0d4d863c95372c705efc2a6532408ccd5bb839304884510c0b04a825",
     "prompt": "@gsd/core@VERSION:review",
     "subject": "v1.0/02"
   },
-  "sha256": "8b30d7cc37999833c84dfaef7a049b127ae4ed3e0320ae2707b99f85cc0ecf5c"
+  "sha256": "6f3e2d3c0d4d863c95372c705efc2a6532408ccd5bb839304884510c0b04a825"
 }

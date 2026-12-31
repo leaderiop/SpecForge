@@ -12,8 +12,8 @@ use std::collections::HashSet;
 
 use specforge_graph::GraphBuild;
 use specforge_protocol_types::{
-    EntityKindDescriptor, ExtensionDeclaration, FieldDescriptor, ValidationRuleDescriptor,
-    ValidationSeverity,
+    CodeDescriptor, EntityKindDescriptor, ExtensionDeclaration, FieldDescriptor,
+    ValidationRuleDescriptor, ValidationSeverity,
 };
 
 use crate::compilation::{RegistryBuild, build_registries};
@@ -43,14 +43,35 @@ fn w004(kind: &str) -> ValidationRuleDescriptor {
 
 /// The registry build of one extension declaring `kinds` as
 /// `(name, testable, supports_verify)`, the `abstract` flag on
-/// `behavior` (as @specforge/formal does) when `abstract_behaviors`, and
-/// `rules`.
+/// `behavior` (as a formal-methods extension does) when `abstract_behaviors`, and
+/// `rules`, whose codes it catalogues (a third party's rule code is its own, ADR 0286).
 fn declared(
     kinds: &[(&str, bool, bool)],
     abstract_behaviors: bool,
     rules: Vec<ValidationRuleDescriptor>,
 ) -> RegistryBuild {
+    registered(declaration(kinds, abstract_behaviors, rules))
+}
+
+/// The one extension [`declared`] builds, before it is registered.
+fn declaration(
+    kinds: &[(&str, bool, bool)],
+    abstract_behaviors: bool,
+    rules: Vec<ValidationRuleDescriptor>,
+) -> ExtensionDeclaration {
     let mut declaration = ExtensionDeclaration {
+        codes: rules
+            .iter()
+            .map(|rule| rule.code.clone())
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .map(|code| CodeDescriptor {
+                code,
+                title: "A test rule".into(),
+                explanation: "A test rule's finding.".into(),
+                ..Default::default()
+            })
+            .collect(),
         validation_rules: rules,
         entities: kinds
             .iter()
@@ -64,7 +85,7 @@ fn declared(
             .collect(),
         ..Default::default()
     };
-    declaration.handshake.name = "@specforge/testing".into();
+    declaration.handshake.name = "@test/testing".into();
     declaration.handshake.version = "1.0.0".into();
     if abstract_behaviors {
         declaration
@@ -80,6 +101,11 @@ fn declared(
                 ..Default::default()
             });
     }
+    declaration
+}
+
+/// The registry build of `declaration` alone, which must report nothing.
+fn registered(declaration: ExtensionDeclaration) -> RegistryBuild {
     let build = build_registries(vec![declaration]);
     assert!(
         build.diagnostics().next().is_none(),

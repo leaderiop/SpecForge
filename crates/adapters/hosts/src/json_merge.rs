@@ -184,7 +184,7 @@ fn parse(text: &str) -> Result<Node, String> {
 }
 
 fn value_of(text: &str, node: &Node) -> Value {
-    serde_json::from_str(&text[node.start..node.end]).unwrap_or(Value::Null)
+    specforge_ops::host::host_json(&text.as_bytes()[node.start..node.end]).unwrap_or(Value::Null)
 }
 
 /// Whether `value` is a hook handler install wrote.
@@ -354,6 +354,15 @@ fn strip(
     let spans: Vec<(usize, usize)> = children.iter().map(|(_, c, k)| (*k, c.end)).collect();
     cuts.extend(cuts_for(&spans, &removed));
     (cuts, false)
+}
+
+/// A flattened handler as a key two sets of them are compared by: its event, matcher and value as JSON.
+fn handler_key((event, matcher, value): &Flat) -> String {
+    format!(
+        "{} {} {value}",
+        Value::from(event.as_str()),
+        Value::from(matcher.clone())
+    )
 }
 
 /// The handlers `entries` would write, flattened as [`Ours::handlers`] is.
@@ -643,18 +652,20 @@ pub fn merge(
             .as_deref()
             .is_some_and(|n| scaffold.iter().any(|(k, _)| *k == n))
     };
-    let key = |keys: &[String], name: &str, value: &Value| format!("{keys:?} {name} {value}");
+    let key = |keys: &[String], name: &str, value: &Value| {
+        format!("{} {name} {value}", Value::from(keys.to_vec()))
+    };
     let mut have: Vec<String> = ours
         .named
         .iter()
         .map(|(k, n, v)| key(k, n, v))
-        .chain(ours.handlers.iter().map(|h| format!("{h:?}")))
+        .chain(ours.handlers.iter().map(handler_key))
         .collect();
     let mut want: Vec<String> = wanted
         .iter()
         .filter(|e| e.name.is_some() && !is_scaffold(e))
         .map(|e| key(&e.keys, e.name.as_deref().unwrap_or_default(), &e.value))
-        .chain(wanted_handlers(&wanted).iter().map(|h| format!("{h:?}")))
+        .chain(wanted_handlers(&wanted).iter().map(handler_key))
         .collect();
     have.sort();
     want.sort();

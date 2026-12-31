@@ -2,7 +2,8 @@
 //! referrer scan read a default no block takes, and a type name a derived field reads.
 
 use crate::edit::{project, refused};
-use crate::navigate::{SOFTWARE, at, compile};
+use crate::navigate::at;
+use crate::vocabulary::compile;
 use specforge_ops::authoring::edit::{self, Edit};
 use specforge_ops::authoring::rename;
 use specforge_ops::read::navigate::{Direction, ReferenceQuery};
@@ -21,7 +22,7 @@ const FLOWS: &str = "defaults behavior {\n  invariants [inv_a]\n}\n";
 
 #[specforge_test(requirement = "FEATURE-047")]
 fn rename_edits_a_default_no_block_takes() {
-    let p = compile(SOFTWARE, &[("rules.spec", RULES), ("flows.spec", FLOWS)]);
+    let p = compile(&[("rules.spec", RULES), ("flows.spec", FLOWS)]);
     let plan = rename::plan(&p.navigator(), "inv_a", "inv_b").unwrap();
     let files = plan
         .change()
@@ -42,7 +43,7 @@ fn rename_edits_a_default_no_block_takes() {
 
 #[test]
 fn tokens_hold_a_default_no_block_takes() {
-    let p = compile(SOFTWARE, &[("rules.spec", RULES), ("flows.spec", FLOWS)]);
+    let p = compile(&[("rules.spec", RULES), ("flows.spec", FLOWS)]);
     let nav = p.navigator();
     let mut found: Vec<String> = nav
         .tokens("inv_a", true)
@@ -58,12 +59,15 @@ fn tokens_hold_a_default_no_block_takes() {
 
 #[test]
 fn tokens_by_target_agrees_with_tokens_per_entity() {
-    let p = compile(SOFTWARE, &[("rules.spec", RULES), ("flows.spec", FLOWS)]);
+    let p = compile(&[("rules.spec", RULES), ("flows.spec", FLOWS)]);
     let nav = p.navigator();
     let by_target = nav.tokens_by_target();
     assert_eq!(by_target["inv_a"], nav.tokens("inv_a", false).unwrap());
     assert!(!by_target.contains_key("nothing"));
 }
+
+/// A kind no extension registers (E024): its list keeps the structural reading (ADR 0093 D5, D11).
+const UNREGISTERED: &str = "thing b \"B\" {\n  watchers [inv_a]\n}\n";
 
 const MEMBER: &str =
     "type User \"A user\" {\n  name string\n}\n\ntype Order \"An order\" {\n  owner User\n}\n";
@@ -122,7 +126,6 @@ fn rename_and_delete_find_the_same_tokens() {
     let one_value = format!("{B}  invariants inv_a\n}}\n");
     let untaken = "defaults behavior {\n  invariants [inv_a]\n}\n";
     let taken = format!("{untaken}\n{B}}}\n");
-    let undeclared = format!("{B}  watchers [inv_a]\n}}\n");
     let rules = "invariant inv_a \"A\" {\n  guarantee \"g\"\n}\n\ninvariant inv_b \"B\" {\n  guarantee \"g\"\n}\n";
     let events = "type Task \"Task\" {\n  id string\n}\n\nevent task_done \"Done Event\" {\n  payload Task\n}\n";
     let scheme =
@@ -179,8 +182,8 @@ fn rename_and_delete_find_the_same_tokens() {
             false,
         ),
         (
-            "undeclared field",
-            vec![("rules.spec", rules), ("b.spec", &undeclared)],
+            "unregistered kind",
+            vec![("rules.spec", rules), ("b.spec", UNREGISTERED)],
             "inv_a",
             ("rules.spec", 1),
             false,
@@ -245,7 +248,7 @@ const TYPE_WORD: &str = "type Customer \"Customer\" {\n  id string\n}\n\ntype In
 
 #[test]
 fn rename_and_find_references_agree_on_a_word_a_string_list_holds() {
-    let p = compile(SOFTWARE, &[("a.spec", TYPE_WORD)]);
+    let p = compile(&[("a.spec", TYPE_WORD)]);
     let nav = p.navigator();
     assert!(nav.tokens("Customer", false).unwrap().is_empty());
     assert!(nav.references("Customer", INCOMING).unwrap().is_empty());
@@ -255,11 +258,53 @@ fn rename_and_find_references_agree_on_a_word_a_string_list_holds() {
 }
 
 #[test]
-fn rename_edits_a_digits_only_name_an_undeclared_list_holds() {
-    let text = "invariant 03 \"A\" {\n  guarantee \"g\"\n}\n\ninvariant inv_b \"B\" {\n  guarantee \"g\"\n  see [03]\n}\n";
-    let p = compile(SOFTWARE, &[("a.spec", text)]);
+fn rename_edits_a_digits_only_name_a_reference_list_holds() {
+    let text = "invariant 03 \"A\" {\n  guarantee \"g\"\n}\n\nbehavior b \"B\" {\n  contract \"c\"\n  invariants [03]\n}\n";
+    let p = compile(&[("a.spec", text)]);
     let nav = p.navigator();
     let plan = rename::plan(&nav, "03", "inv_c").unwrap();
     let lines: Vec<usize> = plan.edits().iter().map(|e| e.span.start_line).collect();
     assert_eq!(lines, [1, 7], "{lines:?}");
+}
+
+/// A kind no extension registers keeps the structural reading (ADR 0093 D5, D11): a digits-only word in its list
+/// names the entity (ADR 0283), so a rename edits it.
+#[test]
+fn rename_edits_a_digits_only_name_an_unregistered_kinds_list_holds() {
+    let text = "invariant 03 \"A\" {\n  guarantee \"g\"\n}\n\nthing t \"T\" {\n  see [03]\n}\n";
+    let p = compile(&[("a.spec", text)]);
+    let nav = p.navigator();
+    let plan = rename::plan(&nav, "03", "inv_c").unwrap();
+    let lines: Vec<usize> = plan.edits().iter().map(|e| e.span.start_line).collect();
+    assert_eq!(lines, [1, 6], "{lines:?}");
+}
+
+/// A field its kind does not declare links nothing (ADR 0093): its word is no token, so a rename leaves it, the
+/// navigator holds none there, and a delete that unlinks references plans and leaves the line as written.
+#[specforge_test(requirement = "FEATURE-047")]
+fn an_undeclared_fields_word_is_no_token() {
+    let rules = "invariant inv_a \"A\" {\n  guarantee \"g\"\n}\n";
+    let watched = "behavior b \"B\" {\n  contract \"c\"\n  watchers [inv_a]\n}\n";
+    let c = project(&[("rules.spec", rules), ("b.spec", watched)]);
+    let nav = c.navigator();
+    let plan = rename::plan(&nav, "inv_a", "inv_z").unwrap();
+    let edited: Vec<&str> = plan.edits().iter().map(|e| e.span.file.as_str()).collect();
+    assert_eq!(edited, ["rules.spec"], "only the declaration is renamed");
+    let tokens: Vec<String> = nav
+        .tokens("inv_a", false)
+        .unwrap()
+        .iter()
+        .map(|t| at(&t.span))
+        .collect();
+    assert!(tokens.is_empty(), "{tokens:?}");
+    let delete = [Edit::Delete {
+        entity_id: "inv_a".into(),
+        unlink_references: true,
+    }];
+    let planned = edit::plan(&ProjectView::of(&c.project), &delete).unwrap();
+    let after = planned.change().after();
+    assert_eq!(
+        after.get("b.spec").map(String::as_str).unwrap_or(watched),
+        watched
+    );
 }

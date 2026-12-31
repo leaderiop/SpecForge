@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 commands/gsd/new-milestone.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 commands/gsd/new-milestone.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 
 <arguments>$ARGUMENTS</arguments>
 
@@ -16,7 +16,7 @@ Brownfield equivalent of new-project. The project exists and has history. Gather
 - the `milestone` and `phase` entities — phase structure (continues numbering)
 - the computed project state — reset for new milestone
 
-**After:** `/gsd:plan-phase [N]` to start execution.
+**After:** Run `/gsd:discuss-phase [N]` to clarify the approach (or `/gsd:plan-phase [N]` to plan directly); then `/gsd:execute-phase [N]` to execute.
 </objective>
 
 <execution_context>

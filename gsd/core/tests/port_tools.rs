@@ -20,6 +20,8 @@ mod host_options;
 mod ledger;
 #[path = "common/port_map.rs"]
 mod port_map;
+#[path = "port_tools/scan.rs"]
+mod scan;
 #[path = "common/specforge_only.rs"]
 mod specforge_only;
 #[path = "port_tools/state_files.rs"]
@@ -91,7 +93,7 @@ const KEEP: &[(&str, &str)] = &[
     // runs the user's own CLI to check it lists a subcommand
     (
         "agents/gsd-verifier.md",
-        r#"node $CLI_PATH --help 2>&1 | grep -q "$EXPECTED_SUBCOMMAND""#,
+        r#"specforge run --deadline 10 --format json -- node "$CLI_PATH" --help"#,
     ),
 ];
 

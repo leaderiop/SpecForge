@@ -1,7 +1,7 @@
 use "a"
 
-behavior beta "Beta" {
-  category command
-  contract "The system MUST do beta"
-  verify unit "does beta"
+requirement BETA-01 "Beta" {
+  text     "The system does beta"
+  category "Cycle"
+  tier     v2
 }

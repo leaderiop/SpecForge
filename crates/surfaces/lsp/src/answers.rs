@@ -39,7 +39,11 @@ pub use crate::client_support::ClientSupport;
 fn content_modified(file: &str) -> Error {
     Error {
         code: ErrorCode::ServerError(-32801),
-        message: format!("{file} changed since the project was compiled; try again").into(),
+        // Text the editor shows a person: the display door (D-26).
+        message: crate::display::held_lines(&format!(
+            "{file} changed since the project was compiled; try again"
+        ))
+        .into(),
         data: None,
     }
 }
@@ -104,7 +108,7 @@ pub fn hover(state: &LspState, uri: &Url, position: Position) -> Option<Hover> {
             specforge_ops::read::inspect::inspect(&view, id.as_str())
                 .ok()
                 .map(|facts| {
-                    let coverage = specforge_ops::read::inspect::coverage(&view, &facts);
+                    let coverage = specforge_ops::read::inspect::coverage(&facts);
                     // The word a one-line span holds in the buffer, where the buffer is the compiled text.
                     let written = |span: &specforge_common::SourceSpan| {
                         compiled.range(span)?;
@@ -371,7 +375,11 @@ pub fn rename(
     ) {
         Ok(plan) => plan,
         Err(e) if e.error.kind == specforge_ops::OpErrorKind::EntityNotFound => return Ok(None),
-        Err(e) => return Err(Error::invalid_params(e.error.message)),
+        Err(e) => {
+            return Err(Error::invalid_params(crate::display::held_lines(
+                &e.error.message,
+            )));
+        }
     };
 
     // The edits are positions in the compiled text and apply to the editor's buffer: a file
@@ -519,11 +527,14 @@ pub fn resolve_code_action(state: &LspState, action: CodeAction) -> Result<CodeA
         .into_iter()
         .find(|offer| offer.title() == action.title)
         .ok_or_else(|| {
-            Error::invalid_params(format!("the fix '{}' is no longer offered", action.title))
+            Error::invalid_params(crate::display::held_lines(&format!(
+                "the fix '{}' is no longer offered",
+                action.title
+            )))
         })?;
-    let fix = offer
-        .fix(&navigator)
-        .map_err(|refusal| Error::invalid_params(refusal.error.message))?;
+    let fix = offer.fix(&navigator).map_err(|refusal| {
+        Error::invalid_params(crate::display::held_lines(&refusal.error.message))
+    })?;
     fix_to_code_action(&compiled, fix).map_err(|Unplaced(file)| content_modified(file.as_str()))
 }
 
@@ -563,7 +574,7 @@ pub fn code_lenses(state: &LspState, uri: &Url) -> Option<Vec<CodeLens>> {
     let threads: BTreeMap<String, String> =
         route_traces(&state.view(), entries.iter().map(|e| e.id.as_str()))
             .into_iter()
-            .map(|t| (t.entity_id.clone(), t.summary()))
+            .map(|t| (t.entity_id.to_string(), t.summary()))
             .collect();
     let mut lenses = Vec::new();
     for entry in entries {

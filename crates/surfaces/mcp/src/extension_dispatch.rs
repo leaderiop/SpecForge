@@ -7,6 +7,8 @@
 //! call's event sink when the export returned, whatever it answered.
 
 use serde_json::{Value, json};
+use specforge_common::remedy::Held;
+use specforge_common::written_json::Json;
 use specforge_effects::EffectsMode;
 use specforge_ops::extension::command::{CommandFormat, ExtensionCommand, RunError};
 use specforge_ops::extension::lend;
@@ -21,6 +23,7 @@ use crate::resource::{ReadOutcome, ResourceText};
 use crate::surface_table::{ResourceEntry, ToolEntry, ToolKind};
 use crate::target::{Call, ProjectRef};
 use crate::tool::{ErrorCode, McpError, ToolOutcome};
+use specforge_common::remedy::Declared;
 
 /// The extension tool `entry`, called with `arguments` over the call's
 /// project: an explicit tool's arguments its declared schema refuses are
@@ -39,12 +42,12 @@ pub(crate) fn run_tool(call: &mut Call<'_>, entry: &ToolEntry, arguments: &Value
             input_schema,
             output_schema,
         } => {
-            if let Err(refused) = check_input(input_schema, arguments) {
+            if let Err(refused) = check_input(input_schema.exact(), arguments) {
                 return refused;
             }
             match call.project() {
                 Ok(project) => {
-                    let schema = output_schema.as_ref();
+                    let schema = output_schema.as_ref().map(Declared::exact);
                     mcp_tool_adapter(&project, entry, export, schema, arguments, mode)
                 }
                 Err(refused) => (refused.into(), None),
@@ -124,14 +127,13 @@ fn check_input(schema: &Value, arguments: &Value) -> Result<(), ToolOutcome> {
     if violations.is_empty() {
         return Ok(());
     }
+    let listed = violations.join("; ");
+    let not_sent = specforge_common::credential_shape::not_sent(&listed);
     Err(McpError::new(
         ErrorCode::InvalidInput,
-        format!(
-            "the arguments do not match the tool's input schema: {}",
-            violations.join("; ")
-        ),
+        format!("the arguments do not match the tool's input schema: {listed}{not_sent}"),
     )
-    .with_data(json!({ "violations": violations }))
+    .with_data(&json!({ "violations": violations }))
     .into())
 }
 
@@ -160,17 +162,18 @@ fn mcp_tool_adapter(
         export,
         arguments,
     ) {
-        Ok(value) => match output_schema {
-            // An output the tool's own schema refuses is never served as
-            // its structured result.
-            Some(schema) => crate::reply::conforming(
-                &entry.name,
-                Source::Extension(&entry.extension),
-                schema,
-                ToolOutcome::ok(value),
-            ),
-            None => ToolOutcome::ok(value),
-        },
+        Ok(value) => {
+            // An output the tool's own schema refuses is never served as its structured result: judged as the guest
+            // wrote it, since a mask is no fault of the guest's (D-34(4)).
+            let source = Source::Extension(&entry.extension);
+            match output_schema
+                .and_then(|schema| crate::reply::refused(&entry.name, source, schema, &value))
+            {
+                Some(refused) => refused.into(),
+                // The guest's JSON: prose to a model but what the graph holds (D-29(4)).
+                None => ToolOutcome::ok(&crate::held(&project.view()).reply(value)),
+            }
+        }
         // A failed call is the tool's error, and no dispatch is recorded.
         Err(error) => return (failed_call(&error).into(), None),
     };
@@ -231,7 +234,8 @@ fn command_adapter(
                 exit_code: output.exit_code,
                 duration_ms: elapsed_ms(started),
             };
-            (output_result(command, output), Some(event))
+            let held = crate::held(&project.view());
+            (output_result(command, output, &held), Some(event))
         }
         Err(RunError::Args(refused)) => (refused_args(&refused).into(), None),
         Err(RunError::Call(error)) => (failed_call(&error).into(), None),
@@ -260,14 +264,13 @@ fn refused_args(error: &ArgError) -> McpError {
         | ArgError::NotBool { name, .. }
         | ArgError::Unknown { name, .. } => Some(name),
     };
-    let mut refused = McpError::new(ErrorCode::InvalidInput, error.message());
+    let refused = specforge_ops::extension::command::refused(error).message;
+    let mut refused = McpError::new(ErrorCode::InvalidInput, refused);
     if let Some(argument) = argument {
         refused = refused.with_argument(argument);
     }
     match error.suggestion() {
-        Some(close) => {
-            refused.with_data_field("suggestion", json!(format!("did you mean '{close}'?")))
-        }
+        Some(close) => refused.with_data_field("suggestion", &format!("did you mean '{close}'?")),
         None => refused,
     }
 }
@@ -305,7 +308,9 @@ fn resource_adapter(
                 mime_type: read.mime_type.clone(),
                 duration_ms: elapsed_ms(started),
             };
-            let text = ResourceText::new(read.mime_type, read.content);
+            // An extension's content: text no type describes, prose to a model but what the graph holds (D-29(4)).
+            let content = crate::held(&project.view()).text(&read.content);
+            let text = ResourceText::new(read.mime_type, crate::ModelText::Made(content));
             (Ok(text), Some(event))
         }
         Err(error) => (Err(Box::new(failed_call(&error))), None),
@@ -324,15 +329,13 @@ fn own_error(error: CommandError) -> McpError {
     };
     let mut refused = McpError::new(code, error.message);
     if code == ErrorCode::InternalError {
-        refused = refused.with_data_field("code", json!(error.code));
+        refused = refused.with_data_field("code", &error.code);
     }
     if let Some(entity) = error.entity_id {
         refused = refused.with_entity(entity);
     }
     match error.suggestion {
-        Some(close) => {
-            refused.with_data_field("suggestion", json!(format!("did you mean '{close}'?")))
-        }
+        Some(close) => refused.with_data_field("suggestion", &format!("did you mean '{close}'?")),
         None => refused,
     }
 }
@@ -357,7 +360,8 @@ fn failed_run(command: &ExtensionCommand, output: CommandOutput) -> McpError {
     if !shown.is_empty() {
         message = format!("{message}: {shown}");
     }
-    McpError::new(ErrorCode::InternalError, message).with_data(json!({
+    // A command's output: text no type describes, prose to a model (D-29(3)).
+    McpError::new(ErrorCode::InternalError, message).with_data(&json!({
         "exit_code": output.exit_code,
         "stdout": output.stdout,
         "stderr": output.stderr,
@@ -368,18 +372,24 @@ fn failed_run(command: &ExtensionCommand, output: CommandOutput) -> McpError {
 /// asked for json (ADR 0011): a JSON object on stdout, and nothing on
 /// stderr, is the result's structured payload; a nonzero exit code is a
 /// [`failed_run`]. Otherwise its stdout, then its stderr when it wrote any.
-fn output_result(command: &ExtensionCommand, output: CommandOutput) -> ToolOutcome {
+/// A model reads it as prose but what the project holds (`held`, D-29(4)).
+fn output_result(
+    command: &ExtensionCommand,
+    output: CommandOutput,
+    held: &Held<'_>,
+) -> ToolOutcome {
     if output.exit_code != 0 {
         return failed_run(command, output).into();
     }
     if output.stderr.is_empty()
-        && let Ok(payload @ Value::Object(_)) = serde_json::from_str::<Value>(&output.stdout)
+        && let Some(payload @ Json::Object(_)) = Json::read(&output.stdout)
     {
-        return ToolOutcome::ok(payload);
+        return ToolOutcome::ok(&held.reply(payload));
     }
-    let mut blocks = vec![output.stdout];
+    let block = |text: &str| crate::ModelText::Made(held.text(text));
+    let mut blocks = vec![block(&output.stdout)];
     if !output.stderr.is_empty() {
-        blocks.push(output.stderr);
+        blocks.push(block(&output.stderr));
     }
     ToolOutcome::texts(blocks)
 }

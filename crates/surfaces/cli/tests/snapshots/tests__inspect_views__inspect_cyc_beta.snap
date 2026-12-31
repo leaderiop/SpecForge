@@ -3,6 +3,12 @@ source: crates/surfaces/cli/tests/inspect_views.rs
 expression: "normalized(&result, root)"
 ---
 {
+  "computed": [
+    "backlog",
+    "inserted",
+    "plans_complete",
+    "status"
+  ],
   "coverage_status": "not_testable",
   "declared": false,
   "diagnostics": [
@@ -12,102 +18,84 @@ expression: "normalized(&result, root)"
       "data": {
         "kind": "reference_cycle",
         "path": [
-          "alpha",
-          "beta",
-          "alpha"
+          "v1.0/01",
+          "v1.0/02",
+          "v1.0/01"
         ]
       },
       "file": "a.spec",
-      "line": 1,
-      "message": "reference cycle detected: alpha -> beta -> alpha",
+      "line": 4,
+      "message": "reference cycle detected: v1.0/01 -> v1.0/02 -> v1.0/01",
       "severity": "Warning",
       "span": {
         "end_col": 2,
-        "end_line": 3,
+        "end_line": 11,
         "file": "a.spec",
         "start_col": 1,
-        "start_line": 1
+        "start_line": 4
       },
       "suggestion": "break the cycle by removing or inverting one reference",
       "title": "Reference cycle detected"
     },
     {
-      "code": "W020",
+      "code": "gsd/E102",
       "column": 1,
-      "file": "a.spec",
-      "line": 4,
-      "message": "unrecognized field 'depends_on' on entity 'beta' of kind 'behavior' at a.spec",
-      "severity": "Warning",
-      "span": {
-        "end_col": 2,
-        "end_line": 6,
-        "file": "a.spec",
-        "start_col": 1,
-        "start_line": 4
+      "data": {
+        "entity": "v1.0/02",
+        "kind": "subject"
       },
-      "suggestion": null,
-      "title": "Unrecognized field"
-    },
-    {
-      "code": "W006",
-      "column": 1,
       "file": "a.spec",
-      "line": 4,
-      "message": "behavior 'beta' has no category — agents use category for task routing",
-      "origin": "@specforge/software",
-      "severity": "Warning",
-      "span": {
-        "end_col": 2,
-        "end_line": 6,
-        "file": "a.spec",
-        "start_col": 1,
-        "start_line": 4
-      },
-      "suggestion": null,
-      "title": "Behavior missing category"
-    },
-    {
-      "code": "E006",
-      "column": 1,
-      "file": "a.spec",
-      "line": 4,
-      "message": "behavior 'beta' is missing required field 'contract'",
+      "line": 13,
+      "message": "phase 'v1.0/02' is on a dependency cycle",
+      "origin": "@gsd/core",
       "severity": "Error",
       "span": {
         "end_col": 2,
-        "end_line": 6,
+        "end_line": 19,
         "file": "a.spec",
         "start_col": 1,
-        "start_line": 4
+        "start_line": 13
       },
-      "suggestion": null,
-      "title": "Missing required field"
+      "suggestion": "break the cycle: remove one depends_on",
+      "title": "Dependency cycle or forward dependency"
     }
   ],
-  "entity_id": "beta",
+  "entity_id": "v1.0/02",
   "fields": {
+    "backlog": false,
     "depends_on": [
-      "alpha"
+      "01"
+    ],
+    "goal": "Beta works",
+    "inserted": false,
+    "milestone": "v1.0",
+    "plans_complete": "0/0",
+    "slug": "beta",
+    "status": "not_started",
+    "success_criteria": [
+      "Beta starts",
+      "Beta stops"
     ]
   },
   "file": "a.spec",
-  "kind": "behavior",
+  "kind": "phase",
   "obligated": false,
   "referenced_by": [
-    "alpha"
+    "v1.0/01"
   ],
   "refers_to": [
-    "alpha"
+    "v1.0",
+    "v1.0/01"
   ],
   "revision": "sha256:[SHA256]",
-  "source_extension": "@specforge/software",
+  "source_extension": "@gsd/core",
   "source_span": {
     "end_col": 2,
-    "end_line": 6,
+    "end_line": 19,
     "file": "a.spec",
     "start_col": 1,
-    "start_line": 4
+    "start_line": 13
   },
   "testable": false,
-  "title": "B"
+  "title": "Beta"
 }

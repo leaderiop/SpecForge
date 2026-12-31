@@ -11,17 +11,20 @@ use serde_json::{Value, json};
 use specforge_test::prelude::*;
 
 const MAIN: &str = concat!(
-    "behavior alpha \"Alpha\" {\n",
-    "  contract \"The system MUST work\"\n",
+    "requirement alpha \"Alpha\" {\n",
+    "  text     \"The system MUST work\"\n",
+    "  category \"core\"\n",
+    "  tier     v2\n",
     "}\n",
 );
 
-const MESSY: &str = "behavior messy \"Messy\" {\ncontract \"The system MUST work\"\n}\n";
+const MESSY: &str =
+    "requirement messy \"Messy\" {\ntext \"The system MUST work\"\ncategory \"core\"\ntier v2\n}\n";
 
-/// A fresh served project holding [`MAIN`], `@specforge/software` enabled.
+/// A fresh served project holding [`MAIN`], `@gsd/core` and its required peer enabled.
 fn served() -> Served {
     TestProject::new()
-        .enabling(&["@specforge/software"])
+        .enabling(&["@specforge/checks", "@gsd/core"])
         .file("main.spec", MAIN)
         .serve_components()
 }
@@ -54,66 +57,47 @@ fn refusal(served: &mut Served, tool: &str, arguments: Value) -> (String, String
     )
 }
 
-/// Every tool that reads the recorded report, with arguments that reach it.
-fn report_readers() -> Vec<(&'static str, Value)> {
-    vec![
-        ("specforge.stats", json!({})),
-        ("specforge.coverage", json!({})),
-        ("specforge.inspect", json!({"entity_id": "alpha"})),
-        (
-            "specforge.query",
-            json!({"entity_id": "alpha", "include_coverage": true}),
-        ),
-        // `specforge.trace`'s plan check reads no report: tools_core
-        // `a_report_the_plan_check_does_not_read_fails_no_plan`.
-        ("specforge.analyze", json!({})),
-    ]
-}
+// `specforge.analyze` is the one tool that reads the recorded report: `specforge.stats`, `specforge.coverage`,
+// `specforge.inspect` and `specforge.query` read the standings (ADR 0394 D5), and `specforge.trace`'s plan check
+// reads none either (tools_core `a_report_the_plan_check_does_not_read_fails_no_plan`).
 
 #[test]
-fn an_unparsable_report_refuses_every_view() {
+fn an_unparsable_report_refuses_analyze() {
     let mut served = served();
     report(&served, "{");
 
-    for (tool, arguments) in report_readers() {
-        let (code, diagnostic) = refusal(&mut served, tool, arguments);
-        assert_eq!(
-            (code.as_str(), diagnostic.as_str()),
-            ("schema_mismatch", "E045"),
-            "{tool}"
-        );
-    }
+    let (code, diagnostic) = refusal(&mut served, "specforge.analyze", json!({}));
+    assert_eq!(
+        (code.as_str(), diagnostic.as_str()),
+        ("schema_mismatch", "E045")
+    );
+    // The review and trace prompts read the standings, not the report.
     for (prompt, arguments) in [
         ("review", json!({})),
-        ("trace", json!({"plan": agent_plan(&["alpha"])})),
+        ("trace", json!({"entity_id": "alpha"})),
     ] {
         let reply = get_prompt(
             &mut served,
             &format!("specforge://prompts/{prompt}"),
             arguments,
         );
-        let data = &reply["error"]["data"];
-        assert_eq!(data["code"], "schema_mismatch", "{prompt}: {reply}");
-        assert_eq!(data["diagnostic"]["code"], "E045", "{prompt}: {reply}");
+        assert!(reply.get("error").is_none(), "{prompt}: {reply}");
     }
 }
 
 #[cfg(unix)]
 #[specforge_test(requirement = "FEATURE-064")]
-fn a_locked_report_is_permission_denied_on_every_tool() {
+fn a_locked_report_is_permission_denied_on_analyze() {
     let mut served = served();
     if !lock(&served) {
         return;
     }
 
-    for (tool, arguments) in report_readers() {
-        let (code, diagnostic) = refusal(&mut served, tool, arguments);
-        assert_eq!(
-            (code.as_str(), diagnostic.as_str()),
-            ("permission_denied", "E045"),
-            "{tool}"
-        );
-    }
+    let (code, diagnostic) = refusal(&mut served, "specforge.analyze", json!({}));
+    assert_eq!(
+        (code.as_str(), diagnostic.as_str()),
+        ("permission_denied", "E045")
+    );
 }
 
 #[specforge_test(requirement = "FEATURE-064")]
@@ -149,7 +133,7 @@ fn a_relative_test_results_is_under_the_project_root() {
 }
 
 /// A region the formatter cannot parse and keeps as written (W142).
-const REGION: &str = "behavior broken \"Broken\" {\n  @@@ ]]\n}\n";
+const REGION: &str = "requirement broken \"Broken\" {\n  @@@ ]]\n}\n";
 
 /// What `specforge.format` answers for `arguments` over a fresh project
 /// holding `text` as `messy.spec`: `(isError, ok, all_clean)`.
@@ -183,7 +167,7 @@ fn format_ok_is_the_cli_verdict() {
         (false, json!(true), json!(false))
     );
     // A clean file under --check: exit 0.
-    let clean = "behavior messy \"Messy\" {\n  contract \"The system MUST work\"\n}\n";
+    let clean = "requirement messy \"Messy\" {\n  text     \"The system MUST work\"\n  category \"core\"\n  tier     v2\n}\n";
     assert_eq!(
         format_verdict(clean, json!({"check": true})),
         (false, json!(true), json!(true))
@@ -268,7 +252,7 @@ fn a_directory_that_is_no_project_is_formatted_with_the_defaults() {
 fn a_directory_that_is_no_project_is_migrated() {
     let mut served = nothing_served();
     let dir = loose(
-        "// specforge-format: 0.1\nbehavior old_one \"Old\" {\n}\n",
+        "// specforge-format: 0.1\nrequirement old_one \"Old\" {\n}\n",
         "old.spec",
     );
 
@@ -293,7 +277,7 @@ fn a_migration_that_cannot_read_a_file_is_a_schema_mismatch() {
     let mut served = served();
     served.write(
         "bad.spec",
-        "// specforge-format: 99.0\nbehavior bad \"Bad\" {\n}\n",
+        "// specforge-format: 99.0\nrequirement bad \"Bad\" {\n}\n",
     );
 
     let error = mcp_error(&call_tool(&mut served, "specforge.migrate", json!({})));
@@ -331,7 +315,7 @@ fn migrate_ok_is_the_cli_verdict() {
     let mut bad = served();
     bad.write(
         "bad.spec",
-        "// specforge-format: 99.0\nbehavior bad \"Bad\" {\n}\n",
+        "// specforge-format: 99.0\nrequirement bad \"Bad\" {\n}\n",
     );
     let error = mcp_error(&call_tool(&mut bad, "specforge.migrate", json!({})));
     assert_eq!(error["code"], "schema_mismatch", "{error}");
@@ -342,13 +326,14 @@ fn served_with_old() -> Served {
     let served = served();
     served.write(
         "old.spec",
-        "// specforge-format: 0.1\nbehavior old_one \"Old\" {\n}\n",
+        "// specforge-format: 0.1\nrequirement old_one \"Old\" {\n}\n",
     );
     served
 }
 
 /// A `specforge.json` with an exclude entry that is no glob pattern: an E069 every run goes around.
-const CONFIG_WITH_A_PROBLEM: &str = r#"{"extensions": ["@specforge/software"], "exclude": ["["]}"#;
+const CONFIG_WITH_A_PROBLEM: &str =
+    r#"{"extensions": ["@specforge/checks", "@gsd/core"], "exclude": ["["]}"#;
 
 #[specforge_test(requirement = "FEATURE-068")]
 fn format_goes_around_a_config_problem_without_failing_the_call() {

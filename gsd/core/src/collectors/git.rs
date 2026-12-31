@@ -39,7 +39,7 @@
 //! Also ports gsd-core bin/lib modules: git-base-branch.cjs.
 
 mod items;
-mod subject;
+pub(crate) mod subject;
 mod tags;
 #[cfg(test)]
 mod tests;

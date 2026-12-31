@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { shown } from "./display";
 import { fileUri } from "./paths";
 import { symbolIcon } from "./symbols";
 import { GraphNode, SessionGraph, graphChanged, sessionGraph } from "./lsp-client";
@@ -39,10 +40,11 @@ class EntityItem {
   ) {}
 }
 
+/** A field or the references of an entity: its name and its value as the server's display members write them. */
 class DetailItem {
   constructor(
-    public readonly label: string,
-    public readonly value: string
+    public readonly name: string,
+    public readonly text: string
   ) {}
 }
 
@@ -139,23 +141,18 @@ export class EntityTreeProvider
   private async getEntityDetails(
     element: EntityItem
   ): Promise<DetailItem[]> {
+    // Edges are matched by the data id; what is shown is each edge's and field's display members (D-27(4)).
     const id = element.entity.id;
-    const inspected = element.entity;
     const references = (this.graph?.graph.edges ?? [])
       .filter((e) => e.source === id)
-      .map((e) => `${e.label}: ${e.target}`);
+      .map((e) => `${e.display.label}: ${e.display.target}`);
 
     const details: DetailItem[] = [];
 
     // Show fields
-    if (inspected.fields) {
-      for (const [key, value] of Object.entries(inspected.fields)) {
-        const displayValue = Array.isArray(value)
-          ? value.join(", ")
-          : String(value ?? "");
-        if (displayValue) {
-          details.push(new DetailItem(key, displayValue));
-        }
+    for (const [name, text] of element.entity.display.fields) {
+      if (text) {
+        details.push(new DetailItem(name, text));
       }
     }
 
@@ -174,9 +171,9 @@ export class EntityTreeProvider
   // --- TreeItem factories ---
 
   private toKindGroupTreeItem(element: KindGroupItem): vscode.TreeItem {
-    const label = `${formatKindLabel(element.kind)} (${element.entities.length})`;
+    const label = `${formatKindLabel(element.entities[0].display.kind.toLowerCase())} (${element.entities.length})`;
     const item = new vscode.TreeItem(
-      label,
+      shown(label),
       vscode.TreeItemCollapsibleState.Collapsed
     );
     item.iconPath = symbolIcon(this.graph?.kinds[element.kind]);
@@ -186,21 +183,24 @@ export class EntityTreeProvider
 
   private toEntityTreeItem(element: EntityItem): vscode.TreeItem {
     const entity = element.entity;
-    const label = entity.id;
+    // The id, title and kind are data the server answers raw (a collected fact's id may hold a file name's
+    // bidirectional character, a title a key): the tree shows their display members, masked and escaped by the
+    // server, through `shown`, and navigates by the raw file.
     const item = new vscode.TreeItem(
-      label,
+      shown(entity.display.id),
       vscode.TreeItemCollapsibleState.Collapsed
     );
 
-    if (entity.title) {
-      item.description = entity.title;
+    if (entity.display.title) {
+      item.description = shown(entity.display.title);
     }
 
     item.iconPath = symbolIcon(this.graph?.kinds[element.kind]);
     item.contextValue = "entity";
-    item.tooltip = entity.title
-      ? `${entity.kind}: ${entity.id}\n${entity.title}`
-      : `${entity.kind}: ${entity.id}`;
+    item.tooltip = [`${entity.display.kind}: ${entity.display.id}`, entity.display.title]
+      .filter(Boolean)
+      .map(shown)
+      .join("\n");
 
     // Navigate to definition on click
     if (entity.file) {
@@ -224,10 +224,10 @@ export class EntityTreeProvider
 
   private toDetailTreeItem(element: DetailItem): vscode.TreeItem {
     const item = new vscode.TreeItem(
-      element.label,
+      shown(element.name),
       vscode.TreeItemCollapsibleState.None
     );
-    item.description = element.value;
+    item.description = shown(element.text);
     item.iconPath = new vscode.ThemeIcon("dash");
     item.contextValue = "entityDetail";
     return item;

@@ -480,3 +480,179 @@ fn a_module_declaring_another_extension_is_e070() {
     // What was refused is not left loaded.
     assert!(!runtime.unload("@acme/a"));
 }
+
+/// What each retired extension's help names in its place (ADR 0394's fates), by its bare name.
+const FATES: [(&str, Option<&str>); 7] = [
+    ("software", Some("@gsd/core")),
+    ("governance", Some("@gsd/core")),
+    ("formal", None),
+    ("product", Some("@gsd/core")),
+    ("testing", None),
+    ("cargo-test", Some("@rust/test")),
+    ("vitest", Some("@javascript/vitest")),
+];
+
+#[specforge_test_macros::test(requirement = "FEATURE-028")]
+fn a_retired_extension_is_e028_naming_its_replacement() {
+    use specforge_common::retired::RETIRED_EXTENSIONS;
+    let add = ["specforge", "add"].join(" ");
+    let retired: Vec<String> = RETIRED_EXTENSIONS.iter().map(|r| r.package()).collect();
+    // No lock, a lock that holds another extension, a lock entry under a retired name, an unreadable lock: the
+    // answer is the same, decided before the lock is asked.
+    for lock in ["none", "read", "retired entry", "unreadable"] {
+        let dir = TempDir::new().unwrap();
+        match lock {
+            "read" => install(dir.path(), &runtime(), &["@acme/a"]),
+            "retired entry" => install(dir.path(), &runtime(), &[retired[0].as_str()]),
+            "unreadable" => {
+                std::fs::write(dir.path().join("specforge.lock"), "not a lock {{{").unwrap()
+            }
+            _ => {}
+        }
+
+        let loaded = load_with(dir.path(), &retired, &runtime());
+
+        let reported = reported(dir.path(), &loaded);
+        assert_eq!(reported.len(), 7, "{lock}: {reported:#?}");
+        for ((diagnostic, (name, replacement)), enabled) in
+            reported.iter().zip(FATES).zip(&loaded.enabled)
+        {
+            let package = retired
+                .iter()
+                .find(|p| p.ends_with(&format!("/{name}")))
+                .unwrap();
+            assert_eq!(diagnostic.code, "E028", "{lock}: {diagnostic:?}");
+            assert_eq!(
+                diagnostic.message,
+                format!("extension '{package}' was retired in v1.8 (ADR 0394)"),
+                "{lock}"
+            );
+            let help = diagnostic.suggestion.as_deref().unwrap();
+            assert!(
+                help.starts_with(&format!(
+                    "edit specforge.json: remove \"{package}\" from \"extensions\""
+                )),
+                "{lock}: {help}"
+            );
+            match replacement {
+                Some(replacement) => assert!(
+                    help.contains(&format!(
+                        "add \"{replacement}\" there if it is not there yet"
+                    )),
+                    "{lock}: {help}"
+                ),
+                None => assert!(!help.contains(" add "), "{lock}: {help}"),
+            }
+            assert!(!help.contains(&add), "{lock}: {help}");
+            assert!(
+                matches!(
+                    enabled.failure.as_ref().unwrap().problem,
+                    LoadProblem::Retired(_)
+                ),
+                "{lock}"
+            );
+        }
+    }
+
+    // A name that was never retired keeps its remedy.
+    let dir = TempDir::new().unwrap();
+    let loaded = load_with(dir.path(), &entries(&["@acme/zz"]), &runtime());
+    let help = reported(dir.path(), &loaded)[0].suggestion.clone().unwrap();
+    assert!(help.contains(&format!("{add} @acme/zz")), "{help}");
+
+    // A version written after the name is still the retired extension; a near name is none, and has its own outcome:
+    // not installed, or (another case) no package name (E072).
+    let software = &retired[0];
+    for entry in [
+        format!("{software}@1.0"),
+        format!("{software}x"),
+        software.replace("@specforge/", "@other/"),
+        software.replace("@specforge/", "@SpecForge/"),
+    ] {
+        let dir = TempDir::new().unwrap();
+        let loaded = load_with(dir.path(), &entries(&[entry.as_str()]), &runtime());
+        let problem = &loaded.enabled[0].failure.as_ref().unwrap().problem;
+        let diagnostic = &reported(dir.path(), &loaded)[0];
+        match entry.as_str() {
+            suffixed if suffixed.ends_with("@1.0") => {
+                assert!(
+                    matches!(problem, LoadProblem::Retired(_)),
+                    "{entry}: {problem:?}"
+                );
+                assert_eq!(diagnostic.message, RETIRED_EXTENSIONS[0].message());
+            }
+            cased if cased.starts_with("@SpecForge/") => assert!(
+                matches!(problem, LoadProblem::NotAPackageName { .. }),
+                "{entry}: {problem:?}"
+            ),
+            _ => assert_eq!(problem, &LoadProblem::NotInstalled, "{entry}"),
+        }
+        if !entry.ends_with("@1.0") {
+            assert!(!diagnostic.message.contains("retired"), "{diagnostic:?}");
+        }
+    }
+}
+
+/// A credential right after an escaped character in an entry of `extensions` is masked in what the load reports
+/// (D-19(2)): the entry is redacted on its raw text, then escaped. A file entry's name holding a DeepSeek key after a
+/// line feed, a right-to-left override and ESC (E028), an entry that is no package name holding one (E072), and a file
+/// entry whose component declares no package name, named by the entry (E072).
+#[specforge_test_macros::test(requirement = "FEATURE-028")]
+fn a_credential_right_after_an_escaped_character_in_an_entry_is_masked() {
+    const KEY: &str = "sk-21f575e1710302d99b29fac9c2b7d266";
+    for (before, written) in [
+        ("\n", r"\n"),
+        ("\u{202e}", r"\u{202e}"),
+        ("\u{1b}", r"\u{1b}"),
+    ] {
+        let dir = TempDir::new().unwrap();
+        let all = entries(&[
+            &format!("n{before}{KEY}=missing.wasm"),
+            &format!("@acme/x{before}{KEY}"),
+        ]);
+
+        let loaded = load_with(dir.path(), &all, &runtime());
+
+        let all_reported = reported(dir.path(), &loaded);
+        let mut codes: Vec<&str> = all_reported.iter().map(|d| d.code.as_str()).collect();
+        codes.sort_unstable();
+        assert_eq!(codes, ["E028", "E072"], "{all_reported:?}");
+        for diagnostic in &all_reported {
+            for text in [
+                Some(diagnostic.message.as_str()),
+                diagnostic.suggestion.as_deref(),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                assert!(!text.contains("10302d99b29fac9c"), "{before:?}: {text}");
+            }
+        }
+        let e028 = all_reported.iter().find(|d| d.code == "E028").unwrap();
+        assert!(
+            e028.message.starts_with(&format!(
+                "extension entry 'n{written}‹masked›=missing.wasm' in specforge.json"
+            )),
+            "{}",
+            e028.message.as_str()
+        );
+
+        let dir = TempDir::new().unwrap();
+        let entry = format!("k{before}{KEY}.wasm");
+        file(dir.path(), &entry, b"\0asm entry");
+        let runtime = InProcessRuntime::new().binary(b"\0asm entry", extension("Bad"));
+
+        let loaded = load_with(dir.path(), &entries(&[&entry]), &runtime);
+
+        let reports = reported(dir.path(), &loaded);
+        assert_eq!(reports.len(), 1, "{reports:?}");
+        assert_eq!(reports[0].code, "E072");
+        assert!(
+            reports[0].message.starts_with(&format!(
+                "extension entry 'k{written}‹masked›.wasm' in specforge.json: 'Bad' is not a package name"
+            )),
+            "{}",
+            reports[0].message.as_str()
+        );
+    }
+}

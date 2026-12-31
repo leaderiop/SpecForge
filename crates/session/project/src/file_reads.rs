@@ -13,6 +13,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use specforge_common::slashed;
 use specforge_effects::contained::{Contained, Resolved};
 use specforge_effects::fs::SKIPPED;
 use specforge_effects::{Root, Roots};
@@ -164,7 +165,7 @@ fn glob_facts(read: &FileRead, glob: &str, ctx: &Ctx<'_>, budget: &mut usize) ->
     let facts = files
         .into_iter()
         .map(|path| {
-            let at = ctx.contained.resolve(&path, Root::Project).ok();
+            let at = ctx.contained.on_disk(&path, Root::Project).ok();
             fact(ctx, path, None, at.as_ref(), text_cap(read), budget)
         })
         .collect();
@@ -347,8 +348,4 @@ fn fact(
         Err(_) => fact.error = Some("unreadable".into()),
     }
     fact
-}
-
-fn slashed(path: &Path) -> String {
-    path.to_string_lossy().replace('\\', "/")
 }

@@ -5,6 +5,7 @@ use super::{
     Cardinality, ModelEntity, ModelExtension, ModelField, ModelIntermediate, ModelRelationship,
 };
 use crate::schema::{GraphProtocolSchema, SchemaEdgeType, SchemaEntityKind};
+use specforge_common::remedy::Data;
 use specforge_registry::FieldType;
 
 impl ModelIntermediate {
@@ -24,8 +25,8 @@ impl ModelIntermediate {
             .extensions
             .iter()
             .map(|ext| ModelExtension {
-                name: ext.name.clone(),
-                version: ext.version.clone(),
+                name: ext.name.to_string(),
+                version: ext.version.to_string(),
                 entity_count: 0,
                 edge_count: 0,
                 color: None,
@@ -35,7 +36,7 @@ impl ModelIntermediate {
         let edge_type_owners: Vec<(String, String)> = schema
             .edge_types
             .iter()
-            .map(|e| (e.label.clone(), e.source_extension.clone()))
+            .map(|e| (e.label.to_string(), e.source_extension.to_string()))
             .collect();
 
         ModelIntermediate {
@@ -95,7 +96,7 @@ fn build_entity(kind: &SchemaEntityKind) -> ModelEntity {
 
     for sf in &kind.fields {
         let field_type = sf.field_type;
-        let references = sf.target_kind.clone();
+        let references = sf.target_kind.clone().map(Data::into_inner);
 
         // Determine contribution info: "EdgeLabel -> target_kind"
         let contribution = match (&sf.edge, &sf.target_kind) {
@@ -106,7 +107,7 @@ fn build_entity(kind: &SchemaEntityKind) -> ModelEntity {
 
         // Track cross-extension contributions
         let contributed_by = if sf.source_extension != kind.source_extension {
-            let ext = sf.source_extension.clone();
+            let ext = sf.source_extension.to_string();
             if !enhancing_extensions.contains(&ext) {
                 enhancing_extensions.push(ext.clone());
             }
@@ -116,15 +117,18 @@ fn build_entity(kind: &SchemaEntityKind) -> ModelEntity {
         };
 
         fields.push(ModelField {
-            name: sf.name.clone(),
+            name: sf.name.to_string(),
             field_type,
             required: sf.required,
             description: sf.description.clone(),
             default_value: sf.default_value.clone(),
-            enum_values: sf.enum_values.clone(),
+            enum_values: sf
+                .enum_values
+                .clone()
+                .map(|all| all.into_iter().map(Data::into_inner).collect()),
             is_primary_key: false,
             references,
-            edge_label: sf.edge.clone(),
+            edge_label: sf.edge.clone().map(Data::into_inner),
             contributed_by,
             contribution,
         });
@@ -133,8 +137,8 @@ fn build_entity(kind: &SchemaEntityKind) -> ModelEntity {
     enhancing_extensions.sort();
 
     ModelEntity {
-        name: kind.name.clone(),
-        extension: kind.source_extension.clone(),
+        name: kind.name.to_string(),
+        extension: kind.source_extension.to_string(),
         description: None,
         dot_color: kind.dot_color.clone(),
         fields,
@@ -173,9 +177,9 @@ fn build_relationships(
                 infer_cardinality(&edge.label, source_entity, Some(target_entity))
                     .unwrap_or((Cardinality::ManyToMany, None));
             relationships.push(ModelRelationship {
-                name: edge.label.clone(),
-                source: source_name.clone(),
-                target: target_name.clone(),
+                name: edge.label.to_string(),
+                source: source_name.to_string(),
+                target: target_name.to_string(),
                 cardinality,
                 source_field,
                 description: None,

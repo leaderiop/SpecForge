@@ -19,8 +19,8 @@ const A_TWO: &[u8] = b"\0asm in-process @x/a 1.0.0 two";
 fn runtime() -> InProcessRuntime {
     serving_builtin(
         candidates(),
-        "@specforge/product",
-        declaring("@specforge/product", "1.0.0", &[]),
+        "@gsd/core",
+        declaring("@gsd/core", "1.0.0", &[]),
     )
     .binary(A_ONE, declaring("@x/a", "1.0.0", &[]))
     .binary(A_TWO, declaring("@x/a", "1.0.0", &[]))
@@ -83,15 +83,15 @@ fn init_enables_once_an_extension_two_specifiers_name_the_same_way() {
     let extensions = vec![
         a.display().to_string(),
         again.display().to_string(),
-        "@specforge/product".to_string(),
-        "@specforge/product@latest".to_string(),
+        "@gsd/core".to_string(),
+        "@gsd/core@latest".to_string(),
     ];
 
     let outcome = init_with(&dir, &extensions, &runtime()).unwrap();
 
     let count = |name: &str| outcome.extensions.iter().filter(|n| *n == name).count();
     assert_eq!(count("@x/a"), 1, "{:?}", outcome.extensions);
-    assert_eq!(count("@specforge/product"), 1, "{:?}", outcome.extensions);
+    assert_eq!(count("@gsd/core"), 1, "{:?}", outcome.extensions);
     let lock = std::fs::read_to_string(dir.join("specforge.lock")).unwrap();
     assert_eq!(lock.matches("\"@x/a\"").count(), 1, "{lock}");
 }
@@ -187,16 +187,11 @@ fn init_reads_each_string_as_one_specifier() {
     let dir = scratch.path().join("demo");
     let runtime = serving_builtin(
         runtime(),
-        "@specforge/governance",
-        declaring("@specforge/governance", "1.0.0", &[]),
+        "@code/core",
+        declaring("@code/core", "1.0.0", &[]),
     );
 
-    let error = init_with(
-        &dir,
-        &["@specforge/product,@specforge/governance".to_string()],
-        &runtime,
-    )
-    .unwrap_err();
+    let error = init_with(&dir, &["@gsd/core,@code/core".to_string()], &runtime).unwrap_err();
 
     assert_eq!(error.error.code, "E054");
     assert_eq!(error.subject, Some(InitField::Extensions));

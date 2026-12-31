@@ -38,7 +38,7 @@ fn ship_pre_in(project: &std::path::Path, bin: &std::path::Path) -> (String, Str
 fn linked_bin() -> tempfile::TempDir {
     let bin = tempfile::tempdir().expect("a bin dir");
     std::os::unix::fs::symlink(
-        std::env::var_os("SPECFORGE_BIN").expect("SPECFORGE_BIN"),
+        crate::harness::specforge_bin(),
         bin.path().join("specforge"),
     )
     .expect("a link");
@@ -59,7 +59,7 @@ fn the_hook_line_is_empty_without_a_capability() {
 fn the_hook_line_holds_one_answer_per_capability_extension() {
     let p = project("empty").with_extension("@gsd/security", "GSD_SECURITY_WASM");
     let bin = tempfile::tempdir().expect("a bin dir");
-    let real = std::env::var("SPECFORGE_BIN").expect("SPECFORGE_BIN");
+    let real = crate::harness::specforge_bin().display().to_string();
     shim(
         bin.path(),
         "specforge",
@@ -80,7 +80,7 @@ fn the_hook_line_holds_one_answer_per_capability_extension() {
     }
     // the security gate asks `security-hooks` for its active security entries: the pick prints
     // the capId of each, as the answer's activeHooks hold them
-    let out = Command::new(std::env::var("SPECFORGE_BIN").expect("SPECFORGE_BIN"))
+    let out = Command::new(crate::harness::specforge_bin())
         .current_dir(p.root())
         .args([
             "gsd",

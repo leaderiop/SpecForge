@@ -9,7 +9,7 @@ use specforge_test::prelude::*;
 #[specforge_test(requirement = "FEATURE-068")]
 fn remove_extension_refuses_a_builtin_another_requires_with_e027_unless_forced() {
     let mut served = TestProject::new()
-        .enabling(&["@specforge/testing", "@specforge/cargo-test"])
+        .enabling(&["@code/core", "@rust/cargo"])
         .file("main.spec", "")
         .serve_components();
     let config = served.root().join("specforge.json");
@@ -18,7 +18,7 @@ fn remove_extension_refuses_a_builtin_another_requires_with_e027_unless_forced()
     let resp = call_tool(
         &mut served,
         "specforge.remove_extension",
-        json!({"name": "@specforge/testing"}),
+        json!({"name": "@code/core"}),
     );
     let error = crate::tool_errors::mcp_error(&resp);
     assert_eq!(error["diagnostic"]["code"], "E027", "{error}");
@@ -26,7 +26,7 @@ fn remove_extension_refuses_a_builtin_another_requires_with_e027_unless_forced()
         error["diagnostic"]["message"]
             .as_str()
             .unwrap()
-            .contains("@specforge/cargo-test"),
+            .contains("@rust/cargo"),
         "{error}"
     );
     assert_eq!(
@@ -38,9 +38,9 @@ fn remove_extension_refuses_a_builtin_another_requires_with_e027_unless_forced()
     let resp = call_tool(
         &mut served,
         "specforge.remove_extension",
-        json!({"name": "@specforge/testing", "force": true}),
+        json!({"name": "@code/core", "force": true}),
     );
     assert_eq!(resp["result"]["isError"], false, "{resp}");
     let after: Value = serde_json::from_slice(&std::fs::read(&config).unwrap()).unwrap();
-    assert_eq!(after["extensions"], json!(["@specforge/cargo-test"]));
+    assert_eq!(after["extensions"], json!(["@rust/cargo"]));
 }

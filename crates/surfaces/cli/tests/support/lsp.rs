@@ -104,13 +104,14 @@ impl Client {
         self.open_workspace_with(root, json!({})).await;
     }
 
-    /// Initialize on `root` as a client declaring `capabilities`, and
-    /// wait until background indexing ends.
+    /// Initialize on `root` as a client declaring `capabilities`, and that it shows the server's progress: that is how
+    /// this waits until background indexing ends.
     pub(crate) async fn open_workspace_with(
         &mut self,
         root: &std::path::Path,
-        capabilities: Value,
+        mut capabilities: Value,
     ) {
+        capabilities["window"]["workDoneProgress"] = json!(true);
         let uri = Url::from_file_path(root).unwrap().to_string();
         self.request(
             "initialize",

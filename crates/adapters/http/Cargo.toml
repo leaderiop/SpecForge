@@ -18,6 +18,8 @@ rustls-platform-verifier = { workspace = true }
 url = "2.5"
 # reqwest's own reading of the system's and the environment's proxies: whether a request went through one.
 hyper-util = { version = "0.1.20", default-features = false, features = ["client-proxy-system"] }
+# The HTTP reader reqwest answers with, the version it locks: an answer that is no HTTP is its parse error, by type.
+hyper = { version = "1.9.0", default-features = false }
 http = "1"
 # The facts a TLS probe reads of a certificate an untrusted server sent.
 x509-cert = { version = "0.2", default-features = false }

@@ -2,6 +2,8 @@
 
 mod ab_protocol;
 mod ab_seeds;
+#[path = "../common/accounted.rs"]
+mod accounted;
 mod agents;
 mod answer_members;
 // The extension's own UTC clock text, to build times relative to now.
@@ -92,6 +94,7 @@ mod node;
 mod node_test;
 mod parity_discuss;
 mod parity_gate_cutover;
+mod parity_gates;
 mod parity_ledger;
 mod parity_plans;
 mod parity_roadmap;
@@ -104,7 +107,6 @@ mod plan_rules;
 mod planned_paths;
 #[path = "../common/planning_names.rs"]
 mod planning_names;
-mod product;
 mod profile_gates;
 mod progress;
 mod prompts_audit;
@@ -137,6 +139,7 @@ mod rejudge_scope;
 mod release_gate;
 mod render_prompts;
 mod rendered_lines;
+mod resume;
 mod roadmap;
 #[path = "../common/roster.rs"]
 mod roster;
@@ -148,6 +151,7 @@ mod source_items;
 #[path = "../common/specforge_only.rs"]
 mod specforge_only;
 mod stale_truths;
+mod starter;
 mod strict_wave;
 mod thread_plan;
 #[path = "../common/tool_names.rs"]
@@ -157,6 +161,7 @@ mod verify_paths;
 mod verify_rules;
 mod verify_status;
 mod verify_verdicts;
+mod version;
 mod waive_trailer;
 
 use harness::project;

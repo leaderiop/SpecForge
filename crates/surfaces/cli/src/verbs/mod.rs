@@ -9,6 +9,7 @@ pub(crate) mod run;
 pub(crate) mod wait;
 
 use std::path::PathBuf;
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use specforge_effects::{EffectsMode, Ports};
@@ -166,12 +167,16 @@ impl<R: pick::Rows> VerbArgs<R> {
     }
 }
 
+/// The `--in` of `specforge git`, once its directory is the process's own: as much the process's as that is, and gone
+/// from it.
+static IN_DIR: OnceLock<String> = OnceLock::new();
+
 /// The verbs of the project `project` names, typed in the current directory, through `ports`.
 pub(crate) fn open(project: &crate::project::ProjectArg, ports: &Ports) -> Result<Verbs, OpError> {
     let root = project.root()?;
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let consent = UserConsent::at_root(&root);
-    Ok(Verbs::open(&root, &cwd, ports, &consent))
+    Ok(Verbs::open(&root, &cwd, ports, &consent).typed_with_in(IN_DIR.get().cloned()))
 }
 
 /// How a verb reports a refusal: the JSON error document on stdout, or with `--pick` `error[CODE]` on stderr, so a
@@ -184,14 +189,12 @@ pub(crate) fn refusal(format: OutputFormat, pick: bool) -> Refusal<'static> {
     }
 }
 
-/// `text` from a file, a repository or a server, as a terminal may show it (ADR 0230).
-pub(crate) fn shown(text: &str) -> std::borrow::Cow<'_, str> {
-    specforge_common::remedy::printable(text)
-}
+/// `text` from a file, a repository or a server, as a terminal may show it (ADR 0230): on one line.
+pub(crate) use crate::shown::line as shown;
 
 /// A duration as `timeout` reads one: `10` (seconds) or jiff's friendly form, `10s`, `500ms`, `2m`, `1h`, `1h30m`.
 pub(crate) fn parse_duration(text: &str) -> Result<Duration, String> {
-    let refused = || format!("{text:?} is no duration: write 10, 10s, 500ms, 2m or 1h");
+    let refused = || format!("\"{text}\" is no duration: write 10, 10s, 500ms, 2m or 1h");
     // A bare number is seconds, as `timeout` reads one; jiff reads every form with a unit.
     if let Ok(seconds) = text.parse::<u64>() {
         return Ok(Duration::from_secs(seconds));

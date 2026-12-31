@@ -113,3 +113,51 @@ fn a_file_entry_declaring_its_own_text_is_refused_when_another_entry_loads_that_
         "1.0.0"
     );
 }
+
+/// A `.wasm` file entry whose component declares a name v1.8 retired (ADR 0394) does not load: E028 naming the entry,
+/// the retirement and the edit of that entry, never the add command (ADR 0394 D23).
+#[specforge_test_macros::test(requirement = "FEATURE-028")]
+fn a_file_entry_declaring_a_retired_name_is_e028_naming_its_fate() {
+    let retired = &specforge_common::retired::RETIRED_EXTENSIONS[0];
+    let package = retired.package();
+    for entry in ["old.wasm".to_string(), format!("{package}=old.wasm")] {
+        let dir = TempDir::new().unwrap();
+        file(dir.path(), "old.wasm", b"\0asm old");
+        let declared = package.clone();
+        let runtime = InProcessRuntime::new().binary(b"\0asm old", move || {
+            ContributionsBuilder::new(ExtensionMeta::new(&declared, "1.0.0"))
+        });
+
+        let loaded = load_with(dir.path(), &entries(&[entry.as_str()]), &runtime);
+
+        let refused = &loaded.enabled[0];
+        assert!(!refused.loaded, "{entry}: {refused:?}");
+        assert!(
+            matches!(
+                refused.failure.as_ref().map(|f| &f.problem),
+                Some(LoadProblem::Retired(r)) if *r == retired
+            ),
+            "{entry}: {refused:?}"
+        );
+        let reports = reported(dir.path(), &loaded);
+        assert_eq!(reports.len(), 1, "{entry}: {reports:?}");
+        assert_eq!(reports[0].code, "E028");
+        assert_eq!(
+            reports[0].message,
+            format!(
+                "extension entry '{entry}' in specforge.json: {}",
+                retired.message()
+            )
+        );
+        let help = reports[0].suggestion.as_deref().unwrap();
+        assert!(
+            help.starts_with(&format!(
+                "edit specforge.json: remove \"{entry}\" from \"extensions\""
+            )),
+            "{help}"
+        );
+        assert!(!help.contains(&["specforge", "add"].join(" ")), "{help}");
+        assert!(loaded.declarations.is_empty());
+        assert!(!runtime.unload(&package));
+    }
+}

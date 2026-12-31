@@ -124,7 +124,7 @@ pub(crate) fn lenses(state: &LspState, uri: &Url) -> Option<Vec<CodeLens>> {
     let ids = facts.values().flatten().map(|e| e.id.raw.as_str());
     let threads: BTreeMap<String, String> = route_traces(&view, ids)
         .into_iter()
-        .map(|t| (t.entity_id.clone(), t.summary()))
+        .map(|t| (t.entity_id.to_string(), t.summary()))
         .collect();
     let mut lenses = Vec::new();
     for ((line, col, _), entities) in facts {
@@ -167,7 +167,9 @@ pub(crate) fn renamed_at(
     position: Position,
 ) -> tower_lsp::jsonrpc::Result<Option<(Sym, Range)>> {
     if compiled.placed(key) && compiled.source_index(key).is_none() {
-        return Err(Error::invalid_params(stale(compiled.state(), key).message));
+        return Err(Error::invalid_params(crate::display::held_lines(
+            &stale(compiled.state(), key).message.into_string(),
+        )));
     }
     Ok(match compiled.target(key, position) {
         Some(Target::Entity { id, origin }) => Some((id, origin)),

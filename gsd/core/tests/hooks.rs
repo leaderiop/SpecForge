@@ -92,6 +92,27 @@ fn every_rostered_hook_is_declared_and_every_declared_hook_is_rostered() {
     assert_eq!(declared, rostered());
 }
 
+/// Each hook count the program README and this crate's give (`the 15 hooks`, `| 15 hooks (`) is the number of hooks
+/// declared: a count in prose is held to the code it counts.
+#[test]
+fn the_readmes_count_the_declared_hooks() {
+    let declared = MockHost::new(build()).declaration().surfaces.hooks.len();
+    for (name, readme) in [
+        ("README.md", include_str!("../../README.md")),
+        ("core/README.md", include_str!("../README.md")),
+    ] {
+        let counts: Vec<usize> = readme
+            .split(" hooks")
+            .filter_map(|before| before.rsplit([' ', '|', '(']).next()?.parse().ok())
+            .collect();
+        assert!(!counts.is_empty(), "{name} gives no hook count");
+        assert!(
+            counts.iter().all(|&n| n == declared),
+            "{name} counts {counts:?} hooks, {declared} are declared"
+        );
+    }
+}
+
 const CLASSES: [&str; 11] = [
     "read",
     "write",
@@ -162,7 +183,7 @@ fn every_declared_hook_is_valid() {
             );
         }
         assert!(!h.description.is_empty(), "{id}: a description");
-        // upstream's ON_CRASH is ALLOW on every hook; the secret guard fails closed here
+        // upstream's ON_CRASH is ALLOW on every hook; the secret guard fails closed here (`[guard-always-fail-closed]`)
         let policy = if id == "secret_read_guard" {
             "Deny"
         } else {
@@ -176,14 +197,40 @@ fn every_declared_hook_is_valid() {
     }
 }
 
-/// The code of the hooks' source: each `src/hooks/**/*.rs` but the tests, comments left out.
+/// `[guard-always-fail-closed]`: the secret guard denies when it cannot judge (a trap, a timeout, an unreadable
+/// event), and no setting turns it off or open. Upstream's `ON_CRASH` is ALLOW unless
+/// `GSD_SECRET_READ_GUARD_ON_CRASH=deny` is set (#5784); a hook here has no environment to read such a switch from.
+#[test]
+fn the_secret_guard_fails_closed_with_no_switch() {
+    let d = MockHost::new(build()).declaration();
+    let guard = d
+        .surfaces
+        .hooks
+        .iter()
+        .find(|h| h.id == "secret_read_guard")
+        .expect("the secret guard is declared");
+    assert_eq!(format!("{:?}", guard.on_failure), "Deny");
+    assert!(
+        guard.when.is_empty(),
+        "a setting gates it: {:?}",
+        guard.when
+    );
+    assert_eq!(guard.tools, ["read", "search", "shell"]);
+}
+
+/// The code of the hooks' source: each `src/hooks/**/*.rs` but the tests (a `tests.rs` and the modules under a `tests/`
+/// folder), comments left out.
 fn hook_sources() -> Vec<(String, String)> {
     let mut out = Vec::new();
     for path in files::under(&root().join("src/hooks")) {
         let tests = matches!(
             path.file_name().and_then(|n| n.to_str()),
             Some("tests.rs" | "accounting.rs" | "corpus.rs")
-        );
+        ) || path
+            .strip_prefix(root())
+            .unwrap_or(&path)
+            .components()
+            .any(|c| c.as_os_str() == "tests");
         if path.extension().is_some_and(|e| e == "rs") && !tests {
             let text = std::fs::read_to_string(&path).expect("a source");
             // comments cite upstream's files (`hooks/gsd-read-guard.js`); only the code can name a command

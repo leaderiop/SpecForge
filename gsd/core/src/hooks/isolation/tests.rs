@@ -1,4 +1,4 @@
-//! Ported from gsd-core v1.19.0 tests/gsd-agent-isolation-guard.test.cjs and tests/worktree-safety.test.cjs (the `bug #260: gsd-worktree-path-guard.js` and `#1342` blocks), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 tests/gsd-agent-isolation-guard.test.cjs and tests/worktree-safety.test.cjs (the `bug #260: gsd-worktree-path-guard.js` and `#1342` blocks), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! Upstream's cases run the hook in a temp project with a sentinel file, the runtime registry and real git worktrees.
 //! None of those is a fact here, so a case is ported when what it decides is a fact (the tool, the `isolation`
@@ -10,6 +10,9 @@ use serde_json::{Value, json};
 use super::*;
 use crate::hooks::accounting;
 use crate::hooks::facts::{Git, PathFact};
+
+mod data_loss;
+mod git_globals;
 
 const AGENT_SUITE: &str = include_str!(gsd_kit::snapshot!(
     "tests/gsd-agent-isolation-guard.test.cjs"
@@ -330,9 +333,8 @@ macro_rules! block {
 }
 
 const WORKTREE_LIBRARY: &str = "git: gsd-tools' worktree library (git worktree plans, create, prune, clean-up); no hook calls it";
-const WORKTREE_LIBRARY_BLOCKS: [&str; 39] = [
-    "resolveWorktreeContext > ",
-    "resolveWorktreeLinkage > ",
+const WORKTREE_LIBRARY_BLOCKS: [&str; 36] = [
+    "resolveProjectContext over the real spawn seam (#3050) > ",
     "shared isSpawnTimeout predicate — parity for worktree-base-ref evaluateWorktreeBaseDegrade (#3050) > ",
     "parseWorktreePorcelain > ",
     "planWorktreePrune > ",
@@ -351,13 +353,11 @@ const WORKTREE_LIBRARY_BLOCKS: [&str; 39] = [
     "cmdWorktreeCreate > ",
     "cmdWorktreeCreate / cmdWorktreeRecordAgent — on-disk entry parity (#2584 FIX 2) > ",
     "executeWorktreeWaveCleanupPlan > ",
-    "worktree-safety: resolveWorktreeRoot and pruneOrphanedWorktrees relocation identity > ",
-    "worktree-safety: resolveWorktreeRoot behaviour > ",
+    "worktree-safety: pruneOrphanedWorktrees relocation identity > ",
     "worktree-safety: pruneOrphanedWorktrees behaviour > ",
     "bug-3707: executeWorktreeWaveCleanupPlan unlocks and retries on locked worktree > ",
     "bug-3707: reapOrphanWorktrees > ",
     "bug-3707: startup orphan sweep is wired into workflow entry points > ",
-    "bug #3384: adjacent worktree data-loss guards > ",
     "Submodule worktree-isolation gate intersects planned paths (#2772) > ",
     "execute-phase.md dispatch wires USE_WORKTREES_FOR_PLAN (#2772) > ",
     "quick.md executor pre-commit submodule guard (#2772) > ",
@@ -389,6 +389,10 @@ const SAFETY_SKIPPED: &[(&str, &str)] = block![
     "git-cmd.js resolveCommitSubject > MAJOR 3: a TRUNCATED capture" => "diverges: [truncated-heredoc] upstream's `-m` capture truncates at a quote and its resolver reads a complete first line of a cut body; the kernel hands the whole message, and a heredoc with no terminator is judged by its opener (stricter)",
     "git-cmd.js resolveCommitSubject > property:" => "env: fast-check properties over generated heredocs; the cases above are the examples they generalise",
     "git-cmd.js extractBranchArgument" => "runtime: git-cmd.js is validate-commit's shell parser; the kernel's commit fact replaces it (D-r44-14)",
+    "git-cmd.js #5821 global options before the subcommand > checkout -b yields the branch" => "runtime: git-cmd.js is validate-commit's shell parser; the kernel's commit fact replaces it (D-r44-14)",
+    "git-cmd.js #5821 global options before the subcommand > an unknown global option still stops the walk" => "diverges: [git-globals-one-walk] an option no table holds is read both with and without a value, so a commit behind it is still found; upstream's walk stops there",
+    "bug #3384: adjacent worktree data-loss guards > worktree cleanup CLI preserves caller cwd" => WORKTREE_LIBRARY,
+    "bug #3384: adjacent worktree data-loss guards > validate health warns" => "runtime: the W020 rule of gsd-tools' `validate health` (`worktree-health.cjs`), which SpecForge does not have: `specforge git worktrees` answers the inventory or fails with git's error",
 ];
 
 #[test]
@@ -401,8 +405,20 @@ fn worktree_path_guard_accounts_for_every_upstream_case() {
     );
     let mut ported = safety_ported();
     ported.extend(crate::hooks::community::tests::resolve_subject_ported());
+    let mut port = |title: &str| ported.push(title.to_string());
+    data_loss::data_loss_ported(&mut port);
+    git_globals::git_globals_ported(&mut port);
+    let path = "tests/worktree-safety.test.cjs";
+    if pending::is_pending(path) {
+        pending::assert_still_pending(path, || {
+            accounting::account(SAFETY_SUITE, &ported, &skipped)
+        });
+        return;
+    }
     accounting::account(SAFETY_SUITE, &ported, &skipped);
 }
+
+use crate::hooks::pending;
 
 /// The main checkout by a relative path is still the main checkout. The kernel resolves the real path
 /// and the repository (so the case of the path no longer matters: git names the repository, not a prefix).

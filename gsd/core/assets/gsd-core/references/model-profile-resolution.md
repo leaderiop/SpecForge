@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/references/model-profile-resolution.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/references/model-profile-resolution.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 # Model Profile Resolution
 
 Resolve each agent's model through the installed agent, then pass it to the `Agent()` spawn — or
@@ -54,12 +54,16 @@ No model parameter is passed at all — `planner_model` resolved to `"inherit"` 
 omitting it inherits the orchestrator's model. Passing either value through as an argument
 instead 404s on non-Claude runtimes.
 
-This is not cosmetic, and both values really occur. `model_profile: "inherit"` — and any
-opus-tier agent — resolves to the literal string `"inherit"`. `resolve_model_ids: "omit"`
-resolves to the **empty string** whenever the project sets it explicitly or the active
-runtime has no native tier aliases; an agent type absent from the profile table takes that
-same empty-string path, because it has no tier for the earlier steps to resolve. Emitting
-either value verbatim fails the spawn on every runtime without native tier aliases.
+This is not cosmetic, and both values really occur. `model_profile: "inherit"` presets no
+model, so the installed agent carries no model line and the spawn inherits the session's
+model; an agent type absent from the profile table takes that same path, because it has no
+tier to preset. Emitting `"inherit"` or an empty string verbatim fails the spawn on every
+runtime without native tier aliases.
+
+Every other profile presets a host tier (`heavy` / `standard` / `light`), which each host maps
+to its own model when it installs the agent, so the installed model line is never blank. A
+blank there would hand the choice to the host (on Claude Code, `CLAUDE_CODE_SUBAGENT_MODEL`
+when set), not to the profile.
 
 **#2684 — substitute a field your workflow actually bound.** `model="{…}"` must name a key
 your own `init.*` payload emits, a shell variable you assigned, or a field on your declared
@@ -69,10 +73,9 @@ silently invents a value, which is the invisible partial application ADR-1411 pr
 
 ## Profile semantics
 
-**Note:** Opus-tier agents resolve to `"inherit"` (not `"opus"`). This causes the agent to
-use the parent session's model, avoiding conflicts with organization policies that may
-block specific opus versions — and, per the rule above, means the `model=` parameter is
-omitted rather than set.
+Each profile resolves an agent to a tier alias (`opus` / `sonnet` / `haiku`) from the
+lookup table above; the preset writes it as the host tier (`heavy` / `standard` / `light`)
+the installed agent carries.
 
 If `model_profile` is `"adaptive"`, agents resolve to role-based assignments (opus/sonnet/
 haiku based on agent type).

@@ -120,12 +120,27 @@ fn delete_with_unlink_references_removes_a_list_written_as_one_value() {
     );
 }
 
-#[test]
-fn delete_with_unlink_references_refuses_an_undeclared_field() {
+/// A field its kind does not declare links nothing (ADR 0093): no referrer to unlink, so the delete plans and the
+/// field stays as written.
+#[specforge_test_macros::test(requirement = "FEATURE-131")]
+fn delete_with_unlink_references_leaves_an_undeclared_field_as_written() {
     let c = project(&[("a.spec", UNDECLARED)]);
+    let text = after(&c, "a.spec", &[delete("inv_a", true)]);
+    assert!(text.contains("  watchers [inv_a]\n"), "{text}");
+    assert!(!text.contains("invariant inv_a"), "{text}");
+}
+
+/// A kind no extension registers keeps the structural reading (ADR 0093 D5, D11): its list's words are references
+/// no typed edit writes, so a delete that unlinks references refuses and names the field.
+const UNREGISTERED: &str =
+    "invariant inv_a \"A\" {\n  guarantee \"x\"\n}\n\nthing t9 \"T9\" {\n  watchers [inv_a]\n}\n";
+
+#[specforge_test_macros::test(requirement = "FEATURE-131")]
+fn delete_with_unlink_references_refuses_an_unregistered_kinds_field() {
+    let c = project(&[("a.spec", UNREGISTERED)]);
     let (code, message) = refused(&c, &[delete("inv_a", true)]);
     assert_eq!(code, "not_editable");
-    assert!(message.contains("a.spec:7 (b9, watchers)"), "{message}");
+    assert!(message.contains("a.spec:6 (t9, watchers)"), "{message}");
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-131")]

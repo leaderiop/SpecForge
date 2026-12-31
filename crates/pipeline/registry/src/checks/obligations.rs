@@ -7,9 +7,10 @@ use crate::entity::EntityRecord;
 
 /// One W158 for each entity that declares `verify` statements while its registered kind lacks
 /// `supports_verify`. `verify` is reserved syntax whose meaning comes from extensions (ADR 0002): a
-/// kind accepts statements only once an extension made it testable (for software kinds,
-/// `@specforge/testing`). Statements are not fields (ADR 0094), so this runs for `open_fields` kinds
-/// too. An unregistered kind is skipped: it is already E024.
+/// kind accepts statements only once an extension made it testable. The suggestion is to remove them:
+/// under `@gsd/core` a test names the requirement it proves and a runner pack (`@rust/test`,
+/// `@javascript/vitest`) records the run. Statements are not fields (ADR 0094), so this runs for
+/// `open_fields` kinds too. An unregistered kind is skipped: it is already E024.
 pub(super) fn refused(entities: &[EntityRecord], kinds: &KindRegistry) -> Vec<Diagnostic> {
     entities
         .iter()
@@ -29,8 +30,8 @@ pub(super) fn refused(entities: &[EntityRecord], kinds: &KindRegistry) -> Vec<Di
             )
             .with_span(span.clone());
             diagnostic.suggestion = Some(format!(
-                "'{kind}' accepts no verify obligations: enable an extension that makes it testable (for software kinds, `specforge add @specforge/testing`)"
-            ));
+                "'{kind}' accepts no verify obligations: remove the statements; under `@gsd/core` a test names the requirement it proves, and a runner pack (`@rust/test`, `@javascript/vitest`) records the run"
+            ).into());
             diagnostic
         })
         .collect()

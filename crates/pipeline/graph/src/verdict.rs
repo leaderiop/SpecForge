@@ -14,16 +14,18 @@ use crate::field_form::{FieldJson, write_fields};
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 #[shape(define = "VerdictJson")]
 pub struct VerdictJson {
-    pub rule: String,
+    pub rule: specforge_common::remedy::Data<String>,
     pub outcome: String,
     /// The block's members by key, each written as a field's value is (a key written twice is its first).
+    #[serde(serialize_with = "specforge_common::remedy::data_keys")]
+    #[shape(as = BTreeMap<String, FieldJson>)]
     pub members: BTreeMap<String, FieldJson>,
 }
 
 impl VerdictJson {
     pub fn of(verdict: &VerdictMember) -> Self {
         Self {
-            rule: verdict.rule.clone(),
+            rule: specforge_common::remedy::Data(verdict.rule.clone()),
             outcome: verdict.outcome.clone(),
             members: write_fields(&verdict.body),
         }

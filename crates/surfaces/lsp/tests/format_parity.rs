@@ -63,6 +63,49 @@ async fn lsp_format_matches_cli_format() {
     assert!(edited.contains("\n    contract"), "{edited}");
 }
 
+/// A formatting edit is data the editor applies (D-26): its `newText` is exact, so a credential the file holds is
+/// written back as it was, never as `‹masked›`, and the edited text is the CLI's.
+#[specforge_test(requirement = "FEATURE-061")]
+#[tokio::test]
+async fn a_formatting_edit_writes_a_credential_back_exactly() {
+    // The line changes on both sides of the key, so the edit that rewrites it holds it.
+    let messy = "behavior login \"Login\" {\n  contract   \"The system MUST use sk-21f575e1710302d99b29fac9c2b7d266\"   \n}\n";
+    let (_dir, root) = format_project(&[("spec/a.spec", messy)]);
+    let (mut session, uri) = open_in(&root, "spec/a.spec").await;
+
+    let edits = session.format(&uri).await;
+    let edits = edits.as_array().expect("an edit list");
+    assert!(
+        edits.iter().any(|edit| edit["newText"]
+            .as_str()
+            .is_some_and(|text| text.contains("sk-21f575e1710302d99b29fac9c2b7d266"))),
+        "{edits:?}"
+    );
+    assert!(!edits.iter().any(|edit| {
+        edit["newText"]
+            .as_str()
+            .is_some_and(|text| text.contains("‹masked›"))
+    }));
+    let edited = apply_edits(messy, edits);
+    let outcome =
+        specforge_ops::authoring::format::run(&specforge_ops::authoring::format::Request {
+            root: &specforge_common::ProjectRoot::of(&root).unwrap(),
+            paths: &[],
+            mode: specforge_ops::authoring::format::Mode::Check,
+            caller: specforge_ops::Caller::new(
+                &specforge_ops::Containment::unbounded(),
+                specforge_ops::asking::Asking::Nobody,
+            ),
+            forms: specforge_ops::authoring::format::Forms::none(),
+        })
+        .unwrap();
+    assert_eq!(edited, outcome.changes[0].after);
+    assert!(
+        edited.contains("contract \"The system MUST use sk-21f575e1710302d99b29fac9c2b7d266\""),
+        "{edited}"
+    );
+}
+
 /// The round-7 probe rows (A-C1), as files of one project.
 const CONVERGE: [(&str, &str); 7] = [
     (
@@ -144,12 +187,12 @@ async fn editor_formatting_reaches_the_cli_text_in_one_pass() {
 #[tokio::test]
 async fn the_editor_writes_a_nested_projects_values_as_specforge_format_does() {
     use specforge_ops::authoring::format::{Mode, Request, run};
-    let tagged = "behavior bb \"B\" {\n  contract \"The system MUST x\"\n  category \"auth\"\n}\n";
+    let tagged = "requirement AUTH-01 \"B\" {\n  text     \"The system MUST x\"\n  category \"Auth\"\n  tier     \"v1\"\n}\n";
     let (_dir, root) = format_project(&[
         ("specforge.json", r#"{"extensions": []}"#),
         (
             "inner/specforge.json",
-            r#"{"extensions": ["@specforge/software"]}"#,
+            r#"{"extensions": ["@specforge/checks", "@gsd/core"]}"#,
         ),
         ("inner/spec/a.spec", tagged),
     ]);
@@ -174,5 +217,5 @@ async fn the_editor_writes_a_nested_projects_values_as_specforge_format_does() {
     })
     .unwrap();
     assert_eq!(edited, outcome.changes[0].after);
-    assert!(edited.contains("\n  category auth\n"), "{edited}");
+    assert!(edited.contains("\n  tier     v1\n"), "{edited}");
 }

@@ -31,6 +31,7 @@ fn the_plan_kind_declares_the_fields_of_the_model() {
             "requirements",
             "wave0",
             "agent_hint",
+            "executor_runtime",
             "estimate",
             "objective",
             "purpose",
@@ -44,6 +45,7 @@ fn the_plan_kind_declares_the_fields_of_the_model() {
             "autonomous",
             "status",
             "quick",
+            "summarized",
             "files_touched",
             "estimate_slices",
             "estimate_error",
@@ -59,6 +61,7 @@ fn the_plan_kind_declares_the_fields_of_the_model() {
         "autonomous",
         "status",
         "quick",
+        "summarized",
         "files_touched",
         "estimate_slices",
         "estimate_error",
@@ -387,9 +390,9 @@ fn a_setup_done_is_a_harness_block_and_the_dashboard_a_block_list() {
     assert_eq!(kind_of("user_setup")["scoped_by"], "plan");
 }
 
-/// `plan.md` names 87 fields over its nine kinds (the review kinds are counted on their own). `task.commits` is read,
-/// not written (the inverse of `commit.task`), so it is no field: 86. `artifact.state` and `key_link.state`, computed
-/// by the scan, are 2 more: 88.
+/// `plan.md` names 89 fields over its nine kinds (the review kinds are counted on their own). `task.commits` is read,
+/// not written (the inverse of `commit.task`), so it is no field: 88. `artifact.state` and `key_link.state`, computed
+/// by the scan, are 2 more: 90.
 #[test]
 fn the_plan_kinds_declare_every_field_of_plan_md() {
     let kinds = [
@@ -404,7 +407,7 @@ fn the_plan_kinds_declare_every_field_of_plan_md() {
         "user_setup",
     ];
     let total: usize = kinds.iter().map(|k| fields_of(k).len()).sum();
-    assert_eq!(total, 87 - 1 + 2, "the kinds' fields");
+    assert_eq!(total, 89 - 1 + 2, "the kinds' fields");
 }
 
 /// The host refuses a computed field that two compute passes claim, and one that none does (W021): every `C` field of
@@ -505,6 +508,7 @@ fn the_review_kinds_declare_the_fields_of_the_model() {
             "reviewers",
             "lanes",
             "coverage",
+            "refused",
             "consensus",
             "strengths",
             "divergent",
@@ -524,6 +528,16 @@ fn the_review_kinds_declare_the_fields_of_the_model() {
         ]
     );
     assert_eq!(field_of("review", "lanes")["field_type"], "block_list");
+    assert_eq!(
+        members(&field_of("review", "refused")),
+        [
+            ("reviewer".to_string(), true),
+            ("reason".to_string(), true),
+            ("estimated_tokens".to_string(), true),
+            ("cap".to_string(), true),
+            ("cap_source".to_string(), true)
+        ]
+    );
     assert_eq!(field_of("review", "unchecked")["append_only"], true);
     assert_eq!(field_of("review", "open")["writer"], "computed");
     assert_eq!(field_of("review", "reviewed_at")["writer"], "harness");

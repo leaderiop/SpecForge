@@ -29,7 +29,7 @@ fn locked(field: &str, value: Value) -> TestProject {
 /// Whether `text` holds a character a terminal acts on, its own line ends aside.
 fn acts(text: &str) -> bool {
     let text = text.replace('\n', "");
-    text != specforge_common::remedy::printable(&text)
+    specforge_common::remedy::holds_unprintable(&text)
 }
 
 #[specforge_test(requirement = "FEATURE-021")]

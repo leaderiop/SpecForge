@@ -173,8 +173,8 @@ pub(super) fn items_given(
 
 /// The text after `key ` on a line that starts with `lead` (the key line's leading whitespace as it stands once the
 /// block is formatted), laid out with `config` (the file's format configuration; a multi-line value carries its own
-/// line breaks), for `input` as the field read as `reading` takes it. `Undeclared` is the caller's refusal
-/// (`unknown_field`); the writer reports it as not editable.
+/// line breaks), for `input` as the field read as `reading` takes it. `Unrecognized` and `Undeclared` are the
+/// caller's refusal (`unknown_field`); the writer reports them as not editable.
 pub fn written(
     reading: Reading<'_>,
     key: &str,
@@ -184,7 +184,7 @@ pub fn written(
 ) -> Result<String, Refusal<EditField>> {
     let items: Vec<String>;
     let (text, expect) = match reading {
-        Reading::Undeclared => {
+        Reading::Unrecognized | Reading::Undeclared => {
             return Err(not_editable(
                 EditField::Field,
                 format!("'{key}' is not a field of this kind"),

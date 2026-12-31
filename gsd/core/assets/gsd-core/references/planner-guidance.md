@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/references/planner-guidance.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/references/planner-guidance.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 # Planner Guidance: Philosophy, Task Calibration, and Output Formats
 
 ## Solo Developer + Claude Workflow
@@ -222,6 +222,17 @@ Message list component wiring:
 
 "Where is this most likely to break?" Key links = critical connections where breakage causes cascading failures.
 
+### Key Links Field Contract
+
+| Field | Description |
+|---|---|
+| `key_links` | Critical connections between artifacts. |
+| `key_links[].from` | Source file (relative path from project root). Describe components or symbols in `via:`. |
+| `key_links[].to` | Target file (relative path from project root). Describe endpoints, APIs, or modules in `via:`. |
+| `key_links[].via` | How they connect, including any endpoint or symbol name. |
+
+> **Important:** `from:` and `to:` MUST be literal, project-relative file paths. Never place functions, symbols, HTTP endpoints, or prose descriptions in `from:` or `to:`. All symbols, methods, and endpoints belong in `via:`. A `key_link`'s `from` and `to` are paths, checked once the plan is complete (`specforge schema --kind key_link` lists its fields).
+
 ### Must-Haves Output Format
 
 ```yaml
@@ -250,3 +261,23 @@ must_haves:
       via: "database query via prisma.message"
       pattern: "prisma\\.message\\.(find|create)"
 ```
+
+## What `specforge check` flags in a plan's criteria
+
+It reads the baseline notation of a count/match gate in a task's acceptance criteria and verify commands:
+
+- **B1** (`gsd/E325`) — A baseline notation whose comparison already holds at HEAD: the gate measures nothing and passes with or without the work. Anchor it to what the task creates, tighten `EXPECT` to the delta, or name the mutation that turns it red (`GUARD MUTATION: <ref>`).
+- **B2** (`gsd/W326`, a warning) — The old free-form `# baseline at HEAD: N` comment: nothing can check it. Replace it with the bracketed `[HEAD=... EXPECT...]` notation.
+
+Exit: `<!-- plan-criteria-allow: B1 - <reason> -->` (or `B2`) — the reason is required and non-empty.
+Baseline notation grammar and worked examples: `gsd-core/references/planner-verify-command-grounding.md`.
+A plan's `executor_runtime` is informational: no rule reads it.
+
+These gate shapes are not flagged, but each makes a gate measure nothing; write the gate another way:
+
+- An exact count of matching lines (`== 2`, `returns exactly 2`): it counts lines, not matches. Use `>= 1`, `== 0`, or read the matching lines.
+- A bulk "all N tests were observed failing" claim: unsatisfiable when any test asserts a non-change. Say "each test discriminates" (fails before, passes after) and attach a mutation record where a test cannot go red.
+- `$VAR` unquoted in command position: zsh does not word-split it, the command exits 127 and the gate passes vacuously. Write the prefix inline or use a shell function.
+- A fallible command in a non-final pipeline stage: the pipeline reports the last stage's status. Capture the status first.
+- A padded count compared by string equality: BSD `wc` pads. Compare numerically.
+- A diff or log against `HEAD~N`: it names whatever commit landed last, and a bare diff is vacuously clean for committed work. Pin an explicit range (`<sha>^..<sha>`), a tag, or a message pattern.

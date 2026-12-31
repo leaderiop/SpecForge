@@ -12,6 +12,10 @@ sample's gsd build). No protocol or SDK change comes with this decision. D1 carr
 [ADR 0374](0374-the-root-spec-runs-on-gsd-core-and-its-tests-name-requirements.md) D7; D2 and D3 stand, with
 the projects ADR 0374 D9 lists.
 
+D2 amended by [ADR 0394](0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md): its trigger is
+met at phase 20 of round R7; absorb, its fixtures and its CI step are deleted with the seven, and absorb runs from the
+commit ADR 0394 D20 records (D20).
+
 ## Context
 
 ADR 0360 D1 ends: "It is a one-time migration, deleted with the old builtins once the root project has moved." Read

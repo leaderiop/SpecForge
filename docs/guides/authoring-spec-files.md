@@ -13,8 +13,10 @@ And for looking things up: **[Quick Reference](../quick-reference.md)** (cheat s
 **[Entity Model](../entity-model.md)** (full field/edge/diagnostic reference).
 
 > 💡 **Every `spec` block in this guide parses**, and a test holds it to that
-> (`crates/kernel/parser/tests/guide_spec_blocks.rs`). The blocks of Acts III and IV are excerpts of
-> [`examples/todo-app/`](../../examples/todo-app/): open it and run `specforge check` to see them compile together.
+> (`crates/kernel/parser/tests/guide_spec_blocks.rs`). Acts I and II build one small project you can type along; the
+> blocks of Act IV are excerpts of [`examples/roadmap/`](../../examples/roadmap/), and the Rust test in Act III is from
+> [`examples/todo-app/`](../../examples/todo-app/): open either and run `specforge check` to see them compile together.
+> Every command output shown was printed by `specforge` in a scratch directory; a long one is shortened where it says so.
 
 ---
 
@@ -32,10 +34,9 @@ And for looking things up: **[Quick Reference](../quick-reference.md)** (cheat s
   - [Editing without a text editor](#editing-without-a-text-editor)
 - [Act III — A tour of the builtin extensions](#act-iii--a-tour-of-the-builtin-extensions)
   - [Which kind should I use?](#which-kind-should-i-use)
-  - [`@specforge/software`](#specforgesoftware)
-  - [`@specforge/product`](#specforgeproduct)
-  - [`@specforge/governance`](#specforgegovernance)
-  - [`@specforge/formal`](#specforgeformal)
+  - [`@gsd/core`](#gsdcore)
+  - [`@code/core` and the language packs](#codecore-and-the-language-packs)
+  - [`@specforge/checks`](#specforgechecks)
 - [Act IV — The worked project](#act-iv--the-worked-project)
 - [Act V — Mastery](#act-v--mastery)
 
@@ -51,14 +52,16 @@ compiler checks it and serves it to people and AI agents through the CLI, MCP an
 
 **The language is domain-free; the kinds you write come from your extensions.** The grammar knows
 only five structural keywords: `spec`, `ref`, `use`, `defaults` and the reserved `define`. Every
-other keyword — `behavior`, `feature`, `invariant`, `persona` — exists only because an installed
+other keyword — `requirement`, `milestone`, `phase`, `decision` — exists only because an installed
 extension declares it, with its fields, its links and its rules.
 
-This tutorial uses the **builtin extensions** (`@specforge/software`, `@specforge/product`,
-`@specforge/governance`, `@specforge/formal`, `@specforge/testing`) because they ship with
-SpecForge and describe a software project well. They are a starter set, not the base. A clinic,
-a marketing team or a GxP quality unit would install other extensions and write other kinds the
-same way — see [Model your domain](model-your-domain.md).
+This tutorial uses **`@gsd/core`**, the builtin that describes a project the way the GSD method plans it:
+the project, its requirements, milestones and phases, the decisions taken, and the plans, commits and
+verifications that deliver them. Beside it, **`@code/core`** and its language packs (`@rust/*`,
+`@javascript/*`) collect facts from your code and tests, and **`@specforge/checks`** checks values such as
+paths, URLs and dates. They ship with SpecForge, but they are a starter set, not the base: a clinic, a
+marketing team or a GxP quality unit would install other extensions and write other kinds the same way —
+see [Model your domain](model-your-domain.md).
 
 If you've used these tools, the analogy helps — but note the difference:
 
@@ -71,20 +74,17 @@ If you've used these tools, the analogy helps — but note the difference:
 **SpecForge is NOT:**
 
 - ❌ a code generator — agents produce the work; SpecForge gives them the facts and refuses changes that break the rules.
-- ❌ a test framework — it *traces* tests and reads their results. The compiler never runs anything; `specforge collect` runs a runner's declared command only with your consent.
+- ❌ a test framework — it *reads* tests and their results. The compiler never runs anything; `specforge collect` runs a runner's declared command only with your consent.
 - ❌ a documentation format — the value is the *compiler*, not prose with conventions.
 
-Here's the smallest meaningful `.spec` file in a project with `@specforge/software` and
-`@specforge/testing`. You'll understand every line by the end of Act II:
+Here's the smallest meaningful `.spec` file in a project with `@gsd/core`. You'll understand every line by
+the end of Act II:
 
 ```spec
-spec "hello" {
-  version "0.1.0"
-}
-
-behavior greet_user "Greet a user by name" {
-  contract "Given a name, the system MUST return a personalized greeting."
-  verify unit "returns 'Hello, Ada' for 'Ada'"
+requirement TASK-01 "Create a task" {
+  text     "A user can create a task with a title"
+  category "Tasks"
+  tier     v1
 }
 ```
 
@@ -93,18 +93,17 @@ behavior greet_user "Greet a user by name" {
 This is the single most important idea in the guide.
 
 > 💡 **Mental model.** You are not writing documents. You are declaring **nodes** (entities,
-> like a behavior or a persona) and **edges** (references between them, like a behavior that
-> *enforces* an invariant). The compiler assembles them into a graph, validates it, and serves
+> like a requirement or a phase) and **edges** (references between them, like a phase that
+> *delivers* a requirement). The compiler assembles them into a graph, validates it, and serves
 > it. **An agent's accuracy is proportional to how well-connected that graph is.**
 
 From the project's [principles](../vision/principles.md):
 
 > **Structure is a spectrum, not a binary.** "One entity in a `.spec` file is better than
-> zero. […] A single behavior with two verify declarations already gives an AI agent more
-> to work with than a page of prose." You never need full coverage to get value.
+> zero." You never need full coverage to get value.
 
 > **Validation is the value.** "What separates SpecForge from a fancy comment format is the
-> compiler." It catches dangling references, unreferenced entities, missing test coverage, cycles, and
+> compiler." It catches dangling references, requirements no phase delivers, cycles, and
 > contradictions — every error caught at compile time is a round-trip saved with an agent.
 
 The practical consequence, which we'll repeat throughout: **maximize edges.** An entity whose
@@ -120,22 +119,54 @@ reference fields are filled in is far more valuable than one with only prose. Th
 # 1. Create and enter a project directory
 mkdir hello-spec && cd hello-spec
 
-# 2. Scaffold a project with the extensions whose kinds you will write
-specforge init --extensions @specforge/software,@specforge/product
+# 2. Scaffold a project with the extension whose kinds you will write
+specforge init --extensions @gsd/core
+```
+```
+Initialized project 'hello-spec' at …/hello-spec
+  .gitattributes
+  .gitignore
+  spec/hello.spec
+  specforge.json
 
+Next steps:
+  specforge check    # validate your spec files
+  specforge export   # export the graph
+```
+
+`init` writes `specforge.json`, which lists `@specforge/checks` and `@gsd/core` (`@gsd/core` needs
+`@specforge/checks`, so `init` adds it), the starter `spec/hello.spec` that `@gsd/core` declares (the
+`spec "hello_spec"` block and the project's one `project` block, `this-project`, whose values are placeholders for
+your own words), and a `.gitattributes` line for the harness ledger GSD's commands keep. Without `--extensions`, `init` enables
+what it detects: in a Rust crate it writes `@code/core`, `@rust/cargo`, `@rust/source` and `@rust/test`, and in a
+directory with nothing to detect it enables nothing.
+
+```bash
 # 3. Validate the starter spec
 specforge check
-#   => 0 errors
+```
+```
+info[I204]: not in a git repository: nothing is judged against history
+0 errors, 0 warnings, 1 info
+  I204 (1)
 
+hint: run `specforge explain <code>` for details on any diagnostic code
+```
+
+`I204` is advice, not a problem: `@gsd/core` judges some fields against your history (a requirement's
+`defined` date never changes once committed), and there is no repository yet. In a repository, the first commit becomes
+the baseline and the info goes away (`specforge explain I204`).
+
+```bash
 # 4. Export the graph an agent would read
 specforge export --format context
 ```
+```
+{"schema_version":"1.0.0","nodes":[{"id":"hello_spec","kind":"spec","title":"hello_spec","fields":{"version":"0.1.0"}},{"id":"this-project","kind":"project","title":"hello_spec","fields":{"constraints":[{"kind":"other","what":"A limit the work must respect","why":"Why the limit holds"}],"context":"Who it is for, and why it is built now","core_value":"The one thing that must work when everything else is cut","name":"hello_spec","what":"What this project is, in one sentence","windows_fixed":0,"windows_open":0,"windows_total":0,"windows_waived":0},"computed":["windows_fixed","windows_open","windows_total","windows_waived"]}],"edges":[]}
+```
 
-`specforge init` writes a `specforge.json` config and a starter `spec/hello.spec` (enabling
-`@specforge/software` also enables `@specforge/testing`, which gives kinds their `verify`
-statements). Without `--extensions`, `init` enables nothing and the starter uses structural syntax
-only. `specforge check` validates. `specforge export` emits the graph. Three commands, and you have
-a validated project.
+`specforge init` scaffolds, `specforge check` validates, `specforge export` emits the graph. Three commands, and
+you have a validated project.
 
 > ✅ **Checkpoint:** you have a project that compiles. Now let's understand what you wrote.
 
@@ -156,45 +187,37 @@ keyword  name  "Optional Title"  {
 Annotated:
 
 ```spec
-behavior greet_user "Greet a user by name" {
-//  │        │            │
-//  │        │            └─ optional title (string); auto-derived from name if omitted
-//  │        └─ entity name: words of letters/digits/underscores joined by '-' or '.', 2–60 chars, unique within its scope
-//  └─ keyword: which kind of entity (declared by an installed extension)
+requirement TASK-01 "Create a task" {
+//  │          │          │
+//  │          │          └─ optional title (string); auto-derived from name if omitted
+//  │          └─ entity name: unique within its scope (a requirement is named by its GSD id)
+//  └─ keyword: which kind of entity (declared by an installed extension, here @gsd/core)
 
-  contract "Given a name, the system MUST return a greeting."
-//  │        └─ a string value
+  text "A user can create a task with a title"
+//  │    └─ a string value
 //  └─ field key
-
-  verify unit "returns a greeting"
-//  └─ a verify statement: kind + description (from @specforge/testing)
 }
 ```
 
 **Field values** take the form their field's declared type asks for:
 
 ```spec
-ref gh.issue:42 "Tasks need unique ids"
-
-invariant task_id_uniqueness "Task ID Uniqueness" {
-  guarantee "No two tasks may share the same id."
+requirement TASK-01 "Create a task" {
+  text     "A user can create a task with a title"  // string: text, quoted
+  category "Tasks"                                  // string
+  tier     v1                                       // enum: one word from the field's set, bare
+  defined  2026-11-28                               // date: bare
 }
 
-feature task_management "Task Management" {
-  status     in_progress                 // enum: one word from the field's set, bare
-  problem    "Users lose track of work." // string: text, quoted
-  acceptance ["A user can create a task", "A user can mark a task done"]  // string list: opaque texts
-}
-
-behavior create_task "Create a task" {
-  category   command                     // identifier: one bare word (a tag)
-  contract """
-    Multi-line text, triple-quoted.
-    Indentation is stripped sensibly.
+phase 01 "Tasks" {
+  milestone        v1.0                             // reference: one entity, bare
+  slug             "tasks"
+  goal             """
+    A user can create a task.
+    Multi-line text is triple-quoted; indentation is stripped sensibly.
   """
-  invariants [task_id_uniqueness]        // reference list: graph EDGES, compiler-checked
-  features   [task_management]
-  refs       [gh.issue:42]               // a scheme ref id links its `ref` entity
+  requirements     [TASK-01, TASK-02]               // reference list: graph EDGES, compiler-checked
+  success_criteria ["A created task appears in the list", "An empty title is refused"]  // string list
 }
 ```
 
@@ -205,86 +228,123 @@ behavior create_task "Create a task" {
 > a real entity of the kind the field names, or you get an error. A `string_list` field's items are
 > opaque quoted strings. Reference fields build the graph; string lists don't.
 >
-> A field may also hold a list of words (`reasons [threshold, jump]`, each from its vocabulary, once), a block
-> with declared members (`completion { at 2026-10-27 audit v1.0-audit }`; a reference inside it links like any
-> other) or a list of such blocks, one `{ ... }` item a line, no commas:
+> A field may also hold a block with declared members, or a list of such blocks, one `{ ... }` item a line, no
+> commas. A project's `constraints` is one:
 >
 > ```spec
-> requires [
->   { phase 02 provides "the login form" }
->   { phase 03 provides "sessions" }
+> constraints [
+>   { kind budget what "At most 60,000 EUR until 2026-12-31" why "the approved budget" }
+>   { kind timeline what "Pre-orders open before 2026-09-01" why "the retail sell-in" }
 > ]
 > ```
 >
-> `specforge set <id> 'requires[0].phase' 03` changes one member, `specforge set <id> requires '[{"phase":"02","provides":"x"}]'`
-> a whole list, and the MCP `specforge.edit` tool's `append` and `remove` add and drop an item.
+> `specforge set <id> 'constraints[0].why' 'a new reason'` changes one member, and the MCP `specforge.edit`
+> tool's `append` and `remove` add and drop an item.
+
+`specforge schema --kind <kind>` lists every field of a kind with its type, and `specforge new <kind> --help` prints
+one flag per field. A field marked `"writer": "computed"` in the schema (a requirement's `proof`, a phase's
+`status`) is the compiler's to write, never yours.
 
 **Comments** are line-only (`//`). References resolve across the whole project, so `use` is
 optional: it records that a file depends on another (an `imports` edge), and a path that names no
 file is E025.
 
 ```spec
-use "types/user"                           // import a file (the .spec extension is implicit)
-use { User, UserRole } from "types/user"   // selective import
+use "requirements"                         // import a file (the .spec extension is implicit)
 ```
 
 **File defaults** state a field once for every block of one kind in the same file:
 
 ```spec
-defaults behavior {
-  features [task_management]
+defaults requirement {
+  category "Tasks"
+  tier     v1
 }
 
-behavior complete_task "Complete a task" {
-  category command
-  contract "Given a task id, the system MUST mark the task done."
+requirement TASK-03 "List open tasks" {
+  text "A user can list the tasks that are not done"
 }
 ```
+
+A block that writes the default's value again gets W161 ("restates its file's default; delete the line").
 
 ## Your first real entity, end to end
 
-Let's build something real and watch the compiler help us. In a project with
-`@specforge/software`, create `spec/tasks.spec`:
-
-```spec
-spec "first-steps" {
-  version "0.1.0"
-}
-
-type Task "A unit of work" {
-  id    string @readonly @unique
-  title string
-}
-
-behavior create_task "Create a task" {
-  category command
-  types    [Task]
-  contract "Given a title, the system MUST persist a Task with a unique id."
-  verify unit "a created task has a non-empty id"
-}
-```
-
-Run it:
+Let's build something real and watch the compiler help us. In the `hello-spec` project, ask for a
+requirement without its category:
 
 ```bash
-specforge check
-#   => 0 errors
+specforge new requirement TASK-01 "Create a task" \
+  --text "A user can create a task with a title" --tier v1 --in spec/requirements.spec
+```
+```
+error[E080]: the edit would leave the project with 1 error it does not have; nothing was written
+  error[E006]: requirement 'TASK-01' is missing required field 'category'
 ```
 
-Notice the edge: `create_task` lists `types [Task]`, which creates a
-`BehaviorReferencesType` edge. The graph now *knows* this behavior operates on `Task`.
+The edit is refused and nothing is written: `category` is required (`specforge new requirement --help` lists
+`--category`, `--tier` and `--text`, the three a requirement needs). Add it:
+
+```bash
+specforge new requirement TASK-01 "Create a task" \
+  --text "A user can create a task with a title" --category "Tasks" --tier v1 --in spec/requirements.spec
+```
+```
+--- spec/requirements.spec
++++ spec/requirements.spec
+@@ -0,0 +1,5 @@
++requirement TASK-01 "Create a task" {
++  text     "A user can create a task with a title"
++  category "Tasks"
++  tier     v1
++}
+wrote 1 file(s)
+```
+
+Now give it a milestone and a phase that delivers it:
+
+```bash
+specforge new milestone v1.0 "First release" --goal "A user can keep a task list" --in spec/v1.0.spec
+specforge new phase 01 "Tasks" --milestone v1.0 --slug tasks --goal "A user can create a task" \
+  --requirements TASK-01 \
+  --success_criteria "A created task appears in the list" --success_criteria "An empty title is refused" \
+  --in spec/v1.0.spec
+```
+
+`spec/v1.0.spec` now holds:
+
+```spec
+milestone v1.0 "First release" {
+  goal "A user can keep a task list"
+}
+
+phase 01 "Tasks" {
+  milestone        v1.0
+  slug             "tasks"
+  goal             "A user can create a task"
+  requirements     [TASK-01]
+  success_criteria ["A created task appears in the list", "An empty title is refused"]
+}
+```
+
+Run `specforge check`: `0 errors, 0 warnings, 1 info` (the `I204` from before).
+
+Notice the edges: the phase's `milestone v1.0` places it in the milestone, so its full id is `v1.0/01`, and its
+`requirements [TASK-01]` says this phase delivers `TASK-01`. The graph now *knows* which phase delivers the
+requirement and which release holds the phase.
 
 ## The edit → check → fix loop
 
 The core skill isn't memorizing fields — it's reading diagnostics and iterating. **Break it on
-purpose:** change the behavior's `types` to reference a type that doesn't exist:
+purpose:** open `spec/v1.0.spec` and misspell the requirement the phase lists:
 
 ```spec
-behavior create_task "Create a task" {
-  category command
-  types    [Tsak]          // typo!
-  contract "..."
-  verify unit "..."
+phase 01 "Tasks" {
+  milestone        v1.0
+  slug             "tasks"
+  goal             "A user can create a task"
+  requirements     [TSAK-01]          // typo!
+  success_criteria ["A created task appears in the list", "An empty title is refused"]
 }
 ```
 
@@ -292,19 +352,41 @@ behavior create_task "Create a task" {
 specforge check
 ```
 ```
-[E003] Error: unresolved reference 'Tsak' in entity 'create_task'
-   ╭─[ spec/tasks.spec:9:13 ]
+[E003] Error: unresolved reference 'TSAK-01' in entity 'v1.0/01'
+   ╭─[ spec/v1.0.spec:9:21 ]
    │
- 9 │   types    [Tsak]
-   │             ──┬─
-   │               ╰───
+ 9 │   requirements     [TSAK-01]
+   │                     ───┬───
+   │                        ╰─────
    │
-   │ Help: did you mean 'Task'?
+   │ Help: did you mean 'TASK-01'?
 ───╯
+
+[gsd/E101] Error: requirement 'TASK-01' is in no phase
+   ╭─[ spec/requirements.spec:1:1 ]
+   │
+ 1 │ ╭─▶ requirement TASK-01 "Create a task" {
+   ┆ ┆
+ 5 │ ├─▶ }
+   │ │
+   │ ╰───────
+   │
+   │     Help: add 'TASK-01' to the requirements of the phase that delivers it
+───╯
+
+info[I204]: not in a git repository: nothing is judged against history
+2 errors, 0 warnings, 1 info
+  E003 (1)
+  I204 (1)
+  gsd/E101 (1)
+
+hint: run `specforge explain <code>` for details on any diagnostic code
 ```
 
 Read it like a pair programmer: **code** (`E003`), **message** (unresolved reference),
-**span** (file, line and column), **help** (the likely fix). Fix the typo, re-run, get `0 errors`.
+**span** (file, line and column), **help** (the likely fix). One typo gives two errors: the core's `E003`
+(a reference names nothing) and `@gsd/core`'s `gsd/E101` (once a project has phases, every v1 requirement sits in
+exactly one). A code with a prefix comes from the extension that owns it. Fix the typo, re-run, get `0 errors`.
 That loop — *edit → check → read → fix* — is how you author specs, and it is the same loop an AI
 agent runs over MCP.
 
@@ -316,53 +398,81 @@ agent runs over MCP.
 
 | Level | Example | Meaning |
 |-------|---------|---------|
-| Error | `E003` | Blocks compilation. Must fix. |
-| Warning | `W002` | A likely problem (unreferenced, missing coverage). Doesn't block. |
-| Info | `I080` | Advice. Always reported; `--severity info` shows only it. |
+| Error | `E003`, `gsd/E101` | Blocks compilation. Must fix. |
+| Warning | `W159`, `gsd/W103` | A likely problem (a value in the wrong form, a phase with one success criterion). Doesn't block. |
+| Info | `I204` | Advice. Always reported; `--severity info` shows only it. |
 
 Use `specforge check --strict` in CI to treat warnings as errors.
 
 ## Cross-linking: turning entities into a graph
 
 A pile of unconnected entities is barely better than prose. The leap to *graph* happens
-when entities reference each other. Let's add a guarantee and connect it:
+when entities reference each other. Ask for a requirement's neighborhood:
 
-```spec
-invariant task_id_uniqueness "Task ID Uniqueness" {
-  guarantee "No two tasks may share the same id."
-  risk medium
-  verify property "concurrent creation never produces duplicate ids"
-}
-
-behavior create_task "Create a task" {
-  category   command
-  types      [Task]
-  invariants [task_id_uniqueness]   // ← new edge: behavior ENFORCES invariant
-  contract   "Given a title, the system MUST persist a Task with a unique id."
-  verify unit "a created task has a non-empty id"
-}
+```bash
+specforge query TASK-01 --depth 1
 ```
 
-Now `specforge trace task_id_uniqueness` shows the behavior that upholds it, and
-`specforge query create_task --depth 1` returns the behavior *plus* its type and invariant.
-That neighborhood — a few KB — is what an agent reads instead of searching your files.
+It answers one line of JSON (shortened here) holding the requirement, the phase that lists it and the edge between
+them:
+
+```
+{"format_version":"2.0", … "nodes":[{"id":"TASK-01","kind":"requirement","title":"Create a task","file":"spec/requirements.spec","line":1,"fields":{"category":"Tasks","proof":"not_run","status":"pending","text":"A user can create a task with a title","tier":"v1"},"computed":["proof","status"]},{"id":"v1.0/01","kind":"phase", … }],"edges":[{"source":"v1.0/01","target":"TASK-01","label":"requirements"}]}
+```
+
+Two fields you never wrote appear: `status` and `proof`, listed under `computed`. `@gsd/core` computes them from the
+graph: `proof` says how far the requirement's thread reaches (a plan, its tasks, a commit, a passing test). Follow
+that thread with `trace`:
+
+```bash
+specforge trace TASK-01 --partial
+```
+```
+info[I210]: route 'gsd/requirement-thread' skips annotation 'status' of the start: kind 'test' is not loaded
+  = help: install it with: specforge add @code/core
+info[I210]: route 'gsd/requirement-thread' skips step 'item': kind 'item' is not loaded
+  = help: install it with: specforge add @code/core
+TASK-01 (not_run) → no plan → no deliverable
+```
+
+The thread stops at "no plan": no plan delivers `TASK-01` yet. Plans, tasks and commits appear when GSD runs on the
+project (its commands record them), and the two `I210` infos say the thread would also read tests and code items
+once `@code/core` is loaded (Act III). That neighborhood — a few KB — is what an agent reads instead of searching
+your files.
 
 ## Editing without a text editor
 
-You can also change the graph with typed edits, which check the result before they write:
+You can also change the graph with typed edits, which check the result before they write. Add a second requirement
+to phase 01:
 
 ```bash
-specforge new invariant task_id_uniqueness "Task ID Uniqueness" \
-  --guarantee "No two tasks may share the same id." --in spec/tasks.spec
-specforge link create_task invariants task_id_uniqueness
-specforge set create_task category command
-specforge link create_task invariants no_such_thing
-#   error[E080]: the edit would leave the project with 1 error it does not have; nothing was written
+specforge new requirement TASK-02 "Complete a task" \
+  --text "A user can mark a task done" --category "Tasks" --tier v1 --in spec/requirements.spec
+```
+```
+error[E080]: the edit would leave the project with 1 error it does not have; nothing was written
+  error[gsd/E101]: requirement 'TASK-02' is in no phase
+    help: add 'TASK-02' to the requirements of the phase that delivers it
 ```
 
-An edit that would add an error is refused and nothing is written (E080). The MCP tool
-`specforge.edit` applies the same edits for an agent, several at once, all or nothing — see
-[Connect an agent](connect-an-agent.md).
+A new v1 requirement must sit in a phase, and the phase cannot list a requirement that does not exist yet. So
+create it as `v2`, link it, then set its tier; each step leaves the project valid:
+
+```bash
+specforge new requirement TASK-02 "Complete a task" \
+  --text "A user can mark a task done" --category "Tasks" --tier v2 --in spec/requirements.spec
+specforge link v1.0/01 requirements TASK-02
+specforge set TASK-02 tier v1
+specforge link v1.0/01 requirements NO-SUCH-01
+```
+```
+error[E080]: the edit would leave the project with 1 error it does not have; nothing was written
+  error[E003]: unresolved reference 'NO-SUCH-01' in entity 'v1.0/01'
+```
+
+Each accepted edit prints its diff and `wrote 1 file(s)`; the last one is refused and nothing is written (E080).
+The MCP tool `specforge.edit` applies the same edits for an agent, several at once, all or nothing, so an agent
+writes `TASK-02` and links it in one call — see [Connect an agent](connect-an-agent.md).
 
 > ✅ **Checkpoint:** you can author linked entities and self-correct from diagnostics.
 > You're past "config file" and into "graph." Now let's meet the builtin vocabulary.
@@ -371,463 +481,524 @@ An edit that would add an error is refused and nothing is written (E080). The MC
 
 # Act III — A tour of the builtin extensions
 
-The kinds in this act are what the four builtin extensions declare — 22 kinds between them.
-This tour goes deep on the two most projects start with — `@specforge/software` and
-`@specforge/product` — and gives a brief look at `@specforge/governance` and `@specforge/formal`.
-`specforge model` lists the kinds, fields and links of whatever extensions *your* project enables.
+Three families ship with SpecForge. **`@gsd/core`** declares every kind an author writes: 61 of them, from the
+project and its requirements to plans, tasks, verifications and audits. **`@code/core`** declares the facts a
+language pack collects from your code and tests (9 kinds, never written by hand), and **`@specforge/checks`**
+declares the checkers a field's values pass. This tour goes deep on the `@gsd/core` kinds a project starts with,
+then shows what the other two add. `specforge model` lists the kinds, fields and links of whatever extensions *your*
+project enables, and `specforge schema --kind <kind>` one kind's fields.
 
 ## Which kind should I use?
 
-| You're describing… | Use | Extension |
-|--------------------|-----|-----------|
-| A single operation's contract | **behavior** | software |
-| A data shape (struct / union / error) | **type** | software |
-| Something that happened (past tense) | **event** | software |
-| An interface boundary / dependency | **port** | software |
-| A rule that must always hold | **invariant** | governance |
-| A user-facing capability | **feature** | product |
-| A UX flow (persona × channel → features) | **journey** | product |
-| A kind of user | **persona** | product |
-| A delivery surface (web, cli, api) | **channel** | product |
-| A code package | **module** | product |
-| A planning phase | **milestone** | product |
-| A shippable artifact | **deliverable** | product |
-| A versioned bundle | **release** | product |
-| A glossary definition | **term** | product |
-| Why a choice was made | **decision** | governance |
-| A non-functional requirement | **constraint** | governance |
-| A risk (FMEA) | **failure_mode** | governance |
-| A temporal/safety property | **property** | formal |
-| An assumed-true foundation | **axiom** | formal |
-| A multi-party protocol | **protocol** | formal |
-| Abstract→concrete mapping | **refinement** | formal |
-| A communicating process | **process** | formal |
+| You're describing… | Use | Required fields (`specforge new <kind> --help`) |
+|--------------------|-----|------------------------------------------------|
+| The project: what it is, its core value, its constraints | **project** (one per repository) | `name`, `what`, `core_value`, `context`, `constraints` |
+| One thing the project must do, named by its id | **requirement** | `text`, `category`, `tier` |
+| A release that groups phases | **milestone** | none |
+| A step of a milestone that delivers requirements | **phase** | `milestone`, `slug`, `goal`, `success_criteria` |
+| A choice and why it was made | **decision** | `text`, `origin` |
+| What a phase's discussion settled before planning | **context** | `boundary` |
+| An idea kept for later | **deferred_idea** | `phase`, `text`, `origin` |
+| A phase's verification | **verification** | `phase` |
+
+The other kinds — `plan`, `task`, `summary`, `commit`, `uat_session`, `milestone_audit` and the rest — appear when GSD
+runs on the project: its commands and collectors record them, with verdicts and hashes you never type. The
+[entity model](../entity-model.md) shows how they connect.
 
 If none fits, the answer is not to bend one: install or write an extension that declares the
 kind you need ([Extending SpecForge](extending-specforge.md)).
 
-> 💡 **One concept per entity.** "Create a task and email the user" is *two* behaviors. If
+> 💡 **One concept per entity.** "Create a task and email the user" is *two* requirements. If
 > you're tempted to cram, split instead — see the [God-entity anti-pattern](spec-best-practices.md#the-god-entity).
 
 Each subsection below follows the same shape: **use when → minimal example → key fields →
-✅/❌ → links to.**
+links to.** The examples continue the `hello-spec` project of Act II, and they check together (with a
+`docs/task-model.md` in place, the path the `context` example cites).
 
-## `@specforge/software`
+## `@gsd/core`
 
-### behavior
+### project
 
-**Use when:** describing one operation the system performs.
-
-```spec
-behavior create_task "Create a task" {
-  category   command
-  invariants [task_id_uniqueness]
-  types      [Task, CreateTaskCommand, InvalidTitleError]
-  ports      [TaskRepository]
-  produces   [task_created]
-  contract """
-    When a CreateTaskCommand is received, the system MUST reject an empty title
-    with InvalidTitleError, otherwise persist a Task with a unique id and emit
-    task_created. It MUST return Result<Task, InvalidTitleError>.
-  """
-  verify unit        "empty title is rejected"
-  verify integration "created task is retrievable"
-}
-```
-
-**Key fields:** `contract` (required — use RFC 2119 MUST/SHOULD/MAY); `category` (routing
-tag); and the edge-creating lists `invariants`, `types`, `ports`, `produces`, `consumes`,
-`features`.
-
-✅ **Good** — one operation, RFC 2119, edges filled in (above).
-❌ **Bad** — `contract "handles tasks"` with no references. Vague, edgeless, low value.
-
-**Links to:** invariant, type, port, event, feature.
-
-### type
-
-**Use when:** defining a data shape. Kind is inferred from syntax: struct `{ … }`, union
-`= a | b`, error (tagged with `_tag @literal`). Annotations: `@readonly`, `@unique`,
-`@optional`, `@literal`. Arrays: `Item[]`.
+**Use when:** stating once what the project is. A repository holds one (`gsd/E108` refuses a second), and `init`
+already wrote it in `spec/hello.spec`: fill in its values instead of adding another.
 
 ```spec
-type Task "Task" {
-  id     string @readonly @unique
-  title  string
-  status TaskStatus
-}
-
-type TaskStatus "Task Status" = open | in_progress | done | archived
-
-type TaskNotFoundError "Task Not Found Error" {
-  _tag   "TaskNotFoundError" @literal
-  taskId string
-}
-```
-
-✅ Use `_tag` + `@literal` for discriminated unions; `@readonly`/`@unique` for identity.
-❌ Don't put operations on a type — those belong on a **port**.
-
-**Links to:** other types (`composed_types`, `extends`).
-
-### event
-
-**Use when:** recording that something happened. Name in **past tense**. Payload is a
-**type reference**, not inline fields.
-
-```spec
-event task_created "Task Created" {
-  channel  "tasks.created"
-  payload  TaskCreatedPayload
-  category domain
-  verify integration "emitted after a successful create"
-}
-```
-
-✅ Past-tense name, payload references a type.
-❌ `event create_task` (imperative) or inline payload fields.
-
-**Links to:** type (payload). Produced/consumed *by behaviors* (the edge lives on the
-behavior's `produces`/`consumes`).
-
-### port
-
-**Use when:** defining an interface boundary (hexagonal architecture). `direction` is
-**required**: `inbound`, `outbound`, or `bidirectional`. Methods return `Result`.
-
-```spec
-port TaskRepository "Persistence boundary for tasks" {
-  direction outbound
-  category  "persistence/task"
-  method create(cmd: CreateTaskCommand) -> Result<Task, InvalidTitleError>
-  method findById(id: string)           -> Result<Task, TaskNotFoundError>
-  method list(status: TaskStatus)       -> Result<Task[], never>
-  verify integration "contract satisfied by the SQLite adapter"
-}
-```
-
-Conventions: `{Entity}Repository` (persistence), `{Service}Gateway` (external), `{Domain}API`
-(inbound). A method naming a type no entity declares is E004.
-
-**Links to:** used by behaviors (`ports [...]`).
-
-### invariant
-
-**Use when:** stating a rule the system must *never* violate. Fields: `guarantee`
-(required), `risk` (`low`/`medium`/`high`/`critical`), `description`, `refs`.
-
-```spec
-invariant task_id_uniqueness "Task ID Uniqueness" {
-  guarantee "No two tasks may share the same id."
-  risk medium
-  verify property "concurrent creation never produces duplicate ids"
-}
-```
-
-> ⚠️ `invariant` has **no** `enforced_by` or `maintains` field. The link to a
-> behavior lives on the *behavior* (`invariants [...]`); `enforced_by` is just the name of
-> the inverse edge. (`maintains`/`requires`/`ensures` are added to *behaviors* by
-> `@specforge/formal`.)
-
-**Invariant vs. its neighbors:** "users can log in" is a *behavior*; "we use PostgreSQL" is
-a *decision*; "p99 < 200ms" is a *constraint*. An invariant is falsifiable, universal, and
-implementation-independent.
-
-## `@specforge/product`
-
-> Several product kinds require fields: `persona`/`channel` require `description`, `feature`
-> requires `problem`, `journey` requires `flow`, `term` requires `definition`, `deliverable`
-> requires `artifact_type`, `release` requires `version`.
-
-### feature
-
-**Use when:** describing a user-facing capability. Behaviors point *up* to features.
-
-```spec
-feature task_management "Task Management" {
-  status   in_progress              // proposed | accepted | in_progress | done | deferred | deprecated
-  priority high                     // critical | high | medium | low
-  effort   m                        // xs | s | m | l | xl
-  problem  "Users need to capture, track, and complete work items."
-  solution "Create, complete, and list tasks backed by a durable repository."
-  acceptance ["A user can create a task", "A user can mark a task done"]
-}
-```
-
-✅ `problem` framed from the user's perspective; `solution` from the system's.
-❌ Inventing a status like `wip` — only the enum values above are valid (else `E061`).
-
-**Links to:** behaviors implement it; journeys/modules/milestones/personas reference it.
-
-### journey
-
-**Use when:** mapping a persona on a channel through features. `flow` (required) is an
-ordered list of steps.
-
-```spec
-journey capture_and_complete "Capture and complete a task" {
-  persona  individual
-  channels [cli]
-  features [task_management]
-  priority high
-  flow [
-    "User runs `todo add \"Buy milk\"`",
-    "System creates the task and prints its id",
-    "User runs `todo done <id>` and the task is marked done",
+project this-project "Tasks" {
+  name          "Tasks"
+  what          "A task list for one person, kept on their own machine"
+  core_value    "A user never loses a task"
+  context       "A side project: the user works offline, from the command line"
+  key_decisions [D-01]
+  constraints   [
+    { kind tech_stack what "One binary, no server" why "it must run offline" }
   ]
 }
 ```
 
-**Links to:** persona, channel, feature.
+**Key fields:** `core_value` (the one thing that must work), `constraints` (blocks of `kind`, `what`, `why`; `kind`
+is one of `tech_stack`, `timeline`, `budget`, `dependencies`, `compatibility`, `performance`, `security`, `other`),
+`out_of_scope`, `key_decisions`.
 
-### persona & channel
+**Links to:** the project decisions in `key_decisions`.
+
+### requirement
+
+**Use when:** naming one thing the project must do, by its id (`TASK-01`, `SALES-02`). `tier` says when: `v1`,
+`v2` or `out_of_scope`.
 
 ```spec
-persona individual "Individual user" {
-  description     "A person managing their own personal to-do list."
-  technical_level beginner          // expert | advanced | intermediate | beginner | non_technical
-  status          active            // active | deprecated
-  goals        ["Capture tasks quickly"]
-  key_features [task_management]
+requirement TASK-03 "List open tasks" {
+  text     "A user can list the tasks that are not done"
+  category "Tasks"
+  tier     v1
+  defined  2026-11-28
 }
 
-channel cli "Command-line interface" {
-  description       "A terminal CLI for managing tasks."
-  interaction_model request_response // one word, e.g. request_response, in_person
-  status            active
+requirement SYNC-01 "Sync across devices" {
+  text     "Tasks sync between a phone and a laptop"
+  category "Out of Scope"
+  tier     out_of_scope
+  reason   "The app works offline by design"
 }
 ```
 
-### module, milestone, deliverable
+**Key fields:** `text` (one testable sentence), `category` (the heading it sits under), `tier`, `reason` (required
+when `out_of_scope`: without it the edit is refused with `gsd/E105`, "requirement 'SHARE-01' is out of scope but
+gives no reason"), `defined` (a date that never changes once committed).
+
+**Links to:** nothing; a phase lists it, and its computed `proof` and `satisfied_by` read the plans, commits and
+tests that reach it.
+
+### milestone and phase
+
+**Use when:** cutting the work into releases (`milestone`) and the steps that deliver them (`phase`). A phase is
+named by its number and scoped by its milestone, so phase `02` of milestone `v1.0` is `v1.0/02`.
 
 ```spec
-module core "todo-core" {
-  family   core
-  features [task_management]
-}
-
-milestone mvp "Minimum Viable Product" {
-  status        in_progress         // planned | in_progress | completed | blocked
-  features      [task_management]
-  modules       [core]
-  exit_criteria ["create/complete/list verified", "zero E-level diagnostics"]
-}
-
-deliverable todo_cli "todo CLI" {
-  artifact_type cli                  // one word, e.g. cli, web_app, physical_product
-  status        in_progress          // draft | in_progress | shipped | deprecated
-  journeys      [capture_and_complete]
-  modules       [core]
-  milestones    [mvp]
+phase 02 "Lists" {
+  milestone        v1.0
+  slug             "lists"
+  goal             "A user can see what is left to do"
+  depends_on       [01]
+  requirements     [TASK-03]
+  success_criteria ["Done tasks are not listed", "An empty list says so"]
 }
 ```
 
-> 💡 `depends_on` lists on `module`, `milestone`, `deliverable`, and `release` are
-> **DAG-validated** — a reference cycle is reported as `W061`.
+**Key fields:** `goal`, `requirements` (every v1 requirement sits in exactly one phase, `gsd/E101`),
+`success_criteria` (2 to 5 observable behaviours, `gsd/W103`), `depends_on` (the phases that come first), `slug`
+(the phase directory's name, `02-lists`). A milestone needs no field; `goal` and `target_features` say what it is for,
+and its `progress`, `state` and `stats` are computed from its phases.
 
-### term
+**Links to:** phase → milestone, requirements, phases it depends on.
+
+### decision
+
+**Use when:** recording a choice and why. A decision is scoped by the project or by a phase, so two `D-01`s can
+live side by side: the project's, and phase 01's.
 
 ```spec
-term task "task" {
-  definition "A unit of work the user wants to track."
-  aliases  ["to-do", "item"]
-  see_also [done]                    // see_also targets OTHER TERMS only
+decision D-01 "SQLite for local storage" {
+  text      "Use an embedded SQLite database file"
+  rationale "One user, offline, durable storage without a server"
+  origin    project
+  outcome   pending
+}
+
+decision D-01 "A title is one line" {
+  phase  v1.0/01
+  area   "Titles"
+  text   "A task title is one line of at most 200 characters"
+  origin context
 }
 ```
 
-### release
+**Key fields:** `text`, `origin` (`project`, `context`, `summary`, `checkpoint`: where it was recorded), `outcome`
+(`good`, `revisit`, `pending`), `rationale`, `phase` (a phase decision), `reversibility` (`reversible`, `costly`,
+`one_way`).
 
-A versioned bundle of deliverables/milestones. `version` is required and must be semver
-(else `W093`). See [Getting started with `@specforge/product`](product-getting-started.md).
+**Links to:** its phase or plan; the project's `key_decisions` links back.
 
-## `@specforge/governance`
+### context and deferred_idea
 
-Three kinds for decisions, quality bars and risks. (Concise coverage — one example each.)
+**Use when:** writing down what a phase's discussion settled before anyone plans it (`context`, named
+`01-CONTEXT`), and the ideas it pushed out of scope (`deferred_idea`).
 
 ```spec
-decision sqlite_storage "SQLite for local storage" {
-  status accepted                    // proposed | accepted | deprecated | superseded
-  context "Single-user, local-first CLI needs durable storage without a server."
-  decision "Use an embedded SQLite database file."
-  consequences ["Zero-config persistence", "No multi-writer support"]
-  invariants [task_id_uniqueness]    // links to the invariant it protects
+context 01-CONTEXT "Tasks context" {
+  phase           v1.0/01
+  gathered        2026-11-28
+  boundary        "Create and complete tasks from the command line; no sync and no sharing"
+  canonical_refs  [
+    { topic "The task model" paths ["docs/task-model.md"] }
+  ]
+  reusable_assets ["src/task.rs"]
 }
 
-constraint create_latency "Task creation is fast" {
-  category    performance
-  priority    medium                 // critical | high | medium | low
-  description "Creating a task must feel instant on the CLI."
-  metric      "create_task p99 < 50ms on local SSD"
-  constrains  [create_task]
-  verify load "benchmark create_task, assert p99 < 50ms"
-}
-
-failure_mode lost_task "Task acknowledged but not persisted" {
-  invariant  task_id_uniqueness
-  severity   high                    // critical | high | medium | low
-  occurrence rare                    // certain | likely | occasional | unlikely | rare
-  detection  moderate                // certain | likely | moderate | unlikely | undetectable
-  cause      "Process killed before disk flush"
-  effect     "User believes a task was saved but it disappears"
-  mitigation "Write within a transaction; flush before acknowledging"
+deferred_idea DI1 "Share a list" {
+  phase  v1.0/01
+  origin discussion
+  text   "Share a task list with another person"
+  why    "v2: the app is for one person"
 }
 ```
 
-> ⚠️ FMEA scores are **enum words**, not 1–10 numbers (another value is `E061`).
+**Key fields:** `boundary` (what the phase does and does not do), `canonical_refs` (the documents a planner must read;
+`gsd/E201` asks for them), `discretion`, `specifics`, `patterns`, `reusable_assets`, `integration_points`. Each path of
+`canonical_refs` must exist: a missing one is `E016`, the `@specforge/checks` file checker at work (below).
 
-## `@specforge/formal`
+**Links to:** its phase.
 
-Five kinds for formal methods; requires `@specforge/software` as a peer and *enhances* its
-kinds (adds `requires`/`ensures`/`maintains`/`satisfies` to behaviors, `expression` to invariants).
+## `@code/core` and the language packs
 
-```spec
-property no_lost_completion "Completion is never lost" {
-  property_type safety               // safety | liveness | fairness
-  expression "Once a task is `done`, it never silently reverts without a reopen."
-  scope "task lifecycle"
-}
+`@code/core` holds **facts**: tests, test runs, code items, packages, coverage, API entries, static findings,
+dependencies and vulnerabilities. Its kinds are **collected, never written**: a language pack's collector reads your
+code, tests and reports, and `specforge collect` stores what it finds. Run `init` in a Rust crate and it enables the
+Rust packs it detects:
 
-// a behavior then declares it satisfies the property:
-behavior complete_task "Complete a task" {
-  category  command
-  contract  "Given a task id, the system MUST mark the task done."
-  satisfies [no_lost_completion]
+```bash
+specforge init
+```
+```
+Initialized project 'tasks-rs' at …/tasks-rs
+  .gitattributes
+  .gitignore
+  spec/hello.spec
+  specforge.json
+
+Next steps:
+  specforge check    # validate your spec files
+  specforge export   # export the graph
+  specforge collect  # run the tests and record what they prove
+```
+
+`specforge.json` lists `@code/core`, `@rust/cargo`, `@rust/source` and `@rust/test`; `specforge add @gsd/core` then
+adds the planning kinds (`enabled builtin @specforge/checks (required by @gsd/core)`, `enabled builtin @gsd/core`).
+In a JavaScript project `init` detects the `@javascript/*` packs the same way.
+
+A test says which requirement it proves. In Rust, with the `specforge-test` crate, an attribute names it; this test
+is from [`examples/todo-app/tests/src/tasks.rs`](../../examples/todo-app/tests/src/tasks.rs):
+
+```rust
+#[specforge_test(requirement = "TASK-01")]
+fn empty_title_is_rejected() {
+    let mut tasks = Tasks::default();
+    assert_eq!(tasks.create(""), Err(InvalidTitleError));
+    assert_eq!(
+        tasks.create("  \t "),
+        Err(InvalidTitleError),
+        "whitespace only"
+    );
+    assert!(tasks.with_status(Status::Open).is_empty());
 }
 ```
 
-The other four — `axiom`, `protocol`, `refinement`, `process` — are summarized in the
-[Quick Reference](../quick-reference.md), with examples in the [Cookbook](spec-cookbook.md).
-Machine-checkable bounds and claims are in the [Formal Verification Guide](formal-verification.md).
+A JavaScript test names its entity with a `[gsd:<id>]` tag in the test's name. Then collect, one runner at a time
+(here in a copy of `examples/todo-app`, outside any git repository, with the nextest report the example commits):
 
-> ✅ **Checkpoint:** you know the builtin vocabulary and can pick the right kind. Time to build
+```bash
+specforge collect --runner rust-cargo
+specforge collect --runner rust-source
+specforge collect --runner rust-test --report junit.xml
+```
+```
+rust-cargo: 1 fact(s) stored, no test results (0 report file(s) read)
+I209: facts are filed under 'worktree': the project is in no git repository
+  hint: commit, then collect again, to file them under the commit
+report unchanged
+rust-source: 19 fact(s) stored, no test results (0 report file(s) read)
+I214: collector 'rust-source' read 3 source files: 3 parsed, 0 from the syntax cache
+I209: facts are filed under 'worktree': the project is in no git repository
+  hint: commit, then collect again, to file them under the commit
+report unchanged
+rust-test: 14 fact(s) stored, no test results (1 report file(s) read)
+I209: facts are filed under 'worktree': the project is in no git repository
+  hint: commit, then collect again, to file them under the commit
+report unchanged
+```
+
+The facts are stored beside the project, not written into your `.spec` files. What changes is the requirement's
+computed `proof`, which now reads the tests that name it:
+
+```bash
+specforge export --format graph --pick '.nodes[fields.proof=no_test].id'
+```
+```
+FEATURE-01
+PERFORMANCE-01
+```
+
+```bash
+specforge trace TASK-01 --partial
+```
+```
+TASK-01 (proven) (passed) → no plan → no deliverable
+```
+
+`TASK-01` is `proven` (its tests passed); `FEATURE-01` and `PERFORMANCE-01` are `no_test`, because no test names
+them. A requirement's `satisfied_by` is computed the same way: the code items the recorded commits of its plans'
+tasks changed. You never write either field: `specforge set TASK-01 proof proven` is refused
+(`'proof' of requirement is computed by a pass of @gsd/core and is never written`), and a file that writes one gets
+`E082`. The
+[Rust facts](rust-facts.md), [JavaScript facts](javascript-facts.md) and [node test facts](node-test-facts.md) guides
+cover each pack, and [report facts](code-report-facts.md) the coverage, lint, dependency and API packs.
+
+## `@specforge/checks`
+
+`@specforge/checks` declares the generic **checkers** a field's values pass: files, formats (`semver`, `email`,
+`iso_date`, …), check digits, links, git refs, structured files, media and package registries. `@gsd/core` requires
+it, and its own fields already use one: a `context`'s `canonical_refs` paths and a plan's `files_modified` declare the
+`file` checker, which is why a missing path above is `E016`.
+
+A project attaches more checks to any declared field in `specforge.json`:
+
+```json
+"checks": {
+  "fields": {
+    "context.reusable_assets": ["file"]
+  }
+}
+```
+
+Now every reusable asset a context names must exist:
+
+```
+[E016] Error: 'src/task.rs' does not exist under <project>
+    ╭─[ spec/project.spec:49:21 ]
+    │
+ 49 │   reusable_assets ["src/task.rs"]
+    │                     ─────┬─────
+    │                          ╰───────
+────╯
+```
+
+A name that is no `kind.field` of a loaded extension is `W019`. A check's result can also be kept as a fact: with
+`"publish": true` beside `fields`, each outcome becomes a `check_outcome` (the one kind `@specforge/checks` declares),
+with its `status` (`passed`, `failed`, `skipped`) and `outcome` (`ok`, `status:404`, …). The
+[extension inventory](../extension-inventory.md#specforgechecks) lists every checker and its arguments.
+
+> ✅ **Checkpoint:** you know the builtin vocabulary and can pick the right kind. Time to read
 > something complete.
 
 ---
 
 # Act IV — The worked project
 
-> ⏱️ **~20 minutes.** We build the **todo-app** from scratch, growing the spec one layer at
-> a time and validating at each step. The finished project is at
-> [`examples/todo-app/`](../../examples/todo-app/) — open it to follow along or check your
-> work.
+> ⏱️ **~20 minutes.** We read a complete project one layer at a time: the launch of **Halo**, a desk lamp, kept
+> as a checked roadmap. It is [`examples/roadmap/`](../../examples/roadmap/), `.spec` only, on `@specforge/checks`
+> and `@gsd/core` with no code pack: SpecForge outside software. Every block below is copied from it unchanged; copy
+> the example somewhere and run each command there to follow along.
 
-We'll author in the order recommended by [spec-writing-flow.md](../spec-writing-flow.md):
-**foundation → data → guarantees → boundaries → behavior → product → governance**.
+We'll read it in the order a project is planned: **project → requirements → milestone and phases → decisions and
+discussion → verification**.
 
-### Step 1 — Foundation
+### Step 1 — The project
 
-`specforge.json` declares the extensions; `spec/main.spec` holds the singleton block:
+`specforge.json` declares the extensions:
 
 ```json
-{ "name": "todo-app", "version": "0.1.0", "spec_root": "spec",
-  "extensions": ["@specforge/software", "@specforge/product",
-                 "@specforge/governance", "@specforge/formal", "@specforge/testing"] }
-```
-```spec
-spec "todo-app" { version "0.1.0" }
-```
-```bash
-specforge check     # => 0 errors (an empty-but-valid project)
-```
-
-### Step 2 — Data (`spec/types/task.spec`)
-
-Define the `Task`, its `TaskStatus` union, command payloads, error types, and event
-payloads. (See the file in the example.) After adding it, `specforge check` reports
-warnings like `W002` ("type not referenced by any behavior") — **expected**, because nothing
-uses these types yet. The warnings will clear as we add behaviors. This is the graph telling
-you about unconnected nodes.
-
-### Step 3 — Guarantees (`spec/invariants/task.spec`)
-
-```spec
-invariant task_id_uniqueness "Task ID Uniqueness" {
-  guarantee "No two tasks may share the same id."
-  risk medium
-  verify property "concurrent creation never produces duplicate ids"
+{
+  "name": "roadmap",
+  "version": "1.0.0",
+  "spec_root": "spec",
+  "extensions": [
+    "@specforge/checks",
+    "@gsd/core"
+  ]
 }
 ```
 
-### Step 4 — Boundaries (`spec/ports/task_repository.spec`) and events
-
-Add the `TaskRepository` outbound port and the `task_created` / `task_completed` events.
-
-### Step 5 — Behavior (`spec/behaviors/task.spec`)
-
-This is where it all connects. Each behavior fills in its edges; the `use` lines record which
-files this one depends on:
+`spec/project.spec` holds the one `project` block: what the launch is, the value it must keep, the budget it lives
+within, and the two project decisions it rests on.
 
 ```spec
-use "types/task"
-use "invariants/task"
-use "ports/task_repository"
-use "events/task"
-use "features/task_management"
-
-behavior create_task "Create a Task" {
-  category   command
-  invariants [task_id_uniqueness]
-  types      [Task, CreateTaskCommand, InvalidTitleError]
-  ports      [TaskRepository]
-  produces   [task_created]
-  features   [task_management]
-  contract """
-    When a CreateTaskCommand is received, the system MUST reject an empty title
-    with InvalidTitleError, otherwise persist a Task with a unique id and emit
-    task_created. It MUST return Result<Task, InvalidTitleError>.
-  """
-  verify unit        "empty title is rejected"
-  verify integration "created task is retrievable by id"
+project halo "Halo" {
+  name          "Halo"
+  what          "The launch of Halo, a desk lamp that warms its light through the day and is set with one dial"
+  core_value    "A buyer understands the lamp in five seconds, online or on a shelf"
+  context       "Retail partners want proof of demand before they order, and 40,000 existing customers read the newsletter, so pre-orders open on our own store six weeks before the retail sell-in"
+  key_decisions [D-01, D-02]
+  constraints   [
+    {
+      kind budget
+      what "At most 60,000 EUR of paid media and samples until 2026-12-31"
+      why  "the approved launch budget"
+    }
+  ]
 }
 ```
 
-Once behaviors reference the types, ports, events, and invariants, the earlier `W002`
-warnings disappear. **The graph is now connected.** (The example's file states the `ports` and
-`features` every behavior shares once, in a `defaults behavior { … }` block.)
+A block list item may span several lines, as `constraints` does here.
 
-### Step 6 — Product layer
+### Step 2 — Requirements (`spec/requirements.spec`)
 
-Add the `feature`, `persona`, `channel`, `journey`, `module`, `milestone`, `deliverable`,
-and `term` (see `spec/features/` and `spec/product/` in the example). The behaviors already
-point up to `task_management` via `features [...]`, so the feature is referenced.
+Seven requirements: five `v1`, one `v2`, one out of scope. Each is one testable sentence under a category:
 
-### Step 7 — Governance & formal taste
+```spec
+requirement SALES-01 "Pre-order with a ship week" {
+  text     "The online store takes pre-orders and shows the ship week the logistics plan confirms"
+  category "Sales"
+  tier     v1
+  defined  2026-07-02
+}
 
-Add the `decision`, `constraint`, `failure_mode`, and a `property` (wired to `complete_task`
-via `satisfies`). Final validation:
+requirement SALES-02 "Announce to the newsletter" {
+  text     "The newsletter announces the pre-orders to existing customers on the day they open"
+  category "Sales"
+  tier     v1
+  defined  2026-07-02
+}
+```
+
+The out-of-scope one says why, as `gsd/E105` asks:
+
+```spec
+requirement APP-01 "A companion app" {
+  text     "The lamp can be set from a phone app"
+  category "Out of Scope"
+  tier     out_of_scope
+  reason   "The lamp's promise is one dial and no account"
+  defined  2026-07-02
+}
+```
+
+### Step 3 — Milestone and phases (`spec/v1.0.spec`)
+
+One milestone, `v1.0`, and three phases that deliver every v1 requirement exactly once (`gsd/E101`). The milestone
+needs no field:
+
+```spec
+milestone v1.0 "Halo launch" {
+}
+```
+
+Phase 03 depends on phase 01 (the product must exist before it is sold) and delivers both sales requirements:
+
+```spec
+phase 03 "Pre-orders open" {
+  milestone        v1.0
+  slug             "preorders-open"
+  goal             "Pre-orders open on the web store and the newsletter announces them"
+  depends_on       [01]
+  requirements     [SALES-01, SALES-02]
+  success_criteria [
+    "The store page is live and takes pre-orders",
+    "The ship week on the page matches the logistics plan",
+    "The newsletter goes out the day pre-orders open",
+  ]
+}
+```
+
+`RETAIL-01` is `v2` and sits in no phase: a later milestone will hold it.
+
+### Step 4 — Decisions and a phase's discussion (`spec/discuss.spec`)
+
+The project's two decisions come first:
+
+```spec
+decision D-01 "Pre-orders open online before retail" {
+  text      "Pre-orders open on our own store six weeks before the retail sell-in"
+  rationale "Retail partners want proof of demand, and the pre-order numbers become the sell-in deck's main argument"
+  outcome   pending
+  origin    project
+}
+```
+
+Then what phase 03's discussion settled before planning: its context, a decision scoped by the phase (a second
+`D-01`, which is `v1.0/03/D-01` from outside), and an idea pushed to v2.
+
+```spec
+decision D-01 "Pre-orders close at 80% of the first run" {
+  phase  v1.0/03
+  area   "Stock"
+  text   "Pre-orders close by themselves at 80% of the confirmed first production run, so the ship week never slips"
+  origin context
+}
+```
+
+```spec
+deferred_idea DI1 "A retail display stand" {
+  phase  v1.0/03
+  origin discussion
+  text   "A counter stand that shows the daylight shift in stores"
+  why    "v2, RETAIL-01"
+}
+```
+
+The file also holds `03-CONTEXT` (the phase's boundary, its canonical refs and its patterns) and
+`03-DISCUSSION-LOG`, whose `entries` record each area discussed, the options and the one chosen.
+
+### Step 5 — Verification (`spec/verify.spec`)
+
+```spec
+verification 01-VERIFICATION "Phase 01 verification" {
+  phase v1.0/01
+}
+```
+
+Its status, score and gaps are computed when GSD's verifier records its verdicts; the block only says that phase 01
+has one. Final validation:
 
 ```bash
 specforge check
-#   => 0 errors, 0 warnings, 3 infos   (I080: three entities without an owner)
+```
+```
+info[I204]: not in a git repository: nothing is judged against history
+0 errors, 0 warnings, 1 info
+  I204 (1)
+
+hint: run `specforge explain <code>` for details on any diagnostic code
 ```
 
 ### See what an agent sees
 
 ```bash
 specforge stats
-#   Entities: 30 … Edges: 42 … Declared: 100% of 16 testable
-
-specforge trace task_management
 ```
-```json
-{
-  "entity_id": "task_management", "entity_kind": "feature",
-  "upstream": [
-    { "entity_id": "capture_and_complete", "entity_kind": "journey",  "edge_label": "features", "depth": 1 },
-    { "entity_id": "complete_task",        "entity_kind": "behavior", "edge_label": "features", "depth": 1 },
-    { "entity_id": "core",                 "entity_kind": "module",   "edge_label": "features", "depth": 1 },
-    { "entity_id": "individual",           "entity_kind": "persona",  "edge_label": "key_features", "depth": 1 }
-  ]
-}
+```
+Entities: 20
+  context: 1
+  decision: 4
+  deferred_idea: 1
+  discussion: 1
+  milestone: 1
+  phase: 3
+  project: 1
+  requirement: 7
+  verification: 1
+Edges:    18
+Unconnected: 2
+Declared: 0% of 0 testable
+Diagnostics: 0 errors, 0 warnings, 1 info
 ```
 
-(Shortened: the real output lists every upstream entity, each with a `status`.) From one feature,
-the graph reaches the behaviors that implement it, the journey that exercises it, the persona
-who wants it, and the module that houses it — then onward to the types, ports, events, and
-invariants below. That traceable neighborhood, a few KB of JSON, is what replaces an agent's
-expensive exploration.
+The two unconnected entities are `APP-01` and `RETAIL-01`, the requirements no phase holds (`specforge explore`
+names them). Follow one requirement's thread:
 
-> ✅ **Checkpoint:** you've built a complete, validated, multi-entity project.
+```bash
+specforge trace SALES-01 --partial 2>/dev/null
+```
+```
+SALES-01 (not_run) → no plan → no deliverable
+```
+
+(`2>/dev/null` hides the two `I210` infos you met in Act II: this example loads no code pack.) And read a computed
+value straight from the graph:
+
+```bash
+specforge export --format graph --pick '.nodes[kind=milestone].fields.progress'
+```
+```
+{"percent":0,"phases":3,"phases_complete":0,"plans":0,"plans_complete":0}
+```
+
+`specforge export --format context` gives the whole graph an agent reads (about 8 KB of JSON here), and
+`specforge query SALES-01 --depth 1` its neighborhood: the requirement and phase 03, which delivers it. There is no
+plan, task or commit in this example: they appear when GSD runs on the project, recorded by its commands, and each
+requirement's thread then reaches past "no plan" — to the tests that prove it once a code pack is loaded, as
+`examples/todo-app` showed in Act III.
+
+> ✅ **Checkpoint:** you've read a complete, validated, multi-entity project.
 
 ---
 
@@ -836,31 +1007,31 @@ expensive exploration.
 You can now author and validate real specs. To go from competent to expert:
 
 - **[Best Practices](spec-best-practices.md)** — the prescriptive rules (maximize edges,
-  RFC 2119, one-concept-per-entity, naming) and **named anti-patterns** (God entity, unreferenced
-  node, prose-only behavior, stringly-typed status) with fixes.
+  one-concept-per-entity, naming) and **named anti-patterns** with fixes.
 - **[Cookbook](spec-cookbook.md)** — copy-paste recipes for common modeling tasks.
 - **[Troubleshooting](spec-troubleshooting.md)** — every common diagnostic code, what
   triggers it, and how to fix it.
 - **[Model your domain](model-your-domain.md)** — the same method for kinds that are not software.
 - **[Connect an agent](connect-an-agent.md)** — let Claude or any MCP client read and edit the graph.
+- **[Rust facts](rust-facts.md)** and **[JavaScript facts](javascript-facts.md)** — the code packs, and the tests that
+  prove requirements.
 - **[Field history in CI](ci-field-history.md)** — judge immutable and append-only fields against a branch's base.
-- **[spec-writing-flow.md](../spec-writing-flow.md)** — the phased authoring flow in depth.
 - **[Quick Reference](../quick-reference.md)** & **[Entity Model](../entity-model.md)** —
   the full field/edge/diagnostic reference of record.
-- The per-kind **skills** under `.claude/skills/specforge-*-dsl/` carry the deepest
-  field-by-field guidance for each builtin kind.
 
 And the commands you'll lean on as you author:
 
 ```bash
-specforge check --strict          # CI gate: warnings become errors
-specforge check --severity error  # only the errors (the exit code still counts everything)
-specforge check --severity info   # only the info-level advice
-specforge explain W004            # what does a code mean?
-specforge trace <id>              # traceability chain for an entity
-specforge query <id> --depth 2    # neighborhood at a zoom level
-specforge model                   # the kinds, fields and links your extensions declare
-specforge format                  # auto-format .spec files
+specforge check --strict             # CI gate: warnings become errors
+specforge check --severity error     # only the errors (the exit code still counts everything)
+specforge check --severity info      # only the info-level advice
+specforge explain E006               # what does a code mean?
+specforge new <kind> --help          # the fields of a kind, one flag each
+specforge schema --kind <kind>       # the same fields, with their types, as JSON
+specforge trace <id> --partial       # an entity's thread along its kind's route
+specforge query <id> --depth 2       # neighborhood at a zoom level
+specforge model                      # the kinds, fields and links your extensions declare
+specforge format                     # auto-format .spec files
 ```
 
 Welcome to hero status. The most expensive token is the one spent discovering what should

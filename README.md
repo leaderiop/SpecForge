@@ -67,36 +67,37 @@ A **hard skill** is a rule a program enforces. The AI can't skip it, because the
 | **AI models** | Claude or any other agent, driving SpecForge from outside, mostly over MCP | The "brain": bring your own |
 
 <p align="center">
-  <img src="assets/readme/extensions.svg" width="100%" alt="Extensions plug into the SpecForge core, which parses, links and checks and knows no domain: software, product, governance, formal, test runners, and your own, such as pharma quality, medical devices or safety cases.">
+  <img src="assets/readme/extensions.svg" width="100%" alt="Extensions plug into the SpecForge core, which parses, links and checks and knows no domain: the GSD framework, code facts, the Rust packs, the JavaScript packs, value checks, and your own, such as pharma quality, medical devices or safety cases.">
 </p>
 
 The core grammar knows five structural words: `spec`, `ref`, `use`, `define`, `defaults`. Every other word in a
-spec (`behavior`, `persona`, `invariant`, `campaign`, `procedure`) and every rule ("an invariant must be enforced
-by a behavior", "a journey's persona must exist") exists only because an extension declares it.
+spec (`requirement`, `milestone`, `phase`, `decision`, `test`) and every rule ("a v1 requirement sits in exactly one
+phase", "a phase has 2 to 5 success criteria") exists only because an extension declares it.
 
 These extensions ship inside the binary, as a starter set:
 
 | Extension | What it declares |
 |---|---|
-| `@specforge/software` | Behaviors, events, types, and interfaces (ports) |
-| `@specforge/product` | Features, personas, channels, journeys, deliverables, milestones, releases, modules, and your team's vocabulary (terms) |
-| `@specforge/governance` | Rules that must always hold (invariants), decisions, constraints, and failure modes |
-| `@specforge/formal` | Properties and axioms that an SMT solver proves or refutes |
-| `@specforge/testing`, `@specforge/cargo-test`, `@specforge/vitest` | Which of your tests prove which entities |
+| `@gsd/core` | The GSD spec framework: project, requirements, milestones, phases, plans, tasks, decisions and verification, with GSD's checks as rules |
+| `@gsd/import` | Imports an existing GSD project's `.planning/` folder into `spec/gsd/`, once |
+| `@code/core` | Facts about your code: packages, items, tests and test runs, coverage, findings, dependencies. `specforge collect` writes them, never you |
+| `@rust/*` (cargo, source, test, coverage, lint, deps, api, proof) | Read a Rust project and its tools' reports into `@code/core` facts |
+| `@javascript/*` (source, node-test, vitest, jest, playwright, coverage, lint, deps, api) | The same for a JavaScript project |
+| `@specforge/checks` | Value checks on fields (a file exists, a digest matches, …), each decided by a cross-industry standard |
 
-Turn one on with `specforge add @specforge/product`. The full list is in the
+Turn one on with `specforge add @code/core`. The full list is in the
 [extension inventory](docs/extension-inventory.md). To teach SpecForge your own field, see
 [Extending SpecForge](docs/guides/extending-specforge.md) and the [extension SDK](docs/extension-sdk.md).
 
 ## What you can build with it
 
-- **Software spec frameworks.** The builtin software extensions already give agents a checked spec to build
-  against, with tests that name the promise they prove. Methods like GSD, BMAD, OpenSpec and SpecKit are a
-  vocabulary plus rules, so each can become an extension, with its state in checked entities instead of
-  Markdown files. A GSD family (`@gsd/*`) is being designed; the others are not started.
-- **Product and marketing.** Personas, channels, journeys, features and releases in one checked map that an
-  agent can report from ("which channels does this persona use?", "what is unscheduled?"). Campaigns, audiences
-  and claims can be added with your own extension.
+- **Software spec frameworks.** GSD ships as `@gsd/core`: requirements, milestones, phases and plans are checked
+  entities instead of Markdown files, and with `@code/core` and a language pack each test names the requirement it
+  proves. Methods like BMAD, OpenSpec and SpecKit are a vocabulary plus rules too, so each can become an
+  extension; they are not started.
+- **Product planning.** Requirements, milestones and phases in one checked roadmap that an agent can report from
+  ("which requirement is in no phase?"); the [roadmap example](examples/roadmap/) is one. Personas, channels,
+  campaigns and claims can be added with your own extension.
 - **Regulated industries.** Pharma (GxP), medical devices, safety cases: procedures, deviations and approvals
   with the rules an auditor expects, in version control and checked in CI. The AI drafts, the rules check, a
   qualified person signs. You write this extension yourself today; none ships yet.
@@ -109,46 +110,42 @@ The [use cases](docs/vision/use-cases.md) say what works today and what is roadm
 
 ## See it in 60 seconds
 
-No agent needed. Install, create a product plan, then try to break it:
+No agent needed. Install, plan a first release with the GSD vocabulary (`@gsd/core`), then try to break it:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/leaderiop/SpecForge/main/install.sh | sh
 mkdir launch-plan && cd launch-plan
-specforge init --extensions @specforge/product     # a persona, a channel, a journey, a milestone
-specforge link onboarding channels email           # point the journey at a channel that doesn't exist
+specforge init --extensions @gsd/core          # requirements, milestones, phases and their rules
+specforge new requirement AUTH-01 "Sign in" --in spec/requirements.spec --tier v1 --category Authentication --text "A user signs in with email and password"
+specforge new milestone v1 "First release" --in spec/roadmap.spec --goal "People can sign in"
+specforge new phase 01 "Sign-in" --in spec/roadmap.spec --milestone v1 --slug sign-in --goal "A user can sign in" --requirements AUTH-01 --success_criteria "A user signs in with email and password" --success_criteria "A wrong password is refused"
+specforge check                                # 0 errors
+specforge review                               # Findings: none
+```
+
+Each `new` prints the lines it writes. Outside a git repository, `check` also notes `info[I204]`: nothing is
+judged against history.
+
+**Now try to break it.** Add a requirement for the next version and leave out its category:
+
+```bash
+specforge new requirement AUTH-02 "Reset password" --in spec/requirements.spec --tier v2 --text "A user resets a lost password by email"
 ```
 
 ```text
 error[E080]: the edit would leave the project with 1 error it does not have; nothing was written
-  error[E003]: unresolved reference 'email' in entity 'onboarding'
+  error[E006]: requirement 'AUTH-02' is missing required field 'category'
 ```
 
-The edit is refused and nothing is written. Declare the channel first, and the same edit goes through:
+The edit is refused and nothing is written: `@gsd/core` says every requirement has a category. Give it one, and the
+same edit goes through:
 
 ```bash
-specforge new channel email "Email newsletter" --in spec/hello.spec --description "The monthly newsletter" --status active
-specforge link onboarding channels email
-specforge product persona-channels developer       # cli, email
+specforge new requirement AUTH-02 "Reset password" --in spec/requirements.spec --tier v2 --category Authentication --text "A user resets a lost password by email"
 ```
 
-An agent makes the same edits over MCP, and gets the same refusals. Hand-written files get the same check:
-
-```bash
-mkdir ../sf-demo && cd ../sf-demo
-specforge init --extensions @specforge/software          # spec/hello.spec, which checks clean
-sed -i.bak 's/\[user_logged_in\]/[user_loged_in]/' spec/hello.spec   # drop one letter
-specforge check
-```
-
-```text
-[E003] Error: unresolved reference 'user_loged_in' in entity 'authenticate_user'
- 20 │   produces [user_loged_in]
-    │ Help: did you mean 'user_logged_in'?
-
-[W007] Warning: event 'user_logged_in' is not produced by any behavior
-
-1 error, 1 warning, 0 infos
-```
+An agent makes the same edits over MCP, and gets the same refusals. Hand-written files get the same check from
+`specforge check`, with a did-you-mean when a name is misspelled.
 
 A reviewer reads. A check resolves. Errors always fail the check; warnings fail it too with
 `specforge check --strict`, which is what you run in CI.
@@ -176,18 +173,21 @@ git clone https://github.com/leaderiop/SpecForge && cd SpecForge
 cargo install --path crates/surfaces/cli
 ```
 
-Prebuilt archives for macOS, Linux and Windows are on the [Releases page](https://github.com/leaderiop/SpecForge/releases). Formal proofs (`@specforge/formal`) also need the [`z3`](https://github.com/Z3Prover/z3) solver on your `PATH`; everything else works without it.
+Prebuilt archives for macOS, Linux and Windows are on the [Releases page](https://github.com/leaderiop/SpecForge/releases).
 
 </details>
 
-**2. Create a project** with the extensions your work needs:
+**2. Create a project.** In a Cargo or JavaScript project, plain `specforge init` finds it and turns on its code
+packs (`@code/core` with `@rust/*` or `@javascript/*`), and its test runner when that is cargo-nextest or vitest
+(`@rust/test`, `@javascript/vitest`). For jest, Playwright or `node --test`, add the runner yourself:
+`specforge add @javascript/jest` (or `@javascript/playwright`, `@javascript/node-test`). For the planning vocabulary
+(requirements, milestones, phases), add `@gsd/core`:
 
 ```bash
-specforge init --extensions @specforge/software,@specforge/product
+specforge init --extensions @gsd/core
 ```
 
-This writes a `specforge.json` and a first file in `spec/`. In a Cargo or vitest project, it also turns on the
-matching test runner.
+This writes a `specforge.json` and a first file in `spec/`, with the packs of the project it finds as well.
 
 **3. Connect your agent.** SpecForge speaks [MCP](https://modelcontextprotocol.io), so any MCP client can read,
 query and edit the graph. Use an absolute path:
@@ -215,8 +215,8 @@ In Cursor, one click adds it for the open project (`${workspaceFolder}`):
 
 **4. Ask your agent.** For example:
 
-> Write a spec in `spec/` for the feature I described: the behavior, the rules it must never break, the events it
-> emits, and what proves each one. Validate it with the SpecForge tools and fix every error before you show it to me.
+> Write the requirements for the feature I described in `spec/`, then a phase that delivers them. Validate it with
+> the SpecForge tools and fix every error before you show it to me.
 
 **5. Read the result yourself.**
 
@@ -225,9 +225,10 @@ specforge check     # is the graph consistent?
 specforge review    # what is still unproven?
 ```
 
-**6. Link your proof.** For software, each test names the entity and obligation it proves. Follow the
-[Rust](docs/guides/rust-test-tracing.md) or [vitest](docs/guides/vitest-test-tracing.md) guide, then run
-`specforge collect`. It asks once before running your test command, and records what each test proves.
+**6. Link your proof.** For software, each test names the requirement it proves. Follow the
+[Rust](docs/guides/rust-facts.md) or [JavaScript](docs/guides/javascript-facts.md) facts guide, then run
+`specforge collect`. It asks once before running your test command, records what each test proves, and
+`specforge trace` shows each requirement as `proven`, `failed` or `no_test`.
 
 ## Do I have to learn a new language?
 
@@ -239,14 +240,15 @@ It's built to be easy to read. Each block is one thing, with a kind, a name, a t
 filled-in form:
 
 ```spec
-channel email "Email newsletter" {
-  description "The monthly newsletter"
-  status      active
+requirement AUTH-01 "Sign in" {
+  text     "A user signs in with email and password"
+  category "Authentication"
+  tier     v1
 }
 ```
 
 To write specs by hand, start with the [authoring tutorial](docs/guides/authoring-spec-files.md), the
-[worked example](examples/todo-app/) and [product getting started](docs/guides/product-getting-started.md).
+[worked example](examples/todo-app/) and the [roadmap example](examples/roadmap/).
 
 ## Surfaces
 
@@ -290,10 +292,8 @@ proof beyond test results. Extensions are pure WASM today: no files, no network.
   [troubleshooting](docs/guides/spec-troubleshooting.md).
 - **[Extending SpecForge](docs/guides/extending-specforge.md)**: teach it your field, with the
   [extension SDK](docs/extension-sdk.md).
-- **[Test tracing for Rust](docs/guides/rust-test-tracing.md)** and **[for vitest](docs/guides/vitest-test-tracing.md)**:
-  link tests to the entities they prove.
-- **[Formal verification](docs/guides/formal-verification.md)**: specs an SMT solver checks, with counterexamples
-  at exact locations.
+- **[Rust facts](docs/guides/rust-facts.md)** and **[JavaScript facts](docs/guides/javascript-facts.md)**:
+  record a project's packages, items and tests, and link tests to the entities they prove.
 - **[Quick reference](docs/quick-reference.md)**: every command, entity kind and diagnostic code on one page.
 - **[Architecture](ARCHITECTURE.md)**, **[the crate map](crates/README.md)** and **[Contributing](CONTRIBUTING.md)**:
   how SpecForge is built, what each crate owns, and how to work on it.

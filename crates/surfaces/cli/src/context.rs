@@ -1,7 +1,7 @@
 use crate::options;
 use crate::outcome::{Exit, OutputFormat, Refusal};
 use crate::pick::Picked;
-use crate::terminal::{Terminal, err, out, outln};
+use crate::terminal::{Stream, Terminal, err};
 use specforge_ops::authoring::apply::{self, Origin, RECORD_REFUSED};
 use specforge_ops::read::context::{self, ContextRequest, PACK_FORMAT};
 use specforge_ops::read::export::Format;
@@ -65,6 +65,7 @@ impl Args {
             subject: &self.subject,
             max_tokens: self.max_tokens,
             format: self.format,
+            reader: specforge_common::remedy::Reader::Program,
         };
         let pack = match context::context(view, &request) {
             Ok(pack) => pack,
@@ -83,12 +84,13 @@ impl Args {
             return Refusal::of(OutputFormat::Json).report(terminal, &error);
         }
         match self.picked.printed(&pack.text) {
-            Some(Ok(lines)) => out!(terminal, "{lines}"),
+            Some(Ok(lines)) => terminal.write_document(Stream::Out, &lines),
             Some(Err(refused)) => {
                 err!(terminal, "{refused}");
                 return Exit::Failed;
             }
-            None => outln!(terminal, "{}", pack.text),
+            // The pack is a JSON document in every format it is read in.
+            None => terminal.write_json_text(Stream::Out, &format!("{}\n", pack.text)),
         }
         Exit::Passed
     }
@@ -111,7 +113,7 @@ impl Args {
                     self.route
                 ),
             )
-            .with_data(serde_json::json!({"reason": "subject_mismatch"})));
+            .with_data(&serde_json::json!({"reason": "subject_mismatch"})));
         }
         let plan = EditPlan {
             ops: vec![PlanOp::RecordContext {

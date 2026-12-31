@@ -78,7 +78,7 @@ fn the_backlog_review_lists_and_promotes_across_milestones() {
             .unwrap_or_else(|| panic!("no line starts with {start}"))
             .to_string()
     };
-    let bin = std::path::PathBuf::from(std::env::var_os("SPECFORGE_BIN").expect("SPECFORGE_BIN"));
+    let bin = crate::harness::specforge_bin();
     let path = format!(
         "{}:{}",
         bin.parent().expect("a directory").display(),
@@ -110,20 +110,28 @@ fn the_backlog_review_lists_and_promotes_across_milestones() {
     );
 }
 
-/// The reviewer settings no lane runner reads are named inert in the review prompt.
+/// The reviewer settings no lane runner reads are named inert in the review prompt; the cap settings are read by
+/// `review-lane-cap`, never named inert.
 #[test]
 fn the_review_names_its_inert_reviewer_settings() {
     let p = twin();
     let text = text_of(&payload(&prompt(&p, "review", &[PHASE], "claude-code")));
-    for key in [
-        "review.models.*",
-        "review.timeouts.*",
-        "review.effort.*",
-        "review.max_prompt_tokens*",
-    ] {
-        assert!(text.contains(key), "no {key}");
+    let (read, inert) = text
+        .split_once("declared but inert")
+        .expect("the inert settings are named");
+    let inert_sentence = &read[read.rfind("The settings").expect("the inert sentence")..];
+    for key in ["review.models.*", "review.timeouts.*", "review.effort.*"] {
+        assert!(inert_sentence.contains(key), "{key} is not named inert");
     }
-    assert!(text.contains("declared but inert"));
+    for key in [
+        "review.max_prompt_tokens_per_reviewer.*",
+        "review.max_prompt_tokens",
+        "review.context_window_tokens.*",
+    ] {
+        assert!(read.contains(key), "{key} is not named as the cap's");
+        assert!(!inert_sentence.contains(key), "{key} is named inert");
+    }
+    assert!(read.contains("specforge gsd review-lane-cap"), "{inert}");
 }
 
 /// P04 T6 (#5266, #5640): the local servers are probed in one line from the `review.*_host` settings (no lane runner
@@ -153,7 +161,7 @@ fn review_probes_the_local_servers_and_needs_no_runtime_lib() {
         .expect("the probe line");
     assert!(probe.contains(" http://127.0.0.1:9\""), "{probe}");
     // the real binary first on PATH: the probe asks `specforge http`
-    let real = std::path::PathBuf::from(std::env::var_os("SPECFORGE_BIN").expect("SPECFORGE_BIN"));
+    let real = crate::harness::specforge_bin();
     let out = std::process::Command::new("bash")
         .args(["-c", probe])
         .env(

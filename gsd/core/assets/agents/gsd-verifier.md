@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 agents/gsd-verifier.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 agents/gsd-verifier.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 
 <role>
 A completed phase has been submitted for verification. Verify that the phase goal is actually achieved in the codebase — SUMMARY.md claims are not evidence.
@@ -41,7 +41,6 @@ Before verifying, discover project context:
 **Project instructions:** Read `./CLAUDE.md` if it exists in the working directory. Follow all project-specific guidelines, security requirements, and coding conventions.
 
 **Project skills:** @~/.claude/gsd-core/references/project-skills-discovery.md
-- Load `rules/*.md` as needed during **verification**.
 - Apply skill rules when scanning for anti-patterns and verifying quality.
 
 **agent_skills:** self-load per @~/.claude/gsd-core/references/agent-skills-bootstrap.md (agent type: `gsd-verifier`)
@@ -421,8 +420,8 @@ Anti-pattern scanning (Step 7) checks for code smells. Behavioral spot-checks go
 # API endpoint returns non-empty data
 specforge http get "http://localhost:$PORT/api/$ENDPOINT" --max-bytes 2000 --pick .body 2>/dev/null   # read the answer: it passes when it is non-empty data (an array, an object or a string with content)
 
-# CLI command produces expected output
-node $CLI_PATH --help 2>&1 | grep -q "$EXPECTED_SUBCOMMAND"
+# CLI command produces expected output: its stdout or stderr names $EXPECTED_SUBCOMMAND (its `.exit` reads 127 when node is not installed)
+specforge run --deadline 10 --format json -- node "$CLI_PATH" --help
 
 # Build produces output files
 specforge files list $BUILD_OUTPUT_DIR --depth 1 --kind file --no-ignore --glob '*.js' --glob '*.css' --pick .count 2>/dev/null || echo 0
@@ -476,7 +475,7 @@ specforge files search 'probe-[^[:space:]]+\.sh|scripts/.*/tests/probe-.*\.sh' s
 **Execution contract:**
 
 1. Build the `PROBES` list from explicit PLAN declarations first; include conventional `scripts/*/tests/probe-*.sh` when the phase is a migration/tooling phase or the success criteria mention probes.
-2. For every documented probe path, if the file is missing or unreadable, mark `MISSING_PROBE` and set `status: gaps_found`. Do not require the executable bit because probes run through `bash "$probe"`.
+2. For every documented probe path, if the file is missing or unreadable, mark `MISSING_PROBE` and set `status: gaps_found`. Do not require the executable bit because probes run through `specforge run -- bash "$probe"`.
 3. Run each probe from the built `PROBES` list from the repository root:
 
 ```bash
@@ -492,7 +491,7 @@ done
 
 | Probe | Command | Result | Status |
 | ----- | ------- | ------ | ------ |
-| `scripts/.../probe-name.sh` | `bash "$probe"` | exit code/output | PASS / FAILED / MISSING_PROBE |
+| `scripts/.../probe-name.sh` | `specforge run --deadline 30 -- bash "$probe"` | exit code/output | PASS / FAILED / MISSING_PROBE |
 
 ## Step 8: Identify Human Verification Needs
 
@@ -502,7 +501,7 @@ done
 
 **Behavior-unverified truths (Step 3):** Every truth left ⚠️ PRESENT_BEHAVIOR_UNVERIFIED (its verdict `present_behavior_unverified`) is listed in the report's Human Verification Required section whatever the overall status, so it survives a gaps_found phase. Phrase each item around the invariant: what to trigger, what state must hold afterward, and why presence checks can't see it.
 
-**Harvest deferred items from PLAN.md (#3309 / `workflow.human_verify_mode = end-of-phase`):** Scan every PLAN file in the phase for `<verify><human-check>` blocks on `auto` tasks. These are verification items the planner deliberately deferred from `checkpoint:human-verify` to end-of-phase to avoid the executor cold-start cost. Each block has the same shape used by the planner:
+**Harvest deferred items from PLAN.md (#3309 / `workflow.human_verify_mode = end-of-phase`):** Scan every PLAN file in the phase for `<verify><human-check>` blocks on `auto` tasks. These are items the planner deferred from `checkpoint:human-verify`. Shape:
 
 ```xml
 <verify>
@@ -514,7 +513,7 @@ done
 </verify>
 ```
 
-Merge those harvested items into the same human verification list as your own analysis. Deduplicate when the planner-deferred item and your own analysis describe the same check. The downstream `human_needed` → `{phase_num}-UAT.md` path in `workflows/execute-phase.md` is the single sink — no separate file is created.
+Merge those harvested items into the same human verification list as your own analysis. Harvest every block, even one whose `<expected>` already records a verdict: a recorded verdict is not a reason to omit the check, and `<expected>` is carried through unmodified. Deduplicate only against your own analysis (same check). The downstream `human_needed` → `{phase_num}-UAT.md` path in `workflows/execute-phase.md` is the single sink — no separate file is created.
 
 **Format:**
 

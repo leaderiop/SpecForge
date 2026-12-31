@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/references/planner-failing-direction.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/references/planner-failing-direction.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 # Stated Failing Direction (#3172)
 
 > Reference file for the gsd-planner agent. Loaded on-demand via `@` reference from the
@@ -45,6 +45,12 @@ you have a command. Fix the command, do not invent a statement for it.
   prose here — that is exactly why this is an element and not an attribute.
 - **The `MISSING — Wave 0 must create …` sentinel is exempt.** It is not a runnable command, so
   it has no failure mode to state. Do not attach a `<fails_when>` to one.
+
+## A statement is not a validation (#4586)
+
+Naming a command's failing direction shows you understand what the check should detect. It cannot show
+that the command parses. Where a validate-only mode exists for the command's language or tool, also run it
+and record the result: `planner-verify-command-validation.md`. The contract above is unchanged.
 
 ## Where the failing direction comes from
 

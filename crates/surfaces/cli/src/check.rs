@@ -1,7 +1,7 @@
 use crate::notes::Notes;
 use crate::outcome::{Exit, OutputFormat, Refusal};
 use crate::pick::{Picked, PickedOutputArg};
-use crate::terminal::{Terminal, err, errln};
+use crate::terminal::{Stream, Terminal};
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use specforge_common::{Diagnostic, Severity, diagnostic_summary, render_diagnostics};
 use specforge_ops::analysis::check::{CheckOptions, check};
@@ -137,13 +137,14 @@ fn run_in(
         OutputFormat::Human => {
             let color = terminal.facts().color_err;
             if !shown.is_empty() {
-                let sources = compiled.source_texts();
+                let sources = compiled.diagnostic_sources();
                 let rendered = render_diagnostics(&shown, &sources, color);
-                err!(terminal, "{}", rendered);
+                terminal.write_rendered(Stream::Err, &rendered);
             }
             // The summary counts everything reported, as the verdict does.
             let summary = diagnostic_summary(&outcome.reported, color);
-            errln!(terminal, "{}", with_filter_note(&summary, outcome.severity));
+            let summary = with_filter_note(&summary, outcome.severity);
+            terminal.write_rendered(Stream::Err, &format!("{summary}\n"));
         }
     }
 

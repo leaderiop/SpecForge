@@ -1,0 +1,115 @@
+---
+source: crates/surfaces/mcp/tests/prompt_golden.rs
+expression: "shape(&reply, dir.path())"
+---
+{
+  "description": "Get inference guidance for discovering spec entities from code",
+  "instruction": "You are inferring 'requirement' entities from this codebase. Use the guide below. Do not duplicate the existing entity IDs listed.",
+  "layout": "turns",
+  "payload": {
+    "description": "A requirement, named by its GSD id such as AUTH-01 (GSD REQUIREMENTS.md)",
+    "example": "requirement example_requirement \"Example Title\" {\n  category \"...\"\n  text \"...\"\n  tier v1\n  defined 2026-01-01\n  proof no_task\n  reason \"...\"\n}",
+    "existing_entity_ids": [
+      "LOGIN-01",
+      "SESSION-01"
+    ],
+    "extension": "@gsd/core",
+    "fields": [
+      {
+        "description": "### [Category]",
+        "name": "category",
+        "required": true,
+        "type": "string"
+      },
+      {
+        "description": "Defined",
+        "name": "defined",
+        "required": false,
+        "type": "date"
+      },
+      {
+        "description": "how far its thread reaches: a task of its plans, a commit of one, a passing test (tagged with the task or the requirement, or named by a check of its coverage item); `proven` when whole. A requirement no plan lists reads its tests alone",
+        "name": "proof",
+        "required": false,
+        "type": "enum",
+        "values": [
+          "no_task",
+          "no_commit",
+          "not_run",
+          "no_test",
+          "failed",
+          "proven"
+        ]
+      },
+      {
+        "description": "Out of Scope reason: required when out_of_scope (gsd/E105)",
+        "name": "reason",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "the code items the recorded commits of its plans' tasks changed: sorted, each once; absent until a commit is collected with item facts",
+        "name": "satisfied_by",
+        "required": false,
+        "type": "reference_list"
+      },
+      {
+        "description": "upstream's authored shapes override; an empty list proposes no edge",
+        "name": "shapes",
+        "required": false,
+        "type": "enum_list",
+        "values": [
+          "numeric_range",
+          "collection",
+          "text",
+          "stateful",
+          "io"
+        ]
+      },
+      {
+        "description": "Traceability status, from plans, summaries and verifications",
+        "name": "status",
+        "required": false,
+        "type": "enum",
+        "values": [
+          "pending",
+          "in_progress",
+          "complete",
+          "blocked",
+          "gaps_found"
+        ]
+      },
+      {
+        "description": "the description after the ID",
+        "name": "text",
+        "required": true,
+        "type": "string"
+      },
+      {
+        "description": "an English translation the edge probe classifies instead (response_language)",
+        "name": "text_en",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "v1, v2 or Out of Scope (upstream: the heading it sits under)",
+        "name": "tier",
+        "required": true,
+        "type": "enum",
+        "values": [
+          "v1",
+          "v2",
+          "out_of_scope"
+        ]
+      }
+    ],
+    "inference_guide": "[guide]",
+    "kind": "requirement",
+    "scope": "kind",
+    "validation": "After each specforge.edit call, call specforge.validate to check for errors across files (and specforge.analyze for coverage/contract findings). Fix any errors before proceeding."
+  },
+  "roles": [
+    "user",
+    "user"
+  ]
+}

@@ -41,7 +41,7 @@ fn a_guide_is_the_extension_s_then_the_project_s() {
                 root,
                 json!({"inference": {
                     "global": "This is a Rust project",
-                    "behavior": "In our codebase, behaviors are in use_cases/",
+                    "kinds": {"behavior": "In our codebase, behaviors are in use_cases/"},
                 }}),
             ),
             Installed::unread(root),
@@ -72,7 +72,7 @@ fn a_kind_without_an_extension_guide_has_the_project_s_alone() {
         Environment::assemble(
             config_read(
                 root,
-                json!({"inference": {"behavior": "Look in use_cases/"}}),
+                json!({"inference": {"kinds": {"behavior": "Look in use_cases/"}}}),
             ),
             Installed::unread(root),
             loaded(vec![extension(
@@ -244,6 +244,8 @@ fn the_guide_lists_extensions_kinds_and_entities() {
     assert_eq!(json["existing_entity_ids"], json!(["alpha", "zeta"]));
 }
 
+/// A collector's kind is no kind to infer, and the overview says so with why, as it does for every kind it leaves out
+/// (ADR 0397 D9).
 #[specforge_test(requirement = "FEATURE-053")]
 fn a_collected_kind_is_not_a_kind_to_infer() {
     let mut c = ContributionsBuilder::new(ExtensionMeta::new("@t/code", "1.0.0"));
@@ -254,10 +256,19 @@ fn a_collected_kind_is_not_a_kind_to_infer() {
         "",
         vec![extension("@t/soft", &[("behavior", None)]), c.declaration()],
     );
-    let view = project.view();
+    let document = serde_json::to_value(guide(&project.view()).document()).unwrap();
 
-    let kinds: Vec<&str> = guide(&view).kinds.iter().map(|k| k.keyword).collect();
-    assert_eq!(kinds, ["behavior"]);
+    let kinds: Vec<&str> = document["kinds"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|kind| kind["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, ["behavior"], "{document}");
+    assert_eq!(
+        document["not_inferred"],
+        json!([{"kind": "package", "extension": "@t/code", "why": FACTS}])
+    );
 }
 
 #[specforge_test(requirement = "FEATURE-053")]
@@ -457,4 +468,78 @@ fn an_unknown_kind_guide_is_about_its_kind() {
     let project = project_of("", vec![extension("@t/soft", &[("behavior", None)])]);
     let refusal = kind_guide(&project.view(), "behaviour").unwrap_err();
     assert_eq!(refusal.subject, Some(KindGuideField::Kind));
+}
+
+/// `@t/work` declaring `widget`, a kind an agent infers, `ledger`, which only a person writes (ADR 0289), `journal`, a
+/// record of the work no agent infers (ADR 0397 D8), `seal`, a person's record, which reads as the record (the
+/// declaration first), and `gauge`, facts a collector writes (ADR 0327); one journal entity is written.
+fn widget_ledger_and_journal() -> Assembled {
+    let mut c = ContributionsBuilder::new(ExtensionMeta::new("@t/work", "1.0.0"));
+    c.kind("widget", |k| {
+        k.description("A widget");
+    });
+    c.kind("ledger", |k| {
+        k.description("A ledger").human();
+    });
+    c.kind("journal", |k| {
+        k.description("A journal").never_inferred();
+    });
+    c.kind("seal", |k| {
+        k.description("A seal").human().never_inferred();
+    });
+    c.kind("gauge", |k| {
+        k.description("A gauge").collected(&["g"]);
+    });
+    project_of("journal j \"J\" {\n}\n", vec![c.declaration()])
+}
+
+/// Why the guide says no agent infers a record of the work, and a collector's facts.
+const RECORD: &str = "records of the work, written by their extension's commands";
+const FACTS: &str = "facts a collector writes with `specforge collect`, never a spec file";
+
+#[specforge_test(requirement = "FEATURE-053")]
+fn the_guide_lists_only_the_kinds_an_agent_infers() {
+    let project = widget_ledger_and_journal();
+    let document = serde_json::to_value(guide(&project.view()).document()).unwrap();
+
+    let kinds: Vec<&str> = document["kinds"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|kind| kind["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, ["widget"], "{document}");
+    assert_eq!(
+        document["not_inferred"],
+        json!([
+            {"kind": "ledger", "extension": "@t/work", "why": "only a person writes them"},
+            {"kind": "journal", "extension": "@t/work", "why": RECORD},
+            {"kind": "seal", "extension": "@t/work", "why": RECORD},
+            {"kind": "gauge", "extension": "@t/work", "why": FACTS},
+        ])
+    );
+}
+
+#[specforge_test(requirement = "FEATURE-053")]
+fn the_kind_guide_of_a_record_says_agents_do_not_infer_it() {
+    let project = widget_ledger_and_journal();
+    let view = project.view();
+
+    let journal = serde_json::to_value(kind_guide(&view, "journal").unwrap().document()).unwrap();
+    assert_eq!(journal["not_inferred"], RECORD);
+    assert_eq!(journal["existing_entity_ids"], json!(["j"]));
+    // A person's kind that also declares `never_inferred` reads as the record; a collector's kind says so.
+    let why = |kind: &str| {
+        serde_json::to_value(kind_guide(&view, kind).unwrap().document()).unwrap()["not_inferred"]
+            .clone()
+    };
+    assert_eq!(why("seal"), RECORD);
+    assert_eq!(why("gauge"), FACTS);
+    let widget = serde_json::to_value(kind_guide(&view, "widget").unwrap().document()).unwrap();
+    assert!(widget.get("not_inferred").is_none(), "{widget}");
+}
+
+#[specforge_test(requirement = "FEATURE-053")]
+fn the_plan_leaves_out_the_kinds_no_agent_infers() {
+    assert_eq!(plan_kinds(&widget_ledger_and_journal()), ["widget"]);
 }

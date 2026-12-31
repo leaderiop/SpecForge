@@ -51,6 +51,20 @@ fn format_names_a_file_it_found_from_the_project_root() {
     assert_eq!(typed.stdout, "spec/bad.spec\n");
 }
 
+/// `--stdin` into a pipe is a document a program reads (an editor formatting through it): written exactly, with no
+/// escape and so no mask, a credential's shape and all, so the editor writes back what the file held (D-25 masks what
+/// an escape writes; this writes none). Before a terminal it is escaped, and masked.
+#[specforge_test(requirement = "FEATURE-009")]
+fn stdin_into_a_pipe_writes_the_formatted_text_exactly_a_credential_included() {
+    let project = project();
+    let keyed = "behavior bar \"Bar\" {\ncontract \"The system MUST use sk-21f575e1710302d99b29fac9c2b7d266\"\n}\n";
+    let run = Cli::on(&project).stdin(keyed).run(&["format", "--stdin"]);
+    assert_eq!(
+        run.stdout,
+        "behavior bar \"Bar\" {\n  contract \"The system MUST use sk-21f575e1710302d99b29fac9c2b7d266\"\n}\n"
+    );
+}
+
 #[specforge_test(requirement = "FEATURE-009")]
 fn stdin_refuses_a_path_check_and_diff() {
     let project = project();

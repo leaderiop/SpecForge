@@ -61,7 +61,7 @@
     "```",
     ""
   ],
-  "bytes": 13381,
+  "bytes": 13395,
   "end": [
     "</step>",
     "",
@@ -186,17 +186,17 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 334,
+  "lines": 335,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/fast.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:04807da6ede1d8924623e6bd1c50fc99641adb0a6c5742df5d118277595a09b8",
+    "digest": "sha256:9c2d5d6b2147b65467ee7a25b46ae9e6e659410213ee2112e35e1077c1ec5f0a",
     "prompt": "@gsd/core@VERSION:fast"
   },
-  "sha256": "04807da6ede1d8924623e6bd1c50fc99641adb0a6c5742df5d118277595a09b8"
+  "sha256": "9c2d5d6b2147b65467ee7a25b46ae9e6e659410213ee2112e35e1077c1ec5f0a"
 }

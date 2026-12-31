@@ -137,7 +137,7 @@ pub(super) fn remove(
     all: &[Phase<'_>],
     name: &str,
 ) -> Result<CommandOutput, String> {
-    let gone = find(all, name)?;
+    let gone = find(call, ms, all, name)?;
     if !call.flag("force") && started(call, gone) {
         return Err(format!(
             "phase {} has started (a plan has a summary, or a commit names one): --force removes it anyway",

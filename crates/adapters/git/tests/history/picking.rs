@@ -1,7 +1,7 @@
 //! A cherry-pick or a revert left staged (`-n`), and the end of one in progress (`--quit`, `--abort`), as git
 //! leaves the index, the files and the state files.
 
-use specforge_effects::git::{Git, Sha};
+use specforge_effects::git::{Git, Picking, Sha};
 use specforge_git::Gix;
 use specforge_git::testing::Repo;
 
@@ -31,7 +31,7 @@ fn two_reverts_without_commit_stack_in_the_index_and_keep_revert_head() {
     let head = repo.sha("HEAD");
     for sha in [&changed, &added] {
         let merged = Gix::default()
-            .pick(&place, &Sha::new(sha.as_str()), true, false)
+            .pick(&place, &Sha::new(sha.as_str()), true, Picking::Staged)
             .unwrap();
         assert_eq!((merged.sha, merged.conflicts.len()), (None, 0));
     }
@@ -72,7 +72,7 @@ fn two_reverts_without_commit_of_one_file_stack_as_git_stacks_them() {
     let place = place(&repo);
     for sha in [&c3, &c2] {
         let merged = Gix::default()
-            .pick(&place, &Sha::new(sha.as_str()), true, false)
+            .pick(&place, &Sha::new(sha.as_str()), true, Picking::Staged)
             .unwrap();
         assert_eq!((merged.sha, merged.conflicts.len()), (None, 0));
     }
@@ -92,7 +92,7 @@ fn two_cherry_picks_without_commit_of_one_file_stack_as_git_stacks_them() {
     let place = place(&repo);
     for sha in [&c2, &c3] {
         let merged = Gix::default()
-            .pick(&place, &Sha::new(sha.as_str()), false, false)
+            .pick(&place, &Sha::new(sha.as_str()), false, Picking::Staged)
             .unwrap();
         assert_eq!((merged.sha, merged.conflicts.len()), (None, 0));
     }
@@ -108,7 +108,7 @@ fn a_pick_writes_the_files_as_the_repositorys_autocrlf_says_and_status_reads_the
     repo.config("[core]\n\tautocrlf = true");
     let place = place(&repo);
     Gix::default()
-        .pick(&place, &Sha::new(c3.as_str()), true, false)
+        .pick(&place, &Sha::new(c3.as_str()), true, Picking::Staged)
         .unwrap();
     assert_eq!(
         read(&repo, "a.txt").as_deref(),
@@ -138,7 +138,7 @@ fn a_file_one_pick_added_and_the_next_removed_is_gone() {
     let place = place(&repo);
     for sha in [&added, &removed] {
         Gix::default()
-            .pick(&place, &Sha::new(sha.as_str()), false, false)
+            .pick(&place, &Sha::new(sha.as_str()), false, Picking::Staged)
             .unwrap();
     }
     assert_eq!(read(&repo, "x.txt"), None);
@@ -150,11 +150,11 @@ fn a_pick_without_commit_refuses_to_overwrite_an_unstaged_change() {
     let (_dir, repo, _, c2, c3) = one_file();
     let place = place(&repo);
     let git = Gix::default();
-    git.pick(&place, &Sha::new(c3.as_str()), true, false)
+    git.pick(&place, &Sha::new(c3.as_str()), true, Picking::Staged)
         .unwrap();
     repo.write("a.txt", "mine\n");
     let refused = git
-        .pick(&place, &Sha::new(c2.as_str()), true, false)
+        .pick(&place, &Sha::new(c2.as_str()), true, Picking::Staged)
         .unwrap_err();
     assert!(refused.0.contains("a.txt"), "{refused:?}");
     assert_eq!(read(&repo, "a.txt").as_deref(), Some("mine\n"));
@@ -174,7 +174,7 @@ fn a_cherry_pick_without_commit_leaves_no_cherry_pick_head() {
     repo.stage_all();
     let place = place(&repo);
     let merged = Gix::default()
-        .pick(&place, &Sha::new(side.as_str()), false, false)
+        .pick(&place, &Sha::new(side.as_str()), false, Picking::Staged)
         .unwrap();
     assert_eq!((merged.sha, merged.conflicts.len()), (None, 0));
     assert_eq!(read(&repo, "a.txt").as_deref(), Some("two\n"));
@@ -199,7 +199,7 @@ fn abort_puts_back_what_a_revert_staged_and_quit_keeps_it() {
         !git.pick_end(&place, false).unwrap(),
         "--quit with none is no error"
     );
-    git.pick(&place, &Sha::new(added.as_str()), true, false)
+    git.pick(&place, &Sha::new(added.as_str()), true, Picking::Staged)
         .unwrap();
     repo.write("untracked.txt", "kept\n");
     assert!(git.pick_end(&place, true).unwrap());
@@ -212,7 +212,7 @@ fn abort_puts_back_what_a_revert_staged_and_quit_keeps_it() {
             .all(|e| e.path == "untracked.txt")
     );
     assert!(!repo.git_dir().join("REVERT_HEAD").exists());
-    git.pick(&place, &Sha::new(added.as_str()), true, false)
+    git.pick(&place, &Sha::new(added.as_str()), true, Picking::Staged)
         .unwrap();
     assert!(git.pick_end(&place, false).unwrap());
     assert_eq!(read(&repo, "b.txt"), None, "--quit keeps what was staged");
@@ -224,7 +224,7 @@ fn abort_refuses_when_a_path_it_puts_back_has_unstaged_changes() {
     let (_dir, repo, _, changed) = history();
     let place = place(&repo);
     let git = Gix::default();
-    git.pick(&place, &Sha::new(changed.as_str()), true, false)
+    git.pick(&place, &Sha::new(changed.as_str()), true, Picking::Staged)
         .unwrap();
     repo.write("a.txt", "mine\n");
     let refused = git.pick_end(&place, true).unwrap_err();
@@ -241,7 +241,7 @@ fn abort_refuses_a_sequence_git_started_and_names_the_commands_that_end_it() {
     let (_dir, repo, _, changed) = history();
     let place = place(&repo);
     let git = Gix::default();
-    git.pick(&place, &Sha::new(changed.as_str()), true, false)
+    git.pick(&place, &Sha::new(changed.as_str()), true, Picking::Staged)
         .unwrap();
     std::fs::create_dir_all(repo.git_dir().join("sequencer")).unwrap();
     let refused = git.pick_end(&place, true).unwrap_err();
@@ -262,7 +262,7 @@ fn abort_resolves_a_conflict_a_revert_left_back_to_head() {
     repo.commit_all("change a again");
     let git = Gix::default();
     let merged = git
-        .pick(&place, &Sha::new(changed.as_str()), true, false)
+        .pick(&place, &Sha::new(changed.as_str()), true, Picking::Staged)
         .unwrap();
     assert_eq!(merged.conflicts.len(), 1, "{merged:?}");
     assert!(read(&repo, "a.txt").unwrap().contains("<<<<<<<"));
@@ -388,11 +388,9 @@ fn a_commit_of_some_paths_is_refused_during_a_merge_as_git_refuses_it() {
     git.merge(&place, &Sha::new(side.as_str()), &no_commit)
         .unwrap();
     let head = repo.sha("HEAD");
-    let only = Recording {
-        only: vec!["s.txt".into()],
-        ..Recording::default()
-    };
-    let refused = git.commit_index(&place, "part\n", &only).unwrap_err();
+    let only = ["s.txt".to_string()];
+    let refused =
+        super::writes::commit_only(&place, "part\n", &only, &Recording::default()).unwrap_err();
     assert!(
         refused
             .0

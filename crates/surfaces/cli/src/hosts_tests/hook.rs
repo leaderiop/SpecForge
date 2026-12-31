@@ -135,6 +135,30 @@ fn an_unreadable_event_applies_the_failure_policy() {
     assert!(run.out.stdout.contains("\"deny\""), "{}", run.out.stdout);
 }
 
+/// A thread the OS refuses for the stdin read is an unreadable event, never a panic (exit 101, which a host takes as a
+/// non-blocking error and lets the call through): a deny-policy hook denies and names why.
+#[specforge_test(requirement = "FEATURE-013")]
+fn a_refused_stdin_thread_fails_closed() {
+    let stdin = crate::hook::read_stdin(|_| Err(std::io::Error::other("injected: no thread")));
+    let why = stdin.clone().expect_err("no thread read stdin");
+    assert!(why.contains("injected: no thread"), "{why}");
+    let project = project(json!({}), json!({}));
+    let run = super::hook_read(
+        &project,
+        "t.write_guard",
+        "claude-code",
+        &["--event", "pre_tool", "--tools", "write"],
+        stdin,
+    );
+    assert_eq!(run.out.code, 0, "{}", run.out.stderr);
+    assert!(run.out.stdout.contains("\"deny\""), "{}", run.out.stdout);
+    assert!(
+        run.out.stderr.contains("injected: no thread"),
+        "{}",
+        run.out.stderr
+    );
+}
+
 #[cfg(unix)]
 #[specforge_test(requirement = "FEATURE-013")]
 fn a_hook_is_told_the_real_path_and_toplevel_of_an_outside_path() {
@@ -285,4 +309,43 @@ fn the_spec_guard_compiles_before_it_judges() {
         "{reply}"
     );
     assert!(reply.to_string().contains("written by a human"), "{reply}");
+}
+
+/// The gsd docs that say how long `specforge hook` waits for its host to close stdin say `STDIN_DEADLINE`: the
+/// tracked release's backlog (the release `@gsd/core`'s manifest tracks) and ADR 0395 D5, read when the test runs.
+#[specforge_test(requirement = "FEATURE-013")]
+fn the_gsd_docs_state_the_stdin_deadline() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../..");
+    let read = |path: &str| {
+        let path = format!("{root}/{path}");
+        let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
+        text.split_whitespace().collect::<Vec<_>>().join(" ")
+    };
+    let manifest = read("gsd/core/Cargo.toml");
+    let version = manifest
+        .split_once("tracks = \"gsd-core@")
+        .and_then(|(_, rest)| rest.split('"').next())
+        .expect("the release @gsd/core tracks");
+    let adr = std::fs::read_dir(format!("{root}/docs/adr"))
+        .expect("docs/adr")
+        .filter_map(Result::ok)
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .find(|n| n.starts_with("0395-"))
+        .expect("ADR 0395");
+    let secs = crate::hook::STDIN_DEADLINE.as_secs();
+    for (doc, stated) in [
+        (
+            format!("gsd/parity/backlog/v{version}.md"),
+            format!("answers its failure policy after {secs} s"),
+        ),
+        (
+            format!("docs/adr/{adr}"),
+            format!("waits {secs} s, upstream's stdin timer"),
+        ),
+    ] {
+        assert!(
+            read(&doc).contains(&stated),
+            "{doc} does not state \"{stated}\""
+        );
+    }
 }

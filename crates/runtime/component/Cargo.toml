@@ -8,22 +8,24 @@ repository.workspace = true
 autotests = false
 
 [features]
-# `builtins::load_builtins`, `load_builtins_for`, `Family` and `load_family`: put
-# builtins (all, the named ones, or one of the two sets, ADR 0369 D3) into a
-# runtime outside the extension load, for tests. `committed`: the list of every
+# `builtins::load_builtins` and `load_builtins_for`: put builtins (all, or the
+# named ones) into a runtime outside the extension load, for tests. `committed`: the list of every
 # committed blob and its wire answers.
 # `fixtures`: the wat-built bridge components the runtime's tests load.
 testing = ["dep:serde_json", "dep:specforge-repo-root", "dep:wat"]
+# The gsd suite's test build embeds the source-built `@gsd/core` and `@gsd/import` (ADR 0395), never a release.
+source-builtins = []
 
 [dependencies]
 specforge-wasm = { path = "../wasm" }
 specforge-common = { workspace = true }
-wasmtime = { version = "49.0.2", features = ["component-model", "cache"] }
-wasmtime-wasi = "49.0.2"
+wasmtime = { version = "51.0.2", features = ["component-model", "cache"] }
+wasmtime-wasi = "51.0.2"
 specforge-protocol-types = { path = "../../leaf/protocol-types" }
 serde_json = { workspace = true, optional = true }
 specforge-repo-root = { path = "../../leaf/repo-root", optional = true }
-wat = { version = "=1.261.0", optional = true }
+# Exact: wasmtime 51 links the 0.263 wasm-tools family, and the fixtures' hand-written wat must parse the same on every build.
+wat = { version = "=1.263.0", optional = true }
 
 [dev-dependencies]
 specforge-repo-root = { path = "../../leaf/repo-root" }

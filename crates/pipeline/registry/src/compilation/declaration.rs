@@ -19,9 +19,31 @@ fn e030(message: String) -> Diagnostic {
     Diagnostic::new(codes::E030, message)
 }
 
+/// Whether `declaration` contributes what its short name routes.
+fn routes_under_its_short(declaration: &ExtensionDeclaration) -> bool {
+    let surfaces = &declaration.surfaces;
+    !(surfaces.commands.is_empty()
+        && surfaces.prompts.is_empty()
+        && surfaces.slash_commands.is_empty()
+        && surfaces.hooks.is_empty())
+}
+
+/// Take out what the short name of `declaration` routes when [`shape`] reports that name: a shell line, an MCP tool
+/// and a host's file would carry it.
+pub(crate) fn unroute_invalid_short(declaration: &mut ExtensionDeclaration) {
+    if !is_valid_short(&declaration.short()) {
+        let surfaces = &mut declaration.surfaces;
+        surfaces.commands.clear();
+        surfaces.prompts.clear();
+        surfaces.slash_commands.clear();
+        surfaces.hooks.clear();
+    }
+}
+
 /// E030: a declaration the host cannot use as declared: an empty name or
-/// version, an `ext_short` that is not lowercase kebab case (it names a CLI
-/// subcommand and an MCP tool prefix), a malformed `codes` entry, or a
+/// version, a short name that is not lowercase kebab case (it names a CLI
+/// subcommand and an MCP tool prefix; the default one counts once something is
+/// routed under it), a malformed `codes` entry, or a
 /// collector report glob that does not end in a literal file name (ADR 0389 D6).
 pub(crate) fn shape(declaration: &ExtensionDeclaration) -> Vec<Diagnostic> {
     let name = declaration.name();
@@ -32,18 +54,7 @@ pub(crate) fn shape(declaration: &ExtensionDeclaration) -> Vec<Diagnostic> {
     if declaration.version().is_empty() {
         diagnostics.push(e030(format!("extension '{name}': its version is empty")));
     }
-    if let Some(short) = &declaration.handshake.ext_short
-        && !is_valid_short(short)
-    {
-        diagnostics.push(
-            e030(format!(
-                "extension '{name}': ext_short '{short}' is not lowercase kebab case"
-            ))
-            .with_suggestion(
-                "declare a short name like `reports` or `my-tools` ([a-z][a-z0-9-]*)".to_string(),
-            ),
-        );
-    }
+    diagnostics.extend(short_name(declaration));
     diagnostics.extend(code_entries(declaration));
     for collector in &declaration.collectors {
         if let Some(report) = collector
@@ -59,6 +70,28 @@ pub(crate) fn shape(declaration: &ExtensionDeclaration) -> Vec<Diagnostic> {
         }
     }
     diagnostics
+}
+
+/// E030 for a short name of `declaration` that is none; nothing of it is routed then ([`unroute_invalid_short`]).
+pub(crate) fn short_name(declaration: &ExtensionDeclaration) -> Option<Diagnostic> {
+    let name = declaration.name();
+    let short = declaration.short();
+    let declared = declaration.handshake.ext_short.is_some();
+    if is_valid_short(&short) || !(declared || routes_under_its_short(declaration)) {
+        return None;
+    }
+    let what = if declared {
+        "ext_short"
+    } else {
+        "its default short name"
+    };
+    let said = e030(format!(
+        "extension '{name}': {what} '{short}' is not lowercase kebab case; none of its commands, prompts and \
+         hooks is routed"
+    ));
+    Some(said.with_suggestion(
+        "declare a short name like `reports` or `my-tools` ([a-z][a-z0-9-]*)".to_string(),
+    ))
 }
 
 /// E030 for each `codes` entry the host cannot use as declared: a code that is not a local code
@@ -380,11 +413,12 @@ pub(crate) fn consistency(
             .map(warn),
     );
     // ADR 0335 D2.1: a capability that is not sound grants nothing, and is told.
-    diagnostics.extend(
-        super::capabilities::problems(declaration)
-            .into_iter()
-            .map(warn),
-    );
+    diagnostics.extend(super::capabilities::problems(declaration).into_iter().map(
+        |(message, fix)| match fix {
+            Some(fix) => warn(message).with_suggestion(fix.to_string()),
+            None => warn(message),
+        },
+    ));
     // ADR 0290: a verdict field is set by exactly one judged rule of this extension, from its `values` or as its
     // `outcome_fields`.
     for entry in &verdict_fields {

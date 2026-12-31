@@ -41,7 +41,7 @@ pub enum Guest {
 pub struct CommittedBlob {
     /// The name it is loaded under: an SDK blob's declared name.
     pub name: &'static str,
-    /// Its crate, from the repository root: `extensions/software`, `fixtures/greet-extension`.
+    /// Its crate, from the repository root: `extensions/rust/source`, `fixtures/greet-extension`.
     pub crate_dir: &'static str,
     /// The file `cargo build --profile blob --target wasm32-wasip2` produces for it.
     pub artifact: &'static str,
@@ -66,7 +66,7 @@ impl CommittedBlob {
     }
 
     /// Its key, the directory its wire answers are pinned in under [`snapshots`]: its whole name
-    /// without `@`, with `/` turned into `_` (`specforge_software`, `code_core`, `sdk_greet`), so two
+    /// without `@`, with `/` turned into `_` (`specforge_checks`, `code_core`, `sdk_greet`), so two
     /// packs with one last segment (`@rust/source`, `@javascript/source`) keep apart (ADR 0328 D4).
     pub fn key(&self) -> String {
         key_of(self.name)
@@ -78,8 +78,8 @@ impl CommittedBlob {
     }
 }
 
-/// The key of the blob named `name`: the name without `@`, with `/` turned into `_` (`@specforge/product` is
-/// `specforge_product`, `@code/core` is `code_core`). One rule for every snapshot keyed by a blob (ADR 0328 D4).
+/// The key of the blob named `name`: the name without `@`, with `/` turned into `_` (`@rust/test` is
+/// `rust_test`, `@code/core` is `code_core`). One rule for every snapshot keyed by a blob (ADR 0328 D4).
 pub fn key_of(name: &str) -> String {
     name.trim_start_matches('@').replace('/', "_")
 }

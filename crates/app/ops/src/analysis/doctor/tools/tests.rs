@@ -92,6 +92,7 @@ fn missing(run: &[&str], files: &[&str], process: &FakeProcess) -> Vec<String> {
             About::Tools { program, .. } => program.clone(),
             other => panic!("{other:?}"),
         })
+        .map(Data::into_inner)
         .collect()
 }
 
@@ -142,6 +143,7 @@ fn missing_among(files: &[(&str, &str)]) -> Vec<String> {
             About::Tools { program, .. } => program.clone(),
             other => panic!("{other:?}"),
         })
+        .map(Data::into_inner)
         .collect()
 }
 
@@ -285,7 +287,7 @@ fn codes_of(report: &DoctorReport) -> Vec<String> {
     let About::Tools { codes, .. } = &finding.about else {
         panic!("{:?}", finding.about);
     };
-    codes.clone()
+    codes.clone().into_iter().map(Data::into_inner).collect()
 }
 
 #[specforge_test(requirement = "FEATURE-021")]
@@ -398,7 +400,7 @@ fn a_missing_program_is_one_info_finding_naming_its_collectors_and_codes() {
         "{}",
         finding.check
     );
-    assert!(finding.check.contains(&codes[0]), "{}", finding.check);
+    assert!(finding.check.contains(&*codes[0]), "{}", finding.check);
     assert_eq!(finding.remediation, "cargo install cargo-llvm-cov --locked");
     assert!(report.ok(), "a missing tool never fails doctor");
     assert!(report.z3_available(), "a tool note is no toolchain finding");

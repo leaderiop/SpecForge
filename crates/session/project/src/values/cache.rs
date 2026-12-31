@@ -9,17 +9,22 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use specforge_common::remedy::hold_printable;
 use specforge_common::slug;
 use specforge_effects::digest;
 use specforge_protocol_types::{
     CheckFinding, CheckItem, CheckPhase, OutcomeData, PlannedItem, Probe,
 };
+use specforge_wasm::Finding;
 
 use crate::Environment;
 
 /// The most entries one file keeps.
 const CAP: usize = 20_000;
+
+/// The form of a [`Book`], and what its entries hold: raised whenever either changes. A file of another form, or of none,
+/// is read as empty (D-33(7)): the cache is keyed by what a checker is asked, never by the host that wrote it, and what
+/// an older one wrote (a carry and probes it had masked) is no answer of the checker's.
+const FORMAT: u32 = 1;
 
 const DAY_MS: u64 = 24 * 60 * 60 * 1000;
 
@@ -32,17 +37,34 @@ struct Entry {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     probes: Vec<Probe>,
     /// What a judge asking for another round carries to it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "specforge_common::written_json::ordinary_member"
+    )]
     carry: Option<serde_json::Value>,
 }
 
 /// One extension's answers at one origin version.
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 struct Book {
+    #[serde(default)]
+    format: u32,
     run: u64,
     entries: HashMap<String, Entry>,
     #[serde(skip)]
     changed: bool,
+}
+
+impl Default for Book {
+    fn default() -> Self {
+        Book {
+            format: FORMAT,
+            run: 0,
+            entries: HashMap::new(),
+            changed: false,
+        }
+    }
 }
 
 impl Book {
@@ -50,13 +72,17 @@ impl Book {
         let mut book: Book = path
             // Written private: one that is not was not written here (a committed memo forges a pass).
             .and_then(|path| specforge_common::fresh::read_private(path).ok())
-            .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
-            .and_then(|mut read| {
-                // Answers it gives again go where a guest's go: read printable (ADR 0244).
-                hold_printable(&mut read, &[]);
-                serde_json::from_value(read).ok()
-            })
+            .and_then(|bytes| serde_json::from_slice::<Book>(&bytes).ok())
+            .filter(|book| book.format == FORMAT)
             .unwrap_or_default();
+        // Answers it gives again go where a guest's go (D-32(2)): each finding's words through the display door, its
+        // probes and carry as written.
+        for entry in book.entries.values_mut() {
+            entry.findings = std::mem::take(&mut entry.findings)
+                .into_iter()
+                .map(|finding| Finding::from(finding).written())
+                .collect();
+        }
         book.run += 1;
         book
     }
@@ -209,9 +235,8 @@ impl<'a> Shelf<'a> {
         };
         book.trim();
         book.changed = false;
-        if let Ok(bytes) = serde_json::to_vec(book) {
-            let _ = specforge_common::fresh::replace_private(file, &bytes);
-        }
+        let bytes = specforge_common::remedy::json_file(book, false);
+        let _ = specforge_common::fresh::replace_private(file, &bytes);
     }
 }
 

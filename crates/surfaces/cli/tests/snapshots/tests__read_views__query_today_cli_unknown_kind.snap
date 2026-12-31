@@ -1,7 +1,7 @@
 ---
 source: crates/surfaces/cli/tests/read_views.rs
-expression: text
+expression: without_hashes(&text)
 ---
 exit: Some(0)
-stderr: "info[I020]: unknown entity kind 'behaviour'\n  = help: did you mean 'behavior'?\n"
+stderr: "info[I020]: unknown entity kind 'requirment'\n  = help: did you mean 'requirement'?\n"
 nodes: ["login"]

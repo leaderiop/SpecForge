@@ -3,9 +3,13 @@
 //! when someone can answer.
 
 use crate::outcome::OutputFormat;
+use crate::shown;
 use crate::terminal::{Facts, Terminal};
-use specforge_common::remedy::printable;
+use specforge_effects::collected::tells_its_report;
+use specforge_effects::scope;
+use specforge_ops::analysis::collect::is_plain;
 use specforge_ops::asking::{Asker, Asking, ExpectedFrom, Question};
+use std::path::Path;
 
 /// Who a command can ask: `--yes` answers everything; a human-format command whose stdin is a terminal asks
 /// it; under `--format json`, or with nobody at stdin, nobody can be asked.
@@ -39,7 +43,7 @@ fn key_change(question: &Question<'_>) -> String {
     else {
         return String::new();
     };
-    let [package, expected, offered] = [package, expected, offered].map(|text| printable(text));
+    let [package, expected, offered] = [package, expected, offered].map(|text| shown::line(text));
     match from {
         ExpectedFrom::UserPin => format!(
             "KEY CHANGE for '{package}': pinned '{expected}' but new package is signed '{offered}'\ntrust the new key and re-pin? [y/N] "
@@ -50,35 +54,49 @@ fn key_change(question: &Question<'_>) -> String {
     }
 }
 
-/// A capability or outside-root question as the terminal shows it (ADR 0335 D2.4). A collector's command keeps
-/// the bytes it had before capabilities: the extension, the project and the command, then the config file it reads,
-/// each of its lines indented (ADR 0348 D3). Every field is an extension's or a project's text, shown printable
-/// (ADR 0244): none can erase the line a person is approving.
+/// A capability or outside-root question as the terminal shows it (ADR 0335 D2.4): of a command, the extension, the
+/// project and the command, then the environment and the filter it is given, the report it writes and the config file it
+/// reads, each of its lines indented (ADR 0348 D3), each member by the one writer of a declared command
+/// (`specforge_effects::scope`, D-35(5)), and each placeholder by the path that fills it (D-36(1)). Every field is an extension's or a project's text, shown printable (ADR 0244): none can erase the line a
+/// person is approving; and no part of a capability is hidden by the mask, or it is not served (D-35(1)).
 fn approval(question: &Question<'_>) -> String {
     match question {
         Question::Capability {
             extension,
             project,
-            command: Some(argv),
-            config,
+            command: Some(process),
+            runs,
             ..
         } => {
-            let config = config.map_or(String::new(), |config| {
-                let lines: String = config
-                    .template
+            let given: String = scope::given(process, runs)
+                .into_iter()
+                .map(|given| format!("and {}\n", shown::line(&given)))
+                .collect();
+            // D-38(1): its placeholders are not filled with the folder's own path.
+            let told = process.config.is_some() || tells_its_report(process);
+            let told = match told && !is_plain(Path::new(project)) {
+                true => {
+                    "and is told that folder by another path: its own holds what a program could read as code\n"
+                }
+                false => "",
+            };
+            let files = specforge_effects::collected::config_files(process, runs);
+            let config = (process.config.iter().zip(files)).map(|(config, files)| {
+                let file: String = scope::template_lines(&config.template)
                     .lines()
-                    .map(|line| format!("  {}\n", printable(line)))
+                    .map(|line| format!("{}\n", shown::line(line)))
                     .collect();
                 format!(
-                    "and writes {}, which it reads as {{config}}:\n{lines}",
-                    printable(&config.name)
+                    "and writes {}, which it reads as {{config}}:\n{file}",
+                    shown::line(&files),
                 )
             });
+            let config = config.collect::<String>();
             format!(
-                "{} wants to run this command in {}:\n  {}\n{config}Allow it for this project? [y/N] ",
-                printable(extension),
-                printable(project),
-                printable(&argv.join(" "))
+                "{} wants to run this command in {}:\n  {}\n{told}{given}{config}Allow it for this project? [y/N] ",
+                shown::line(extension),
+                shown::line(project),
+                shown::line(&scope::argv_line(&process.argv))
             )
         }
         Question::Capability {
@@ -91,7 +109,7 @@ fn approval(question: &Question<'_>) -> String {
             ..
         } => {
             let [extension, scope, summary, why, project] =
-                [extension, scope, summary, why, project].map(|text| printable(text));
+                [extension, scope, summary, why, project].map(|text| shown::line(text));
             format!(
                 "{extension} asks for '{scope}': {summary}\n  why: {why}\nAllow it for {project}? [y/N] "
             )
@@ -101,7 +119,8 @@ fn approval(question: &Question<'_>) -> String {
             target,
             project,
         } => {
-            let [name, target, project] = [name, target, project].map(|text| printable(text));
+            let target = scope::word(target);
+            let [name, target, project] = [name, target.as_str(), project].map(shown::line);
             format!(
                 "root '{name}' lies outside the project, at {target}\nAllow extensions to read it for {project}? [y/N] "
             )
@@ -110,18 +129,42 @@ fn approval(question: &Question<'_>) -> String {
     }
 }
 
+#[cfg(unix)]
+#[cfg(test)]
+mod run_tests;
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::terminal::Facts;
+    use specforge_effects::CollectorRun;
+    use specforge_protocol_types::{ProcessConfig, ProcessScope};
 
-    const INTERACTIVE: Facts = Facts {
+    pub(super) const INTERACTIVE: Facts = Facts {
         color_out: false,
         color_err: false,
         out_terminal: true,
         interactive: true,
         ci: false,
     };
+
+    /// The process scope of `argv`.
+    fn command(argv: &[&str]) -> ProcessScope {
+        ProcessScope {
+            argv: argv.iter().map(|arg| arg.to_string()).collect(),
+            ..ProcessScope::default()
+        }
+    }
+
+    /// The run of `rust-test`, whose report is its own.
+    fn nextest() -> CollectorRun {
+        CollectorRun {
+            collector: "rust-test".to_string(),
+            report: ".specforge/reports/rust-test.xml".to_string(),
+            config: Some(".specforge/reports/rust-test.nextest.toml".to_string()),
+            capture: None,
+        }
+    }
 
     fn change(from: ExpectedFrom) -> Question<'static> {
         Question::KeyChange {
@@ -158,21 +201,27 @@ mod tests {
 
     #[specforge_test_macros::test(requirement = "FEATURE-128")]
     fn a_collector_command_is_asked_of_a_terminal_that_can_answer() {
-        let argv = vec!["cargo".to_string(), "test".to_string()];
+        let process = command(&["cargo-nextest", "nextest", "run", "--workspace"]);
+        let runs = [nextest()];
         let question = Question::Capability {
-            extension: "@specforge/cargo-test",
-            scope: "cargo-test",
-            summary: "process cargo test",
+            extension: "@rust/test",
+            scope: "rust-test",
+            summary: "process cargo-nextest nextest run --workspace",
             why: "run the tests",
             project: "/p",
-            command: Some(&argv),
-            config: None,
+            command: Some(&process),
+            runs: &runs,
         };
         let (terminal, capture) = Terminal::captured("y\n", INTERACTIVE);
         assert!(of(false, OutputFormat::Human, &terminal).answers(&question));
         assert_eq!(
             capture.stderr(),
-            "@specforge/cargo-test wants to run this command in /p:\n  cargo test\nAllow it for this project? [y/N] "
+            "@rust/test wants to run this command in /p:\n  cargo-nextest nextest run --workspace\n\
+             and runs in the caller's environment less credentials\n\
+             and the extension may run it itself, on input it writes, with what any program needs of the environment, \
+             never a credential\n\
+             and reports to .specforge/reports/rust-test.xml, which it reads as $SPECFORGE_REPORT; a file there is \
+             replaced\nAllow it for this project? [y/N] "
         );
 
         let who = |yes, format, facts| {
@@ -197,24 +246,29 @@ mod tests {
 
     #[test]
     fn no_field_of_a_question_reaches_the_terminal_as_a_control_sequence() {
-        let argv = vec![format!("cargo{ERASES}"), format!("test{ERASES}")];
-        let config = specforge_protocol_types::ProcessConfig {
-            name: ERASES.to_string(),
-            template: format!("a = 1\n{ERASES}\n"),
+        let plain = command(&[&format!("cargo{ERASES}"), &format!("test{ERASES}")]);
+        let whole = ProcessScope {
+            env: vec![ERASES.to_string()],
+            filter: vec![ERASES.to_string()],
+            config: Some(ProcessConfig {
+                name: ERASES.to_string(),
+                template: format!("a = 1\n{ERASES}\n"),
+            }),
+            ..plain.clone()
         };
-        let capability = |command, config| Question::Capability {
+        let capability = |command| Question::Capability {
             extension: ERASES,
             scope: ERASES,
             summary: ERASES,
             why: ERASES,
             project: ERASES,
             command,
-            config,
+            runs: &[],
         };
         for question in [
-            capability(None, None),
-            capability(Some(&argv), None),
-            capability(Some(&argv), Some(&config)),
+            capability(None),
+            capability(Some(&plain)),
+            capability(Some(&whole)),
             Question::Root {
                 name: ERASES,
                 target: ERASES,
@@ -244,7 +298,7 @@ mod tests {
             why: "\u{1b}[1A\u{1b}[2K",
             project: "/p",
             command: None,
-            config: None,
+            runs: &[],
         });
         assert_eq!(
             text,
@@ -254,13 +308,15 @@ mod tests {
 
     #[specforge_test_macros::test(requirement = "FEATURE-128")]
     fn a_command_with_a_config_shows_the_file_it_writes() {
-        let argv = vec![
-            "cargo-nextest".to_string(),
-            "specforge:{config}".to_string(),
-        ];
-        let config = specforge_protocol_types::ProcessConfig {
-            name: "nextest.toml".to_string(),
-            template: "[profile.specforge.junit]\npath = \"{report}\"\n# \u{1b}[2K\n".to_string(),
+        let process = ProcessScope {
+            env: vec!["CARGO_*".to_string(), "RUSTFLAGS".to_string()],
+            filter: vec!["-E".to_string(), "{filter}".to_string()],
+            config: Some(ProcessConfig {
+                name: "nextest.toml".to_string(),
+                template: "[profile.specforge.junit]\npath = \"{report}\"\n# \u{1b}[2K\n"
+                    .to_string(),
+            }),
+            ..command(&["cargo-nextest", "specforge:{config}"])
         };
         let text = shown(&Question::Capability {
             extension: "@rust/test",
@@ -268,15 +324,137 @@ mod tests {
             summary: "process cargo-nextest specforge:{config}",
             why: "run the tests",
             project: "/p",
-            command: Some(&argv),
-            config: Some(&config),
+            command: Some(&process),
+            runs: &[nextest()],
         });
         assert_eq!(
             text,
             "@rust/test wants to run this command in /p:\n  cargo-nextest specforge:{config}\n\
-             and writes nextest.toml, which it reads as {config}:\n  [profile.specforge.junit]\n  \
+             and runs in the caller's environment less credentials (reads CARGO_*,RUSTFLAGS)\n\
+             and takes a filter as -E {filter}\n\
+             and reports to .specforge/reports/rust-test.xml, which it reads as {report}; a file there is replaced\n\
+             and writes .specforge/reports/rust-test.nextest.toml, which it reads as {config}:\n  [profile.specforge.junit]\n  \
              path = \"{report}\"\n  # \\u{1b}[2K\nAllow it for this project? [y/N] "
         );
+    }
+
+    /// The words of a line of a question, read back: a bare one as it is, one in quotes as the text Rust reads there.
+    fn words(line: &str, by: char) -> Vec<String> {
+        let (mut words, mut chars) = (Vec::new(), line.chars().peekable());
+        while chars.peek().is_some() {
+            let mut word = String::new();
+            if chars.next_if_eq(&'"').is_some() {
+                loop {
+                    match chars.next().expect("the closing quote") {
+                        '"' => break,
+                        '\\' => word.push(match chars.next().expect("an escape") {
+                            'n' => '\n',
+                            't' => '\t',
+                            'r' => '\r',
+                            '0' => '\0',
+                            'u' => {
+                                let code: String =
+                                    chars.by_ref().skip(1).take_while(|&c| c != '}').collect();
+                                char::from_u32(u32::from_str_radix(&code, 16).unwrap()).unwrap()
+                            }
+                            itself => itself,
+                        }),
+                        c => word.push(c),
+                    }
+                }
+            } else {
+                while let Some(c) = chars.next_if(|&c| c != by) {
+                    word.push(c);
+                }
+            }
+            words.push(word);
+            if chars.peek().is_some() {
+                assert_eq!(chars.next(), Some(by), "{line}");
+            }
+        }
+        words
+    }
+
+    /// What a person reads of a served command, its escapes read back, is what the program is given (D-35(1), (5)): no
+    /// two commands, filters, environments or files read alike, whatever they hold.
+    #[specforge_test_macros::test(requirement = "FEATURE-128")]
+    fn what_a_question_shows_read_back_is_what_is_used() {
+        let hostile = [
+            "echo seen #\ntouch RAN",
+            "echo seen #\\ntouch RAN",
+            "",
+            " ",
+            "a b",
+            "a",
+            "b \"c\" 'd'",
+            "\\",
+            "\\\\",
+            "\\u{a}",
+            "\u{1b}[2K\u{202e}\u{200b}\u{a0}\r\t\0",
+            "é{filter}",
+            "‹masked›",
+        ];
+        let list = || hostile.map(String::from).to_vec();
+        for template in [
+            "a = \"\\n\"\nb\\\n\r\n\n  c\u{200b}\n",
+            "one\n\n",
+            "one\n",
+            "no end",
+            "a\u{1b}\\u{1b}\"\\\"",
+        ] {
+            let process = ProcessScope {
+                argv: list(),
+                env: list(),
+                filter: list(),
+                config: Some(ProcessConfig {
+                    name: "a b.toml".to_string(),
+                    template: template.to_string(),
+                }),
+                ..ProcessScope::default()
+            };
+            let text = shown(&Question::Capability {
+                extension: "@x/a",
+                scope: "run",
+                summary: "",
+                why: "",
+                project: "/p",
+                command: Some(&process),
+                runs: &[nextest()],
+            });
+            let mut lines = text.lines().skip(1);
+            let mut line = |before: &str, after: &str| {
+                let line = lines.next().unwrap();
+                let held = line
+                    .strip_prefix(before)
+                    .and_then(|l| l.strip_suffix(after));
+                held.unwrap_or_else(|| panic!("{line}")).to_string()
+            };
+            assert_eq!(words(&line("  ", ""), ' '), hostile);
+            let env = line(
+                "and runs in the caller's environment less credentials (reads ",
+                ")",
+            );
+            assert_eq!(words(&env, ','), hostile);
+            assert_eq!(words(&line("and takes a filter as ", ""), ' '), hostile);
+            line("and reports to ", "; a file there is replaced");
+            line("and writes ", ", which it reads as {config}:");
+            let mut file: Vec<String> = lines.map(String::from).collect();
+            assert!(
+                file.pop()
+                    .unwrap()
+                    .starts_with("Allow it for this project?")
+            );
+            let ended = file.pop_if(|last| last == "  (no line break ends the last line)");
+            let read: Vec<String> = file
+                .iter()
+                .map(|line| {
+                    let line = line.strip_prefix("  ").unwrap().replace('"', "\\\"");
+                    words(&format!("\"{line}\""), ' ').remove(0)
+                })
+                .collect();
+            let end = if ended.is_some() { "" } else { "\n" };
+            assert_eq!(read.join("\n") + end, template);
+        }
     }
 
     #[test]

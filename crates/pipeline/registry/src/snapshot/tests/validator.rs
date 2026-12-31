@@ -21,7 +21,7 @@ fn the_validator_context_names_each_reference_once_dangling_included() {
         }],
         ..Default::default()
     };
-    declaration.handshake.name = "@specforge/testing".into();
+    declaration.handshake.name = "@test/testing".into();
     declaration.handshake.version = "1.0.0".into();
     let registries = build_registries(vec![declaration]);
     let source = "node a \"A\" {\n  parts [a2, ghost, a2]\n}\nnode a2 \"A2\" {\n}\n";

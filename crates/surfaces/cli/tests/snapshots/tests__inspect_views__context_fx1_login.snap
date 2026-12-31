@@ -7,14 +7,14 @@ expression: "normalized(&result, root)"
   "messages": [
     {
       "content": {
-        "text": "You are implementing the entity 'login' (kind: behavior). Use the structured context below to guide your implementation. Respect the contract (or the guarantee, rationale or other text in its fields), satisfy verify expectations, and consider upstream/downstream dependencies.",
+        "text": "You are implementing the entity 'login' (kind: requirement). Use the structured context below to guide your implementation. Respect the contract (or the guarantee, rationale or other text in its fields), satisfy verify expectations, and consider upstream/downstream dependencies.",
         "type": "text"
       },
       "role": "user"
     },
     {
       "content": {
-        "text": "{\"entity_id\":\"login\",\"kind\":\"behavior\",\"contract_text\":\"The system MUST let a known user log in\",\"fields\":{\"contract\":\"The system MUST let a known user log in\",\"features\":[\"signin\"]},\"upstream_entities\":[],\"downstream_entities\":[\"signin\"],\"verify_expectations\":[{\"kind\":\"unit\",\"text\":\"a known user logs in\"}],\"structural_constraints\":[],\"structural_constraint_entities\":[]}",
+        "text": "{\"entity_id\":\"login\",\"kind\":\"requirement\",\"contract_text\":\"\",\"fields\":{\"category\":\"Auth\",\"proof\":\"not_run\",\"status\":\"pending\",\"text\":\"The system MUST let a known user log in\",\"tier\":\"v1\"},\"upstream_entities\":[\"v1.0/01\"],\"downstream_entities\":[],\"verify_expectations\":[],\"structural_constraints\":[],\"structural_constraint_entities\":[]}",
         "type": "text"
       },
       "role": "user"

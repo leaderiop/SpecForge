@@ -5,3 +5,8 @@ gate = "run --quiet --package gate --"
 # No incremental caches: with hundreds of test binaries they grew the target
 # directory to tens of GB. The agent briefs already build this way.
 incremental = false
+
+# The gsd suite's `specforge`, built with `source-builtins` by the gate's `gsd` check into `target/gsd-source/specforge`
+# (ADR 0395, which says why it lives here and not in the root Cargo.toml).
+[profile.gsd-source]
+inherits = "test"

@@ -132,7 +132,7 @@ fn init_refuses_a_local_file_named_after_a_comma() {
     let reply = call_tool(
         &mut server,
         "specforge.init",
-        json!({"path": "created", "extensions": ["@specforge/software,../../outside/greet.wasm"]}),
+        json!({"path": "created", "extensions": ["@code/core,../../outside/greet.wasm"]}),
     );
     // One string is one specifier (ADR 0105): the whole string is a local path that names nothing,
     // so the blob outside is never reached.
@@ -157,7 +157,7 @@ fn init_refuses_a_crate_directory_named_after_a_comma() {
     let reply = call_tool(
         &mut server,
         "specforge.init",
-        json!({"path": "created", "extensions": ["@specforge/software,../../outside/ext"]}),
+        json!({"path": "created", "extensions": ["@code/core,../../outside/ext"]}),
     );
     assert_refused(&reply, "extensions");
     assert!(!root.join("created").exists());

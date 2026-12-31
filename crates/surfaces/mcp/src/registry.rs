@@ -4,6 +4,8 @@
 //! resources, the served project's extension surface table (ADR 0017): what
 //! is listed is exactly what a call dispatches under that name.
 
+use std::borrow::Cow;
+
 use serde::Serialize;
 use serde_json::{Value, json};
 use specforge_common::shape::Shape;
@@ -30,7 +32,8 @@ pub struct ToolDescriptor<'a> {
     /// Its outputSchema: listed from 2025-06-18, for a tool with one. An
     /// open value.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub output_schema: Option<&'a Value>,
+    #[shape(as = Option<Value>)]
+    pub output_schema: Option<Cow<'a, Value>>,
     /// The tool's role, never where it comes from.
     pub category: Category,
     /// `core` for built-in tools, the extension's name for contributed ones.

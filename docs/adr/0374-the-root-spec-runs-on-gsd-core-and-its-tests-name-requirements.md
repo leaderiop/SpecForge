@@ -22,6 +22,10 @@ X2 for SpecForge, taskboard and ledger.
 D5 amended by [ADR 0393](0393-x2-is-a-floor-every-real-test-reaches-and-only-tests-count.md): guests and the @gsd
 workspace write JUnit the step merges, and the guests-only count retires.
 
+D8 and D9 amended by [ADR 0394](0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md):
+`fixtures/old-spec` keeps its 200 `.spec` files byte-identical with no project file, and every project D9 lists has its
+fate in ADR 0394 D21 (D3, D20, D21).
+
 ## Context
 
 **What the swap moves.** This repository's own spec, `spec/` and `specforge.json`, was written in the old

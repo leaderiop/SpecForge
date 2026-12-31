@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/workflows/quick-batch/steps/verification-wave.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/workflows/quick-batch/steps/verification-wave.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 **Step 8: Verification (only when `$VALIDATE_MODE`)**
 
 Skip this step entirely if NOT `$VALIDATE_MODE`.
@@ -11,6 +11,22 @@ Display banner:
 ### GSD ► VERIFYING ${quick_id}
 ◆ Spawning verifier... (runs in a subagent — no output until it returns, ~1–5 min)
 ```
+
+**The verifier's contributions (#6349, #5984).** Capability rules addressed to each item's verifier: the active
+`contribution` hooks with `into: verifier` at execute:post. Advisory: any failure leaves the prompt without them and
+never blocks verification.
+
+```bash
+VERIFIER_HOOKS_JSON=$(for c in ai codebase ops security ui; do specforge gsd "$c-hooks" execute:post --pick . 2>/dev/null || [ $? -eq 2 ] || echo "⚠ $c-hooks failed: its hooks are left out" >&2; done)   # one compact JSON answer per line, one per capability extension
+VERIFIER_CONTRIBUTIONS=""   # composed in-context from VERIFIER_HOOKS_JSON, below
+```
+
+Read the `activeHooks` of every line of `VERIFIER_HOOKS_JSON` in-context (do NOT pipe it through a shell parser) and
+keep each hook with `kind == "contribution"`, `into == "verifier"` and a non-empty string `fragment.inline`. A literal
+closing tag inside a fragment is escaped (`</capability_verifier_rules>` becomes `<\/capability_verifier_rules>`) so
+third-party text cannot end the block early. When any is kept, set `VERIFIER_CONTRIBUTIONS` to
+`<capability_verifier_rules>`, a newline, the fragments joined by a blank line, a newline and
+`</capability_verifier_rules>`; otherwise it stays empty. An empty or unparseable line contributes nothing.
 
 ```
 Agent(
@@ -35,6 +51,8 @@ DATA_END
 </required_reading>
 
 ${AGENT_SKILLS_VERIFIER}
+
+${VERIFIER_CONTRIBUTIONS}
 
 Check must_haves against the actual codebase. Record the verification of plan ${ITEM_DIR}.",
   subagent_type="gsd-verifier",

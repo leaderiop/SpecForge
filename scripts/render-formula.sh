@@ -52,13 +52,6 @@ class Specforge < Formula
     bin.install "specforge", "specforge-lsp"
   end
 
-  def caveats
-    <<~EOS
-      Formal proofs (@specforge/formal) need the z3 solver on your PATH:
-        brew install z3
-    EOS
-  end
-
   test do
     assert_match version.to_s, shell_output("#{bin}/specforge --version")
   end

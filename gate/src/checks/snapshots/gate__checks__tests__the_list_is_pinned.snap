@@ -27,19 +27,21 @@ doc-links         hook       always
                              every relative link in a tracked Markdown file names a tracked file or directory
 root-layout       hook       always
                              the tracked top-level entries are the root list's (gate/src/root_layout.rs)
+x3                hook       always
+                             no tracked text file outside `x3::EXCLUDED` names one of the seven retired extensions as `@specforge/<name>` or `extensions/<name>` (X3 = 0, ADR 0394 D11), and the same count over the tree plus one planted file, served in memory, reads exactly one pair more (its negative control, as ADR 0393 D8's for X2); the hook reads the staged blobs
 builtins          quick      computed: a file some blob's inputs.json records
                              every committed blob was built from the sources it recorded
 guests            quick      extensions/**, examples/*/extension/**, crates/**, integrations/rust/**, Cargo.toml, .config/nextest-guests.toml
                              each guest's tests pass under nextest, each run writing its JUnit report under target/nextest/<profile>/junit-guests/ (ADR 0393 D1), and it is clippy-clean for wasm and native, and each example's extension is clippy-clean for wasm
-gsd               quick      gsd/**, evaluation/gsd-ab/**, crates/**, Cargo.toml, Cargo.lock, extensions/**/*.wasm (after rustfmt) [compiles]
-                             the @gsd workspace is clippy-clean for native and wasm, @gsd/core and @gsd/security build to wasm32-wasip2, and their unit, declaration and black-box tests pass against the specforge binary
+gsd               quick      gsd/**, evaluation/gsd-ab/**, crates/**, Cargo.toml, Cargo.lock, .cargo/config.toml, extensions/**/*.wasm, gate/src/gsd.rs, gate/src/steps.rs, .github/workflows/ci.yml (after rustfmt) [compiles]
+                             the @gsd workspace is clippy-clean for native and wasm, @gsd/core, @gsd/import and @gsd/security build to wasm32-wasip2, and their unit, declaration and black-box tests pass against the specforge built on the first two (ADR 0395)
 audit             quick      **/Cargo.lock
                              no lockfile holds an unsound or yanked dependency
 build             quick      computed: a workspace member, or a file outside it that a member's tests read; the root manifest, lockfile or nextest config [compiles]
                              every workspace test binary and the CLI build
 tests             quick      computed: a workspace member, or a file outside it that a member's tests read; the root manifest, lockfile or nextest config (after build)
                              the workspace tests pass (quick: the changed crates and their dependents)
-clippy            quick      crates/**, integrations/rust/**, xtask/**, gate/**, Cargo.toml, Cargo.lock, clippy.toml [compiles]
+clippy            quick      crates/**, integrations/rust/**, xtask/**, gate/**, Cargo.toml, Cargo.lock, clippy.toml, gsd/core/src/hooks/secrets/grammar.rs, gsd/core/src/hooks/secrets/wrappers.rs [compiles]
                              the workspace is clippy-clean with warnings denied
 doctests          quick      computed: a workspace member that holds a runnable doctest (after build)
                              the doctests of the crates that have one pass

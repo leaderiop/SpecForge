@@ -134,7 +134,9 @@ fn lower_op(
             fields,
             verify,
         } => {
+            // A name holding a control or bidirectional character is no source: no file is written under it (D-32(7)).
             let bad = std::path::Path::new(file).is_absolute()
+                || specforge_common::remedy::holds_unprintable(file)
                 || file.split('/').any(|part| part == ".." || part.is_empty())
                 || !file.ends_with(".spec")
                 || !view.env().sources().holds_key(file);

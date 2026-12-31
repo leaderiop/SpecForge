@@ -22,7 +22,7 @@ Commands:
   anchors       The source places an entity is anchored to, or the entities a source file's facts are anchored to
   refs          List the references to an entity: where other entities name it, or where it names them
   diff          Name the nodes and edges that changed between two snapshots of the project
-  review        Coverage gaps around an entity, or of the whole project
+  review        Entities that count and that nothing proves, around an entity or in the whole graph
   infer-guide   What to look for in code to write a kind's entities
   prompt        Render an extension's prompt: `specforge prompt <extension>.<prompt> [arguments]`
   add           Install an extension
@@ -35,8 +35,8 @@ Commands:
   new           Create an entity
   set           Set a field (or --title) of an entity
   unset         Remove a field of an entity
-  link          Add a reference (or --verify obligation) to an entity
-  unlink        Remove a reference (or --verify obligation) from an entity
+  link          Add a reference, or a verify obligation, to an entity (on a kind that accepts no verify, W158 reports it)
+  unlink        Remove a reference, or a verify obligation, from an entity (the way to clear W158 on a kind that accepts no verify)
   delete        Delete an entity
   update        Update installed extensions to latest compatible versions
   login         Authenticate with a registry
@@ -70,5 +70,5 @@ Options:
   -V, --version
           Print version
 
-Extensions add commands: specforge <extension> <command>, e.g. `specforge product features`.
+Extensions add commands: specforge <extension> <command>, e.g. `specforge gsd progress-report`.
 `specforge <extension> --help` lists an extension's commands.

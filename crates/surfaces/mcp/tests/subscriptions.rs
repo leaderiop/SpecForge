@@ -406,11 +406,12 @@ fn schema_extensions(server: &mut McpServer) -> Vec<String> {
 
 #[specforge_test(requirement = "FEATURE-072")]
 fn an_environment_reload_is_heard_by_the_schema_and_the_graph_views() {
+    let gsd = ["@specforge/checks", "@gsd/core"];
     let mut server = TestProject::new()
-        .enabling(&["@specforge/software"])
+        .enabling(&gsd)
         .file(
             "main.spec",
-            "behavior alpha \"Alpha\" {\n  contract \"MUST work\"\n}\n",
+            "requirement R-01 \"R\" { text \"x\" category \"c\" tier v2 }\n",
         )
         .serve_components();
     call(
@@ -423,13 +424,12 @@ fn an_environment_reload_is_heard_by_the_schema_and_the_graph_views() {
         json!(3),
         &["specforge://schema", "specforge://graph"],
     );
-    assert_eq!(schema_extensions(&mut server), ["@specforge/software"]);
+    assert_eq!(schema_extensions(&mut server), gsd);
 
     server.write(
         "specforge.json",
-        &json!({"name": "t", "version": "0.1.0",
-            "extensions": ["@specforge/software", "@specforge/product"]})
-        .to_string(),
+        &json!({"name": "t", "extensions": ["@specforge/checks", "@gsd/core", "@code/core"]})
+            .to_string(),
     );
     call_tool(&mut server, "specforge.stats", json!({}));
 
@@ -454,7 +454,7 @@ fn an_environment_reload_is_heard_by_the_schema_and_the_graph_views() {
     );
     assert_eq!(
         schema_extensions(&mut server),
-        ["@specforge/product", "@specforge/software"]
+        ["@specforge/checks", "@code/core", "@gsd/core"]
     );
 
     // A second request with nothing changed sends nothing.
@@ -717,7 +717,7 @@ fn graph_changed_sends_the_whole_delta() {
 
 #[specforge_test(requirement = "FEATURE-065")]
 fn diagnostics_changed_sends_whole_diagnostics() {
-    let warning = Diagnostic::untyped("W001", Severity::Warning, "test warning")
+    let warning = Diagnostic::untyped("W061", Severity::Warning, "test warning")
         .with_span(SourceSpan {
             file: "a.spec".into(),
             start_line: 3,
@@ -902,7 +902,7 @@ fn one_update_is_heard_in_one_order() {
         added_nodes: vec![node_change("alpha")],
         ..GraphDelta::default()
     };
-    let added = Diagnostic::untyped("W001", Severity::Warning, "test warning");
+    let added = Diagnostic::untyped("W061", Severity::Warning, "test warning");
     subscriptions.updated(
         &Changes::new(
             &delta,

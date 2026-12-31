@@ -129,9 +129,9 @@ impl CandidateVocabulary {
     ///
     /// A declarer is offered when no keyword the vocabulary credits to it is registered: adding
     /// one that declares a loaded kind again is E026, so a suggestion that names it breaks the
-    /// project it means to fix. With `@gsd/core` beside the starter builtins, a project loading
-    /// `@specforge/product` that wrote a `decision` was told to add `@gsd/core` first, which
-    /// declares `deliverable` and `milestone` too. When every declarer collides, all of them are
+    /// project it means to fix. A project loading an extension that declares `deliverable` and
+    /// `milestone` and wrote a `decision` was told to add `@gsd/core` first, which declares both
+    /// again. When every declarer collides, all of them are
     /// offered and [`Offered::colliding`] says so, so a suggestion never goes silent. The order
     /// stays the vocabulary's. E024, W151, I004, E022 and I210 all read this one rule.
     pub fn offered_declarers(
@@ -174,7 +174,9 @@ impl CandidateVocabulary {
         let commands: Vec<String> = offered
             .declarers
             .iter()
-            .map(|extension| specforge_common::remedy::command("specforge add {}", &[extension]))
+            .map(|extension| {
+                specforge_common::remedy::command("specforge add {}", &[extension]).to_string()
+            })
             .collect();
         let (install, collision) = match commands.as_slice() {
             [] => return None,
@@ -506,7 +508,7 @@ mod tests {
     #[test]
     fn a_single_owner_written_form_is_not_read() {
         let v = CandidateVocabulary::from_json(
-            r#"{"kinds": {"feature": "@specforge/product"}, "fields": {}}"#,
+            r#"{"kinds": {"feature": "@test/product"}, "fields": {}}"#,
         );
         assert!(v.kind_owners("feature").is_empty());
         assert!(v.is_empty());

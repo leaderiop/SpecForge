@@ -1,4 +1,4 @@
-//! Ported from gsd-core v1.19.0 src/edge-probe.cts (its CLI, runProbeCli), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 src/edge-probe.cts (its CLI, runProbeCli), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! `edge_probe <subject>`: the edge coverage of a phase spec or of a phase (ADR 0333). The requirements are the graph's
 //! (a spec's locked requirements, a phase's `requirements`), the resolutions a spec's recorded `edge` rows, and the

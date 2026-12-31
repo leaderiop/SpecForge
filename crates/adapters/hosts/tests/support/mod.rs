@@ -161,7 +161,12 @@ pub fn fixture(host: Host) -> Rendered {
             hook("statusline", HookEvent::Statusline, &[], &[]),
             hook("context_monitor", HookEvent::PostTool, &[], &[]),
             hook("session_cursor", HookEvent::SessionStart, &[], &[]),
-            hook("record_hook", HookEvent::PostTool, &["write"], &["**"]),
+            hook(
+                "record_hook",
+                HookEvent::PostTool,
+                &["write"],
+                &["{spec_root}/**"],
+            ),
             hook(
                 "settings_reload",
                 HookEvent::FileChanged,
@@ -175,7 +180,7 @@ pub fn fixture(host: Host) -> Rendered {
                     "Deny a write of a computed, harness or human-only value in a spec file".into(),
                 event: HookEvent::PreTool,
                 tools: vec!["write".into(), "edit".into()],
-                paths: vec!["**/*.spec".into()],
+                paths: vec!["{spec_root}/**/*.spec".into()],
                 timeout_ms: 10_000,
                 on_failure: OnFailure::Deny,
             },

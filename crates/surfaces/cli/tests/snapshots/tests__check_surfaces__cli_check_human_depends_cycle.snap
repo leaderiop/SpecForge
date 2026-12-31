@@ -1,0 +1,8 @@
+---
+source: crates/surfaces/cli/tests/check_surfaces.rs
+expression: "normalized(&doc, dir.root())"
+---
+{
+  "exit": 1,
+  "stderr": "[W061] Warning: reference cycle detected: v1.0/01 -> v1.0/02 -> v1.0/01\n    ╭─[ main.spec:10:1 ]\n    │\n 10 │ ╭─▶ phase 01 \"Core\" {\n    ┆ ┆\n 17 │ ├─▶ }\n    │ │\n    │ ╰───────\n    │\n    │     Help: break the cycle by removing or inverting one reference\n────╯\n\n[gsd/E102] Error: phase 'v1.0/01' depends on 'v1.0/02', which is not an earlier phase\n    ╭─[ main.spec:10:1 ]\n    │\n 10 │ ╭─▶ phase 01 \"Core\" {\n    ┆ ┆\n 17 │ ├─▶ }\n    │ │\n    │ ╰───────\n    │\n    │     Help: a phase depends on earlier phases only: remove 'v1.0/02' from depends_on\n────╯\n\n[gsd/E102] Error: phase 'v1.0/01' is on a dependency cycle\n    ╭─[ main.spec:10:1 ]\n    │\n 10 │ ╭─▶ phase 01 \"Core\" {\n    ┆ ┆\n 17 │ ├─▶ }\n    │ │\n    │ ╰───────\n    │\n    │     Help: break the cycle: remove one depends_on\n────╯\n\n[gsd/E102] Error: phase 'v1.0/02' is on a dependency cycle\n    ╭─[ main.spec:19:1 ]\n    │\n 19 │ ╭─▶ phase 02 \"Edge\" {\n    ┆ ┆\n 26 │ ├─▶ }\n    │ │\n    │ ╰───────\n    │\n    │     Help: break the cycle: remove one depends_on\n────╯\n\ninfo[I204]: not in a git repository: nothing is judged against history\n3 errors, 1 warning, 1 info\n  gsd/E102 (3)\n  I204 (1)\n  W061 (1)\n\nhint: run `specforge explain <code>` for details on any diagnostic code\n"
+}

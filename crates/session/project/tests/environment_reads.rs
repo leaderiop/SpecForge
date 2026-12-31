@@ -167,7 +167,7 @@ fn config_lock_and_loaded_modules_are_environment_inputs() {
         json!({
             "name": "c",
             "version": "0.1.0",
-            "extensions": ["@specforge/software", "@acme/local=ext/local.wasm", "@acme/installed"]
+            "extensions": ["@specforge/checks", "@acme/local=ext/local.wasm", "@acme/installed"]
         }),
         &[("main.spec", "")],
     );

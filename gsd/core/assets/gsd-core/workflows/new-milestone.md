@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/workflows/new-milestone.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/workflows/new-milestone.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 <purpose>
 
 Start a new milestone cycle for an existing project. Loads project context, gathers milestone goals from the conversation (SpecForge keeps no milestone context file), records the milestone and the project's changes, optionally runs parallel research, defines scoped requirements with REQ-IDs, spawns the roadmapper to create phased execution plan, and commits all artifacts. Brownfield equivalent of new-project.
@@ -91,7 +91,9 @@ Check the seeds (if the project keeps any) for seed files that match the milesto
 - **Trigger conditions** — the `trigger_when` frontmatter field and the "When to Surface" section's bullet list
 - **Planted during** — the `planted_during` frontmatter field (for context)
 
-Compare each seed's trigger conditions against the milestone goals from step 2. A seed matches when its trigger conditions are relevant to any of the milestone's target features or goals.
+**Open seeds only:** Also read each seed's `status` frontmatter field. Only a seed whose `status` is `dormant`, `active` or `triggered` is a candidate, compared case-insensitively and ignoring surrounding whitespace; a missing, empty or non-text `status` counts as `dormant`. Skip every other seed silently, whatever its trigger: a seed that was closed or acted on is not new scope.
+
+Compare each remaining seed's trigger conditions against the milestone goals from step 2. A seed matches when its trigger conditions are relevant to any of the milestone's target features or goals.
 
 **If no seeds match:** Skip silently — do not prompt the user.
 

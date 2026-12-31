@@ -54,10 +54,10 @@ fn handshake_with(protocol_version: &str) -> Vec<u8> {
 
 #[test]
 fn handshake_returns_parsed_response() {
-    let runtime = InProcessRuntime::new().with(declaring("@specforge/software"));
-    let loaded = load_declaration(&runtime, "@specforge/software").unwrap();
+    let runtime = InProcessRuntime::new().with(declaring("@test/declarer"));
+    let loaded = load_declaration(&runtime, "@test/declarer").unwrap();
     let resp = &loaded.declaration.handshake;
-    assert_eq!(resp.name, "@specforge/software");
+    assert_eq!(resp.name, "@test/declarer");
     assert_eq!(resp.version, "1.0.0");
     assert_eq!(resp.protocol_version, PROTOCOL_VERSION);
     assert!(loaded.declaration.declares(DeclaredCategory::Entities));
@@ -75,18 +75,18 @@ fn handshake_returns_parsed_response() {
 #[specforge_test_macros::test(requirement = "FEATURE-028")]
 fn the_loader_applies_the_declared_execution_budget() {
     let runtime = InProcessRuntime::new().with(|| {
-        let mut meta = ExtensionMeta::new("@specforge/software", "1.0.0");
+        let mut meta = ExtensionMeta::new("@test/budgeted", "1.0.0");
         meta.sandbox_policy = Some(SandboxPolicy {
             max_execution_ms: Some(5000),
             ..Default::default()
         });
         ContributionsBuilder::new(meta)
     });
-    load_declaration(&runtime, "@specforge/software").unwrap();
+    load_declaration(&runtime, "@test/budgeted").unwrap();
     assert_eq!(
         runtime.limits(),
         vec![(
-            "@specforge/software".to_string(),
+            "@test/budgeted".to_string(),
             Limits {
                 execution_ms: 5000,
                 memory_mb: 512
@@ -98,7 +98,7 @@ fn the_loader_applies_the_declared_execution_budget() {
 #[specforge_test_macros::test(requirement = "FEATURE-028")]
 fn a_handshake_call_applies_no_limits() {
     let runtime = InProcessRuntime::new().with(|| {
-        let mut meta = ExtensionMeta::new("@specforge/software", "1.0.0");
+        let mut meta = ExtensionMeta::new("@test/budgeted", "1.0.0");
         meta.sandbox_policy = Some(SandboxPolicy {
             max_execution_ms: Some(5000),
             ..Default::default()
@@ -106,7 +106,7 @@ fn a_handshake_call_applies_no_limits() {
         ContributionsBuilder::new(meta)
     });
     let handshake = ExtensionCalls::new(&runtime)
-        .handshake("@specforge/software")
+        .handshake("@test/budgeted")
         .unwrap();
     // It reads what the policy comes to; applying it is the loader's.
     assert_eq!(handshake.sandbox.limits.execution_ms, 5000);
@@ -115,11 +115,11 @@ fn a_handshake_call_applies_no_limits() {
 
 #[specforge_test_macros::test(requirement = "FEATURE-136")]
 fn an_extension_declaring_no_policy_runs_under_the_ceiling() {
-    let runtime = InProcessRuntime::new().with(declaring("@specforge/formal"));
-    load_declaration(&runtime, "@specforge/formal").unwrap();
+    let runtime = InProcessRuntime::new().with(declaring("@test/unbounded"));
+    load_declaration(&runtime, "@test/unbounded").unwrap();
     assert_eq!(
         runtime.limits(),
-        vec![("@specforge/formal".to_string(), Limits::CEILING)]
+        vec![("@test/unbounded".to_string(), Limits::CEILING)]
     );
 }
 

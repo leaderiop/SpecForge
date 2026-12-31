@@ -1,5 +1,6 @@
-//! Golden: the SDK's builders must declare what the `software` builtin
-//! declares. (The typed round trip of every committed blob's declaration
+//! Golden: the SDK's builders must declare what the `@gsd/core` builtin
+//! declares: its handshake (its starter included), one of its kinds (`methodology`) and its first
+//! validation rule (E107). (The typed round trip of every committed blob's declaration
 //! is `crates/runtime/component/tests/declarations.rs`.) This is the pin behind "typed descriptors
 //! shared wire-exact with the host" (wayfinder map #1, ticket #2).
 #![allow(
@@ -9,80 +10,59 @@
 
 use specforge_extension_sdk::{
     ContributionsBuilder, ExtensionDeclaration, ExtensionMeta, HandshakeResponse, PeerDependency,
-    SandboxPolicy, prelude::*,
+    prelude::*,
 };
 use specforge_protocol_types::DeclaredCategory;
 
-fn software_builder() -> ContributionsBuilder {
-    let mut meta = ExtensionMeta::new("@specforge/software", "1.0.0");
+/// The checkpoint time E107 asks for: an RFC 3339 UTC instant.
+const TIMESTAMP: &str = "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)([.][0-9]+)?Z$";
+
+fn gsd_core_builder() -> ContributionsBuilder {
+    let mut meta = ExtensionMeta::new("@gsd/core", "1.1.0");
+    meta.short = Some("gsd".to_string());
     meta.description = Some(
-        "Software design: behaviors, events, types and ports, and the checks that keep them \
-         consistent"
+        "GSD in SpecForge: project, roadmap, plans, execution, verification and their checks"
             .to_string(),
     );
-    meta.peer_dependencies = ["@specforge/product", "@specforge/governance"]
-        .map(|name| PeerDependency {
+    meta.keywords = vec!["tracks:gsd-core@1.24.0".to_string()];
+    meta.peer_dependencies = [("@code/core", true), ("@specforge/checks", false)]
+        .map(|(name, optional)| PeerDependency {
             name: name.to_string(),
             version: "^1.0".to_string(),
-            optional: true,
+            optional,
         })
         .to_vec();
-    meta.sandbox_policy = Some(SandboxPolicy {
-        max_memory_mb: Some(256),
-        max_execution_ms: Some(5000),
-    });
 
     let mut b = ContributionsBuilder::new(meta);
-    b.theme_color("#4a90d9");
-    b.starter_template(include_str!(
-        "../../../../extensions/software/src/starter.spec"
-    ));
-    b.kind("Behavior", |k| {
-        k.description("A testable unit of system functionality with a defined contract")
-            .testable(true)
-            .supports_verify(true)
-            .dot_shape("box")
-            .dot_color("#1565C0")
-            .dot_fillcolor("#E3F2FD")
-            .field("contract", |f| {
-                f.field_type(FieldType::String)
-                    .required()
-                    .normative()
-                    .headline()
-                    .description("The behavioral contract this behavior guarantees");
-            })
-            .field("invariants", |f| {
-                f.field_type(FieldType::ReferenceList)
-                    .description("Invariants this behavior enforces")
-                    .edge("BehaviorEnforcesInvariant")
-                    .target_kind("invariant")
-                    .inverse_of("enforced_by");
-            })
-            .field("types", |f| {
-                f.field_type(FieldType::ReferenceList)
-                    .description("Type definitions used by this behavior")
-                    .edge("BehaviorReferencesType")
-                    .target_kind("type");
-            })
-            .field("ports", |f| {
-                f.field_type(FieldType::ReferenceList)
-                    .description("Port interfaces this behavior interacts with")
-                    .edge("BehaviorUsesPort")
-                    .target_kind("port");
+    b.starter_template(include_str!("../../../../gsd/core/src/starter.spec"));
+    b.kind("methodology", |k| {
+        k.description("A recorded methodology (GSD METHODOLOGY.md)")
+            .field("name", |f| {
+                f.field_type(FieldType::String).required();
             });
+        for name in ["diagnoses", "recommends", "apply_when"] {
+            k.field(name, |f| {
+                f.field_type(FieldType::String);
+            });
+        }
     });
-    b.rule("W001", |r| {
-        r.check(CheckKind::NoOutgoingEdges)
-            .target_kind("behavior")
-            .edge_type("BehaviorImplementsFeature")
-            .severity(ValidationSeverity::Warning)
-            .message_template("behavior '{id}' does not implement any feature");
+    b.rule("E107", |r| {
+        r.check(CheckKind::FieldValueConstraint)
+            .target_kind("discussion")
+            .field("checkpoint.timestamp")
+            .constraint(|c| {
+                c.kind(ConstraintKind::Matches).pattern(TIMESTAMP);
+            })
+            .severity(ValidationSeverity::Error)
+            .message_template(
+                "{kind} '{id}' has '{value}' where a time like 2026-10-28T09:30:00Z belongs",
+            );
     });
     b
 }
 
-/// The pinned wire declaration of the `software` builtin
-/// (`crates/runtime/component/tests/declarations/specforge_software/`, generated from the
+/// The pinned wire declaration of a builtin
+/// (`crates/runtime/component/tests/declarations/<dir>/`, generated from the
 /// vendored blob by `xtask revendor`).
 fn pinned(dir: &str, file: &str) -> String {
     let path = specforge_repo_root::repo_root()
@@ -113,34 +93,39 @@ fn load_pinned(dir: &str) -> ExtensionDeclaration {
 /// the same contributions.
 #[test]
 fn the_builders_declare_what_the_builtin_declares() {
-    let built = software_builder().declaration();
-    let software = load_pinned("specforge_software");
-    assert_eq!(built.handshake, software.handshake, "handshake");
-    let behavior = &built.entities[0];
-    let builtin = software
+    let built = gsd_core_builder().declaration();
+    let gsd = load_pinned("gsd_core");
+    assert_eq!(built.handshake, gsd.handshake, "handshake");
+    let methodology = &built.entities[0];
+    let builtin = gsd
         .entities
         .iter()
-        .find(|k| k.name == behavior.name)
-        .expect("software declares Behavior");
-    assert_eq!(behavior.description, builtin.description);
-    assert_eq!(behavior.dot_shape, builtin.dot_shape);
-    for field in &behavior.fields {
+        .find(|k| k.name == methodology.name)
+        .expect("@gsd/core declares methodology");
+    assert_eq!(methodology.description, builtin.description);
+    assert_eq!(methodology.dot_shape, builtin.dot_shape);
+    assert_eq!(
+        methodology.fields.len(),
+        builtin.fields.len(),
+        "every field"
+    );
+    for field in &methodology.fields {
         let declared = builtin
             .fields
             .iter()
             .find(|f| f.name == field.name)
-            .unwrap_or_else(|| panic!("software declares {}", field.name));
+            .unwrap_or_else(|| panic!("@gsd/core declares {}", field.name));
         assert_eq!(field, declared, "field {}", field.name);
     }
     assert_eq!(
-        built.validation_rules[0], software.validation_rules[0],
-        "W001 rule"
+        built.validation_rules[0], gsd.validation_rules[0],
+        "E107 rule"
     );
 }
 
 #[test]
 fn contributions_are_read_from_the_declaration() {
-    let declaration = software_builder().declaration();
+    let declaration = gsd_core_builder().declaration();
     assert!(declaration.declares(DeclaredCategory::Entities));
     assert!(declaration.declares(DeclaredCategory::ValidationRules));
     assert!(!declaration.handshake.providers);
@@ -149,25 +134,25 @@ fn contributions_are_read_from_the_declaration() {
 #[test]
 fn mock_host_pins_wire_output() {
     use specforge_extension_sdk::testing::MockHost;
-    let host = MockHost::new(software_builder());
+    let host = MockHost::new(gsd_core_builder());
     host.assert_describe(
         "validation_rules",
-        r#"{ "category": "validation_rules", "items": [ { "check": "no_outgoing_edges", "code": "W001", "constraint": null, "edge_type": "BehaviorImplementsFeature", "field": null, "message_template": "behavior '{id}' does not implement any feature", "severity": "warning", "target_kind": "behavior", "wasm_function": null } ] }"#,
+        r#"{ "category": "validation_rules", "items": [ { "check": "field_value_constraint", "code": "E107", "constraint": { "kind": "matches", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)([.][0-9]+)?Z$", "values": [] }, "edge_type": null, "field": "checkpoint.timestamp", "message_template": "{kind} '{id}' has '{value}' where a time like 2026-10-28T09:30:00Z belongs", "severity": "error", "target_kind": "discussion", "wasm_function": null } ] }"#,
     );
 }
 
-/// No builtin of the old set contributes to a host (ADR 0292): its pinned `surfaces` holds none of the four
-/// kinds, and a guest that declares none is byte-equal to what it was before they existed. `@gsd/core`
-/// (`gsd_core`) contributes agents, skills, slash commands and hooks by design (ADR 0373 D7), and
-/// `@gsd/import` (`gsd_import`) declares its command's file inputs (ADR 0391), so their directories,
-/// the gsd set's own, are not read.
+/// No builtin outside `@gsd/core` and `@gsd/import` contributes to a host (ADR 0292): its pinned `surfaces` holds
+/// none of the four kinds. `@gsd/core` (`gsd_core`) contributes agents, skills, slash commands and hooks by design
+/// (ADR 0373 D7), and `@gsd/import` (`gsd_import`) declares its command's file inputs (ADR 0391), so their
+/// directories are not read. A guest that declares none writes none of the four keys: the SDK's `@gsd/core` mirror
+/// declares only a handshake, a kind and a rule, so its wire omits them.
 #[specforge_test_macros::test(requirement = "FEATURE-013")]
 fn the_builtins_declare_no_host_contribution() {
     let root = specforge_repo_root::repo_root().join("crates/runtime/component/tests/declarations");
     let mut checked = 0;
     for dir in std::fs::read_dir(&root).unwrap() {
         let dir = dir.unwrap().path();
-        // The old set and the pinned examples only (ADR 0373 D7).
+        // The builtins outside `@gsd/core` and `@gsd/import`, and the pinned examples (ADR 0373 D7).
         if dir
             .file_name()
             .is_some_and(|name| name == "gsd_core" || name == "gsd_import")
@@ -190,7 +175,7 @@ fn the_builtins_declare_no_host_contribution() {
         checked += 1;
     }
     assert!(checked >= 5, "the builtins' surfaces were read: {checked}");
-    let declared = software_builder().declaration();
+    let declared = gsd_core_builder().declaration();
     let wire = serde_json::to_value(&declared.surfaces).unwrap();
     for key in ["agents", "skills", "slash_commands", "hooks"] {
         assert!(wire.get(key).is_none(), "{wire}");

@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/references/verification-patterns.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/references/verification-patterns.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 # Verification Patterns
 
 How to verify different types of artifacts are real implementations, not stubs or placeholders.
@@ -236,7 +236,9 @@ model Order {
 ```bash
 # Migrations exist and are applied
 specforge files list prisma/migrations --depth 1 --no-ignore --pick .count 2>/dev/null  # Should be > 0
-npx prisma migrate status 2>/dev/null | grep -v "pending"
+# one JSON answer: read its `.exit` and `.stdout`. Only `.exit` 0 passes: 127 = npx is not installed, 124 = the
+# 120 s deadline cut it off, any other = a migration is not yet applied or prisma failed (`.stdout` names which)
+MIG=$(specforge run --deadline 120s --format json -- npx prisma migrate status)
 
 # Client is generated
 [ -d "node_modules/.prisma/client" ]
@@ -244,8 +246,8 @@ npx prisma migrate status 2>/dev/null | grep -v "pending"
 
 **Functional verification:**
 ```bash
-# Can query the table (automated)
-npx prisma db execute --stdin <<< "SELECT COUNT(*) FROM $table_name"
+# Can query the table (automated; exit 127: npx is not installed)
+specforge run --deadline 120s -- npx prisma db execute --stdin <<< "SELECT COUNT(*) FROM $table_name"
 ```
 
 </database_schema>

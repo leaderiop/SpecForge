@@ -15,6 +15,9 @@ table, the ledger, GSD's ids) and
 [ADR 0390](0390-a-milestone-computes-its-api-breaks-and-release-evidence-and-two-guards-read-them.md) D9 (the twins
 are measured by the harness's `codes()`).
 
+D12 amended by [ADR 0395](0395-the-gsd-suite-tests-its-source-and-tracks-gsd-core-v1-24-0.md): the blob stays what
+`specforge` ships and `builtins` judges, and the gsd suite runs a build of `specforge` on `@gsd/import`'s source (D1).
+
 ## Context
 
 - A project that ran upstream GSD holds its state in Markdown under `.planning/`: `PROJECT.md`, `REQUIREMENTS.md`,

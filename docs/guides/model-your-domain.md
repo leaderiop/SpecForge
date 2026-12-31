@@ -37,7 +37,7 @@ list becomes **validation rules**. That table is your domain model.
 Install the builtins and look at what they declare before you write anything:
 
 ```bash
-specforge init --extensions @specforge/product,@specforge/governance
+specforge init --extensions @gsd/core
 specforge model          # every kind, field and link the enabled extensions declare
 specforge extensions     # which extension declares which kinds
 ```
@@ -46,22 +46,18 @@ The builtin extensions are a starter set:
 
 | Extension | Kinds | Fits |
 |---|---|---|
-| `@specforge/product` | feature, journey, persona, channel, module, milestone, deliverable, release, term | any product or programme plan: who it is for, what they need, how they get it, when it ships |
-| `@specforge/governance` | invariant (a rule that must always hold), decision, constraint, failure_mode | rules, decisions and their reasons, limits with thresholds, risks (FMEA) — in any domain |
-| `@specforge/software` | behavior, type, event, port | software design; `behavior` and `event` are useful well beyond code |
-| `@specforge/formal` | property, axiom, protocol, refinement, process | state machines and machine-checkable limits (`specforge analyze --prove`) |
-| `@specforge/testing` + runners | `verify` statements; test runners for Rust and vitest | proving software entities with test results |
+| `@gsd/core` | project, requirement, milestone, phase, decision, context, plan, task, verification, … (61 kinds) | planning work in any domain: what must be done, in which order, why it was decided, and whether it was done |
+| `@code/core` + the language packs (`@rust/*`, `@javascript/*`) | test, test_run, item, package, coverage, dependency, … | facts about software, collected from code, tests and reports by `specforge collect`, never written by hand |
+| `@specforge/checks` | check_outcome | checkers attached to any field: a path that exists, a format, a link that answers |
 
 If your table from step 1 maps onto these, stop here: write entities of those kinds and go to step 5.
-`examples/product-launch/` (a team launching a desk lamp) and `examples/regulated-process/` (releasing a batch
-of medicine, as an illustration) are built from builtins only.
 
-If you find yourself bending a kind — a "feature" that is really a supplier, a `tags` field holding a status
-— write your own extension instead. Bent kinds lose their checks.
+If you find yourself bending a kind — a `requirement` that is really a supplier, a `text` field holding a
+status — write your own extension instead. Bent kinds lose their checks.
 
 > **Frameworks are domains too.** A software method such as GSD, BMAD, OpenSpec or SpecKit can be modelled as
-> an extension family: its artefacts become kinds, its workflow rules become validation rules. A GSD family
-> (`@gsd/*`) is being designed in this repository; none of these is built yet.
+> an extension family: its artefacts become kinds, its workflow rules become validation rules. `@gsd/core` is
+> GSD modelled this way; BMAD, OpenSpec and SpecKit are not started.
 
 ## Step 3 — Write your own extension
 
@@ -226,7 +222,7 @@ Connect Claude or any MCP client to `specforge mcp` ([Connect an agent](connect-
    reason, and the agent fixes it and retries. It cannot save a campaign without an audience, whatever it
    was asked.
 4. **Answers questions** with your commands (`specforge.marketing.calendar`) and the builtins' (for example
-   `specforge.product.health`).
+   `specforge.gsd.stats`).
 
 A first request, for a marketer who never opens a `.spec` file:
 
@@ -243,9 +239,10 @@ Be clear about these before you plan around them:
 - **No live connectors.** An extension is sandboxed: it gets no file system, network or environment, and
   answers only from what each call hands it. SpecForge does not read your CRM, ERP or quality system; an agent
   with its own tools for those systems can bring what it learns into the graph.
-- **Evidence is test-centred.** `verify` statements and `specforge collect` record *test results* for software
-  entities. Recording other evidence — a signed batch record, a campaign report — as proof is future work.
-- **Framework extensions.** GSD is being designed; BMAD, OpenSpec and SpecKit extensions are not started.
+- **Evidence is test-centred.** A test names the requirement it proves, and `specforge collect` records *test
+  results* and other facts about code. Recording other evidence — a signed batch record, a campaign report — as
+  proof is future work.
+- **Framework extensions.** `@gsd/core` ships; BMAD, OpenSpec and SpecKit extensions are not started.
 - **Business-user interface.** AG-UI and HTTP surfaces are planned.
 
 ## See also

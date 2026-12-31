@@ -1,12 +1,20 @@
+use specforge_common::remedy::Reader;
+
 use super::{OutlineDependency, OutlineDetail, OutlineIntermediate, OutlineOptions};
 
-pub(super) fn render_json(outline: &OutlineIntermediate, options: &OutlineOptions) -> String {
+/// The outline as `reader`'s indented JSON, detailed as `options` asks.
+pub(super) fn render_json(
+    outline: &OutlineIntermediate,
+    options: &OutlineOptions,
+    reader: Reader,
+) -> String {
     let dependencies = super::filter_dependencies(&outline.dependencies, options.deps);
-    match options.detail {
+    let document = match options.detail {
         OutlineDetail::None => render_summary(outline, &dependencies),
         OutlineDetail::Keys => render_keys(outline, &dependencies),
         OutlineDetail::All => render_all(outline, &dependencies),
-    }
+    };
+    reader.json_pretty(&document).unwrap_or_default()
 }
 
 fn build_metadata(outline: &OutlineIntermediate) -> serde_json::Value {
@@ -32,8 +40,11 @@ fn build_metadata(outline: &OutlineIntermediate) -> serde_json::Value {
     })
 }
 
-fn render_summary(outline: &OutlineIntermediate, dependencies: &[&OutlineDependency]) -> String {
-    let summary: serde_json::Value = serde_json::json!({
+fn render_summary(
+    outline: &OutlineIntermediate,
+    dependencies: &[&OutlineDependency],
+) -> serde_json::Value {
+    serde_json::json!({
         "metadata": build_metadata(outline),
         "extensions": outline.extensions.iter().map(|ext| {
             serde_json::json!({
@@ -50,12 +61,14 @@ fn render_summary(outline: &OutlineIntermediate, dependencies: &[&OutlineDepende
         "dependencies": dependencies,
         "enhancements": outline.enhancements,
         "cross_edges": outline.cross_edges,
-    });
-    serde_json::to_string_pretty(&summary).unwrap_or_default()
+    })
 }
 
-fn render_keys(outline: &OutlineIntermediate, dependencies: &[&OutlineDependency]) -> String {
-    let keys: serde_json::Value = serde_json::json!({
+fn render_keys(
+    outline: &OutlineIntermediate,
+    dependencies: &[&OutlineDependency],
+) -> serde_json::Value {
+    serde_json::json!({
         "metadata": build_metadata(outline),
         "extensions": outline.extensions.iter().map(|ext| {
             serde_json::json!({
@@ -101,17 +114,18 @@ fn render_keys(outline: &OutlineIntermediate, dependencies: &[&OutlineDependency
         "dependencies": dependencies,
         "enhancements": outline.enhancements,
         "cross_edges": outline.cross_edges,
-    });
-    serde_json::to_string_pretty(&keys).unwrap_or_default()
+    })
 }
 
-fn render_all(outline: &OutlineIntermediate, dependencies: &[&OutlineDependency]) -> String {
-    let all: serde_json::Value = serde_json::json!({
+fn render_all(
+    outline: &OutlineIntermediate,
+    dependencies: &[&OutlineDependency],
+) -> serde_json::Value {
+    serde_json::json!({
         "metadata": build_metadata(outline),
         "extensions": outline.extensions,
         "dependencies": dependencies,
         "enhancements": outline.enhancements,
         "cross_edges": outline.cross_edges,
-    });
-    serde_json::to_string_pretty(&all).unwrap_or_default()
+    })
 }

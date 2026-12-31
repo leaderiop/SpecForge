@@ -48,7 +48,7 @@ fn a_link_carries_the_label_it_was_first_reached_over() {
     let links = |links: &[TraceLink]| -> Vec<(String, usize, String)> {
         links
             .iter()
-            .map(|l| (l.entity_id.clone(), l.depth, l.edge_label.clone()))
+            .map(|l| (l.entity_id.to_string(), l.depth, l.edge_label.to_string()))
             .collect()
     };
     let expect = |expected: &[(&str, usize, &str)]| -> Vec<(String, usize, String)> {

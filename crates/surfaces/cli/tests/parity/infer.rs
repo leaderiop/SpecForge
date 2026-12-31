@@ -3,14 +3,14 @@
 use super::*;
 
 /// A Rust project half-way through inference: `src/lib.rs` is indexed, `src/net/wire.rs` is not; a
-/// `rust-source` store holds their public items, and `alpha`'s item names `behavior alpha`: its anchor covers it.
+/// `rust-source` store holds their public items, and `alpha`'s item names `requirement alpha`: its anchor covers it.
 fn infer_project(proj: &TestProject) {
     let root = proj.root();
     std::fs::create_dir_all(root.join("spec")).unwrap();
     std::fs::create_dir_all(root.join("src/net")).unwrap();
     std::fs::write(
         root.join("specforge.json"),
-        r#"{"name":"inf","spec_root":"spec","extensions":["@specforge/software","@specforge/governance","@code/core"]}"#,
+        r#"{"name":"inf","spec_root":"spec","extensions":["@specforge/checks","@gsd/core","@code/core"]}"#,
     )
     .unwrap();
     let item = specforge_project::testing::item;

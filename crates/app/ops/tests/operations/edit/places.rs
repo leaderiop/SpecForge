@@ -126,8 +126,6 @@ fn new_ranks_an_open_kinds_members_by_name_as_set_in_key_order_does() {
     assert!(a < m && m < z, "{created}");
 }
 
-const BOTH: &[&str] = &["@specforge/software", "@specforge/formal"];
-
 const NONE: &str = r#"defaults behavior {
   requires {
     graph_ready "Graph built"
@@ -150,7 +148,7 @@ behavior empty_requires "Empty Requires" {
 
 #[specforge_test_macros::test(requirement = "FEATURE-131")]
 fn set_of_an_entry_into_a_block_field_written_as_none_writes_it_inside() {
-    let c = compile(BOTH, &[("g.spec", NONE)]);
+    let c = project(&[("g.spec", NONE)]);
     let rows: [(&str, Vec<Edit>); 2] = [
         (
             "empty_requires",
@@ -179,7 +177,7 @@ fn set_of_an_entry_into_a_block_field_written_as_none_writes_it_inside() {
             text.contains("  requires {\n    disk_ready \"Disk readable\"\n  }\n"),
             "{id}: {text}"
         );
-        let held = compile(BOTH, &[("g.spec", &text)]);
+        let held = project(&[("g.spec", &text)]);
         let node = held.project.graph().node(id).unwrap();
         assert!(node.fields.get("requires").is_some(), "{id}");
     }
@@ -201,7 +199,7 @@ behavior bare "Bare" {
 
 #[specforge_test_macros::test(requirement = "FEATURE-131")]
 fn set_of_a_new_entry_writes_its_annotations() {
-    let c = compile(BOTH, &[("g.spec", REQUIRING_AND_BARE)]);
+    let c = project(&[("g.spec", REQUIRING_AND_BARE)]);
     for id in ["check_graph", "bare"] {
         let edit = Edit::Set {
             entity_id: id.into(),

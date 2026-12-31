@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 agents/gsd-plan-checker.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 agents/gsd-plan-checker.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 
 <role>
 A set of phase plans has been submitted for pre-execution review. Verify they WILL achieve the phase goal — do not credit effort or intent, only verifiable coverage.
@@ -52,16 +52,10 @@ Before verifying, discover project context:
 
 **Project instructions:** Read `./CLAUDE.md` if it exists in the working directory. Follow all project-specific guidelines, security requirements, and coding conventions.
 
-**Project skills:** Check `.claude/skills/` or `.agents/skills/` directory if either exists:
+**Project skills:** @~/.claude/gsd-core/references/project-skills-discovery.md
+- Verify plans account for project skill patterns
 
 **agent_skills:** self-load per @~/.claude/gsd-core/references/agent-skills-bootstrap.md (agent type: `gsd-plan-checker`)
-1. List available skills (subdirectories)
-2. Read `SKILL.md` for each skill (lightweight index ~130 lines)
-3. Load specific `rules/*.md` files as needed during verification
-4. Do NOT load full `AGENTS.md` files (100KB+ context cost)
-5. Verify plans account for project skill patterns
-
-This ensures verification checks that plans follow project-specific conventions.
 </project_context>
 
 <upstream_input>
@@ -532,6 +526,13 @@ Each runnable `<automated>` command needs a `<fails_when>` sibling naming what o
 failure. Consume the `{FAILING_DIRECTIONS}` probe, never re-derive it:
 @~/.claude/gsd-core/references/failing-direction.md
 
+### Check 8g - Validate-Only Record (#4586)
+
+Each runnable `<automated>` command needs a `[VALIDATED: …]` or `[UNVALIDATABLE: …]` line in its `<verify>`.
+Re-run a `bash-n` or `python-ast` claim with the body on stdin, as the reference shows: you write no file. A
+`node-check` claim needs a body file, so report it as not re-run (no write).
+Severities, the read-only re-runs and the exemptions: @~/.claude/gsd-core/references/planner-verify-command-validation.md
+
 ## Dimension 9: Cross-Plan Data Contracts
 
 **Question:** When plans share data pipelines, are their transformations compatible?
@@ -699,7 +700,7 @@ issue:
 1. For each `<automated>` block piping a package-manager list command into a search with a `^` anchor: BLOCKER.
 2. For each `<automated>` block containing `2>/dev/null || echo` where the result feeds a `[ "$VAR" = ... ]` comparison: BLOCKER.
 3. For each `<automated>` block asserting a specific numeric count not cited as measured in this plan: WARNING.
-4. For each count/match gate (`specforge files search -q`, `specforge files search --none`, `specforge files search --pick .count`), run it — read-only commands only — against the current tree (#4927). It already passes at HEAD with no recorded baseline: BLOCKER (it measures nothing). A literal differing in case from the heading/key the task writes: BLOCKER. Never run a gate that builds, installs, or writes. See `planner-verify-command-grounding.md`.
+4. For each count/match gate (`specforge files search -q`, `specforge files search --none`, `specforge files search --pick .count`), run it — read-only commands only — against the current tree (#4927). Its baseline is the `[HEAD=<value> EXPECT<op><value>]` notation beside it (#4309), read from `specforge check`, never re-derived: a `gsd/E325` (B1: already true at HEAD, no `GUARD MUTATION:`) is a BLOCKER, as is a gate that already passes at HEAD with no notation, or whose printed value differs from its notation's `HEAD`. A free-form `# baseline at HEAD:` comment (B2, `gsd/W326`) is not a baseline: WARNING. A literal differing in case from the heading/key the task writes: BLOCKER. Never run a gate that builds, installs, or writes. See `planner-verify-command-grounding.md`.
 
 ## Dimension: Verify Command Path Resolvability (#2401)
 
@@ -954,6 +955,10 @@ Return all issues as a structured `issues:` YAML list (see dimension examples fo
 
 <structured_returns>
 
+**Your return is your final message:** write no return file. Start it with the marker line, then the rest of what
+you return, word for word. Your orchestrator routes on a marker only at the start of a line of your final message.
+Make no write (no plan).
+
 ## VERIFICATION PASSED
 
 ```markdown
@@ -1024,6 +1029,8 @@ Plans verified. Run `/gsd:execute-phase {phase}` to proceed.
 </structured_returns>
 
 <anti_patterns>
+
+**DO NOT** write any file. You never write, split or fix a plan.
 
 **DO NOT** check code existence — that's gsd-verifier's job. You verify plans, not codebase.
 

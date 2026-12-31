@@ -1,16 +1,22 @@
-behavior alpha "Alpha" {
-  contract "The system MUST do alpha"
-  verify unit "alpha works"
+milestone v1.0 "Repro" {
 }
 
-behavior beta "Beta" {
-  contract "The system MUST do beta"
+phase 01 "Gamma" {
+  milestone        v1.0
+  slug             "gamma"
+  goal             "Gamma is done"
+  requirements     [gamma]
+  success_criteria ["Gamma works", "Gamma is shipped"]
 }
 
-type Color "Color" = Red | Green
-
-type Red "Red" {
+requirement alpha "Alpha" {
+  text     "The system MUST do alpha"
+  category "Core"
+  tier     v2
 }
 
-type Green "Green" {
+requirement beta "Beta" {
+  text     "The system MUST do beta"
+  category "Core"
+  tier     v2
 }

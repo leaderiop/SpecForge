@@ -55,11 +55,7 @@ mod tests {
             if path.is_dir() {
                 sources(&path, base, out);
             } else if path.extension().is_some_and(|extension| extension == "rs") {
-                let name = path
-                    .strip_prefix(base)
-                    .unwrap()
-                    .to_string_lossy()
-                    .replace('\\', "/");
+                let name = specforge_common::slashed(path.strip_prefix(base).unwrap());
                 let text = std::fs::read_to_string(&path).unwrap();
                 let lines: Vec<&str> = text.lines().collect();
                 let end = (0..lines.len())
@@ -81,7 +77,7 @@ mod tests {
         sources(&src, &src, &mut files);
         let mut problems = Vec::new();
         for (name, text) in &files {
-            if name == "caller.rs" || name == "asking.rs" {
+            if name == "caller.rs" || name == "asking.rs" || name.starts_with("asking/") {
                 continue;
             }
             for (number, line) in text.lines().enumerate() {

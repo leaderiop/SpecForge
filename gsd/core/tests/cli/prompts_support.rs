@@ -39,7 +39,7 @@ pub fn prompt(p: &Project, id: &str, args: &[&str], host: &str) -> Run {
 
 /// The test's `PATH` with the built `specforge` first: the blocks call it by name.
 pub fn with_specforge_first() -> String {
-    let bin = std::path::PathBuf::from(std::env::var_os("SPECFORGE_BIN").expect("SPECFORGE_BIN"));
+    let bin = crate::harness::specforge_bin();
     format!(
         "{}:{}",
         bin.parent().expect("its directory").display(),

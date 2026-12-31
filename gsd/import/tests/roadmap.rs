@@ -276,6 +276,67 @@ fn roadmap_hostile_headings_and_references_are_reported_at_their_lines() {
     has(16, "required goal has no source");
 }
 
+/// #6507 (upstream's `/^(?:nothing|none)\b/i`): a `**Depends on**` that leads with the word `Nothing` or `None`, in any
+/// case, is no dependency and gives one ignored row; `Nothingness` is a word of its own, read as a phase reference.
+#[test]
+fn none_or_nothing_leads_no_dependency() {
+    let values = [
+        "None",
+        "none (first phase)",
+        "NOTHING",
+        "Nothing (first phase)",
+        "Nothingness",
+        "Phase 2",
+    ];
+    let mut text = String::from("# Roadmap: X\n");
+    for (i, value) in values.iter().enumerate() {
+        let n = i + 1;
+        text.push_str(&format!(
+            "\n### Phase {n}: P{n}\n**Goal**: g\n**Depends on**: {value}\n**Success Criteria**:\n  1. c\n"
+        ));
+    }
+    let line_of = |value: &str| {
+        let wanted = format!("**Depends on**: {value}");
+        text.lines().position(|l| l == wanted).expect("the line") as u64 + 1
+    };
+    let out = run(vec![fact(".planning/ROADMAP.md", &text)]);
+    assert_eq!(out.exit_code, 0, "{}", out.stderr);
+    let depends: Vec<(String, Value)> = creates(&out)
+        .into_iter()
+        .filter(|(k, ..)| k == "phase")
+        .map(|(_, id, _, f)| (id, f["depends_on"].clone()))
+        .collect();
+    let none = Value::Null;
+    assert_eq!(
+        depends,
+        [
+            ("01".to_string(), none.clone()),
+            ("02".to_string(), none.clone()),
+            ("03".to_string(), none.clone()),
+            ("04".to_string(), none.clone()),
+            ("05".to_string(), none),
+            ("06".to_string(), json!(["v1.0/02"])),
+        ]
+    );
+    let entries = entries(&out);
+    for value in &values[..4] {
+        let at: Vec<&(u64, String, String, String)> =
+            entries.iter().filter(|e| e.0 == line_of(value)).collect();
+        assert!(
+            at.len() == 1 && at[0].2 == "ignored",
+            "{value}: {entries:#?}"
+        );
+    }
+    assert!(
+        entries
+            .iter()
+            .any(|(l, _, o, r)| *l == line_of("Nothingness")
+                && o == "unmapped"
+                && r.contains("`Nothingness`, which is no phase of the roadmap")),
+        "{entries:#?}"
+    );
+}
+
 #[test]
 fn roadmap_grouped_version_heading_naming_no_version_is_reported_at_its_line() {
     let text = GROUPED

@@ -2,15 +2,17 @@
 //! the project view's registries and graph (ADR 0023). Where the cursor is
 //! is the document module's to say.
 
+use specforge_common::remedy::Declared;
 use specforge_common::{Sym, structural};
-use specforge_graph::Reading;
+use specforge_graph::field_form::spell;
+use specforge_graph::{FieldForm, Reading};
 use specforge_ops::authoring::edit::{Skeleton, Skeletons, SlotOf};
 use specforge_ops::authoring::format::Place;
 use specforge_ops::read::infer::{KindGuide, guide};
 use specforge_ops::read::navigate::{EntityQuery, MatchScope, find_entities};
 use specforge_ops::view::ProjectView;
 use specforge_protocol_types::{FieldDescriptor, FieldWriter};
-use specforge_registry::{FieldRegistry, FieldType};
+use specforge_registry::{FieldRegistry, FieldType, NotInferred};
 use tower_lsp::lsp_types::{
     CompletionItem, CompletionItemKind, CompletionTextEdit, Documentation, InsertReplaceEdit,
     InsertTextFormat, InsertTextMode, MarkupContent, MarkupKind, TextEdit,
@@ -131,15 +133,15 @@ pub fn items(
                 Reading::Declared(form) if form.field_type() == FieldType::EnumList => form
                     .enum_values()
                     .iter()
-                    .filter(|word| starts_with(word, prefix) && !written.contains(&word.as_str()))
-                    .map(|word| CompletionItem {
-                        label: word.clone(),
-                        kind: Some(CompletionItemKind::ENUM_MEMBER),
-                        ..Default::default()
+                    .filter(|word| {
+                        starts_with(word.exact(), prefix)
+                            && !written.contains(&word.exact().as_str())
                     })
+                    .map(|word| enum_member(form, word))
                     .collect(),
-                Reading::Declared(_) => Vec::new(),
-                // An undeclared field, or a member of an open-fields kind
+                // A field a loaded kind does not declare: its words name nothing (ADR 0093).
+                Reading::Declared(_) | Reading::Unrecognized => Vec::new(),
+                // A field of an unregistered kind, or a member of an open-fields kind
                 // (whose lists name types): every id.
                 Reading::Member | Reading::Undeclared if !field.contains('.') => {
                     entity_ids(view, prefix, &[], holder)
@@ -215,6 +217,18 @@ pub(crate) fn holder(cursor: &Cursor<'_>, view: &ProjectView, place: Place<'_>) 
     }
 }
 
+/// A declared value of `form`: shown by its label, which the answer's door holds ([`crate::display::Shown`]), and written
+/// as the file spells it (bare, or quoted when it is no word).
+fn enum_member(form: &FieldForm, value: &Declared) -> CompletionItem {
+    let spelled = spell::value(form, value.exact());
+    CompletionItem {
+        label: value.exact().clone(),
+        kind: Some(CompletionItemKind::ENUM_MEMBER),
+        insert_text: (spelled != *value.exact()).then_some(spelled),
+        ..Default::default()
+    }
+}
+
 /// Whether `label` starts with `prefix`, ignoring case.
 fn starts_with(label: &str, prefix: &str) -> bool {
     label.to_lowercase().starts_with(&prefix.to_lowercase())
@@ -246,7 +260,11 @@ fn keywords(prefix: &str, view: &ProjectView, skeletons: &Skeletons) -> Vec<Comp
             CompletionItem {
                 kind: Some(CompletionItemKind::KEYWORD),
                 detail,
-                documentation: guide.kind(&keyword).and_then(kind_documentation),
+                // A collector's facts are never typed in a spec file: no guide to inferring them.
+                documentation: guide
+                    .kind(&keyword)
+                    .filter(|kind| kind.not_inferred != Some(NotInferred::Collected))
+                    .and_then(kind_documentation),
                 insert_text_format: snippet.as_ref().map(|_| InsertTextFormat::SNIPPET),
                 insert_text: snippet,
                 label: keyword,
@@ -260,11 +278,15 @@ fn keywords(prefix: &str, view: &ProjectView, skeletons: &Skeletons) -> Vec<Comp
 /// guide under "**Inferring it from code**"; none when it has neither.
 fn kind_documentation(kind: &KindGuide) -> Option<Documentation> {
     let mut sections: Vec<String> = Vec::new();
+    // A guest's prose, held in the markdown around it (`crate::display::prose`).
     if let Some(description) = kind.description.filter(|d| !d.is_empty()) {
-        sections.push(description.to_string());
+        sections.push(crate::display::prose(description));
     }
     if !kind.guide.is_empty() {
-        sections.push(format!("**Inferring it from code**\n\n{}", kind.guide));
+        sections.push(format!(
+            "**Inferring it from code**\n\n{}",
+            crate::display::prose(&kind.guide)
+        ));
     }
     if sections.is_empty() {
         return None;
@@ -307,8 +329,11 @@ fn value(
         FieldType::Enum => form
             .enum_values()
             .iter()
-            .filter(|value| starts_with(value, prefix))
-            .map(|value| constant(value, CompletionItemKind::ENUM_MEMBER))
+            .filter(|value| starts_with(value.exact(), prefix))
+            .map(|value| CompletionItem {
+                detail: declared.description.clone(),
+                ..enum_member(form, value)
+            })
             .collect(),
         FieldType::Bool => ["true", "false"]
             .into_iter()

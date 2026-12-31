@@ -1,5 +1,28 @@
 use super::*;
 
+/// The host's dry-run option is one definition both surfaces read: the CLI's flag is the name the protocol
+/// reserves, the MCP property is that name with `_` for `-`, and the schema describes it with the one sentence.
+#[specforge_test(requirement = "FEATURE-125")]
+fn the_dry_run_option_is_named_and_described_once() {
+    assert_eq!(
+        specforge_protocol_types::command_args::WRITE_HOST_OPTIONS,
+        [DRY_RUN_FLAG]
+    );
+    assert_eq!(DRY_RUN_PROPERTY, DRY_RUN_FLAG.replace('-', "_"));
+    let writing = declared(
+        json!({"id": "w", "title": "w", "description": "", "export": "cmd__w", "writes": true}),
+    );
+    assert_eq!(
+        writing.input_schema()["properties"][DRY_RUN_PROPERTY],
+        json!({"type": "boolean", "description": DRY_RUN_HELP})
+    );
+    assert!(
+        routed("r").input_schema()["properties"]
+            .get(DRY_RUN_PROPERTY)
+            .is_none()
+    );
+}
+
 #[specforge_test(requirement = "FEATURE-125")]
 fn the_input_schema_is_the_declaration() {
     assert_eq!(
@@ -92,7 +115,11 @@ fn each_arg_has_its_command_line_shape() {
                 &ArgShape::Option {
                     long: "order".into()
                 },
-                &ArgValue::OneOf(vec!["asc".into(), "desc".into()])
+                &ArgValue::OneOf(
+                    ["asc", "desc"]
+                        .map(|v| Declared::new(v.to_string()))
+                        .to_vec()
+                )
             ),
             (
                 "all",
@@ -113,7 +140,7 @@ fn each_arg_has_its_command_line_shape() {
             ),
         ]
     );
-    assert_eq!(ordered.args()[2].default, Some(json!(10)));
+    assert!(ordered.args()[2].default == Some(Declared::new(json!(10))));
     let sorted = declared(
         json!({"id": "s", "title": "s", "description": "", "export": "cmd__s",
         "args": [{"name": "sort_order", "arg_type": "path"}]}),
@@ -177,7 +204,7 @@ fn an_arg_taking_a_host_option_or_another_args_name_is_refused() {
         json!({"id": "w", "title": "w", "description": "", "export": "cmd__w",
         "args": [{"name": "o", "arg_type": {"enum": {"values": ["a"]}}, "default_value": "b"}]}),
     );
-    assert_eq!(bad.args()[0].default, None);
+    assert!(bad.args()[0].default.is_none());
     assert!(matches!(bad.refusal(), Some(Refusal::BadDefault { .. })));
 }
 
@@ -265,19 +292,19 @@ fn the_routing_table_is_the_registry_builds() {
 #[test]
 fn an_extension_command_carries_every_derived_field() {
     let commands = ExtensionCommands::build(&build_of(&[(
-        "@specforge/product",
+        "@acme/planner",
         None,
         &["milestone_completion"],
     )]));
     let [command] = commands.all() else {
         panic!("one command: {commands:?}")
     };
-    assert_eq!(command.extension(), "@specforge/product");
-    assert_eq!(command.short(), "product");
+    assert_eq!(command.extension(), "@acme/planner");
+    assert_eq!(command.short(), "planner");
     assert_eq!(command.cli_name(), "milestone-completion");
     assert_eq!(
         command.tool_name(),
-        "specforge.product.milestone_completion"
+        "specforge.planner.milestone_completion"
     );
     assert!(command.args().is_empty());
     assert_eq!(command.input_schema()["type"], "object");
@@ -290,7 +317,7 @@ fn a_command_is_named_by_its_extension_short_name_and_dashed_id() {
     // The short name is the declared one (the SDK's `short`, on the wire
     // `ext_short`), else the name's last segment.
     let commands = ExtensionCommands::build(&build_of(&[
-        ("@specforge/product", None, &["milestone_completion"]),
+        ("@acme/planner", None, &["milestone_completion"]),
         ("@acme/widgets", Some("w"), &["list_all"]),
     ]));
     let named: Vec<(&str, String, String)> = commands
@@ -302,9 +329,9 @@ fn a_command_is_named_by_its_extension_short_name_and_dashed_id() {
         named,
         [
             (
-                "product",
+                "planner",
                 "milestone-completion".to_string(),
-                "specforge.product.milestone_completion".to_string()
+                "specforge.planner.milestone_completion".to_string()
             ),
             (
                 "w",
@@ -315,7 +342,7 @@ fn a_command_is_named_by_its_extension_short_name_and_dashed_id() {
     );
     // `specforge w list-all` routes to it; `specforge widgets` routes
     // nothing.
-    assert_eq!(commands.shorts(), ["product", "w"]);
+    assert_eq!(commands.shorts(), ["planner", "w"]);
     assert_eq!(
         commands.of("w").map(|c| c.id()).collect::<Vec<_>>(),
         ["list_all"]

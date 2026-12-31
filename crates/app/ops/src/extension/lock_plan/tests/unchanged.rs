@@ -135,7 +135,7 @@ fn a_plan_whose_asks_change_nothing_is_not_judged() {
     let plan = |name: &str| {
         let mut plan = LockPlan::adding(
             &installed,
-            opened(&["@specforge/product"]),
+            opened(&["@gsd/core"]),
             &runtime,
             fetching(no_registry()),
             crate::testing::caller(),
@@ -144,10 +144,10 @@ fn a_plan_whose_asks_change_nothing_is_not_judged() {
         let asked = plan.enable(Ask(0), name);
         (plan, asked)
     };
-    let (unchanged, asked) = plan("@specforge/product");
+    let (unchanged, asked) = plan("@gsd/core");
     assert_eq!(asked, Answer::Unchanged);
     assert_eq!(finished(unchanged).enabled, 1);
-    assert_eq!(refused(plan("@specforge/formal").0).code, "E028");
+    assert_eq!(refused(plan("@code/core").0).code, "E028");
 }
 
 #[test]
@@ -155,7 +155,7 @@ fn a_change_that_changes_nothing_writes_nothing_and_ignores_a_later_edit_of_the_
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
         dir.path().join("specforge.json"),
-        r#"{"extensions":["@specforge/product"]}"#,
+        r#"{"extensions":["@gsd/core"]}"#,
     )
     .unwrap();
     let installed = Installed::at(dir.path());
@@ -168,9 +168,9 @@ fn a_change_that_changes_nothing_writes_nothing_and_ignores_a_later_edit_of_the_
         crate::testing::caller(),
         Purpose::Commit,
     );
-    plan.enable(Ask(0), "@specforge/product");
+    plan.enable(Ask(0), "@gsd/core");
     let checked = plan.check().ok().unwrap();
-    let edited = r#"{"extensions":["@specforge/product","@acme/x"]}"#;
+    let edited = r#"{"extensions":["@gsd/core","@acme/x"]}"#;
     std::fs::write(dir.path().join("specforge.json"), edited).unwrap();
     // A write would compare the config with what the plan opened and refuse `file_changed`; an unchanged plan
     // answers before that (ADR 0138 I4).

@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use specforge_common::remedy::printable;
+use specforge_common::remedy::holds_unprintable;
 use specforge_common::{Diagnostic, codes};
 use specforge_package::{PackageName, Sha256, Version};
 use specforge_registry::Disk;
@@ -117,9 +117,9 @@ impl LocalPath {
     pub fn new(path: String) -> Result<LocalPath, String> {
         if path.is_empty() {
             Err("a local source names no path".to_string())
-        } else if printable(&path) != path.as_str() {
+        } else if holds_unprintable(&path) {
             Err(format!(
-                "a local source holds a character a terminal acts on: {path:?}"
+                "a local source holds a character a terminal acts on: \"{path}\""
             ))
         } else {
             Ok(LocalPath(path))
@@ -169,7 +169,7 @@ impl LockSource {
             LockSource::local(path)
         } else {
             Err(format!(
-                "unknown source {text:?} (a lock entry's source is \"registry\" or \"local:<path>\")"
+                "unknown source \"{text}\" (a lock entry's source is \"registry\" or \"local:<path>\")"
             ))
         }
     }
@@ -231,13 +231,11 @@ impl LockFile {
 
 /// Write a lock file to disk as JSON.
 pub fn write_lock_file(lock: &LockFile, path: &Path) -> Result<(), Diagnostic> {
-    let json = serde_json::to_string_pretty(lock).map_err(|e| {
-        Diagnostic::new(codes::E033, format!("failed to serialize lock file: {}", e))
-    })?;
+    let json = specforge_common::remedy::json_file(lock, true);
 
     // Replace the lock by its name (ADR 0144): a write that fails part-way (a full disk) leaves the
     // old lock whole, and a link at the lock or its temporary file is never written through.
-    specforge_common::fresh::replace_file(path, json.as_bytes()).map_err(|e| {
+    specforge_common::fresh::replace_file(path, &json).map_err(|e| {
         Diagnostic::new(
             codes::E033,
             format!("failed to write lock file at '{}': {}", path.display(), e),
@@ -418,7 +416,7 @@ mod tests {
         let lock = LockFile {
             lockfile_version: 1,
             entries: vec![LockFileEntry {
-                name: specforge_package::PackageName::parse("@specforge/software").unwrap(),
+                name: specforge_package::PackageName::parse("@acme/a").unwrap(),
                 version: "1.0.0".parse().unwrap(),
                 source: crate::LockSource::Registry,
                 wasm_hash: hex_sha256(b"abc123"),
@@ -431,7 +429,7 @@ mod tests {
         assert!(path.exists());
 
         let content = std::fs::read_to_string(&path).unwrap();
-        assert!(content.contains("@specforge/software"));
+        assert!(content.contains("@acme/a"));
         assert!(content.contains(hex_sha256(b"abc123").as_str()));
     }
 
@@ -460,7 +458,7 @@ mod tests {
             lockfile_version: 1,
             entries: vec![
                 LockFileEntry {
-                    name: specforge_package::PackageName::parse("@specforge/software").unwrap(),
+                    name: specforge_package::PackageName::parse("@acme/a").unwrap(),
                     version: "1.0.0".parse().unwrap(),
                     source: crate::LockSource::Registry,
                     wasm_hash: hex_sha256(b"abc123"),
@@ -468,7 +466,7 @@ mod tests {
                     peer_dependencies: Vec::new(),
                 },
                 LockFileEntry {
-                    name: specforge_package::PackageName::parse("@specforge/governance").unwrap(),
+                    name: specforge_package::PackageName::parse("@acme/b").unwrap(),
                     version: "1.0.0".parse().unwrap(),
                     source: crate::LockSource::Registry,
                     wasm_hash: hex_sha256(b"def456"),

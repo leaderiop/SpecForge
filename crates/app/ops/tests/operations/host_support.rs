@@ -99,6 +99,7 @@ pub fn run_hook(hosted: &Hosted, id: &str, event: &Value) -> HookRun {
         } else {
             format!("t.{id}")
         },
+        specforge_protocol_types::OnFailure::Allow,
         &neutral,
         specforge_ops::testing::caller(),
     );
@@ -145,6 +146,7 @@ pub fn run_core_hook(hosted: &Hosted, id: &str, event: &Value) -> HookRun {
     let outcome = hook::run(
         &view,
         &format!("core.{id}"),
+        specforge_protocol_types::OnFailure::Allow,
         &neutral,
         specforge_ops::testing::caller(),
     );

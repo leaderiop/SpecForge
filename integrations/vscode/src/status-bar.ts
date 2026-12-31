@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { shown } from "./display";
 
 let statusBarItem: vscode.StatusBarItem | undefined;
 
@@ -32,7 +33,7 @@ export function setIdle(): void {
 export function setError(message: string): void {
   if (!statusBarItem) return;
   statusBarItem.text = "$(error) SpecForge";
-  statusBarItem.tooltip = `SpecForge: ${message}`;
+  statusBarItem.tooltip = shown(`SpecForge: ${message}`);
   statusBarItem.backgroundColor = new vscode.ThemeColor(
     "statusBarItem.errorBackground"
   );
@@ -53,12 +54,12 @@ export function updateDiagnostics(
   });
 
   if (errors > 0) {
-    statusBarItem.text = `$(error) SpecForge: ${errors} error${errors > 1 ? "s" : ""}`;
+    statusBarItem.text = shown(`$(error) SpecForge: ${errors} error${errors > 1 ? "s" : ""}`);
     statusBarItem.backgroundColor = new vscode.ThemeColor(
       "statusBarItem.errorBackground"
     );
   } else if (warnings > 0) {
-    statusBarItem.text = `$(warning) SpecForge: ${warnings} warning${warnings > 1 ? "s" : ""}`;
+    statusBarItem.text = shown(`$(warning) SpecForge: ${warnings} warning${warnings > 1 ? "s" : ""}`);
     statusBarItem.backgroundColor = new vscode.ThemeColor(
       "statusBarItem.warningBackground"
     );

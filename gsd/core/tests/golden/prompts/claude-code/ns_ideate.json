@@ -36,7 +36,7 @@
     "| `/gsd-spike` | not served on this project |",
     "| `/gsd-spec-phase` | prompt `specforge.gsd.spec_phase` (served by @gsd/core) |"
   ],
-  "bytes": 10241,
+  "bytes": 10255,
   "end": [
     "  \"parallelization.skip_checkpoints\": true,",
     "  \"parallelization.task_level\": false",
@@ -147,7 +147,6 @@
     "  \"audit.enabled\": false,",
     "  \"claude_orchestration.enabled\": false,",
     "  \"claude_orchestration.execution_backend\": \"auto\",",
-    "  \"claude_orchestration.min_agent_sdk_version\": \"0.3.149\",",
     "  \"context_window\": 200000,",
     "  \"effort.default\": \"high\",",
     "  \"executor.stall_detect_interval_minutes\": 5,",
@@ -159,19 +158,20 @@
     "  \"external_job.submit_timeout_ms\": 30000,",
     "  \"fast_mode.enabled\": false,",
     "  \"features.global_learnings\": false,",
-    "  \"features.thinking_partner\": false,"
+    "  \"features.thinking_partner\": false,",
+    "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 215,
+  "lines": 216,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/ns-ideate.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:c5629889a0af672c1db96ea893a8fb28ce1db0347c781e7f3486dd2d4b9ce24e",
+    "digest": "sha256:7ff4d8c24c88f0d257c0c9646700c468cdff6ad4e6e07733f504ff529a1ec086",
     "prompt": "@gsd/core@VERSION:ns_ideate"
   },
-  "sha256": "c5629889a0af672c1db96ea893a8fb28ce1db0347c781e7f3486dd2d4b9ce24e"
+  "sha256": "7ff4d8c24c88f0d257c0c9646700c468cdff6ad4e6e07733f504ff529a1ec086"
 }

@@ -58,7 +58,7 @@ pub enum UpdateStatus {
     /// Not a registry install (`source` is the lock's, e.g.
     /// `local:<path>`): a registry never replaces it (ADR 0004 D3-b).
     NotFromRegistry { source: String },
-    /// Its newer version could not be fetched or checked.
+    /// Its newer version could not be fetched or checked, or its name was retired in v1.8 (E028).
     Failed(OpError),
 }
 
@@ -246,7 +246,8 @@ pub enum UpdateRow {
     UpToDate { name: String, version: String },
     /// Not a registry install; a registry never replaces it (ADR 0004 D3-b).
     NotFromRegistry { name: String, source: String },
-    /// Its newer version could not be fetched, checked or installed.
+    /// Its newer version could not be fetched, checked or installed, or its name was retired in v1.8
+    /// (E028).
     Failed {
         name: String,
         code: String,
@@ -283,7 +284,8 @@ pub struct BatchUpdateCompleted {
 /// (`precondition_failed`, naming `specforge add`), with `extension_not_found` (E072 for a name
 /// that is no package name) when the name it was given is not locked, and with the registry's refusal to open (E063
 /// when none is configured, E067 when an entry can't be read, R012 when the user's credential store can't
-/// be read) when a selected extension is a registry install. Fails with the change's error (E032
+/// be read) when a selected extension is a registry install not under a name v1.8 retired (one under a
+/// retired name is E028, before any registry is asked). Fails with the change's error (E032
 /// naming the package whose binary could not be placed, E033 for the lock)
 /// when applying it fails; everything is put back, and what could not be is
 /// the error's writes.
@@ -334,13 +336,15 @@ pub fn update(
     };
     // A registry install asks the registry: open it first, so a refusal of the whole project (E063,
     // E067, R012) is the update's, given once, and no extension's (ADR 0044 as amended). An update of
-    // local installs opens none.
-    if selected().any(|entry| entry.source.is_registry()) {
+    // local installs, or of names v1.8 retired, opens none.
+    if selected().any(|entry| entry.source.is_registry() && retired(&entry.name).is_none()) {
         registry.open()?;
     }
     let mut extensions = Vec::new();
     for entry in selected() {
-        let status = if !entry.source.is_registry() {
+        let status = if let Some(refused) = retired(&entry.name) {
+            UpdateStatus::Failed(refused)
+        } else if !entry.source.is_registry() {
             UpdateStatus::NotFromRegistry {
                 source: entry.source.to_string(),
             }
@@ -398,7 +402,7 @@ fn not_locked(name: &str) -> OpError {
     if let Err(why) = PackageName::parse(name) {
         return OpError::of(
             OpErrorKind::InvalidInput,
-            specforge_common::package::invalid(&why),
+            specforge_common::package::invalid(&why.to_string()),
         );
     }
     let error = super::not_installed(name, None);
@@ -407,6 +411,20 @@ fn not_locked(name: &str) -> OpError {
     } else {
         error
     }
+}
+
+/// The E028 of a lock entry under a name v1.8 retired (ADR 0394), as `add` refuses the name typed: no
+/// registry is asked for it, and nothing it would fetch could be installed.
+fn retired(name: &PackageName) -> Option<OpError> {
+    let retired = specforge_common::retired::retired_extension(name.as_str())?;
+    Some(
+        OpError::coded(
+            OpErrorKind::ExtensionNotFound,
+            codes::E028,
+            retired.message(),
+        )
+        .with_suggestion(retired.instead()),
+    )
 }
 
 /// The package `name` (locked at `locked`) moves to, fetched, or `None` when it is up to date:

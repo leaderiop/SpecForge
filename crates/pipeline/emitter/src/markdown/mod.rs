@@ -91,10 +91,14 @@ fn section(graph: &Graph, node: &Node, options: &EmitOptions<'_>) -> String {
     }
     // A collected fact is shown where it is written, not at its store (ADR 0346).
     let span = node.place();
-    let mut blocks = vec![heading, format!("`{}:{}`", span.file, span.start_line)];
+    // The file's name on its one line, each control and bidirectional character written as its escape: data, exact
+    // (D-26), a program follows it to the file; a terminal masks the whole export as a person reads it.
+    let file = String::from(specforge_common::remedy::exact(span.file.as_str()));
+    let mut blocks = vec![heading, format!("`{file}:{}`", span.start_line)];
 
-    let members = crate::emit::members_of(node, options.computed);
-    let links = links(graph, node, options.registries.field_forms(), &members);
+    let forms = options.registries.field_forms();
+    let members = crate::emit::members_of(node, forms, options.computed, graph);
+    let links = links(graph, node, forms, &members);
     let linked: BTreeSet<&str> = links.iter().map(|r| r.field).collect();
     let mut fields = Vec::new();
     let mut prose = Vec::new();

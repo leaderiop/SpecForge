@@ -156,10 +156,11 @@ pub fn inference_plan(
 
 /// Kinds with no entity first, then the others; within each group each kind
 /// after the kinds its reference fields target. Deterministic and
-/// kind-neutral: the order comes from the registry's fields.
+/// kind-neutral: the order comes from the registry's fields. Only the kinds an agent infers (ADR 0397 D9).
 fn priorities(guide: &InferenceGuide) -> Vec<KindPriority> {
-    let (unwritten, written): (Vec<usize>, Vec<usize>) =
-        (0..guide.kinds.len()).partition(|&i| guide.kinds[i].existing.is_empty());
+    let (unwritten, written): (Vec<usize>, Vec<usize>) = (0..guide.kinds.len())
+        .filter(|&i| guide.kinds[i].not_inferred.is_none())
+        .partition(|&i| guide.kinds[i].existing.is_empty());
     let mut order = Vec::with_capacity(guide.kinds.len());
     for group in [unwritten, written] {
         order.extend(referenced_first(guide, group));

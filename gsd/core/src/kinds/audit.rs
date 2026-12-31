@@ -39,4 +39,5 @@ pub const MILESTONE_AUDIT: Kind = Kind::new(
         en("status", AUDIT_STATUS).c().doc("`status:`"),
     ],
 )
-.scoped_by("milestone");
+.scoped_by("milestone")
+.never_inferred();

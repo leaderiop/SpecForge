@@ -2,8 +2,10 @@
 //! D5), and with [`Project::with_extension`] another `@gsd/*` beside it.
 //!
 //! `SPECFORGE_BIN` is the binary and `GSD_SECURITY_WASM` the `@gsd/security` component; a missing one fails the test
-//! naming the command that builds it. An edit to `gsd/core` reaches these tests once it is re-vendored and the binary
-//! rebuilt.
+//! naming the commands that build them. The binary embeds the source build of `@gsd/core` and `@gsd/import`: the `gsd`
+//! check builds it with the `source-builtins` feature under the profile `gsd-source` (ADR 0395), so every test sees the
+//! commit under test. A binary whose `--version` names no embedded `gsd_core.wasm`, or one older than that file, fails
+//! the test (`source`).
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -11,6 +13,9 @@ use std::process::Command;
 
 #[path = "harness_collect.rs"]
 mod collect;
+
+#[path = "harness_source.rs"]
+mod source;
 
 #[path = "harness_ab.rs"]
 pub mod ab;
@@ -30,7 +35,13 @@ pub use judged::{Book, is_judged, judged, unjudged};
 mod measures;
 pub use measures::{Freshness, Verdict};
 
-pub(crate) const HOW_TO_BUILD: &str = "build it: (cd <repo> && cargo build --profile test -p specforge-cli) and (cd gsd && cargo build -p gsd-security --release --target wasm32-wasip2), then set SPECFORGE_BIN and GSD_SECURITY_WASM to the artifacts";
+pub(crate) const HOW_TO_BUILD: &str = "build them: in gsd/, cargo build --locked -p gsd-core -p gsd-import -p gsd-security --release --target wasm32-wasip2; then at the repository root, with SPECFORGE_SOURCE_GSD_CORE_WASM and SPECFORGE_SOURCE_GSD_IMPORT_WASM set to the absolute paths of the gsd_core.wasm and gsd_import.wasm just built, cargo build --locked --profile gsd-source -p specforge-cli --bin specforge --features specforge-cli/source-builtins; then set SPECFORGE_BIN to target/gsd-source/specforge and GSD_SECURITY_WASM to the gsd_security.wasm, both absolute";
+
+/// `SPECFORGE_BIN`, checked once per test process to be the source build of the wasm on disk (`source`): every test
+/// reaches the binary here, never through the environment (`source`'s `no_test_reads_the_binary_past_the_harness`).
+pub fn specforge_bin() -> PathBuf {
+    source::specforge_bin()
+}
 
 fn required(var: &str) -> PathBuf {
     match std::env::var_os(var).map(|value| existing_file(var, &value)) {
@@ -74,8 +85,15 @@ fn existing_file(var: &str, value: &std::ffi::OsStr) -> Result<PathBuf, String> 
 /// in place of any clock: a hook's `timeout_ms` and an extension's `max_execution_ms` (held as the work it allows).
 /// Whether a call answers then depends on its input, not on how busy the machine is: under the workspace's tests a
 /// 2.6 s hook passed its 5000 ms timeout, and a 3.5 s pass its 30 s limit (#157, #159). The most a call of the suite
-/// spends (2026-11-03): 5.6 G, the secret guard on 127 closed spans (`hooks_hostile`); about half a hook's timeout
-/// at the ~4 G instructions/s measured on a loaded machine.
+/// spends: the secret guard on 127 closed spans (`hooks_hostile`), 5.6 G on 2026-11-03 and 10.27 G on 2026-12-04, then
+/// 3.98 G once each nested script was read without a rescan per dollar-quoting form or a second copy of its tag; the
+/// heredoc bodies past the token limit spend 5.26 G (5.97 G before). The most is now a line of 200 000 bare `zsh`
+/// (`hooks_hostile`, held to 6 G of its own): 13.71 G on 2026-12-04, then 6.0 G once each command's name lookups and
+/// word lists stopped copying and calling, then 5.49 G once a separator's text and the call's command list were no
+/// longer copied, and 3.45 G once one walk of the line found the secret read and the debugger launch, where a secret
+/// scan and a spawn scan each read it (the 127 closed spans 2.95 G). The most is now the heredoc bodies before a read
+/// only another reading sees, 4.28 G, 43 % of this cap. The cap is about 50 % of a hook's timeout at the ~4 G
+/// instructions/s measured on a loaded machine.
 pub const WORK: u64 = 10_000_000_000;
 
 /// The pinned time of the baseline commit.
@@ -407,7 +425,7 @@ impl Project {
     fn spawn(&self, args: &[&str], env: &[(&str, &str)], stdin: &str) -> Run {
         use std::io::Write;
         use std::process::Stdio;
-        let mut child = Command::new(required("SPECFORGE_BIN"))
+        let mut child = Command::new(source::specforge_bin())
             .args(args)
             .env("SPECFORGE_WASMTIME_CACHE", compile_cache())
             .env("SPECFORGE_WASM_FUEL", WORK.to_string())
@@ -451,7 +469,7 @@ impl Project {
             Mode::empty(),
         )
         .expect("open the pty slave");
-        let output = Command::new(required("SPECFORGE_BIN"))
+        let output = Command::new(source::specforge_bin())
             .args(args)
             .env("SPECFORGE_WASMTIME_CACHE", compile_cache())
             .env("SPECFORGE_WASM_FUEL", WORK.to_string())

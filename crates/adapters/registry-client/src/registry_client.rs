@@ -1,5 +1,5 @@
 use specforge_common::remedy::printable;
-use specforge_common::{Diagnostic, codes};
+use specforge_common::{Code, Diagnostic, codes};
 
 use super::registry_config::{RegistryConfig, RegistryCredential};
 use specforge_package::DeclaredPackage;
@@ -48,59 +48,55 @@ pub enum RegistryError {
 }
 
 impl RegistryError {
-    /// This error as a diagnostic: its variant's sentence, then its whole message and suggestion written
-    /// printable (`remedy::printable`, ADR 0245), so every field of every variant reaches each surface as
-    /// harmless text.
+    /// This error as a diagnostic: its variant's sentence, built from its raw fields and written through the door
+    /// ([`printable`]): a credential it repeats (a registry URL's user information, in a timeout or a network
+    /// error) written `‹masked›` on the raw text, then the whole sentence printable (`remedy::printable`, ADR 0245), so
+    /// every field of every variant reaches each surface as harmless text and a key right after an escaped character
+    /// is masked too (D-19). Every suggestion is the host's own sentence.
     pub fn to_diagnostic(&self) -> Diagnostic {
-        let mut diagnostic = self.worded();
-        diagnostic.message = printable(&diagnostic.message).into_owned();
-        diagnostic.suggestion = diagnostic
-            .suggestion
-            .map(|suggestion| printable(&suggestion).into_owned());
-        diagnostic
-    }
-
-    /// The variant's code and sentence with its fields as they are; only `to_diagnostic` hands it out.
-    fn worded(&self) -> Diagnostic {
+        /// The variant's sentence, through the door.
+        fn said(code: Code, sentence: String) -> Diagnostic {
+            Diagnostic::new(code, printable(&sentence))
+        }
         match self {
-            RegistryError::Unauthorized { guidance } => Diagnostic::new(
+            RegistryError::Unauthorized { guidance } => said(
                 codes::R001,
                 format!("Registry authentication failed: {guidance}"),
             )
             .with_suggestion(
                 "Log in: `specforge login --registry <alias> --token <TOKEN>`.".to_string(),
             ),
-            RegistryError::Forbidden { guidance } => Diagnostic::new(
+            RegistryError::Forbidden { guidance } => said(
                 codes::R002,
                 format!("Registry access forbidden: {guidance}"),
             )
             .with_suggestion(
                 "Check your permissions for this registry or package scope.".to_string(),
             ),
-            RegistryError::RateLimited { retry_after_ms } => Diagnostic::new(
+            RegistryError::RateLimited { retry_after_ms } => said(
                 codes::R003,
                 format!("Registry rate limited. Retry after {retry_after_ms}ms."),
             ),
             RegistryError::Timeout { url } => {
-                Diagnostic::new(codes::R004, format!("Registry request timed out: {url}"))
+                said(codes::R004, format!("Registry request timed out: {url}"))
                     .with_suggestion(
                         "Check your network connection or try again later, then retry.".to_string(),
                     )
             }
             RegistryError::NetworkError { message } => {
-                Diagnostic::new(codes::R005, format!("Registry network error: {message}"))
+                said(codes::R005, format!("Registry network error: {message}"))
                     .with_suggestion("Check your network connection, then retry.".to_string())
             }
             RegistryError::NotFound { specifier } => {
-                Diagnostic::new(codes::R006, format!("Package not found: {specifier}"))
+                said(codes::R006, format!("Package not found: {specifier}"))
                     .with_suggestion("Verify the package name and version.".to_string())
             }
-            RegistryError::DuplicateVersion { name, version } => Diagnostic::new(
+            RegistryError::DuplicateVersion { name, version } => said(
                 codes::R007,
                 format!("Version {version} already exists for package {name}."),
             )
             .with_suggestion("Bump the version number before publishing.".to_string()),
-            RegistryError::Refused { code, message } => Diagnostic::new(
+            RegistryError::Refused { code, message } => said(
                 codes::R008,
                 format!("the registry refused the request ({code}): {message}"),
             )
@@ -108,7 +104,7 @@ impl RegistryError {
                 "fix what the registry names and try again; sending the same request again is refused the same way"
                     .to_string(),
             ),
-            RegistryError::InvalidReply { subject, message } => Diagnostic::new(
+            RegistryError::InvalidReply { subject, message } => said(
                 codes::R009,
                 format!(
                     "the registry's answer for {subject} is not an answer the registry protocol defines: {message}"

@@ -4,6 +4,7 @@
 //! field and the published schema share one type system. Every fault below is W021 (W019 for an unknown type),
 //! drops the item or the attribute it names and keeps the rest.
 
+use specforge_common::remedy::{Declared, Values, listed, printable};
 use std::collections::{BTreeMap, BTreeSet};
 
 use specforge_common::{Diagnostic, codes};
@@ -211,7 +212,7 @@ fn register(mut setting: SettingDescriptor, out: &mut ExtensionSettings, found: 
     let field = FieldDescriptor {
         name: name.clone(),
         field_type: setting.field_type.clone(),
-        enum_values: setting.enum_values.clone(),
+        enum_values: exact(setting.allowed()),
         minimum: setting.minimum.clone(),
         maximum: setting.maximum.clone(),
         members: setting.members.clone(),
@@ -248,7 +249,7 @@ fn register(mut setting: SettingDescriptor, out: &mut ExtensionSettings, found: 
     }
     let kept = entry.declared();
     setting.field_type = kept.field_type.clone();
-    setting.enum_values = kept.enum_values.clone();
+    setting.enum_values = exact(kept.allowed());
     setting.minimum = kept.minimum.clone();
     setting.maximum = kept.maximum.clone();
     setting.members = kept.members.clone();
@@ -325,15 +326,24 @@ fn register(mut setting: SettingDescriptor, out: &mut ExtensionSettings, found: 
 
 /// The values a preset source selects by, when they are known: an enum's, `true` and `false` for a bool.
 enum Vocabulary {
-    Known(Vec<String>),
+    Known(Vec<Declared>),
     /// The source is a peer's that is not loaded: nothing to check against, and the preset is inert.
     Unloaded,
 }
 
-fn vocabulary_of(setting: &SettingDescriptor) -> Option<Vec<String>> {
+/// `values` handed to another reader of values, as they were declared.
+fn exact(values: Vec<Declared>) -> Vec<String> {
+    values.into_iter().map(Declared::into_exact).collect()
+}
+
+fn vocabulary_of(setting: &SettingDescriptor) -> Option<Vec<Declared>> {
     match FieldType::parse(&setting.field_type)? {
-        FieldType::Bool => Some(vec!["true".to_string(), "false".to_string()]),
-        FieldType::Enum => Some(setting.enum_values.clone()),
+        FieldType::Bool => Some(
+            ["true", "false"]
+                .map(|v| Declared::new(v.to_string()))
+                .to_vec(),
+        ),
+        FieldType::Enum => Some(setting.allowed()),
         _ => None,
     }
 }
@@ -412,11 +422,12 @@ fn check_presets(
         };
         for (value, entry) in &preset.values {
             if let Vocabulary::Known(values) = &vocabulary
-                && !values.contains(value)
+                && !values.contains(&Declared::new(value.clone()))
             {
                 found.w021(format!(
-                    "preset '{source}' has an entry for '{value}', which is not one of {}: the entry is dropped",
-                    values.join(", ")
+                    "preset '{source}' has an entry for '{}', which is not one of {}: the entry is dropped",
+                    printable(value),
+                    listed(values)
                 ));
                 continue;
             }

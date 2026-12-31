@@ -13,6 +13,8 @@
     reason = "test support behind the `testing` feature: a failed unwrap fails the calling test"
 )]
 
+pub mod specs;
+
 use std::collections::VecDeque;
 use std::io::Write;
 use std::path::PathBuf;
@@ -85,10 +87,10 @@ pub fn greet() -> ContributionsBuilder {
     greet::build()
 }
 
-/// A local file declaring `@probe/needs-software` 1.0.0, requiring `@specforge/software` ^9.0.
-pub const NEEDS_SOFTWARE_9: &[u8] = b"\0asm in-process @probe/needs-software 1.0.0 software ^9";
-/// The same, requiring `@specforge/software` ^1.0.
-pub const NEEDS_SOFTWARE_1: &[u8] = b"\0asm in-process @probe/needs-software 1.0.0 software ^1";
+/// A local file declaring `@probe/needs-code-core` 1.0.0, requiring `@code/core` ^9.0.
+pub const NEEDS_CODE_CORE_9: &[u8] = b"\0asm in-process @probe/needs-code-core 1.0.0 code-core ^9";
+/// The same, requiring `@code/core` ^1.0.
+pub const NEEDS_CODE_CORE_1: &[u8] = b"\0asm in-process @probe/needs-code-core 1.0.0 code-core ^1";
 /// `@probe/base` 2.0.0, no peers.
 pub const BASE_2: &[u8] = b"\0asm in-process @probe/base 2.0.0";
 /// `@probe/base` 1.2.0, no peers.
@@ -141,24 +143,25 @@ pub fn serving_builtin(
     )
 }
 
-/// [`candidates`], also serving the probes above and the builtins `@specforge/software` 1.0.0 and
-/// `@specforge/testing` 1.0.0 (no peers) from their embedded bytes.
+/// [`candidates`], also serving the probes above and the builtins `@code/core`, `@specforge/checks`
+/// and `@gsd/core` from their embedded bytes, each at 1.0.0 with no peers (a test whose subject is
+/// a peer chain builds a runtime declaring the real one).
 pub fn probes() -> InProcessRuntime {
     let runtime = candidates()
         .binary(
-            NEEDS_SOFTWARE_9,
+            NEEDS_CODE_CORE_9,
             declaring(
-                "@probe/needs-software",
+                "@probe/needs-code-core",
                 "1.0.0",
-                &[("@specforge/software", "^9.0", false)],
+                &[("@code/core", "^9.0", false)],
             ),
         )
         .binary(
-            NEEDS_SOFTWARE_1,
+            NEEDS_CODE_CORE_1,
             declaring(
-                "@probe/needs-software",
+                "@probe/needs-code-core",
                 "1.0.0",
-                &[("@specforge/software", "^1.0", false)],
+                &[("@code/core", "^1.0", false)],
             ),
         )
         .binary(BASE_2, declaring("@probe/base", "2.0.0", &[]))
@@ -167,21 +170,13 @@ pub fn probes() -> InProcessRuntime {
             DEP_1,
             declaring("@probe/dep", "1.0.0", &[("@probe/base", "^1.0", false)]),
         );
+    let runtime = serving_builtin(runtime, "@code/core", declaring("@code/core", "1.0.0", &[]));
     let runtime = serving_builtin(
         runtime,
-        "@specforge/software",
-        declaring("@specforge/software", "1.0.0", &[]),
+        "@specforge/checks",
+        declaring("@specforge/checks", "1.0.0", &[]),
     );
-    let runtime = serving_builtin(
-        runtime,
-        "@specforge/testing",
-        declaring("@specforge/testing", "1.0.0", &[]),
-    );
-    serving_builtin(
-        runtime,
-        "@specforge/governance",
-        declaring("@specforge/governance", "1.0.0", &[]),
-    )
+    serving_builtin(runtime, "@gsd/core", declaring("@gsd/core", "1.0.0", &[]))
 }
 
 /// A solver that answers what a test scripts: its availability, then each

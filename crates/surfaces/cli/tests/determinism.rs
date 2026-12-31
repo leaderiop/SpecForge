@@ -2,44 +2,50 @@
 //!
 //! HashMap iteration order is seeded per process, so in-process repetition
 //! cannot prove run-to-run determinism. This test spawns the real binary
-//! 20 times over a fixture whose diagnostic set was proven order-sensitive
-//! before the fix (feature dependency cycle with a feeder node) and asserts
-//! byte-identical stdout, stderr, and exit code on every run.
+//! 20 times over a fixture whose diagnostics depend on cycle detection (a
+//! phase dependency cycle with a feeder phase) and asserts byte-identical
+//! stdout, stderr, and exit code on every run.
 //!
 //! It also pins the D1 semantics: only nodes ON the cycle are flagged — a
 //! feeder node leading into the cycle is not.
 
 use crate::support::{Cli, TestProject};
+use specforge_ops::testing::specs;
 
-/// feature cycle_b ⇄ cycle_c (a real 2-cycle), with cycle_a feeding into it.
-/// Before hardening D1, the flagged set flip-flopped between `{cycle_b,
-/// cycle_c}` and `{cycle_a, cycle_b, cycle_c}` depending on HashMap seeding.
+/// phase 01 ⇄ 02 (a real 2-cycle), with phase 03 feeding into it. A cycle
+/// member is reported by the host (W061) and by `@gsd/core` (gsd/E102).
 fn setup_cycle_project() -> TestProject {
     let spec = "\
-feature cycle_a \"Feeder\" {
-    depends_on [cycle_b]
-    problem \"a\"
-    solution \"a\"
-    flow [step]
+milestone v1 \"First release\" {
 }
 
-feature cycle_b \"Cycle B\" {
-    depends_on [cycle_c]
-    problem \"b\"
-    solution \"b\"
-    flow [step]
+phase 01 \"Cycle A\" {
+    milestone        v1
+    slug             \"cycle-a\"
+    goal             \"On the cycle\"
+    depends_on       [02]
+    success_criteria [\"It closes\", \"It is checked\"]
 }
 
-feature cycle_c \"Cycle C\" {
-    depends_on [cycle_b]
-    problem \"c\"
-    solution \"c\"
-    flow [step]
+phase 02 \"Cycle B\" {
+    milestone        v1
+    slug             \"cycle-b\"
+    goal             \"On the cycle\"
+    depends_on       [01]
+    success_criteria [\"It closes\", \"It is checked\"]
+}
+
+phase 03 \"Feeder\" {
+    milestone        v1
+    slug             \"feeder\"
+    goal             \"Leads into the cycle\"
+    depends_on       [02]
+    success_criteria [\"It closes\", \"It is checked\"]
 }
 ";
     TestProject::new()
         .config(|c| c["name"] = "det-fixture".into())
-        .enabling(&["@specforge/product"])
+        .enabling(&specs::GSD)
         .file("cycle.spec", spec)
 }
 
@@ -74,22 +80,28 @@ fn cycle_members_flagged_feeder_not_flagged() {
     // Diagnostics render to stderr; stdout carries nothing for `check`.
     let text = String::from_utf8_lossy(&stderr);
 
-    let w045: Vec<&str> = text
+    let on_cycle: Vec<&str> = text
         .lines()
-        .filter(|l| l.contains("W045"))
-        .filter(|l| l.contains("cycle detected"))
+        .filter(|l| l.contains("gsd/E102") && l.contains("is on a dependency cycle"))
+        .collect();
+    let cycle: Vec<&str> = text
+        .lines()
+        .filter(|l| l.contains("W061") && l.contains("cycle detected"))
         .collect();
 
+    // The members are flagged, each once, and the host's cycle names them.
+    assert_eq!(on_cycle.len(), 2, "output:\n{text}");
     assert!(
-        text.contains("cycle_b") && text.contains("cycle_c"),
+        on_cycle[0].contains("'v1/01'") && on_cycle[1].contains("'v1/02'"),
         "cycle members must be flagged; output:\n{text}"
     );
+    assert_eq!(
+        cycle,
+        ["[W061] Warning: reference cycle detected: v1/01 -> v1/02 -> v1/01"]
+    );
     // The feeder leads into the cycle but is not part of it (D1 semantics).
-    let feeder_flagged = w045
-        .iter()
-        .any(|l| l.contains("cycle_a") || text.contains("involving 'cycle_a'"));
     assert!(
-        !feeder_flagged,
-        "feeder node cycle_a must not be flagged as a cycle member; output:\n{text}"
+        !on_cycle.iter().chain(&cycle).any(|l| l.contains("v1/03")),
+        "feeder node v1/03 must not be flagged as a cycle member; output:\n{text}"
     );
 }

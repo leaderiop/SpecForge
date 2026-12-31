@@ -11,88 +11,173 @@ expression: "shape(&reply, dir.path())"
     "kind_priorities": [
       {
         "existing_count": 0,
-        "extension": "@specforge/product",
-        "kind": "persona"
+        "extension": "@gsd/core",
+        "kind": "workstream"
       },
       {
         "existing_count": 0,
-        "extension": "@specforge/product",
-        "kind": "channel"
+        "extension": "@gsd/core",
+        "kind": "methodology"
       },
       {
         "existing_count": 0,
-        "extension": "@specforge/product",
-        "kind": "journey"
+        "extension": "@gsd/core",
+        "kind": "deferred_idea"
       },
       {
         "existing_count": 0,
-        "extension": "@specforge/software",
-        "kind": "type"
+        "extension": "@gsd/core",
+        "kind": "phase_spec"
       },
       {
         "existing_count": 0,
-        "extension": "@specforge/software",
-        "kind": "event"
+        "extension": "@gsd/core",
+        "kind": "locked_req"
       },
       {
         "existing_count": 0,
-        "extension": "@specforge/software",
-        "kind": "port"
+        "extension": "@gsd/core",
+        "kind": "edge"
       },
       {
         "existing_count": 0,
-        "extension": "@specforge/product",
-        "kind": "module"
+        "extension": "@gsd/core",
+        "kind": "spec_prohibition"
       },
       {
         "existing_count": 0,
-        "extension": "@specforge/product",
-        "kind": "milestone"
+        "extension": "@gsd/core",
+        "kind": "plan"
       },
       {
         "existing_count": 0,
-        "extension": "@specforge/product",
-        "kind": "deliverable"
+        "extension": "@gsd/core",
+        "kind": "context"
       },
       {
         "existing_count": 0,
-        "extension": "@specforge/product",
-        "kind": "term"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@specforge/product",
-        "kind": "release"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@specforge/governance",
-        "kind": "constraint"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@specforge/governance",
+        "extension": "@gsd/core",
         "kind": "decision"
       },
       {
         "existing_count": 0,
-        "extension": "@specforge/governance",
-        "kind": "failure_mode"
+        "extension": "@gsd/core",
+        "kind": "project"
+      },
+      {
+        "existing_count": 0,
+        "extension": "@gsd/core",
+        "kind": "research"
+      },
+      {
+        "existing_count": 0,
+        "extension": "@gsd/core",
+        "kind": "stack_choice"
+      },
+      {
+        "existing_count": 0,
+        "extension": "@gsd/core",
+        "kind": "pattern"
+      },
+      {
+        "existing_count": 0,
+        "extension": "@gsd/core",
+        "kind": "pitfall"
+      },
+      {
+        "existing_count": 0,
+        "extension": "@gsd/core",
+        "kind": "dont_hand_roll"
+      },
+      {
+        "existing_count": 0,
+        "extension": "@gsd/core",
+        "kind": "open_question"
+      },
+      {
+        "existing_count": 0,
+        "extension": "@gsd/core",
+        "kind": "source"
+      },
+      {
+        "existing_count": 0,
+        "extension": "@gsd/core",
+        "kind": "finding"
+      },
+      {
+        "existing_count": 0,
+        "extension": "@gsd/core",
+        "kind": "task"
+      },
+      {
+        "existing_count": 0,
+        "extension": "@gsd/core",
+        "kind": "checkpoint"
+      },
+      {
+        "existing_count": 0,
+        "extension": "@gsd/core",
+        "kind": "truth"
+      },
+      {
+        "existing_count": 0,
+        "extension": "@gsd/core",
+        "kind": "artifact"
+      },
+      {
+        "existing_count": 0,
+        "extension": "@gsd/core",
+        "kind": "key_link"
+      },
+      {
+        "existing_count": 0,
+        "extension": "@gsd/core",
+        "kind": "prohibition"
+      },
+      {
+        "existing_count": 0,
+        "extension": "@gsd/core",
+        "kind": "user_setup"
+      },
+      {
+        "existing_count": 0,
+        "extension": "@gsd/core",
+        "kind": "validation"
+      },
+      {
+        "existing_count": 0,
+        "extension": "@gsd/core",
+        "kind": "validation_row"
+      },
+      {
+        "existing_count": 0,
+        "extension": "@gsd/core",
+        "kind": "wave0_item"
+      },
+      {
+        "existing_count": 0,
+        "extension": "@gsd/core",
+        "kind": "manual_check"
+      },
+      {
+        "existing_count": 0,
+        "extension": "@gsd/core",
+        "kind": "broken_window"
+      },
+      {
+        "existing_count": 2,
+        "extension": "@gsd/core",
+        "kind": "requirement"
       },
       {
         "existing_count": 1,
-        "extension": "@specforge/product",
-        "kind": "feature"
-      },
-      {
-        "existing_count": 1,
-        "extension": "@specforge/governance",
-        "kind": "invariant"
+        "extension": "@gsd/core",
+        "kind": "milestone"
       },
       {
         "existing_count": 3,
-        "extension": "@specforge/software",
-        "kind": "behavior"
+        "extension": "@gsd/core",
+        "kind": "phase"
       }
     ],
     "progress": {

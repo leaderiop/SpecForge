@@ -63,11 +63,9 @@ pub fn settle(
                 why,
                 summary,
             } => {
-                let (command, config) = match &approval.granted {
-                    PortScope::Process(process) => {
-                        (Some(process.argv.as_slice()), process.config.as_ref())
-                    }
-                    _ => (None, None),
+                let command = match &approval.granted {
+                    PortScope::Process(process) => Some(process),
+                    _ => None,
                 };
                 Question::Capability {
                     extension: &approval.extension,
@@ -76,7 +74,7 @@ pub fn settle(
                     why,
                     project: &approval.project,
                     command,
-                    config,
+                    runs: &approval.runs,
                 }
             }
             Need::Root(root) => Question::Root {
@@ -95,7 +93,7 @@ pub fn settle(
             Err(error) => {
                 settled
                     .unsaved
-                    .push(specforge_common::remedy::printable(&error.to_string()).into_owned());
+                    .push(specforge_common::remedy::printable(&error.to_string()).to_string());
                 settled.for_this_run.push(need);
             }
         }

@@ -44,7 +44,7 @@ fn owns(layer: &str) -> Option<&'static str> {
             "The .spec language and what every host crate shares: the grammar, the lexer and parser, the diagnostic, spans, symbols, the project root, and the effect plane's ports and containment."
         }
         "leaf" => {
-            "Crates with no SpecForge dependency but the guest wire: the wire itself, the diagnostic catalog, the coverage rule, the cycle answer, package names and the repository root. Guests build from some of them (ADR 0050)."
+            "Crates with no SpecForge dependency but the guest wire: the wire itself, the diagnostic catalog, the value-check kit, the cycle answer the host reads, package names and the repository root. Guests build from the wire and the value-check kit (ADR 0050)."
         }
         _ => return None,
     })

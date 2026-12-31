@@ -1,17 +1,17 @@
 //! An entity's coverage status says whether it counts (ADR 0216): the
 //! coverage row, its filter, inspect's coverage and a query with coverage
-//! write the one status the coverage rule answers.
+//! write the one status the standing answers.
 
 use serde_json::Value;
+use specforge_common::coverage::Status;
 use specforge_ops::read::coverage::{CoverageQuery, coverage};
 use specforge_ops::read::inspect::inspect;
 use specforge_ops::read::query::{QueryRequest, query};
-use specforge_project::coverage::Status;
 use specforge_test::prelude::*;
 
 use crate::view_support::{Assembled, Viewed, answered, registries_with, row};
 
-/// `login` (counts, proven), `logout` (counts, declares none: W004),
+/// `login` (counts; its passing test proves nothing on the host, ADR 0394 D5), `logout` (counts, declares none: W904),
 /// `Choice` (a union of an obligated kind: exempt) and `signin` (a feature,
 /// a kind that is not testable, whose obligation a passing test proves).
 fn standings() -> Assembled {
@@ -32,7 +32,7 @@ fn standings() -> Assembled {
 
 /// Each entity's status as every document writes it.
 const WRITTEN: [(&str, &str); 4] = [
-    ("login", "covered"),
+    ("login", "uncovered"),
     ("logout", "uncovered"),
     ("Choice", "exempt"),
     ("signin", "not_testable"),
@@ -43,6 +43,13 @@ const WRITTEN: [(&str, &str); 4] = [
 fn a_coverage_row_says_whether_its_entity_counts() {
     let project = standings();
     let view = project.view();
+    // The obligation rule reports the one counted entity that declares no obligation.
+    let reported: Vec<(&str, &str)> = view
+        .entities()
+        .iter()
+        .filter_map(|(record, s)| Some((record.id.as_str(), s.reported_by()?)))
+        .collect();
+    assert_eq!(reported, [("logout", "t.obligations/W904")]);
     for (id, status) in WRITTEN {
         let document = serde_json::to_value(row(&view, id).document()).unwrap();
         assert_eq!(document["status"], status, "{id}: {document}");
@@ -92,7 +99,7 @@ fn inspect_writes_the_status_its_coverage_row_writes() {
     let view = project.view();
     for (id, status) in WRITTEN {
         let facts = inspect(&view, id).unwrap();
-        let coverage = specforge_ops::read::inspect::coverage(&view, &facts).unwrap();
+        let coverage = specforge_ops::read::inspect::coverage(&facts);
         assert_eq!(
             serde_json::to_value(coverage.status).unwrap(),
             status,

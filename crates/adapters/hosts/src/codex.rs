@@ -5,8 +5,9 @@
 use serde_json::{Value, json};
 use specforge_ops::host::marker::{PLACEHOLDER, stamp};
 use specforge_ops::host::{
-    HookAnswer, HookReadError, Host, HostHookEvent, HostRenderer, HostReply, HostTree, Merged,
-    MergedEntry, MergedFile, ModelChoice, NotRendered, OwnedFile, Rendered, RenderedHook, Source,
+    HookAnswer, HookFiles, HookReadError, Host, HostHookEvent, HostRenderer, HostReply, HostTree,
+    Merged, MergedEntry, MergedFile, ModelChoice, NotRendered, OwnedFile, Rendered, RenderedHook,
+    Source,
 };
 use specforge_protocol_types::{Attribution, HookEvent};
 
@@ -165,10 +166,8 @@ impl HostRenderer for Codex {
                 group.insert("matcher".into(), Value::String(m));
             }
             let mut handler = json!({"type": "command", "command": h.command(Host::Codex), "timeout": h.host_timeout_seconds()});
-            if h.fail_closed() {
-                // The sh guard is no Windows syntax (ADR 0324).
-                handler["commandWindows"] = json!(h.plain_command(Host::Codex));
-            }
+            // Neither the sh guard, a `'` nor a comment is cmd.exe's syntax (ADR 0324).
+            handler["commandWindows"] = json!(h.cmd_command(Host::Codex));
             group.insert("hooks".into(), json!([handler]));
             hooks.push(MergedEntry {
                 keys: vec!["hooks".into(), event.into()],
@@ -209,6 +208,20 @@ impl HostRenderer for Codex {
 
     fn merged_paths(&self) -> Vec<String> {
         vec![HOOKS.into(), CONFIG.into()]
+    }
+
+    /// Codex runs the hooks of `hooks.json` and of the `hooks` tables of `config.toml`, in each folder it reads.
+    fn hook_files(&self) -> HookFiles {
+        HookFiles {
+            project: &[HOOKS, CONFIG],
+            folder: ".codex",
+            moved_by: Some("CODEX_HOME"),
+            own: &["hooks.json", "config.toml"],
+            machine: match cfg!(windows) {
+                true => &[],
+                false => &["/etc/codex/hooks.json", "/etc/codex/config.toml"],
+            },
+        }
     }
 
     fn merge(

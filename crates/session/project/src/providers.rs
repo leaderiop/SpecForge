@@ -6,6 +6,7 @@
 use std::collections::HashSet;
 
 use serde_json::{Map, Value};
+use specforge_common::remedy::printable;
 use specforge_common::{Diagnostic, codes};
 use specforge_protocol_types::ExtensionDeclaration;
 
@@ -59,6 +60,7 @@ pub struct Providers {
     diagnostics: Vec<(SetupPart, Diagnostic)>,
 }
 
+/// W118: its message quotes a `providers` entry of specforge.json, through the door (a credential's shape masked).
 fn warning(message: String, suggestion: &str) -> (SetupPart, Diagnostic) {
     (
         SetupPart::Providers,
@@ -83,12 +85,18 @@ impl Providers {
         let mut providers = Vec::with_capacity(entries.len());
         for entry in entries {
             let declaration = declarations.iter().find(|d| d.name() == entry.extension);
+            // What a message quotes of the entry: a credential's shape masked on the raw text, then on one line, every
+            // control character escaped (D-19).
+            let (alias, extension, scheme) = (
+                printable(&entry.alias),
+                printable(&entry.extension),
+                printable(&entry.scheme),
+            );
             let status = match declaration {
                 None => {
                     diagnostics.push(warning(
                         format!(
-                            "provider '{}' names extension '{}', which is not loaded",
-                            entry.alias, entry.extension
+                            "provider '{alias}' names extension '{extension}', which is not loaded"
                         ),
                         "enable and install the extension: specforge add <extension>",
                     ));
@@ -97,8 +105,7 @@ impl Providers {
                 Some(d) if !d.handshake.providers => {
                     diagnostics.push(warning(
                         format!(
-                            "provider '{}' names extension '{}', which contributes no providers",
-                            entry.alias, entry.extension
+                            "provider '{alias}' names extension '{extension}', which contributes no providers"
                         ),
                         "name the extension that implements this provider",
                     ));
@@ -114,12 +121,9 @@ impl Providers {
                             Diagnostic::new(
                                 codes::E057,
                                 format!(
-                                    "scheme '{}' of provider '{}' ({}) is already registered by provider '{}' ({})",
-                                    entry.scheme,
-                                    entry.alias,
-                                    entry.extension,
-                                    first_alias,
-                                    first_extension
+                                    "scheme '{scheme}' of provider '{alias}' ({extension}) is already registered by provider '{}' ({})",
+                                    printable(first_alias),
+                                    printable(first_extension)
                                 ),
                             )
                             .with_suggestion(

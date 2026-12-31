@@ -8,7 +8,7 @@
 //!     "<title>",
 //!     "<explanation>";
 //! R_RES_005 = "R-RES-005": Error core, ...;   // `-` is spelled `_` in the constant
-//! W077: Warning product, ...;                 // owner `@specforge/product`
+//! W176: Warning checks, ...;                  // owner `@specforge/checks`
 //! ```
 //!
 //! `catalog!` turns the table into [`CATALOG`](crate::CATALOG) (what
@@ -23,24 +23,9 @@
 //! `SPECFORGE_BLESS=1 cargo test -p specforge-diagnostics explain_docs_sync`.
 
 catalog! {
-    A001: SetByPass testing,
-        "Testable entity without obligations",
-        "`specforge analyze coverage` found a testable entity (one whose kind an extension declares testable) that declares no `verify` obligations, so nothing states what a test must prove about it. Add `verify unit \"...\"` (or another obligation kind) statements. What W004 exempts (union types, abstract entities, governance kinds) is not reported.";
-    A002: SetByPass testing,
-        "Invariant without obligations",
-        "An invariant declares no `verify` obligations. It is an error when the invariant's `risk` is `high`, a warning otherwise. Add a `verify property` or `verify unit` statement stating how the guarantee is checked.";
     A010: SetByPass core,
         "Entity without contract obligations",
-        "`specforge analyze contracts` found an entity whose kind registers contract reference fields (`requires`, `ensures`, `maintains`, ...) that declares none of them, so no invariant constrains it. Add the references, or ignore this info-level finding for entities that need none.";
-    A014: SetByPass testing,
-        "Failing tests",
-        "The recorded test results (`specforge-report.json`, written by `specforge collect`) include failing tests for this entity, so what it promises is not proven. Fix the code or the test and run `specforge collect` again.";
-    A015: SetByPass testing,
-        "Unproven obligations",
-        "With recorded test results, some of an entity's `verify` obligations are named by no passing test. A test proves an obligation by naming its exact text: `verify = \"...\"` in `#[specforge_test(...)]`, or in a vitest test's `meta.specforge`. Link a test to each listed obligation, or write the missing tests.";
-    A016: SetByPass testing,
-        "Test names an undeclared obligation",
-        "A recorded test names a `verify` obligation that its entity does not declare, usually a typo or an obligation reworded in the spec. The test proves nothing until its text matches the spec's statement exactly; fix whichever side is wrong.";
+        "`specforge analyze contracts` found an entity whose kind registers contract reference fields (those pointing at a kind an extension marks `contract_target`) that declares none of them, so no contract constrains it. Add the references, or ignore this info-level finding for entities that need none.";
     E001: Error core,
         "Parse error",
         "A `.spec` file could not be parsed — invalid syntax such as a missing brace, unclosed string, or malformed field at the reported location; the same code also covers an internal reparse failure in the language server, and the formatter's parser producing no syntax tree at all. Fix the syntax at the reported span and re-save.";
@@ -52,25 +37,16 @@ catalog! {
         "A reference field names an entity ID that doesn't resolve to any declared entity: a `reference` field's value or a `reference_list` field's item, quoted or not, or a scheme ref ID in a string list. A `string_list` field's other items are strings, never references. A reference resolves from its holder outward (the holder itself, each enclosing scope, then the project; a leading `/` names the project only), a path such as `03/D-01` resolving at the nearest level where the whole path does. A name outside that chain lists the entities that bear it as candidates; a scope field or a surface's short form naming several entities is ambiguous. Fix the typo, write one of the candidates, or add the missing entity; a `did you mean` suggestion is included when a close match exists.";
     E004: Error core,
         "Unknown type name",
-        "A name written as a type (a member's type or a member of its union, a port method's parameter or return type: any field an extension derives from type syntax) is no primitive and names no entity of the field's target kind. A union body's variants and a list's items may be an enum's words and are not checked. Declare the type, or name a declared type or a primitive (see `docs/entities/type.md`).";
+        "A name written as a type (a member's type or a member of its union, a port method's parameter or return type: any field an extension derives from type syntax) is no primitive and names no entity of the field's target kind. A union body's variants and a list's items may be an enum's words and are not checked. Declare the type, or name a declared type of the field's target kind (`specforge schema --kind <kind>` prints each field's) or a primitive: `string`, `number`, `integer`, `float`, `boolean`, `timestamp`, `date`, `any`, `object`, `void`, `never` (an impossible error channel), a Rust scalar such as `i64` or `f64`, or a container such as `Vec`, `Option` or `HashMap`.";
     E006: Error core,
         "Missing required field",
         "An entity is missing a field marked `required: true` for its kind in the field registry, or an item of a typed block or block list is missing a member marked `required: true` (the message names the member's path, `requires[1].provides`). Add the missing field or member.";
-    E007: Error product,
-        "Module dependency cycle",
-        "The `depends_on` edges between `module` entities form a cycle. Break the cycle by removing or inverting one of the dependencies.";
-    E010: Error software,
-        "Invalid milestone behavior range",
-        "A `milestone` entity's `behaviors` range field is malformed (the reported reason explains what's wrong, e.g. bad syntax or start after end). Correct the range to a valid form.";
     E013: Error core,
         "Reserved entity ID",
         "An entity's ID is a reserved word — a structural DSL keyword (`spec`, `ref`, `use`, `define`) or an entity kind keyword contributed by an installed extension. Rename the entity, e.g. by appending a suffix like `_rule` or `_spec`.";
     E014: Error core,
         "Entity ID length violation",
         "An entity ID is outside the 2-60 character identifier contract. Pick a descriptive identifier within that length.";
-    E015: Error product,
-        "Milestone dependency cycle",
-        "The `depends_on` edges between `milestone` entities form a cycle. Break the cycle by removing or inverting one of the dependencies.";
     E019: Error core,
         "Unsupported format version",
         "A `.spec` file's `// specforge-format: MAJOR.MINOR` header declares a version newer than this build supports, or the header itself doesn't parse; `specforge migrate --target-version` reports the same for a target it can't parse or doesn't support. Lower the declared version or upgrade SpecForge.";
@@ -88,49 +64,31 @@ catalog! {
         "Two extensions register the same entity kind keyword; the first registration wins and the later one is rejected. Rename the conflicting kind keyword.";
     E027: Error core,
         "Unsatisfiable peer dependency",
-        "An extension's peer dependency isn't satisfied: a required peer isn't installed, or an installed peer (optional or not) is at a version the range doesn't accept, a version that isn't SemVer included; or required peers form a cycle, reported once naming its extensions by every compile. `specforge add`, `init` and `update` judge the project's peer set as their change leaves it (the extensions its `specforge.json` entries load: builtins, installed extensions and `.wasm` file entries) and refuse a change that would leave a peer it touches unsatisfied (from a registry, a version diamond is R-RES-005/R-RES-006 instead); `add` and `init` first enable the builtins what they add requires. `specforge remove` refuses to uninstall an extension others still require. Install or upgrade the named peer, install a version of the dependent that accepts the builtin this specforge embeds, or make one peer of a cycle optional.";
+        "An extension's peer dependency isn't satisfied: a required peer isn't installed, or an installed peer (optional or not) is at a version the range doesn't accept, a version that isn't SemVer included; or required peers form a cycle, reported once naming its extensions by every compile. `specforge add`, `init` and `update` judge the project's peer set as their change leaves it (the extensions its `specforge.json` entries load: builtins, installed extensions and `.wasm` file entries) and refuse a change that would leave a peer it touches unsatisfied (from a registry, a version diamond is R-RES-005/R-RES-006 instead); `add` and `init` first enable the builtins what they add requires. `specforge remove` refuses to uninstall an extension others still require. Install or upgrade the named peer, install a version of the dependent that accepts the builtin this specforge embeds, or make one peer of a cycle optional; a missing peer that v1.8 retired (ADR 0394) is named as retired, with what to enable instead, and no offer to install it.";
     E028: Error core,
         "Extension load or execution failure",
-        "An extension failed somewhere in its lifecycle: its binary is missing, unreadable (no permission, not a regular file, larger than 64 MiB) or does not load as a component (it imports an interface that is neither WASI nor a specforge host port, say, which no specforge provides: the message names it), or `specforge.lock` can't be read so nothing is known to be installed (a `.wasm` file entry of `specforge.json` also when the file declares another name than the entry writes, the name of a builtin, or an extension another entry already loads); its handshake or one of its describe categories failed or does not parse, so its declaration cannot be read (`specforge add` and `specforge publish` refuse such a binary); or a call the host makes on the loaded extension failed. The host calls thirteen exports: the handshake and describe, a command, an MCP tool, an MCP resource, a compiler pass, a collector, a custom validator, the migration hook, an MCP prompt, the renderer of an agent's or skill's body, a hook and a value checker. Each call fails when the export traps (a limit of its sandbox included: its time, its fuel or its memory, the trap naming which), when the extension does not route it, or when it answers output that is not the protocol type the operation owes (a collector's test whose status is not `passed`, `failed` or `skipped`, say); the message names the operation, the export and the extension (`command cmd__x() of '@acme/x' trapped: ...`). What the failure costs is the operation's: a check pass's is the compile's error, an analyze pass's a finding of that pass. Report the failure to the extension's author, and confirm the extension is installed and up to date.";
+        "An extension failed somewhere in its lifecycle: its binary is missing, unreadable (no permission, not a regular file, larger than 64 MiB) or does not load as a component (it imports an interface that is neither WASI nor a specforge host port, say, which no specforge provides: the message names it), or `specforge.lock` can't be read so nothing is known to be installed (a `.wasm` file entry of `specforge.json` also when the file declares another name than the entry writes, the name of a builtin, or an extension another entry already loads); its handshake or one of its describe categories failed, does not parse or holds a name (an id, a kind, a path, an export, a version) with a control or bidirectional character in it, so its declaration cannot be read (`specforge add` and `specforge publish` refuse such a binary); or a call the host makes on the loaded extension failed. The host calls thirteen exports: the handshake and describe, a command, an MCP tool, an MCP resource, a compiler pass, a collector, a custom validator, the migration hook, an MCP prompt, the renderer of an agent's or skill's body, a hook and a value checker. Each call fails when the export traps (a limit of its sandbox included: its time, its fuel or its memory, the trap naming which), when the extension does not route it, or when it answers output that is not the protocol type the operation owes (a collector's test whose status is not `passed`, `failed` or `skipped`, say); the message names the operation, the export and the extension (`command cmd__x() of '@acme/x' trapped: ...`). What the failure costs is the operation's: a check pass's is the compile's error, an analyze pass's a finding of that pass. Report the failure to the extension's author, and confirm the extension is installed and up to date. An extension the project names that v1.8 retired (ADR 0394), one of the seven starter extensions, is E028 too, and so is a `.wasm` file entry whose component declares one: it was retired in v1.8, and its help names the one specforge.json edit of that entry and what replaces it, with the peers `check` then names, or that nothing does; `add` and `init` refuse such a name, typed or declared by a local binary, the settings command a `set` under it (an `unset` removes what W166 names), and `update` a lock entry under it, before any registry is asked, with the same message.";
     E030: Error core,
         "Invalid extension declaration",
-        "An extension's declaration (its handshake and describe answers) can't be used as declared: its name or version is empty, its `ext_short` isn't lowercase kebab case (`[a-z][a-z0-9-]*`; it names the extension's CLI subcommand and MCP tool prefix), or a `codes` entry is malformed: a code that is not `E`, `W` or `I` and three digits (a `/` included: the host adds the namespace), a code catalogued twice, an empty title or explanation, a `docs` that is not an absolute `http(s)` URL, or a `reported_while` that is neither `complete` nor `pending` (ADR 0363); a first-party extension declares no `codes`, its codes are in this catalog. The registry build reports it on every load, and `specforge publish` refuses such a binary before any network call. Fix the declaration in the extension's source (with the SDK: `#[extension(name, version, short)]` and the builders) and rebuild it.";
-    E031: Error formal,
-        "Refinement drops ensures condition",
-        "A behavior that `refines` an `abstract` behavior drops one or more of the abstract behavior's `ensures` conditions. A refinement may only strengthen its abstraction's postconditions, never weaken them — restore or strengthen the missing `ensures` condition(s) in the concrete behavior.";
+        "An extension's declaration (its handshake and describe answers) can't be used as declared: its name or version is empty, its `ext_short`, or the short name its name gives once something is routed under it, isn't lowercase kebab case (`[a-z][a-z0-9-]*`; it names the extension's CLI subcommand and MCP tool prefix, and none of the extension's commands, prompts, slash commands and hooks is routed under another), or a `codes` entry is malformed: a code that is not `E`, `W` or `I` and three digits (a `/` included: the host adds the namespace), a code catalogued twice, an empty title or explanation, a `docs` that is not an absolute `http(s)` URL, or a `reported_while` that is neither `complete` nor `pending` (ADR 0363); a first-party extension declares no `codes`, its codes are in this catalog. The registry build reports it on every load, and `specforge publish` refuses such a binary before any network call. Fix the declaration in the extension's source (with the SDK: `#[extension(name, version, short)]` and the builders) and rebuild it.";
     E032: Error core,
         "Extension install or uninstall failed",
         "An install, update or uninstall step failed: creating the staging directory, writing the binary, or moving it into place or aside. Everything the change wrote was put back; when something couldn't be, the error names it. Check filesystem permissions and retry.";
     E033: Error core,
         "Lock file error",
         "`specforge.lock` couldn't be serialized, written, read, or parsed (every field of a lock entry is read where the lock is read: its version a SemVer version, its wasm_hash a SHA-256 in lowercase hex, its key_id a publisher key id, its recorded peers and source holding no character a terminal acts on; a source is `registry` or `local:<path>`, the path not empty); `specforge update` also reports it when there is no lock file to update (run `specforge add` first). A lock that is there and can't be read loads no installed extension (each entry that needs it is E028), and every change whose answer it would decide is refused with this code before anything is read or written: an `add` or `init` that installs, any `update`, a `remove` of an extension whose origin only the lock could tell. Enabling or disabling a builtin, or a `.wasm` file entry, still works. Fix specforge.lock, or delete it and install the extensions again with `specforge add`.";
-    E034: Error formal,
-        "Unmitigated event cycle",
-        "`specforge analyze`'s `event_graph_analyze` pass found a cycle in the event flow graph (a behavior `produces` an event another behavior `consumes`, and so on back to the first) through two or more behaviors, and no behavior or event in it declares `sync`. The message gives one cycle path. Declare a `sync` constraint (a timeout, barrier or delivery bound) on one of its members, or break the cycle. The analysis is structural: a declared `sync` counts as the mitigation, what it says is not checked.";
     E039: Error core,
         "Duplicate contribution name",
         "Two contributions claim one name. Two commands route under one name, `specforge <short> <command>`: one short name, and ids that spell one command name (`_` and `-` alike), whether from two extensions or declared twice by one; a prompt is routed under the same names after the commands (ADR 0291), so a prompt whose name a command or an earlier prompt has is the one not routed; the first in load order is routed and the later runs on no surface. Or two agents, skills and slash commands claim one host name (ADR 0292): they are host file names (`.claude/agents/<name>.md`, `.claude/skills/<name>/SKILL.md`, and the same in `.codex` and `.cursor`), one namespace per project across kinds and extensions, and a slash command is named `<short>-<route>`; the first in load order is rendered and the later is not. Or two hooks route as one `<short>.<id>`; the later is not wired. Or two extensions register one MCP tool name, or one MCP resource name. Or two loaded extensions share one code namespace (the namespace is the package name's scope and name: `@gsd/core` and a local `gsd` are both `gsd`, `@a/b.c` and `@a.b/c` are both `a.b.c`): the first in load order owns the namespace and the later extension's codes are described by nobody. One command id under two short names is two names, not a collision. Rename the later contribution, or give its extension another short name (`ext_short`; the SDK's `short`).";
     E040: Error core,
         "Extension project not found or not built",
         "`specforge extension build`, `extension validate`, `publish`, or `add`/`init --extensions` given a local path, found no extension to work on: nothing is at the path, the directory has no `Cargo.toml`, the build (`cargo build --release --target wasm32-wasip2`) failed (the SDK version the crate names not on crates.io among them: a specforge built after its last release names one crates.io does not have yet, see \"Building against an unreleased SDK\" in docs/extension-sdk.md), no built component is in `target/wasm32-wasip2/release/` (or several are, and none is the crate's), or the `.wasm` file couldn't be read (over MCP, also a file with more than one name). Build the extension, fix the build error the message quotes, or name the component to use.";
-    E041: Error formal,
-        "Refinement chain cycle",
-        "The `refines` layering graph between behaviors contains a cycle. Break the cycle by removing or redirecting one of the `refines` edges.";
-    E042: Error formal,
-        "Process composition cycle",
-        "A `process` entity composes, transitively, with itself through its composition edges. Remove or redirect one of the composition steps to break the cycle.";
     E045: Error core,
         "Invalid test report",
         "`specforge collect` couldn't get a test report: the runner's command couldn't be started, it was stopped (past the 600 s collector deadline or its 64 MiB output cap, with its whole process group: ADR 0335), it finished without writing a report at the collector's declared location (often because the tests didn't build), `--no-run` found no existing report, or a report file couldn't be read. Check the runner's output above the error and the report path. `specforge stats`, `specforge analyze` and every MCP tool that reads coverage report the same code when `specforge-report.json` exists but can't be read or parsed (a recorded test's status is `passed`, `failed` or `skipped`, and every test has a name: a report in another vocabulary, such as one written before 1.4, is not usable), or when a judged rule reads the report (ADR 0290), or when a check, compute or guard pass that declares the `tests` input is sent it (ADR 0293, ADR 0337), or when a `--test-results` (`test_results`) file can't be read or doesn't exist (over MCP: `schema_mismatch`, `permission_denied`, `file_not_found`, `invalid_input` when `specforge-report.json` is a link that leads outside the project, or `internal_error`), rather than scoring the project as if no test ran: run `specforge collect` again to rewrite it, or fix or remove the file.";
     E046: Error core,
         "Declared bounds are contradictory",
-        "`specforge analyze --prove`'s SMT solver found the declared bounds mutually unsatisfiable; the cited bounds form the conflicting core. Bounds are the fields an extension declares with the `bound` proof role (a governance constraint's `metric`, a formal axiom's `expression`). Relax or correct one of the listed bounds.";
-    E048: Error core,
-        "Proof coverage below the minimum",
-        "`specforge analyze coverage --min N` found that fewer than N% of testable entities are proven, where an entity is proven when a passing test names each of its `verify` obligations or a formal claim discharges it. Prove more obligations, or lower the threshold. The run exits 1.";
-    E052: Error product,
-        "Deliverable dependency cycle",
-        "The `depends_on` edges between `deliverable` entities form a cycle. Break the cycle by removing or inverting one of the dependencies.";
+        "`specforge analyze --prove`'s SMT solver found the declared bounds mutually unsatisfiable; the cited bounds form the conflicting core. Bounds are the fields an extension declares with the `bound` proof role. Relax or correct one of the listed bounds.";
     E054: Error core,
         "Invalid extension specifier",
         "The argument given to `specforge add` (or `specforge.add_extension`, or `init --extensions`) isn't a builtin's name, a local path (ending in `.wasm`, or starting with `./`, `../` or `/`), a `git+https://...` URL, or a registry package `@scope/name` with an optional `@version` or `@requirement`. A registry package name is lowercase letters, digits, `.`, `_` or `-` in two parts that each start with a letter or digit. A local path that names nothing, or no readable component, is E040; a local path `specforge.lock` cannot record (one holding a control or bidirectional control character) is this code, and nothing is written. Nothing is asked of any registry.";
@@ -157,7 +115,7 @@ catalog! {
         "`specforge export --max-tokens` (or the MCP `export` tool's `max_tokens`) keeps the most central entities that fit the budget, but some of the export never shrinks: the envelope (`format_version`, `schema_version`), the `token_budget` block listing the dropped entity IDs, and, with `--with-schema`, the embedded schema, which is never cut short, and, in a scoped export (`--scope`), the scope's own entity. The budget is below that fixed part, so no export fits. Raise the budget, or drop `--with-schema` when the schema alone is over it. A context pack (`specforge context`, the MCP `specforge.context` tool or the `role` of `specforge://context/{+entity_id}`, an edit plan's `record_context`) always serves its subject and its route's core sections whole, and a read that states no cap fills the route's allowance of enrich sections beyond them, so it is never refused for its size. Only a cap the read states (`--max-tokens`, `max_tokens`) below that core is E062, naming the route: raise the cap, or state none (ADR 0386).";
     E063: Error core,
         "No registry configured",
-        "`specforge add @scope/name@version`, `update`, `extensions search`, `publish` and `login` (and the MCP `add_extension` tool) talk to an extension registry, and SpecForge has no built-in one: the only registries are those the project's `specforge.json` lists. None is listed, so the command stopped before making any network call. Add a `registries` array, for example `\"registries\": [{\"alias\": \"main\", \"url\": \"<registry URL>\", \"default_registry\": true}]`; an entry with `\"scope_filter\": \"@acme\"` serves only that scope, and the entry marked `default_registry` serves the rest. For `login`, `--registry <alias>` must name one of the entries, or one must be the default. Builtin extensions (`specforge add @specforge/product`) and local `.wasm` files need no registry.";
+        "`specforge add @scope/name@version`, `update`, `extensions search`, `publish` and `login` (and the MCP `add_extension` tool) talk to an extension registry, and SpecForge has no built-in one: the only registries are those the project's `specforge.json` lists. None is listed, so the command stopped before making any network call. Add a `registries` array, for example `\"registries\": [{\"alias\": \"main\", \"url\": \"<registry URL>\", \"default_registry\": true}]`; an entry with `\"scope_filter\": \"@acme\"` serves only that scope, and the entry marked `default_registry` serves the rest. For `login`, `--registry <alias>` must name one of the entries, or one must be the default. Builtin extensions (`specforge add @gsd/core`) and local `.wasm` files need no registry.";
     E064: Error core,
         "Unsupported extension source",
         "`specforge add` was given a `git+https://...` extension specifier. It parses, but installing from git isn't supported yet. Install from a registry (`name@version`) or from a local `.wasm` path instead.";
@@ -170,9 +128,6 @@ catalog! {
     E067: Error core,
         "Invalid registry configuration",
         "The registry configuration in `specforge.json` can't be read: the file isn't valid JSON, `registries` isn't an array, or an entry at the reported index is missing a required field, has the wrong type, or has a `url` that isn't a registry's root (an `http` or `https` URL with no query, fragment or user name; write `https://registry.example`, not `https://registry.example/v1`: SpecForge adds the protocol's `/v1`), or has a `scope_filter` that isn't a scope (`@acme`: `@` and one name part; the message names the scope to write). No registry is asked while an entry can't be read, so a package whose scope that entry serves never goes to another registry. Fix the reported entry.";
-    E068: Error core,
-        "Coverage gate without a coverage figure",
-        "`specforge analyze --min N` (and `specforge.analyze`'s `min`) gates on proof coverage, which the `coverage` pass of `@specforge/testing` computes. Either that pass will not run (the extension isn't enabled, or the run selects a different pass), and the analysis is refused before any pass runs; or it ran and gave no figure this specforge reads (it failed, or `@specforge/testing` is a different version), and the run is unjudged. Enable it with `specforge add @specforge/testing`, run the `coverage` (or `all`) pass, and keep the extension at the version this specforge ships. The run exits 2.";
     E069: Error core,
         "Unusable specforge.json",
         "The project root has a `specforge.json` that isn't used as written. When it can't be read, isn't valid JSON, isn't a JSON object, or its `extensions` value isn't an array, the compile uses the default config: no extension loads and only structure is checked (I002 says so), and `specforge add`, `specforge update` and `specforge remove` refuse (config_invalid) without changing anything. `specforge format`, `specforge migrate` and the rename tools refuse the same way when the file can't be used or `spec_root`, `exclude` or `extensions` has the wrong type, since they could not tell which files are the project's sources; on any other problem they still run, report the E069 and fail. A `settings` value that is not an object is one too (the settings are then read as none); a setting that is not used as written is E086, E087 or W166. When a key has the wrong type (`name`, `version` or `spec_root` not a string, `exclude` not an array), that key's default is used; when an item of `extensions` or `exclude` isn't a string, or an `exclude` item can match no source (empty, starting with `!`, with a `.` or `..` name, or not a glob pattern), that item is ignored; the rest of the file is used. Each problem is one E069, and `check` fails on it, so a broken config can't pass a CI that checks nothing. Fix the file: the message names the JSON error's line and column, or the key and the item. A missing `specforge.json` is not this: it is a project with the default config (`specforge doctor` says so).";
@@ -202,7 +157,7 @@ catalog! {
         "A `defaults <kind> { … }` block (ADR 0149) holds only fields, once each, and comes before the file's first entity block; a file has at most one per kind. This one has a title, a `verify` or `method` member, a field given twice (the first is applied), is a second block for its kind in the file (it is not applied; the message names the first), or comes after the file's first block (it still applies). Remove the title or member, merge the blocks, or move the block above every entity block.";
     E079: Error core,
         "Relation written on its other side",
-        "An entity writes a field its kind does not declare, and that field is the other side of a relation a reference field owns, its own kind's included. A relation is written on its owning field only (ADR 0150): the one reference field an extension declares for it. The other side is derived, never written: `query` shows it as the incoming edges and `trace` as the upstream. The field is recognised in two ways: a reference field whose targets hold this kind names it in its `inverse_of`, a self-relation's and a union's included (so a documented reverse such as `behaviors` on a feature, or `superseded_by` on a decision, is refused even when its ids do not resolve), or every id it lists is one other kind's entity and that kind owns a single-kind reference field into this one (`journeys [..]` on a feature). By its values alone a self-relation's or a union's other side is not recognised, and a kind that accepts any field is not checked. The graph still carries the field's untyped edge, and `check` fails. Remove the field and write the owning field on each entity it listed; the suggestion names both.";
+        "An entity writes a field its kind does not declare, and that field is the other side of a relation a reference field owns, its own kind's included. A relation is written on its owning field only (ADR 0150): the one reference field an extension declares for it. The other side is derived, never written: `query` shows it as the incoming edges and `trace` as the upstream. The field is recognised in two ways: a reference field whose targets hold this kind names it in its `inverse_of`, a self-relation's and a union's included (so a documented reverse such as `behaviors` on a feature, or `superseded_by` on a decision, is refused even when its ids do not resolve), or every id it lists is one other kind's entity and that kind owns a single-kind reference field into this one (`journeys [..]` on a feature). By its values alone a self-relation's or a union's other side is not recognised, and a kind that accepts any field is not checked. It links nothing: the relation's edges come from its owning field (ADR 0093). `check` fails. Remove the field and write the owning field on each entity it listed; the suggestion names both.";
     E080: Error core,
         "Typed edit would add errors",
         "A typed edit (`specforge new`, `set`, `unset`, `link`, `unlink`, `delete`, or MCP `specforge.edit`) was planned, and the project it would leave reports errors the project does not report now (the same error by code, severity, message shape, file and, for an extension's finding, its subject): the edit is refused and nothing is written. The refusal lists each new error (an unresolved reference, a missing required field, a value its field does not take, …). Fix what they name first: create the referenced entity, give the required field, or make both changes in one `specforge.edit` call. `delete --unlink-references` removes the references a delete would leave dangling. A judged rule's finding (no verdict, a stale or a failing verdict) is never one of them: its judge settles it, not the edit (ADR 0297). Nor is an extension's finding whose code waits for an owner state (`reported_while`) and that the edit revealed by moving its entity into that state: the edit is accepted and the finding is reported once it is written (ADR 0363). Nor is an extension's finding whose code a later step of the authoring settles (`settled_later`) on an entity the edit creates, or creates something under, when the edit alters nothing the project held there: the edit is accepted, lists the finding, and `check` reports it until that step is written; an edit that creates neither, one that also sets, unsets, links, unlinks, deletes or moves at or under that entity, and a migration still count it (ADR 0385). A writing collector's plan is compared with the project as its collect left it, and is refused for host errors only: an extension's error refuses no collected fact (ADR 0303). The plan of a command that declares `imports` writes an extension's rule error about authored entities the imported records carry, and `check` reports it: a code in the extension's namespace that its own catalog lists and whose entry judges no collected fact. It is still refused for any other error: the host's or a `@specforge/*` builtin's (E016 included), and one that judges the records against collected facts, such as `code/E101` (ADR 0392).";
@@ -244,7 +199,7 @@ catalog! {
         "A path a check reads starts with a `<name>/` prefix that names no root (ADR 0335). The roots are `<spec>` and `<project>`; a path without a prefix is read in its check's root (the one its `root` argument names, or the checker's default). Write a known prefix, or drop it.";
     E109: Error core,
         "Effects or roots not used as written",
-        "A member of `effects` or `roots` in `specforge.json` is not used as written (ADR 0335 D2.3): a port that is not `http`, `fs`, `git` or `process`, a port that is neither `\"off\"` nor an object (`process` is `\"off\"` or absent: a command runs as declared or not at all), a member the port does not take (`http`: `hosts`, `schemes`, `methods`; `fs`: `roots`, `ops`; `git`: `ops`), a list item that is no host pattern, scheme, HTTP method or op, a root named `spec`, `project` or `temp` (built in; `temp` is the verbs' scratch root, ADR 0339) or not a word, or a root whose path is empty or is no directory once resolved from the project root. The member or item is ignored and the rest is kept; the diagnostic points at its key. Either key that is not an object is E069. `effects` only narrows what extensions declare: an absent port is not narrowed, `\"off\"` removes it, an object keeps only what it lists.";
+        "A member of `effects` or `roots` in `specforge.json` is not used as written (ADR 0335 D2.3): a port that is not `http`, `fs`, `git` or `process`, a port that is neither `\"off\"` nor an object (`process` is `\"off\"` or absent: a command runs as declared or not at all), a member the port does not take (`http`: `hosts`, `schemes`, `methods`; `fs`: `roots`, `ops`; `git`: `ops`), a list item that is no host pattern, scheme, HTTP method or op, a root named `spec`, `project` or `temp` (built in; `temp` is the verbs' scratch root, ADR 0339) or not a word, or a root whose path is empty or is no directory once resolved from the project root. A root outside the project, the spec root (`spec_root`) among them, whose name or path holds text that reads as a credential is not used either: its approval would show it masked, so what a person approves would not be what is read. The member or item is ignored and the rest is kept; the diagnostic points at its key. Either key that is not an object is E069. `effects` only narrows what extensions declare: an absent port is not narrowed, `\"off\"` removes it, an object keeps only what it lists.";
     E114: Error core,
         "Short name taken by a core command",
         "An extension whose short name (its `ext_short`, else the last segment of its name: `@acme/check` is `check`) is the name of a core command of `specforge` (`check`, `files`, `git`, `http`, `run`, …) declares commands or prompts. The binary matches its own command first, so the CLI routes none of them: `specforge check list` runs the core `check`. MCP still serves the commands as `specforge.<short>.<id>`, and `specforge prompt <short>.<id>` still renders a prompt. Give the extension another short name (`ext_short`; the SDK's `#[extension(short = \"...\")]`).";
@@ -272,9 +227,12 @@ catalog! {
     E124: Error core,
         "Context route's agent cannot be bound",
         "A context route (ADR 0356) names an `agent` its extension does not declare, or one an earlier context route (in load order) already binds. The message names the extension, the route and the agent. The route stays registered and serves on the CLI and MCP, but the binding is dropped: the agent's body carries no Context section for it. An agent reads one route, written by its own extension. Name an agent of the route's extension that no other context route names, or leave `agent` out.";
+    E125: Error core,
+        "A write's value holds the mask",
+        "An MCP tool that writes (an edit, a rename, a format, a setting, an extension's writing command) was called with an argument whose text, a value's or an object key's, holds `‹masked›`, the mask the display door writes for a credential (ADR 0230). A reply hands a model its prose masked and its ids, paths, URIs, spans and edits exact, so a value copied from a title, a field's value or a message may hold the mask where the project holds a key; written, the mask would replace the key. Text that only holds asterisks (`****`, markdown's bold) is no mask. The call is refused before it runs and writes nothing; the message names the argument, as a path into the call's arguments (`edits[0].text`, `value.‹masked›` for a key). Send the value as the project holds it, or leave that part unchanged.";
     I002: Info core,
         "Structural-only mode",
-        "Emitted when no extensions are installed, or when every installed extension failed to load, so the compiler falls back to structural-only validation. Install an extension (for example `specforge add @specforge/software`) to enable kind-specific checks.";
+        "Emitted when no extensions are installed, or when every installed extension failed to load, so the compiler falls back to structural-only validation. Install an extension to enable kind-specific checks: for example `specforge add @gsd/core`, and a code pack (`@code/core` with `@rust/*` or `@javascript/*`).";
     I003: Info core,
         "No registry configured",
         "The registry configuration has no `registries` array, or none of the configured registries is marked as the default. Add a `registries` entry and set `\"default_registry\": true` on one of them. Without a default, a package no `scope_filter` matches has no registry (R-OPS-001).";
@@ -287,24 +245,6 @@ catalog! {
     I007: Info core,
         "Older format version detected",
         "The `.spec` file's declared format version is older than the compiler's current format version. Run `specforge migrate` to upgrade the file to the current format.";
-    I008: Info formal,
-        "Coverage item proven by tests",
-        "`specforge analyze`'s `coverage_tracking` pass found a coverage item (an entity that counts toward coverage: its kind is testable and it owes or declares obligations) whose every `verify` obligation a passing recorded test names, under @specforge/testing's coverage rule. The message names those tests. An item proven only by an entailed claim is not reported. Nothing to do.";
-    I009: Info formal,
-        "No unmitigated event cycle",
-        "`specforge analyze`'s `event_graph_analyze` pass found no unmitigated cycle in the event flow graph: no cycle through two or more behaviors (E034) and no behavior re-producing an event it consumes (W032), unless a member declares `sync`. Reported once, when behaviors produce or consume events. The analysis is structural; cycles that depend on runtime conditions are not analyzed. Nothing to do.";
-    I010: Info product,
-        "Unreferenced term",
-        "A `term` has no edges and names nothing: no entity links to it, and it names no term in `see_also` and no `module` (a name it writes that does not exist is E003 alone). Link the term from a relevant entity, or remove it if it's unused.";
-    I011: Info formal,
-        "Ensures without requires",
-        "`specforge analyze`'s `condition_check` pass found a `behavior` that declares an `ensures` clause but no `requires` clause, so it guarantees its postconditions for every input. Add a `requires` clause naming what callers must establish first, or leave it out if the behavior accepts every input.";
-    I014: Info formal,
-        "Specification depth",
-        "`specforge analyze`'s `coverage_tracking` pass reports a `behavior`'s specification depth, a ladder in which each level holds the one below it: `prose` (no edges), `entity_graph` (edges, no requires or ensures), `conditions` (level 2: requires or ensures), `invariants` (level 3: also names invariants in `maintains` or `invariants`) and `proofs` (level 4: also proven under @specforge/testing's coverage rule). A behavior at level 2 or deeper is reported with the step to the next level. When more than five behaviors sit at `prose` or `entity_graph`, one more I014 suggests adding requires/ensures to the critical ones.";
-    I015: Info formal,
-        "Formal analysis available",
-        "Behaviors in the project declare `requires` or `ensures`, which the formal passes of `specforge analyze` (condition_check, layering_verify, event_graph_analyze, coverage_tracking) check. Reported once per compile by @specforge/formal's `analysis_available` pass. Run `specforge analyze`.";
     I016: Info core,
         "Schema cache unreadable",
         "`.specforge/schema-cache.json` exists but cannot be read: it is not JSON, not a recorded schema, or names a field type this host does not read. The schema is versioned as if no export had been made, at 1.0.0, by every reader of the schema, until the next `specforge export` records a new cache. Agents that read earlier exports must not take the version as continuing theirs.";
@@ -314,78 +254,6 @@ catalog! {
     I020: Info core,
         "Unknown entity kind in a filter",
         "A kind filter (`specforge export --kinds`, `specforge query --kinds`, `specforge explore --kind`, `specforge model --kinds`, and the `kinds` or `kind` of the `specforge.export`, `specforge.query`, `specforge.search`, `specforge.list`, `specforge.coverage` and `specforge.model` MCP tools, the explore prompt and the graph resources) names a kind that no loaded extension declares and no entity is written with. The kind matches nothing and is dropped from the filter; the report goes to stderr on the CLI and rides in the tool result's `_meta.diagnostics` over MCP, with a `did you mean` suggestion when a known kind is close (a kind equal but for case first: kind names are case-sensitive keywords). Fix the spelling, or enable the extension that defines the kind.";
-    I046: Info product,
-        "Unreferenced persona",
-        "A `persona` entity has no incoming edges, meaning no `journey` references it. Reference the persona from a journey, or remove it if it's no longer needed.";
-    I047: Info product,
-        "Unreferenced channel",
-        "A `channel` entity has no incoming edges, meaning no `journey` references it. Reference the channel from a journey, or remove it if it's no longer needed.";
-    I048: Info product,
-        "Feature without acceptance criteria",
-        "A `feature` has no `acceptance` field, or an empty one. Add acceptance criteria describing when the feature is done; they can be added progressively.";
-    I050: Info product,
-        "Journey with empty flow",
-        "A `journey` declares `flow []`: it has no steps. Add the steps the user goes through. (A journey with no `flow` field at all is the core's E006, since `flow` is required.)";
-    I054: Info product,
-        "Journey without persona",
-        "A `journey` has no `persona` field, so it names no user role. Set `persona` to the persona who takes the journey.";
-    I055: Info product,
-        "Journey without channels",
-        "A `journey` names no channel: no `channels` field or an empty list (a channel it names that does not exist is E003 alone). List the channels the journey happens through in `channels`.";
-    I057: Info product,
-        "Blocked milestone without dependencies",
-        "A `milestone` has `status: blocked` but no `depends_on` entries, so nothing in the plan says what it waits for; the status may be stale. Add the milestones it depends on to `depends_on`, or update the status.";
-    I059: Info product,
-        "Deferred feature missing reason",
-        "A `feature` has `status: deferred` but no `reason` field explaining why. Add a `reason` field describing why the feature was deferred.";
-    I060: Info product,
-        "Blocked milestone missing blockers",
-        "A `milestone` has `status: blocked` but no `blockers` field listing what's blocking it. Add a `blockers` field describing what is blocking progress.";
-    I061: Info product,
-        "Deliverable version not semver",
-        "A `deliverable`'s `version` isn't a Semantic Versioning 2.0.0 version (for example `v1.0`, `1.0` or `latest`). Use `MAJOR.MINOR.PATCH`, optionally with a pre-release tag (`1.0.0-alpha.1`) or build metadata (`1.0.0+build.42`).";
-    I063: Info product,
-        "Done feature depends on an unfinished feature",
-        "A `feature` has `status: done` but a feature its `depends_on` names is not done. Reported once per such dependency, by the `lifecycle` pass of @specforge/product. Finish the dependency (or mark it done), or set the feature back to `in_progress`.";
-    I064: Info product,
-        "Milestone due before its dependency",
-        "A `milestone`'s `target_date` is earlier than that of a milestone its `depends_on` names: it cannot realistically complete before what it waits on. Reported once per such pair; a milestone or dependency without a `YYYY-MM-DD` date is not compared. Move the date, or drop the dependency.";
-    I065: Info product,
-        "Shipped deliverable tracks an incomplete milestone",
-        "A `deliverable` has `status: shipped` but a milestone its `milestones` names is not `completed`. Reported once per such milestone, by the `lifecycle` pass of @specforge/product. Complete the milestone, or set the deliverable back to `in_progress`.";
-    I066: Info product,
-        "Deprecated deliverable missing reason",
-        "A `deliverable` has `status: deprecated` but no `reason` field explaining why. Add a `reason` field documenting why it was deprecated.";
-    I067: Info product,
-        "Module without features",
-        "A `module` names no feature: no `features` field or an empty list (a feature it names that does not exist is E003 alone). A module that implements no features is likely incomplete. List the features it implements in `features`.";
-    I068: Info product,
-        "Tag not lowercase-hyphenated",
-        "An entity of a product kind has a `tags` entry that isn't lowercase-hyphenated: 2 to 50 characters of a-z, 0-9 and `-`, not starting or ending with `-` (for example `Core`, `my_tag`, `a` or a tag with spaces). Empty entries are ignored. Rewrite the tag, e.g. `My Tag` as `my-tag`.";
-    I069: Info product,
-        "Deprecated persona missing reason",
-        "A `persona` has `status: deprecated` but no `reason` field explaining why. Add a `reason` field documenting why it was deprecated.";
-    I070: Info product,
-        "Deprecated channel missing reason",
-        "A `channel` has `status: deprecated` but no `reason` field explaining why. Add a `reason` field documenting why it was deprecated.";
-    I071: Info product,
-        "Done feature the recorded tests do not prove",
-        "A `feature` has `status: done` but the project's recorded test report (`specforge collect`) does not prove it: no behavior implements it (names it in `features`), or not every implementing behavior is proven (an obligation no passing test names, or a failing test). A feature's status is a claim and its evidence is derived (ADR 0039). Reported by the `delivery_evidence` pass under `specforge analyze`, only when a report is recorded. Link tests to the unproven obligations, or name the feature in the behaviors that deliver it.";
-    I080: Info product,
-        "Entity without owner",
-        "A `feature`, `milestone`, `deliverable` or `release` has no `owner` field. Set `owner` to the person or team responsible.";
-    I081: Info product,
-        "Feature without effort estimate",
-        "A `feature` has no `effort` field. Set `effort` to one of xs, s, m, l, xl.";
-    I082: Info product,
-        "Release without deliverables",
-        "A `release` names no deliverable: no `deliverables` field or an empty list (a deliverable it names that does not exist is E003 alone). List the deliverables it ships in `deliverables`.";
-    I083: Info product,
-        "Release without milestones",
-        "A `release` names no milestone: no `milestones` field or an empty list (a milestone it names that does not exist is E003 alone). List the milestones it completes in `milestones`.";
-    I089: Info product,
-        "Recalled release without reason",
-        "A `release` has `status: recalled` but no `reason` field, or an empty one. Add a `reason` explaining why the release was recalled.";
     I098: Info core,
         "Solver could not decide bounds",
         "The `specforge analyze --prove` SMT solver returned an undecided result rather than `sat`/`unsat` when checking the combined declared bounds, or whether they entail a declared claim. Simplify the bound or claim expressions, or supply tighter bounds, so the solver can decide.";
@@ -434,42 +302,12 @@ catalog! {
     I999: Info core,
         "Diagnostic output truncated",
         "More diagnostics were produced than the 100-diagnostic display limit, so only the first batch is shown. Fix the listed diagnostics and rerun the compiler to see the rest.";
-    W001: Warning software,
-        "Behavior implements no feature",
-        "A `behavior` names no feature in `features` (no field, or an empty list), so it implements nothing declared. A feature it names that does not exist is E003 alone, never W001 too. List the features it implements in `features`, or remove the behavior if it's unused.";
-    W002: Warning software,
-        "Unreferenced type",
-        "A `type` entity has no incoming references from any `behavior`, `port`, or other `type`. Reference the type where it's used, or remove it if it's dead.";
-    W003: Warning governance,
-        "Unenforced invariant",
-        "An `invariant` that nothing references: no behavior enforces it (`invariants`), no decision or constraint protects it, no failure mode threatens it and no axiom or property relies on it. Reference it where it is kept, or remove it if it no longer applies. `specforge analyze coverage` counts these invariants but does not report them again.";
-    W004: Warning testing,
-        "Untested testable entity",
-        "A testable entity (`behavior`, `invariant`, `event`, `type`, or `port`) declares no `verify` obligations, so nothing states what a test must prove about it. Add `verify unit \"...\"` (or another obligation kind) statements. Union types and entities marked `abstract true` (through a flag their kind declares) are exempt; a struct member named `verify` is a field, not an obligation.";
-    W005: Warning software,
-        "Unreferenced port",
-        "A `port` entity is not referenced by any `behavior`. Reference the port from a behavior that uses it, or remove it if it's unused.";
-    W006: Warning software,
-        "Behavior missing category",
-        "A `behavior` entity has no `category` field, which agents rely on for task routing. Add a `category` field to the behavior.";
-    W007: Warning software,
-        "Event never produced",
-        "An `event` entity is not produced by any `behavior`. Add a `produces` reference from the behavior that emits it, or remove the event if it's unused.";
-    W008: Warning software,
-        "Unimplemented feature",
-        "A `feature` entity has no incoming edge from any `behavior`, meaning nothing implements it. Add a behavior that implements the feature, or remove it if it's not planned.";
-    W009: Warning testing,
-        "Disallowed verify kind",
-        "An entity uses a `verify` kind (for example `unit`, `contract`, `integration`) that isn't in the allowed set for its entity kind. Use one of the verify kinds listed as allowed in the diagnostic.";
-    W010: Warning software,
-        "Unknown field annotation",
-        "A `type` field carries an annotation that isn't recognized by the compiler. Remove the annotation or correct its spelling.";
     W012: Warning core,
         "Unreferenced ref entity",
         "A `ref` entity has no incoming edges, meaning nothing in the project references it. Reference the `ref` from another entity, or remove it if it's unused.";
     W017: Warning core,
         "Testable kind lacks verify support",
-        "An extension registers an entity kind as `testable` but does not set `supportsVerify: true`, so verify statements can't be declared on it. Set `supportsVerify: true` in the extension manifest.";
+        "An extension declares an entity kind `testable` but does not declare it `supports_verify`, so verify statements can't be written on its entities. Declare the kind with `supports_verify` (the SDK's `KindBuilder::supports_verify`).";
     W018: Warning core,
         "Duplicate edge type",
         "Two extensions register an edge type with the same label; the first-registered extension's definition wins and the later one is ignored. Rename one of the conflicting edge types to avoid the collision.";
@@ -478,94 +316,31 @@ catalog! {
         "An extension manifest declares a field whose `field_type` value the compiler doesn't recognize (it must be one of `string`, `integer`, `bool`, `date`, `enum`, `enum_list`, `identifier`, `string_list`, `reference`, `reference_list`, `block` or `block_list`); a member of a block or block list is a field and is read the same way, and one with an unknown type is dropped. Or a field names a value checker that leads nowhere: no loaded extension is the one it names, the extension declares no checker of that name, a name without an extension is not the declaring extension's own checker, another extension's checker is used without declaring it a peer, or an `any_of` branch names nothing. The check is dropped. A checker of an optional peer the project does not load is no mistake: its check is inert. Correct the field's `field_type` or the check's name, declare the peer, or enable the extension.";
     W020: Warning core,
         "Unrecognized field",
-        "An entity sets a field that isn't declared for its kind by any installed extension, or a typed block or block list item sets a key its field declares no member for. Remove it, fix a typo in its name, or install the extension that declares it.";
+        "An entity sets a field that isn't declared for its kind by any installed extension, or a typed block or block list item sets a key its field declares no member for. Its value links nothing: a name or ID it lists references no entity, so a ref named only there is W012 (ADR 0093). Remove it, fix a typo in its name, or install the extension that declares it.";
     W021: Warning core,
         "Undeclared target kind or edge label",
-        "A field, edge type or validation rule references a `target_kind` or edge label that isn't declared — either in the extension's own manifest when it declares no peer dependencies, or in the compiler's global kind/edge registry once all extensions are loaded. Declare the missing kind or edge label, or add the appropriate peer dependency (a validation rule on another extension's kind that this one works without names that extension as its `target_extension` instead). The same code reports a declaration the registry refuses: a `derived_from` that derives nothing, a `proof_role` other than `bound` or `claim`, a `scoped_by` that is not one of the kind's single reference fields with a target kind, targets a kind no extension loads or the kind itself, or closes a scope cycle (the kind is then unscoped), an `enum` field that declares no values, or a `default_value` an enum field does not take. A field that writes a declared edge type from a kind outside its declared `source_kind`, or to a kind outside its declared `target_kind`, is W021 too, and its edges are of no edge type. So is a typed field the registry refuses and drops the attribute of: `members` on a type other than `block` or `block_list`, a `block_list` with none, a member named twice or not one identifier, a member that declares `derived_from`, `target_kinds` together with `target_kind`, on a type other than `reference` or `reference_list`, or naming one kind, a `minimum` or `maximum` on a type other than `integer` or `number`, a fraction or a value beyond `i64` on an `integer`, more than 15 significant digits on a `number`, or a `minimum` above the `maximum` (ADR 0361); a `scoped_by` field with `target_kinds` scopes nothing. Who writes a field is checked too (ADR 0287): a `writer` other than `computed`, `harness`, `human` or `verdict`, `harness` or `verdict` on a member, a computed or verdict field that is also `required`, `immutable`, `append_only` or `derived_from`, `append_only` on a field that is not a list, a computed field no compute pass lists in `computes`, a `computes` entry that is not a computed field of the extension or that two passes list or whose pass is not in the `compute` phase, and a `baseline` naming a kind no loaded extension declares. Who writes a kind is checked as well (ADR 0289): a kind `writer` other than `human`, a `human` field marked `required` on a kind that is not human-only (an agent could then create no entity of the kind), a `guard` pass that declares `computes`, and a `guard` pass that reports the code of a judged rule of its extension (ADR 0302). A kind's `result` is checked too (ADR 0329): on a kind no collector writes, naming a field the kind does not declare or one that is no `enum`, or an enum whose values are not all test statuses (`passed`, `failed`, `skipped`), it is dropped. So is a kind's `complete_when` (ADR 0329): naming a field the kind does not declare or one that is no `enum`, no value, or a value the enum does not take, it is dropped and the kind's entities follow their scope's owner state. The `settings` category is checked too (ADR 0288): a setting named twice or not a dotted name or a family (`*` segments), of a type the field forms do not have, with a default its type refuses, with `gates` or `gates_when_on` (ADR 0305) on a type other than `bool` or on a family (only a setting named whole gates codes), naming a code the extension does not catalog, or gating one code both ways, or with `keys` that do not match its `*`s; a preset whose source is not an enum or bool setting of the extension or of a loaded peer, that names a value its source does not take, that sets a setting the extension does not declare to a value its type refuses, or that raises a code the extension does not catalog; a secret named twice or whose environment variable is not a name; and an item of a kind the host does not know. The `surfaces` category is checked too (ADR 0291): a prompt whose id is not snake_case or whose export is not `prompt__<id>`, that declares an argument twice or named for something the host owns (`path`, `format`, `help`, `settings`, `secrets`, `host`, `argv`), of a type an argument does not take, a reference argument naming no loaded kind, bounds on an argument that is no integer or a default its type refuses, a gate that is not a code the extension catalogs (a command's gates too), a command that is `human` and does not `writes` (ADR 0301), a `subject` that is not an argument it declares, a `when` that is not a bool setting of the extension, or a step that names a command or prompt neither the extension nor a declared peer declares; the prompt or command is dropped whole, since a gate or an argument the host cannot read must not be ignored, and a step's `agent` (until the host knows agents) or an attribution with an empty field is dropped alone. The item is dropped, the rest of the category is kept. The host contributions are checked too (ADR 0292): an agent, skill, slash command or hook the registry refuses and drops, alone — an agent or skill id that is not kebab-case or is declared twice, a hook id that is not snake_case, a tool class outside the host-neutral vocabulary (`read`, `write`, `edit`, `shell`, `search`, `web_fetch`, `web_search`, `ask_user`, `agent`, `skill`, `todo`, `mcp:<server>/<glob>`, or a `specforge:<tool>`, `specforge:<group>` or `specforge:<short>.<command>` naming an engine tool, engine group or a command an agent may run (ADR 0334), but never on a hook), `mcp:specforge/<glob>` (SpecForge's whole server, which the `specforge:` classes name tool by tool), a `specforge:` class naming a human-attested or refused command, a `model` or `effort` outside its tiers that is not a `setting:` naming a string or enum setting of the extension, variants without a `variant_setting` (or the reverse), a `when` that is not a bool setting of the extension, a slash command that names no single prompt or command the extension declares, `tools` or `paths` on a hook of an event that takes none, a `timeout_ms` of 0 or above the ceiling (30 s, or the sandbox's), `writes` on a `statusline` hook, a hook export that is not `hook__<id>`, an attribution with an empty field, and a prompt step whose `agent` is no agent of the extension or of a declared peer. An input the host would serve empty is W021 too (ADR 0293, ADR 0337), the call being kept: an input its call kind is not served, a collector's included, or a second one of a kind served once (`tests`, `state`, `graph`, `slash_commands`, `git`), a `setting` input naming the call's own extension or no extension and setting, and a `files` input whose name is no word or is repeated, that names neither or both of `field` and `glob`, a `field` that is not `kind.field` or that no loaded extension declares, a `root` on a glob or that is no root's name, a glob that is empty, absolute, climbs with `..`, or has more than four `**` segments, and a `text_max` that is zero, over 4 MiB or set without `text` (ADR 0390).";
+        "A field, edge type or validation rule references a `target_kind` or edge label that isn't declared — either in the extension's own manifest when it declares no peer dependencies, or in the compiler's global kind/edge registry once all extensions are loaded. Declare the missing kind or edge label, or add the appropriate peer dependency (a validation rule on another extension's kind that this one works without names that extension as its `target_extension` instead). The same code reports a declaration the registry refuses: a `derived_from` that derives nothing, a `proof_role` other than `bound` or `claim`, a `scoped_by` that is not one of the kind's single reference fields with a target kind, targets a kind no extension loads or the kind itself, or closes a scope cycle (the kind is then unscoped), an `enum` field that declares no values, or a `default_value` an enum field does not take. A field that writes a declared edge type from a kind outside its declared `source_kind`, or to a kind outside its declared `target_kind`, is W021 too, and its edges are of no edge type. So is a typed field the registry refuses and drops the attribute of: `members` on a type other than `block` or `block_list`, a `block_list` with none, a member named twice or not one identifier, a member that declares `derived_from`, `target_kinds` together with `target_kind`, on a type other than `reference` or `reference_list`, or naming one kind, a `minimum` or `maximum` on a type other than `integer` or `number`, a fraction or a value beyond `i64` on an `integer`, more than 15 significant digits on a `number`, or a `minimum` above the `maximum` (ADR 0361); a `scoped_by` field with `target_kinds` scopes nothing. Who writes a field is checked too (ADR 0287): a `writer` other than `computed`, `harness`, `human` or `verdict`, `harness` or `verdict` on a member, a computed or verdict field that is also `required`, `immutable`, `append_only` or `derived_from`, `append_only` on a field that is not a list, a computed field no compute pass lists in `computes`, a `computes` entry that is not a computed field of the extension or that two passes list or whose pass is not in the `compute` phase, and a `baseline` naming a kind no loaded extension declares. Who writes a kind is checked as well (ADR 0289): a kind `writer` other than `human`, a `human` field marked `required` on a kind that is not human-only (an agent could then create no entity of the kind), a `guard` pass that declares `computes`, and a `guard` pass that reports the code of a judged rule of its extension (ADR 0302). A kind's `result` is checked too (ADR 0329): on a kind no collector writes, naming a field the kind does not declare or one that is no `enum`, or an enum whose values are not all test statuses (`passed`, `failed`, `skipped`), it is dropped. So is a kind's `complete_when` (ADR 0329): naming a field the kind does not declare or one that is no `enum`, no value, or a value the enum does not take, it is dropped and the kind's entities follow their scope's owner state. The `settings` category is checked too (ADR 0288): a setting named twice or not a dotted name or a family (`*` segments), of a type the field forms do not have, with a default its type refuses, with `gates` or `gates_when_on` (ADR 0305) on a type other than `bool` or on a family (only a setting named whole gates codes), naming a code the extension does not catalog, or gating one code both ways, or with `keys` that do not match its `*`s; a preset whose source is not an enum or bool setting of the extension or of a loaded peer, that names a value its source does not take, that sets a setting the extension does not declare to a value its type refuses, or that raises a code the extension does not catalog; a secret named twice or whose environment variable is not a name; and an item of a kind the host does not know. The `surfaces` category is checked too (ADR 0291): a prompt whose id is not snake_case or whose export is not `prompt__<id>`, that declares an argument twice or named for something the host owns (`path`, `format`, `help`, `settings`, `secrets`, `host`, `argv`), of a type an argument does not take, a reference argument naming no loaded kind, bounds on an argument that is no integer or a default its type refuses, a gate that is not a code the extension catalogs (a command's gates too), a command that is `human` and does not `writes` (ADR 0301), a `subject` that is not an argument it declares, a `when` that is not a bool setting of the extension, or a step that names a command or prompt neither the extension nor a declared peer declares; the prompt or command is dropped whole, since a gate or an argument the host cannot read must not be ignored, and a step's `agent` (until the host knows agents) or an attribution with an empty field is dropped alone. The item is dropped, the rest of the category is kept. The host contributions are checked too (ADR 0292): an agent, skill, slash command or hook the registry refuses and drops, alone — an agent or skill id that is not kebab-case or is declared twice, a hook id that is not snake_case, a tool class outside the host-neutral vocabulary (`read`, `write`, `edit`, `shell`, `search`, `web_fetch`, `web_search`, `ask_user`, `agent`, `skill`, `todo`, `mcp:<server>/<glob>`, or a `specforge:<tool>`, `specforge:<group>` or `specforge:<short>.<command>` naming an engine tool, engine group or a command an agent may run (ADR 0334), but never on a hook), `mcp:specforge/<glob>` (SpecForge's whole server, which the `specforge:` classes name tool by tool), a `specforge:` class naming a human-attested or refused command, a `model` or `effort` outside its tiers that is not a `setting:` naming a string or enum setting of the extension, variants without a `variant_setting` (or the reverse), a `when` that is not a bool setting of the extension, a slash command that names no single prompt or command the extension declares, `tools` or `paths` on a hook of an event that takes none, a `timeout_ms` of 0 or above the ceiling (30 s, or the sandbox's), `writes` on a `statusline` hook, a hook export that is not `hook__<id>`, an attribution with an empty field, and a prompt step whose `agent` is no agent of the extension or of a declared peer. An input the host would serve empty is W021 too (ADR 0293, ADR 0337), the call being kept: an input its call kind is not served, a collector's included, or a second one of a kind served once (`tests`, `state`, `graph`, `slash_commands`, `git`), a `setting` input naming the call's own extension or no extension and setting, and a `files` input whose name is no word or is repeated, that names neither or both of `field` and `glob`, a `field` that is not `kind.field` or that no loaded extension declares, a `root` on a glob or that is no root's name, a glob that is empty, absolute, climbs with `..`, or has more than four `**` segments, and a `text_max` that is zero, over 4 MiB or set without `text` (ADR 0390). A capability that is not sound grants nothing (ADR 0335 D2), and one of the reasons is what it declares itself: text that reads as a credential in its name, its command, its filter, its environment, its config file, its hosts, its roots or its secret header, or in its collector's name or report. An approval shows such text masked, so what a person approves would not be what runs; the message names the member. Read the value from an environment variable the capability names in `env` instead. A declaration needs no key: a program reads one from where it keeps its own, since the host withholds a secret from every program it starts, and an http capability sends one with `secret_header`. A collector is refused, and the capability it names with it, when its name holds a character other than a letter, a digit, `.`, `_` or `-`, or its `report` one other than those and `/` (`*` and `?` in a glob): both are in paths a command is given, where another character could be code.";
     W027: Warning core,
         "Import binding not found",
         "A selective import, `use { A, B } from \"target\"` or `pub use { A, B } from \"target\"`, names a binding the target file does not export: an entity it neither declares nor re-exports with `pub use`. A binding may be a path (`use { 03/D-01 }`). References resolve without `use`, so the binding changes nothing, but it names nothing either; a rename and a delete keep bindings in step with the entities they name (ADR 0233). Correct the binding's name, or remove it.";
-    W029: Warning formal,
-        "Event never consumed",
-        "An `event` entity is produced by one or more behaviors but has no consumer, meaning nothing reacts to it. Add a behavior that consumes the event, or remove the unused production.";
-    W030: Warning formal,
-        "Abstract behavior unrefined",
-        "A `behavior` marked `abstract true` has no concrete refinement — no behavior declares `refines` against it, and no `refinement` entity names it as the abstract entity. Add a concrete behavior with `refines`, or a `refinement` entity naming this behavior as the `abstract_entity`.";
-    W031: Warning formal,
-        "Refinement chain too deep",
-        "A behavior sits in a refinement chain deeper than the maximum allowed depth of 4 layers. Split the refinement chain, or collapse intermediate abstraction layers.";
-    W032: Warning formal,
-        "Unmitigated retry cycle",
-        "`specforge analyze`'s `event_graph_analyze` pass found a `behavior` that consumes an event and produces the same event again, and neither the behavior nor the event declares `sync`, so nothing bounds the retries. Declare a `sync` constraint (a timeout or backoff) on the event or the behavior.";
-    W033: Warning formal,
-        "Asymmetric port connectivity",
-        "`specforge analyze`'s `event_graph_analyze` pass found a `port` that two or more behaviors use (`ports`) where the most-referenced of them has more than three times the incoming edges of the least-referenced, a behavior nothing references counting as one. This is a structural hint that one consumer dominates the port's access, not a fairness check. Review how the behaviors share the port.";
-    W034: Warning formal,
-        "Unbounded event channel",
-        "`specforge analyze`'s `event_graph_analyze` pass found an `event` that a behavior produces and that declares no `sync` constraint, so nothing bounds how many of its messages can accumulate. Declare `sync` on the event: a timeout, a buffer limit or its delivery semantics.";
-    W035: Warning formal,
-        "Undischarged coverage items",
-        "One or more coverage items are not proven under @specforge/testing's coverage rule. An item is an entity that counts toward coverage, as `specforge stats` and `specforge analyze coverage` count it: some obligation has no passing recorded test that names it and no entailed formal claim discharges it, or it declares none. Link a test to each obligation by its text and run `specforge collect`; `specforge analyze coverage` then lists each item that declares no obligation (A001) and, once results are recorded, each unproven obligation (A015).";
-    W039: Warning formal,
-        "Repeated precondition",
-        "`specforge analyze`'s `condition_check` pass found a `behavior` whose `requires` names the same condition more than once. The repeat states nothing its first occurrence does not, so it is redundant. Remove it. Conditions are names and prose, so a precondition implied by a different one is not detected.";
-    W040: Warning formal,
-        "Invariant without expression",
-        "`specforge analyze`'s `condition_check` pass found an `invariant` whose `guarantee` has no `expression`: the guarantee is prose only, so `specforge analyze --prove` has no claim to check. Add an `expression` stating the guarantee as a machine-checkable claim, or keep it prose and prove it with tests.";
-    W041: Warning product,
-        "Unreferenced feature",
-        "A `feature` entity has no incoming edges, meaning no `journey`, `milestone`, or `module` references it. Link it from at least one referencing entity, or remove it if it is no longer needed.";
-    W042: Warning product,
-        "Unreferenced journey",
-        "A `journey` entity has no incoming edges, meaning no `deliverable` references it. Reference the journey from a deliverable's `journeys` field, or remove it if it is unused.";
-    W043: Warning product,
-        "Deliverable without journeys",
-        "A `deliverable` names no journey: no `journeys` field or an empty list (a journey it names that does not exist is E003 alone). Nothing says which user journeys it supports. List the journeys it serves in `journeys`.";
-    W044: Warning product,
-        "Unreferenced module",
-        "A `module` entity has no incoming edges, meaning no `deliverable` or `milestone` references it. Reference the module from a deliverable or milestone, or remove it if it is unused.";
-    W045: Warning product,
-        "Feature dependency cycle",
-        "Two or more `feature` entities form a cycle through their `depends_on` edges. Break the cycle by removing or restructuring one of the `depends_on` references.";
-    W046: Warning product,
-        "Deliverable without modules",
-        "A `deliverable` names no module: no `modules` field or an empty list (a module it names that does not exist is E003 alone), so it has no structural decomposition. List the modules it ships in `modules`.";
-    W049: Warning product,
-        "Milestone without features",
-        "A `milestone` entity has no `features` field, so it may be empty. Modules listed in `modules` don't count: the check reads only `features`. List the features the milestone delivers, or remove the milestone.";
     W053: Warning core,
         "Breaking schema change",
         "A graph protocol schema change classified as breaking since the last export: something a reader of the recorded schema relies on was removed or reshaped — a removed entity kind, edge type or field, a field added as required, a field whose type, required flag, edge type or target kind changed, an enum value lost, or an edge type that lost a source or target kind. `specforge export` compares every attribute of the schema against the one the previous export recorded in `.specforge/schema-cache.json`, bumps the major version, and names the versions in the warning; the export is still written and the cache updated. Update the agents and tools that read the export, or keep the extension versions that produced the old schema.";
     W054: Warning core,
         "Migration structural drift",
         "Comparing the entity graph before and after a migration found entities or edges that appeared, disappeared, or changed unexpectedly. Review the migration logic to ensure it preserves the entities and edges it did not intend to change.";
-    W057: Warning product,
-        "Missing milestone exit criteria",
-        "A `milestone` entity has `status: completed` but no `exit_criteria` field. Add an `exit_criteria` field describing how completion was verified.";
     W060: Warning core,
         "Cross-kind ID collision",
         "The same entity ID is declared with two different entity kinds, either within the same compilation pass or across different files. Entity names share one namespace per scope regardless of kind, so rename one of the conflicting declarations; the first declaration encountered is retained and later ones are skipped.";
     W061: Warning core,
         "Reference cycle detected",
         "The resolved reference graph contains a cycle among the references the `.spec` files write: neither a declared single reference nor a collected fact's reference (a test naming the invariant whose proof lists it, a crate's dev-dependency back on its dependent) is read. Cycles that share an entity are one warning, whose path walks every entity on them. Break each cycle by removing or inverting one of its references.";
-    W092: Warning product,
-        "Release dependency cycle",
-        "Two or more `release` entities form a cycle through their `depends_on` edges. Break the cycle by removing or restructuring one of the dependency references.";
-    W093: Warning product,
-        "Invalid release version format",
-        "A `release` entity's `version` field does not match semver format (e.g. `1.0.0`). Set `version` to a valid semver string.";
-    W096: Warning formal,
-        "Behavior requires without ensures",
-        "A `behavior` entity declares a `requires` clause (an obligation on callers) but no `ensures` clause (a guarantee in return). Add an `ensures` clause describing what the behavior guarantees when its `requires` is satisfied.";
     W097: Warning core,
         "Test record for an unknown entity",
         "`specforge analyze` read a recorded test result (in `specforge-report.json`) for an entity ID that no spec declares, so the result counts toward nothing; a `did you mean` hint names a close match when there is one. Fix the entity ID the test names, or declare the entity.";
     W098: Warning core,
         "SMT solver unavailable",
         "`specforge analyze --prove` could not ask the SMT solver z3 everything it had to: z3 is not on `PATH` or does not run (`specforge doctor` states the same warning as a toolchain finding), a solve ran past the timeout (`--prove-timeout`, 30 seconds by default), or z3 failed mid-run. The checks it could not answer were skipped: no bound was found contradictory and no claim was proved by them. Install z3 (https://github.com/Z3Prover/z3) and make sure `z3 --version` runs.";
-    W110: Warning formal,
-        "Refines non-abstract behavior",
-        "A behavior's `refines` field names a target behavior that is not marked `abstract true`. Add `abstract true` to the target behavior, or point `refines` at a behavior that is actually abstract.";
     W112: Warning core,
         "Validation rule cannot fire",
         "An extension-declared validation rule cannot work as declared: its `check` kind is unrecognized, it is missing a field or constraint its check needs (a `cycle_detection` rule needs an `edge_type`, a `verify_kind_allowlist` rule a constraint with values; a rule that reads `verify` statements needs a target kind that accepts them), its values list is empty, its `matches` regex does not compile, or its `wasm_function` is absent or failed a probe call. A `judged` rule (ADR 0290) is W112 when its `judged` declaration is absent or sits on another check, its judge, outcomes or passing outcomes are not words (`passing` must be a non-empty subset of `outcomes`), a target kind is not loaded or is listed twice, an input name repeats or is `cited`, a selector does not parse or does not resolve (a field the kind does not declare, one that is not a reference, a computed or verdict field, a `file(...)` of a path that leaves the project, holds a glob or is a `.spec` source, or of a field that is not a file field, a string or a string list), an `unless_set` field the kind does not declare, a `judged_while` that is neither `complete` nor `pending`, names a kind whose scope chain keeps no `complete_when`, or sits on a kind the rule's `values` or `outcome_fields` bind (ADR 0362), a `values` or `outcome_fields` entry that is not a `verdict`-written field of a target kind of the extension, its judge is no agent of its extension or of a declared peer (ADR 0292), is `prompt:<id>` of a prompt its extension does not declare (a peer's prompt is not a judge, ADR 0295), or the code is another judged rule's. Fix or remove the rule in the extension's manifest.";
@@ -578,42 +353,6 @@ catalog! {
     W118: Warning core,
         "Invalid provider configuration",
         "A `providers` entry in `specforge.json` is missing its `alias`/`name` or `scheme` field, or no installed extension contributes providers to back a configured provider. Add the missing field, or install an extension that contributes the provider.";
-    W123: Warning formal,
-        "Unreferenced property",
-        "A `property` that no behavior names in `satisfies`, so nothing claims to keep it. The rule applies where a loaded extension declares behaviors (`@specforge/software`). Name the property in the `satisfies` of the behaviors that keep it, or remove it.";
-    W124: Warning formal,
-        "Empty property description",
-        "A `property` entity writes a `description` that is empty or only whitespace, which makes the temporal assertion opaque to readers and agents. Write the description, or remove the field. A property that writes no description is not reported.";
-    W126: Warning formal,
-        "Unreferenced axiom",
-        "An `axiom` entity is not referenced by any other entity, so it may be unused. Reference the axiom from a relevant entity, or remove it if it is no longer needed.";
-    W127: Warning formal,
-        "Empty axiom description",
-        "An `axiom` entity writes a `description` that is empty or only whitespace, which leaves the assumption unexplained. Write the description, or remove the field. An axiom that writes no description is not reported.";
-    W128: Warning formal,
-        "Unreferenced protocol",
-        "A `protocol` that no event names in `follows_protocol`, so nothing follows it. The rule applies where a loaded extension declares events (`@specforge/software`). Name the protocol in the `follows_protocol` of the events that follow it, or remove it.";
-    W129: Warning formal,
-        "Empty protocol description",
-        "A `protocol` entity writes a `description` that is empty or only whitespace, which makes the synchronization contract opaque. Write the description, or remove the field. A protocol that writes no description is not reported.";
-    W131: Warning formal,
-        "Unreferenced refinement",
-        "A `refinement` entity is not referenced by any other entity, so it may be unused. Reference the refinement from the entity it refines, or remove it if it is no longer needed.";
-    W132: Warning formal,
-        "Empty refinement description",
-        "A `refinement` entity writes a `description` that is empty or only whitespace, which makes the abstract-to-concrete mapping opaque. Write the description, or remove the field. A refinement that writes no description is not reported.";
-    W133: Warning formal,
-        "Refinement without invariant deltas",
-        "A `refinement` entity declares no `invariant_deltas` (the field is absent or an empty list), so it records no change between its abstract and concrete behaviors. List the invariants the refinement adds or relaxes in `invariant_deltas`.";
-    W134: Warning formal,
-        "Unreferenced process",
-        "A `process` entity is not referenced by any other entity, so it may be unused. Reference the process from a relevant entity, or remove it if it is no longer needed.";
-    W135: Warning formal,
-        "Empty process description",
-        "A `process` entity writes a `description` that is empty or only whitespace, which makes the communicating process opaque. Write the description, or remove the field. A process that writes no description is not reported.";
-    W136: Warning formal,
-        "Empty process alphabet",
-        "A `process` entity writes an empty `alphabet` (`[]`), so it declares no events it can engage in. List the events in its alphabet. An absent `alphabet` is E006, since the field is required.";
     W137: Warning core,
         "Ambiguous convention mapping",
         "`specforge collect` links a test that no annotation links by its name: `entity_id__obligation_slug`, or a module named after an entity. This test's name splits at more than one `__` into a declared entity ID (entity IDs aren't meant to contain `__`), so it isn't linked. Rename the test or the entity, or link the test explicitly (`#[specforge_test]`).";
@@ -622,7 +361,7 @@ catalog! {
         "An item of an extension's describe answer has a key the extension protocol doesn't define, so the host ignores it. It's usually a misspelling in a hand-written (`raw_category`) item, `testabel` for `testable`, which leaves the item without what the key was meant to declare; or the extension was built with a newer SDK than this host. The message names the extension, the category, the item and the key. Fix the spelling, or update SpecForge.";
     W139: Warning core,
         "Formal claim not entailed by declared bounds",
-        "`specforge analyze --prove` found that a declared claim (a field an extension gives the `claim` proof role, such as a formal property's or invariant's `expression`) isn't guaranteed by the declared bounds: the SMT solver found a counterexample that satisfies every bound while violating the claim. The claim isn't wrong; the bounds just don't guarantee it yet, and its `verify property` obligation stays unproven. Strengthen the declared bounds or weaken the claim. Use `--strict` to fail the run on it. This code was E047 until it was renumbered to match its severity.";
+        "`specforge analyze --prove` found that a declared claim (a field an extension gives the `claim` proof role) isn't guaranteed by the declared bounds: the SMT solver found a counterexample that satisfies every bound while violating the claim. The claim isn't wrong; the bounds just don't guarantee it yet, and the extension passes `analyze` hands its proved claims to do not count it as proved. Strengthen the declared bounds or weaken the claim. Use `--strict` to fail the run on it. This code was E047 until it was renumbered to match its severity.";
     W140: Warning core,
         "Duplicate registry alias",
         "Two entries in `registries` in `specforge.json` share an alias, so the alias doesn't name one registry. Give each registry a unique alias.";
@@ -653,9 +392,6 @@ catalog! {
     W153: Warning core,
         "Sandbox declaration not honoured",
         "An extension's declaration asks its sandbox for something the host does not give, so the extension runs without it. A component is granted no capability, whatever it declares: no directory, environment, arguments, stdin, socket or name lookup (ADR 0037). So a `sandbox_policy` key other than `max_execution_ms` and `max_memory_mb` that asks for something (`network_access: true`, a non-empty `allowed_paths`, a misspelled limit) is not a limit the host reads, and it and a surface's `sandbox` override grant nothing. A declared limit above the host's ceiling (30000 ms per call, 512 MB of linear memory) is held to the ceiling. The message names the extension and the key. Remove the key, or lower the limit. An extension that needs a file's content gets it in its input; one that needs the network, a file outside its input or a command declares a capability (ADR 0335 D2).";
-    W154: Warning product,
-        "Completed milestone delivers an unfinished feature",
-        "A `milestone` has `status: completed` but a feature its `features` names is neither `done` nor `deprecated`, so the milestone's completion claims what its features do not. Reported once per such feature, by the `lifecycle` pass of @specforge/product. Mark the feature done if it was delivered; otherwise move it out of the milestone or set the milestone back to `in_progress`.";
     W155: Warning core,
         "Unsigned package accepted",
         "`specforge add` or `specforge update` accepted a registry package that carries no publisher signature, because `--allow-unsigned` was given; it is reported when the package is fetched, whether or not the install then goes ahead. Where it came from can't be verified, and no publisher key is pinned for it, so a later signed version is pinned on first use. Install signed packages where you can; ask the publisher to sign with `specforge publish`.";
@@ -664,7 +400,7 @@ catalog! {
         "A registry package is signed with a different key than the one pinned for it, the change was accepted (`--yes`, a yes at the prompt, or the new key on `trusted_keys`), and the install was written, so the new key is now pinned. It is reported when the pin is saved: an install that is refused or fails pins nothing and reports none. That is what a key rotation looks like, and also what a compromised publisher looks like: confirm the change with the publisher if you did not expect it. The message names both key ids.";
     W158: Warning core,
         "Verify statements on a kind that accepts none",
-        "An entity declares `verify` statements, but its kind accepts none: no extension made the kind testable (`supports_verify`). `verify` is reserved syntax; what an obligation means comes from an extension, so a kind takes statements only once one enables them (ADR 0002, ADR 0094). The statements are not fields, so this is not W020. Enable an extension that makes the kind testable (for software kinds, `specforge add @specforge/testing`), or remove the statements.";
+        "An entity declares `verify` statements, but its kind accepts none: no extension made the kind testable (`supports_verify`). `verify` is reserved syntax; what an obligation means comes from an extension, so a kind takes statements only once one enables them (ADR 0002, ADR 0094). The statements are not fields, so this is not W020. Remove the statements: under `@gsd/core` a test names the requirement it proves, and a runner pack (`@rust/test`, `@javascript/vitest`) records the run.";
     W159: Warning core,
         "Value not written in its field's form",
         "A field's declared type decides how its value is written (ADR 0147): bare for an enum, identifier or reference value and each item of a reference list; quoted for text and each item of a string list; an integer, true or false and a calendar day bare; a list field's value in brackets, one item per value. A multi-line text on a list field is one item: split it, format cannot. This value is written the other way. It reads the same, so the graph is unchanged; run specforge format (or format the document in the editor) to rewrite every value in its form. A bare word on a kind that takes members (type, port) is left alone: it may be a member's type. A value a `defaults <kind>` block writes is reported once, at the default, however many blocks take it.";
@@ -685,7 +421,7 @@ catalog! {
         "A compute pass answered a value the host does not take, once per value: for an entity the project does not hold, for a field the pass does not list in its `computes`, for a member of a block item that is not written, or in a form the field refuses (the field's own type, bounds and enum values apply). The value is dropped. A check or analyze pass that answers `values` is W165 once, and its values are ignored: only a pass in the `compute` phase gives values.";
     W166: Warning core,
         "Settings for an extension that is not enabled",
-        "`settings` in `specforge.json` holds an object for an extension that no entry of `extensions` enables (ADR 0288), so nothing reads it, as W118 says of a provider. Add the extension to `extensions` (`specforge add <name>`), or remove its settings. An enabled extension that failed to load keeps its settings unchecked and reports its own failure (E028, E070).";
+        "`settings` in `specforge.json` holds an object for an extension that no entry of `extensions` enables (ADR 0288), so nothing reads it, as W118 says of a provider. Add the extension to `extensions` (`specforge add <name>`), or remove its settings (`specforge settings unset`; an emptied object holds none, and is no W166); for an extension v1.8 retired (ADR 0394) the help says so and names what to enable instead of offering to add it. An enabled extension that failed to load keeps its settings unchecked and reports its own failure (E028, E070).";
     W167: Warning core,
         "Interrupted write pending rollback",
         "`.specforge/write-journal.json` exists (ADR 0289): a write of the project's files was interrupted after it recorded what it would replace and before it finished, so some of its files may hold part of it. The journal is the write's record, kept under the write lock: the next SpecForge write puts back each file that still holds what the interrupted one wrote, leaves a file that holds what it replaced, and names a file that holds neither, then removes the journal. A check never rolls it back, so it reports this once until a writer does. Run a write again, or `specforge harness gc`, to roll it back; then re-run the command that was interrupted, since its plan is stale.";
@@ -746,4 +482,7 @@ catalog! {
     W203: Warning core,
         "A collector warned of what it skipped",
         "A collector's export read its report and answered facts, and also returned lines about entries it could not use (ADR 0389): a path outside the project, a record of no supported shape. Each line is one W203 naming the collector and its extension, escaped, at most 100 per collector and then one W203 counting the rest. The facts it did answer are kept. Read the lines and fix the report or the tool's configuration.";
+    W204: Warning core,
+        "specforge.json member that nothing reads",
+        "An object of `specforge.json` that the published schema closes (`schema/specforge.schema.json`, `additionalProperties: false`: the file itself, `inference`, `checks`, `facts`, a `providers` or `registries` entry, a check object under `checks.fields`) holds a member it does not declare, so nothing reads it. It is ignored and the project loads; one W204 is reported per member, at its key, with the declared member it is closest to. A kind's inference hint is written under `inference.kinds` (`inference.kinds.decision`), never as `inference.decision`. The members of `effects` are not this: one the ceiling does not declare is E109. Remove the member, or write the one the help names.";
 }

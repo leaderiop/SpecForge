@@ -1,18 +1,24 @@
-# The @specforge/rust Vision
+# The Rust Integration Vision
 
-> **Status.** This essay predates [ADR 0002](../../../docs/adr/0002-test-runner-extensions.md), which settled
-> the mechanism: tests link themselves with the `#[specforge_test]` attribute, `@specforge/cargo-test`
-> declares the `cargo test` command that `specforge collect` runs with the user's consent, and
-> `@specforge/testing` scores coverage (`specforge analyze coverage`). Passages about mechanism are updated
-> to match; the argument is unchanged. See the [Rust test tracing guide](../../../docs/guides/rust-test-tracing.md).
+> **Status.** This essay predates [ADR 0002](../../../docs/adr/0002-test-runner-extensions.md) and the Rust packs
+> that replaced its mechanism ([ADR 0348](../../../docs/adr/0348-a-collector-declares-a-config-file-and-the-rust-packs.md)):
+> `@rust/cargo`, `@rust/source` and `@rust/test` record a project's packages, items and tests as `@code/core`
+> facts, and a test names the entity it proves with the `#[specforge_test]` attribute. Passages about mechanism are
+> updated to match; the argument is unchanged. See the [Rust facts guide](../../../docs/guides/rust-facts.md).
 
 ## Why This Exists
 
-SpecForge compiles human intent into a validated typed entity graph. The `@specforge/software` extension gives that graph its vocabulary: behaviors, invariants, features, events, types, ports. But a graph of declared intent without proof of implementation is a wish list. The graph needs to know what is tested, what passes, and what is broken.
+SpecForge compiles human intent into a validated typed entity graph. `@gsd/core` gives that graph its vocabulary: a
+project, its requirements, milestones, phases, plans and the truths a plan must make hold. But a graph of declared
+intent without proof of implementation is a wish list. The graph needs to know what is tested, what passes, and what
+is broken.
 
-`@specforge/rust` closes the loop. It bridges the gap between what the spec says the system should do and what the test suite proves it actually does. It is the first language-specific integration in the SpecForge ecosystem, and it sets the pattern for every integration that follows.
+The Rust packs close the loop. They bridge the gap between what the spec says the system should do and what the test
+suite proves it actually does. Rust was the first language SpecForge integrated, and it set the pattern for every
+integration that followed.
 
-This document is the vision for that integration. Not a roadmap. Not a technical specification. A statement of conviction about what the Rust integration must be, why it matters, and what world it helps build.
+This document is the vision for that integration. Not a roadmap. Not a technical specification. A statement of
+conviction about what the Rust integration must be, why it matters, and what world it helps build.
 
 ---
 
@@ -24,57 +30,62 @@ The bugs that survive `rustc` are behavioral. The function compiles, the types a
 
 Rust's type system creates a false summit. Teams that climb it feel safe. They shouldn't. The gap between "compiles" and "correct" is where every production incident lives, and it is exactly the gap that spec traceability closes.
 
-### Four levels, each a strict subset
+### A thread, not a checkbox
 
-Traceability is not binary. A behavior is not "tested" or "untested." There are four levels, and each is a strict subset of the one before it.
+Traceability is not binary. A requirement is not "tested" or "untested." `@gsd/core` follows each requirement's
+thread and computes how far it reaches, in the requirement's `proof` field:
 
-**Declared.** A behavior exists in a `.spec` file with at least one `verify` statement. This is intent. Someone thought hard enough about `PaymentProcessing` to write `verify "rejects expired cards"` and `verify "applies currency conversion"` and `verify "emits PaymentCompleted event"`. Three statements of what correctness means. Zero proof that anything works. But this alone is valuable — an agent reading this spec knows what the system *should* do, which is more than a codebase with no specs provides.
+**Declared.** A requirement exists in a `.spec` file and sits in a phase. This is intent. Someone thought hard enough
+about refunds to write "A refund returns the whole amount paid." Zero proof that anything works. But this alone is
+valuable — an agent reading this spec knows what the system *should* do, which is more than a codebase with no specs
+provides.
 
-**Linked.** A test says which behavior it proves: `#[specforge_test(behavior = "payment_processing", verify = "rejects expired cards")]`. Someone connected intent to implementation, in the test itself, where the link can't rot when files move. But a link is still a claim, not evidence — the test might be `#[ignore]`d, or never run in CI.
+**Named.** A test says which requirement it proves: `#[specforge_test(requirement = "PAY-02")]`. Someone connected
+intent to implementation, in the test itself, where the link can't rot when files move. But a link is still a claim,
+not evidence — the test might be `#[ignore]`d, or never run in CI.
 
-**Executed.** `specforge collect` runs `cargo test` and records every annotated test that ran against the entity it names. Now we know: two of the three verify statements have corresponding tests that *ran*. The third — "applies currency conversion" — has no matching test. It is declared but unexecuted. The gap is visible.
+**Run.** `specforge collect` runs nextest and records every test's last status as a `@code/core` fact. Now we know
+which named tests ran, and which requirements no test names at all.
 
-**Passing.** Of the two executed tests, one passes and one fails. `payment_processing__rejects_expired_cards` is green. `payment_processing__emits_payment_completed_event` is red. The graph now carries proof: one verify statement is validated, one is falsified, one is dark. Three verify statements, three different statuses, three different actions required.
+**Passing.** Of the tests that ran, some pass and some fail. The graph now carries proof: one requirement is
+`proven`, one `failed`, one has `no_test`. Three requirements, three different states, three different actions
+required.
 
-Each level is a strict subset. Everything passing was executed. Everything executed was linked. Everything linked was declared. But the converses are all false, and the gaps between levels are where the work lives.
+Each level is a strict subset of the one before it. Everything passing was run. Everything run was named. Everything
+named was declared. But the converses are all false, and the gaps between levels are where the work lives. With plans
+and a git history, the thread reaches further: a plan's tasks, the commits that did them, and the code items those
+commits changed (the requirement's computed `satisfied_by`).
 
 ### Compounding value
 
-Each `specforge collect` run produces a point-in-time snapshot: which behaviors have tests, which tests pass, which verify statements are dark. That snapshot alone enriches the graph — an agent reading it knows the current state of every specified behavior, which is more than any amount of source code scanning provides.
+Each `specforge collect` run records a point-in-time snapshot: which tests ran, which passed, which requirements no test names. That snapshot alone enriches the graph — an agent reading it knows the current state of every requirement, which is more than any amount of source code scanning provides.
 
-Today, `specforge-report.json` is a single snapshot. It does not store history. But even without history, the latest snapshot compounds with the spec graph itself. New behaviors get added over time, verify statements accumulate, and each collection run maps the growing spec surface against the growing test surface. The graph carries the current state of that mapping — complete, structured, and queryable.
-
-**Future: temporal analysis.** With report history (stored in CI artifacts, a database, or version control), the graph could track trends: which behaviors are stable, which are fragile, which have been dark since declaration. This requires infrastructure beyond what `specforge-report.json` provides today — a time-series of snapshots, not just the latest one. This is a forward-looking capability, not a current feature.
+The facts are filed under the commit they were collected at. New requirements get added over time, and each
+collection maps the growing spec surface against the growing test surface. The graph carries the current state of
+that mapping — complete, structured, and queryable.
 
 None of the current-state information exists in source code or test files alone. It exists only in the feedback loop between spec declarations and test results. The graph is a memory that the codebase itself doesn't have.
 
-This is the compounding thesis: **traceability data appreciates.** The first collection is overhead. The fiftieth is infrastructure. With report history, the two-hundredth would be an oracle.
-
-### Suspect links
-
-Specs change. A developer rewrites `verify "rejects expired cards"` to `verify "rejects expired cards with grace period"`. The semantics shifted. The linked test — `payment_processing__rejects_expired_cards` — still passes, still maps by naming convention. But does it test the grace period? Almost certainly not. It was written before the grace period existed.
-
-This is a suspect link: a traceability connection where the spec has changed since the test last validated it. The link exists. The test passes. And the traceability is a lie.
-
-Suspect link detection compares spec content hashes against the timestamp of the last test execution that validated each verify statement. When a verify statement's text changes, every test linked to it becomes suspect until the next passing run. When a behavior's fields change — new references, modified description, added verify statements — all linked tests become suspect.
-
-Suspect links make the feedback loop self-correcting. Without them, traceability degrades silently — specs evolve, tests calcify, and the mapping between them becomes fiction maintained by inertia. With suspect links, degradation is visible. The graph knows what it doesn't trust.
+This is the compounding thesis: **traceability data appreciates.** The first collection is overhead. The fiftieth is infrastructure.
 
 ### The agent self-correction loop
 
-An AI agent is asked to fix `PaymentProcessing`. Without traceability, it reads the source code, maybe finds some tests, guesses at intent, and produces a patch. Success rate: the industry baseline of roughly 30%.
+An AI agent is asked to finish the payments phase. Without traceability, it reads the source code, maybe finds some tests, guesses at intent, and produces a patch. Success rate: the industry baseline of roughly 30%.
 
 With the traceability graph, it reads:
 
 ```
-behavior PaymentProcessing {
-  verify "rejects expired cards"          → PASSING (stable 4 months)
-  verify "applies currency conversion"    → NO TEST (dark since declaration)
-  verify "emits PaymentCompleted event"   → FAILING (regressed 2 days ago)
-}
+$ specforge trace PAY-01 --partial
+PAY-01 (proven) (passed) → no plan → no deliverable
+$ specforge trace PAY-02 --partial
+PAY-02 (failed) (failed) → no plan → no deliverable
+$ specforge trace PAY-03 --partial
+PAY-03 (no_test) → no plan → no deliverable
 ```
 
-The agent doesn't start from scratch. It starts from a map with marked safe zones, known hazards, and recent damage. It can prioritize the regression (highest confidence fix), flag the dark verify (needs a test before any claim of correctness), and leave the stable path alone (risk of introducing bugs exceeds benefit).
+The agent doesn't start from scratch. It starts from a map with marked safe zones, known hazards, and gaps. It can
+fix the failing refund first (highest confidence fix), write the missing test for rounding before any claim of
+correctness, and leave the proven path alone (risk of introducing bugs exceeds benefit).
 
 Without traceability, every agent interaction is stateless — a fresh attempt against an opaque codebase. With traceability, every interaction builds on every previous one. The graph carries forward what worked, what failed, and what was never tried.
 
@@ -89,66 +100,105 @@ Without traceability, every agent interaction is stateless — a fresh attempt a
 A Rust developer finishes reading a blog post about SpecForge. They are skeptical. They have seen traceability tools before — heavyweight, enterprise, requiring months of buy-in before delivering anything. They give it five minutes.
 
 ```bash
-cargo install specforge-cli
-cd my-service
-specforge init
+cd payments
+specforge init --extensions @gsd/core
 ```
 
-Three commands. A `specforge.json` file appears. A starter `spec/` directory with one example behavior. The developer writes a second behavior — something real from their codebase:
+A `specforge.json` file appears. `init` finds the `Cargo.toml` and enables the Rust packs beside `@gsd/core`:
+
+```json
+"extensions": [
+  "@specforge/checks",
+  "@gsd/core",
+  "@code/core",
+  "@rust/cargo",
+  "@rust/source",
+  "@rust/test"
+]
+```
+
+The developer writes what the service must do — something real from their codebase:
 
 ```spec
-behavior validate_payment "Validate Payment Amount" {
-  description "Rejects negative amounts, applies currency-specific rounding"
-  verify unit "negative amount returns InvalidAmount error"
-  verify unit "zero amount returns InvalidAmount error"
-  verify unit "valid amount rounds to currency precision"
+requirement PAY-01 "Reject a bad amount" {
+  text     "A payment of zero or less is refused"
+  category "Payments"
+  tier     v1
+}
+
+requirement PAY-02 "Refund in full" {
+  text     "A refund returns the whole amount paid"
+  category "Payments"
+  tier     v1
+}
+
+requirement PAY-03 "Round to the currency" {
+  text     "An amount is rounded to its currency's precision"
+  category "Payments"
+  tier     v1
+}
+
+milestone v1.0 "Payments 1.0" {
+}
+
+phase 01 "Validation" {
+  milestone        v1.0
+  slug             "validation"
+  goal             "Payments are validated and refunded"
+  requirements     [PAY-01, PAY-02, PAY-03]
+  success_criteria ["A bad amount is refused", "A refund is whole"]
 }
 ```
 
-They already have tests for this. The tests are called `test_negative_payment`, `test_zero_payment`, `test_rounding`. Nobody remembers which requirement each test covers. The developer renames nothing. They add one dev-dependency, `specforge-test`, and in place of `#[test]` they say what each test proves:
+They already have tests for this. Nobody remembers which requirement each test covers. The developer renames nothing.
+They add one dev-dependency, `specforge-test`, and in place of `#[test]` they say what each test proves:
 
 ```rust
-#[specforge_test(behavior = "validate_payment", verify = "negative amount returns InvalidAmount error")]
-fn test_negative_payment() {
-    let result = validate_payment(Amount::new(-100, Currency::USD));
-    assert!(matches!(result, Err(PaymentError::InvalidAmount { .. })));
+#[specforge_test(requirement = "PAY-01")]
+fn rejects_a_negative_amount() {
+    assert!(validate_payment(-100).is_err());
 }
 ```
 
 One attribute is the only ceremony. They run:
 
 ```bash
-specforge collect            # runs cargo test once they approve the command
-specforge analyze coverage
+specforge collect            # runs cargo-nextest once they approve the command
+specforge trace PAY-03 --partial
 ```
 
-And there it is. Three verify statements. Two have matching tests. One does not. The `valid amount rounds to currency precision` verify is uncovered — staring back at them in the terminal, impossible to ignore.
+And there it is. Two requirements have a test that names them. One does not. `PAY-03 (no_test)` stares back at them
+in the terminal, impossible to ignore.
 
 That is the moment. Not when they installed the tool. Not when they wrote the spec. The moment they saw a gap they did not know existed — in a codebase they thought they understood — in under five minutes.
 
 ### Progressive enhancement without rewrites
 
-The journey from convention to precision is a gradient, not a migration.
+The journey from a first attribute to a checked plan is a gradient, not a migration.
 
-**Day 1: One attribute.** The developer adds one dev-dependency, `specforge-test`, and writes `#[specforge_test(behavior = "validate_payment")]` instead of `#[test]` — or above `#[tokio::test]`, `#[rstest]`, parameterized tests, property tests. The proc macro composes: it registers the test itself, and defers to a runner attribute that already does. (Zero-dependency naming conventions — `validate_payment__rejects_negative` — remain a planned fallback; today the attribute is the link.)
+**Day 1: One attribute.** The developer adds one dev-dependency, `specforge-test`, and writes
+`#[specforge_test(requirement = "PAY-01")]` instead of `#[test]` — or above `#[tokio::test]`, `#[rstest]`,
+parameterized tests, property tests. The proc macro composes: it registers the test itself, and defers to a runner
+attribute that already does.
 
-**Day 7: Obligations.** They add `verify = "..."` to name the exact obligation each test proves, so coverage is per statement, not just per behavior.
+**Day 7: Plans and truths.** The phase gets a plan, and the plan the truths it must make hold. A test names a truth
+the same way it names a requirement, and an explicit truth is verified by a passing test that names it.
 
-**Day 30: CI gates.** Three lines in GitHub Actions:
+**Day 30: CI gates.** Two lines in GitHub Actions:
 
 ```yaml
-- run: specforge check --strict
 - run: specforge collect --yes
-- run: specforge analyze coverage --min <threshold>
+- run: specforge check --strict
 ```
 
-**Day 90: Living documentation.** The coverage report is an artifact attached to every PR. Reviewers see which behaviors the PR affects. Suspect links flag stale tests.
+**Day 90: Living documentation.** Every requirement's thread is in the graph on every PR. Reviewers see which
+requirements the PR moves, and which tests it turns red.
 
 At no point does the developer rewrite anything. Day 1 annotations still work on day 90. Each phase adds capability on top of the last. The migration cost between phases is zero because there is no migration — only addition.
 
 ### Team adoption path
 
-SpecForge does not require organizational buy-in to deliver value. One developer, one spec file, one `specforge analyze coverage` — and the value is visible. The path is organic. One developer starts writing spec files for the behaviors they own. A colleague notices in a PR and asks what they are. The colleague writes a spec for their module. A tech lead notices that PRs with spec coverage are higher quality. They propose adding `specforge analyze coverage --min 80` to CI.
+SpecForge does not require organizational buy-in to deliver value. One developer, one spec file, one `specforge collect` — and the value is visible. The path is organic. One developer starts writing requirements for the code they own. A colleague notices in a PR and asks what they are. The colleague writes requirements for their module. A tech lead notices that PRs with proven requirements are higher quality. They propose adding the collect step to CI.
 
 This is not a rollout plan. It is an adoption pattern. The difference matters. Rollout plans have timelines and executive sponsors. Adoption patterns have a first user who found it useful and a second user who saw the first user's results. SpecForge bets on the latter because that is how every enduring developer tool has spread.
 
@@ -162,7 +212,7 @@ Today, every AI coding agent starts blind.
 
 Ask an agent to fix `create_user`. It opens the source file. It reads the function signature, the imports, maybe some comments. It scans surrounding files for context. It consumes 40,000 tokens on discovery alone — and still does not know the answer to the only question that matters: what is this function supposed to do, and which parts of that contract are already verified?
 
-The agent does not know that `create_user` has three specified behaviors. It does not know that two of them have passing tests. It does not know that the third — email uniqueness validation — has a failing test at line 45 of `tests/behaviors/user_test.rs`. It does not know any of this because none of it is structured.
+The agent does not know that `create_user` serves three requirements. It does not know that two of them have passing tests. It does not know that the third — email uniqueness — has a failing test in `tests/user.rs`. It does not know any of this because none of it is structured.
 
 So the agent guesses. Maybe it gets the email validation right. Maybe it breaks the password hashing that was already working. Three round-trips to accomplish what should have been a single, targeted fix.
 
@@ -172,43 +222,36 @@ This is not a model quality problem. GPT-5 will not fix it. Claude 7 will not fi
 
 Now consider the same task with Rust traceability data in the graph.
 
-The agent queries `specforge show create_user --depth=2 --format=json` and receives a structured response: three verify declarations, two passing tests mapped to their source locations, one failing test on `validates_email_uniqueness` at `tests/behaviors/user_test.rs:45`. The two passing tests cover `hashes_password_with_argon2` and `rejects_empty_username`. Both green. Both stable.
+The agent runs `specforge query <requirement> --depth 1` and receives a structured response: the requirement, its
+computed `proof`, the phase that holds it, and every test that names it, each with its file, its binary and its last
+status. The fields of the test `rust:payments#tests::rejects_a_negative_amount`:
 
-The agent does not touch password hashing. It does not touch username validation. It reads the failing test, reads the verify statement that defines the expected behavior, and produces a targeted fix. One round-trip. One fix. Nothing broken.
+```json
+{"binary":"payments","file":"src/lib.rs","name":"rejects_a_negative_amount","names":["PAY-01"],"package":"payments","status":"passed","suite":["tests"]}
+```
+
+The agent does not touch what is proven. It reads the failing test, reads the requirement that defines the expected
+behavior, and produces a targeted fix. One round-trip. One fix. Nothing broken.
 
 The graph does not make the agent smarter. It makes the agent informed. Intelligence without information produces hallucinations. Intelligence with structured, validated, up-to-date information produces correct results.
-
-### Spec as prompt
-
-A verify declaration is not metadata. It is an acceptance criterion with a deterministic name.
-
-```
-behavior create_user {
-  verify unit "hashes password with argon2"
-  verify unit "rejects empty username"
-  verify unit "validates email uniqueness"
-}
-```
-
-Each verify statement tells the agent three things: what to test, what kind of test it is, and what to name the test function. The naming convention is deterministic: `create_user__hashes_password_with_argon2`, `create_user__rejects_empty_username`, `create_user__validates_email_uniqueness`. No ambiguity. No invention. The spec dictates the test surface.
-
-This matters because naming is where agents waste the most creativity on the least important decision. With deterministic naming from verify declarations, the loop never breaks. The spec defines the name. The agent generates the function. The test runner produces a result. The result maps back to the spec by name. The graph updates. No human interpretation required at any step.
-
-Verify statements are prompts that the compiler validates. They are acceptance criteria that the graph tracks. They are test names that the convention enforces. One declaration, three functions, deterministic mapping.
 
 ### Token efficiency
 
 Context windows are finite. Every token spent on discovery is a token not spent on reasoning.
 
-A blind agent understanding test coverage for twenty behaviors consumes 40,000-60,000 tokens on file scanning. The same agent with graph access runs one query: `specforge export --entity-kind=behavior --include=coverage --format=json`. The entire payload fits in 2,000 tokens. Complete — no missed files, no misinterpreted names, no discovery overhead.
+A blind agent understanding the test state of twenty requirements consumes 40,000-60,000 tokens on file scanning. The
+same agent with graph access runs one query per requirement, or one `specforge trace` of the phase. The payload fits in
+a few thousand tokens. Complete — no missed files, no misinterpreted names, no discovery overhead.
 
-A 20x reduction in context consumption for coverage information alone. That is 38,000 tokens returned to the agent's reasoning budget. Token efficiency is agent efficiency. Agent efficiency is first-attempt accuracy. First-attempt accuracy is the entire point.
+Token efficiency is agent efficiency. Agent efficiency is first-attempt accuracy. First-attempt accuracy is the entire point.
 
 ---
 
 ## The First of Many
 
-`@specforge/rust` is not just a plugin. It is the canonical answer to the question: how does a language-specific integration work in the SpecForge ecosystem? Every design decision made here becomes the pattern that `@specforge/typescript`, `@specforge/python`, `@specforge/go`, and `@specforge/java` follow.
+The Rust packs are not just a plugin. They are the canonical answer to the question: how does a language-specific
+integration work in the SpecForge ecosystem? The JavaScript packs (`@javascript/source`, `@javascript/node-test`,
+`@javascript/vitest` and the rest) follow the same pattern, and every later language will.
 
 ### Rust as the reference implementation
 
@@ -220,43 +263,45 @@ This is why Rust goes first. Not because it is the most convenient target, but b
 
 The reference implementation establishes four things that every subsequent integration must provide:
 
-1. **A runner extension** that declares how its runner is detected, the command that runs it, and a pure mapping from its native report to entity results. The user runs `specforge collect` — detection picks the runner — and the results land in `specforge-report.json`.
-2. **An annotation mechanism** (proc macro, decorator, doc comment, build tag) that explicitly links test functions to spec entities.
-3. **A naming convention** (`{entity_id}__{description_slug}`) that provides zero-config mapping as a fallback (planned).
+1. **Packs that read the project:** its manifests into `package` facts, its source into `item` facts, each run of
+   its test runner into `test` facts. The user runs `specforge collect` — detection picks the packs — and the facts
+   land in the graph.
+2. **An annotation mechanism** (proc macro, a tag in the test's name, decorator) that explicitly names the entity a
+   test proves.
+3. **One id per test**, the runner's own, shared by the source reader and the runner pack, so the link read from the
+   source and the status read from the report meet on the same fact.
 4. **No test paths in `.spec` files.** Linkage lives in the tests, so it survives refactors.
 
-### The universal report format
+### One fact schema
 
-`specforge-report.json` is language-agnostic by design. A Rust project produces the same schema as a TypeScript project. The schema cares about entity IDs, test names, pass/fail status, and duration. It does not care whether the test runner was cargo-nextest, vitest, pytest, or `go test`.
+`@code/core` is language-agnostic by design. A Rust project produces the same `test` facts as a JavaScript project:
+an id, a file, a package, the entities the test names, its last status. It does not care whether the runner was
+cargo-nextest, `node --test` or vitest.
 
-**The report format is the contract, not the collection mechanism.** Collection is language-specific and messy, so each test runner gets its own small extension that runs it and maps its native report. What comes out the other side is clean, uniform, and universal. A polyglot monorepo with three languages runs three runners; `specforge collect` merges their results into one `specforge-report.json`. The coverage gate does not know or care which language produced which result.
+**The fact schema is the contract, not the collection mechanism.** Collection is language-specific and messy, so each
+runner gets its own small pack that runs it and maps its native report. What comes out the other side is clean,
+uniform, and universal. A polyglot monorepo with two languages runs both runners; `specforge collect` records their
+facts in one graph. A requirement's `proof` does not know or care which language produced which result.
 
-### The two-level resolution model
+### Linkage lives in the test
 
-Entity-to-test mapping follows a strict precedence hierarchy:
+Spec files carry no test paths: a path in a `.spec` file rots the moment a test moves, so linkage lives in the test
+itself. The annotation varies by language:
 
-```
-1. Language-specific annotation     (explicit in-code linkage — always wins)
-2. Naming convention                (implicit, zero-config fallback — planned)
-```
-
-Spec files carry no test paths: a path in a `.spec` file rots the moment a test moves, so linkage lives in the test itself. The annotation varies by language:
-
-| Language   | Annotation |
-|------------|---------------------|
-| Rust       | `#[specforge_test(behavior = "entity_id")]` proc macro (shipped) |
-| TypeScript | vitest `meta: { specforge: { behavior: "entity_id" } }` (shipped) |
-| Python     | `@specforge.test(behavior="entity_id")` decorator |
-| Go         | `//specforge:behavior entity_id` build-tag comment |
-| Java       | `@SpecforgeTest(behavior = "entity_id")` annotation |
+| Language   | How a test names its entity |
+|------------|-----------------------------|
+| Rust       | `#[specforge_test(requirement = "PAY-01")]`, read by `@rust/source` |
+| JavaScript | a `[gsd:<id>]` tag in the test's name, read by `@javascript/node-test` and the JUnit packs |
 
 Each is the idiomatic way to attach metadata in its language. The pattern is the same; the syntax respects each ecosystem's conventions.
 
 ### The polyglot future
 
-A team with a Rust backend and a TypeScript frontend enables both `@specforge/cargo-test` and `@specforge/vitest`. `specforge collect` runs both and merges their results. One traceability matrix. One coverage number. One CI gate. The backend team and the frontend team see the same spec graph and contribute to the same coverage metric.
+A team with a Rust backend and a TypeScript frontend enables both `@rust/test` and `@javascript/node-test`.
+`specforge collect` runs both and records their facts in one graph. One thread per requirement. One CI gate. The
+backend team and the frontend team see the same spec graph and prove the same requirements.
 
-This is not a convenience feature. It is the architectural consequence of making the report format language-agnostic. The moment you decouple the report schema from the collection mechanism, polyglot traceability becomes free.
+This is not a convenience feature. It is the architectural consequence of making the fact schema language-agnostic. The moment you decouple the schema from the collection mechanism, polyglot traceability becomes free.
 
 ---
 
@@ -264,31 +309,34 @@ This is not a convenience feature. It is the architectural consequence of making
 
 ### Working WITH Rust, not against it
 
-Every design choice respects Rust's constraints. No unstable features required. No custom test harness. No `build.rs` magic. The proc macro composes with existing test attributes. The collection reads a report format SpecForge owns.
+Every design choice respects Rust's constraints. No unstable features required. No custom test harness. No `build.rs` magic. The proc macro composes with existing test attributes. The collection reads nextest's own JUnit report.
 
-The Rust integration requires zero unstable features. It does not require nightly. It does not replace `cargo test` or pretend to be a test runner. It provides a proc macro that takes the place of `#[test]` and records which spec entity each test covers, and `@specforge/cargo-test` reads those per-binary records into `specforge-report.json`. The integration is a thin observation layer over machinery that already works.
+The Rust integration requires zero unstable features. It does not require nightly. It does not replace `cargo test` or
+`cargo-nextest`. It provides a proc macro that takes the place of `#[test]` and says which spec entity each test
+proves; `@rust/source` reads that attribute from the source, and `@rust/test` reads each test's status from nextest's
+JUnit report. The integration is a thin observation layer over machinery that already works.
 
 ### The proc macro philosophy
 
-`#[specforge_test(behavior = "create_user")]` replaces `#[test]`: it registers the test and links it in one attribute, so the two can't drift apart (ADR 0002). Next to a runner attribute it steps aside. This is how Rust works. `#[tokio::test]` wraps to provide an async runtime. `#[rstest]` wraps for parameterized fixtures. `#[traced_test]` wraps for tracing output. Each is a layer, not a takeover. They compose because none claims ownership of the test lifecycle.
+`#[specforge_test(requirement = "PAY-01")]` replaces `#[test]`: it registers the test and links it in one attribute, so the two can't drift apart (ADR 0002). Next to a runner attribute it steps aside. This is how Rust works. `#[tokio::test]` wraps to provide an async runtime. `#[rstest]` wraps for parameterized fixtures. `#[traced_test]` wraps for tracing output. Each is a layer, not a takeover. They compose because none claims ownership of the test lifecycle.
 
-SpecForge's macro is one more layer. It expands to the test (registered by itself, or by the runner attribute below it) plus a `TestGuard` — a struct whose `Drop` implementation detects whether the test panicked and records the result. Deterministic cleanup via RAII, no runtime hooks. The guard records results into a process-local, thread-safe registry — the only shared state, flushed to disk on process exit.
+SpecForge's macro is one more layer, and the link it carries is read without running anything: `@rust/source` parses
+the file with SpecForge's own parser, finds the attribute, and records the named entity in the test item's `names`.
 
 ### Minimal dependency footprint
 
-`specforge-test` adds ~12-15 transitive crates (serde, serde_json, proc-macro2, syn, quote). Comparable to adding `tracing`. If you use `serde`, `tokio`, `clap`, or `tracing`, you already have them. Rust developers are allergic to bloated dependency trees. This one earns its weight. And Phase 1 requires zero dependencies at all.
+`specforge-test` is a dev-dependency only: it never reaches a release build. Rust developers are allergic to bloated
+dependency trees. This one earns its weight.
 
 ### Workspace-aware by default
 
-Each test binary writes its own mapping file to `target/specforge/<binary-name>.json`. The collector merges all per-binary files into a single `specforge-report.json`. One crate or fifty crates, the pipeline is identical. Workspace complexity is invisible to the user.
-
-### The report the attribute writes
-
-Stable libtest has no machine-readable output, and JUnit XML from nextest carries no link to a spec entity. So the attribute writes its own per-binary report — entity, test, obligation, outcome, duration — and `@specforge/cargo-test` reads that. It works the same under `cargo test` and `cargo nextest run`.
+`@rust/cargo` reads every `Cargo.toml` with cargo's own manifest model, workspace inheritance included, and
+`@rust/test` runs nextest over the whole workspace. A test's id is nextest's binary id and test path, so one crate or
+fifty crates, the pipeline is identical. Workspace complexity is invisible to the user.
 
 ### What we do NOT do
 
-No custom test harness. No unstable features. No `build.rs` injection. No nightly requirement. No reimplementation of `cargo test`. No mandatory runtime. The boundary is clear: SpecForge observes your tests and maps them to your specs. It does not modify your tests or replace your test infrastructure. When `specforge collect` runs `cargo test`, it runs exactly the command the extension declares, after you approve it — your runner, your flags, your output. The line does not move.
+No custom test harness. No unstable features. No `build.rs` injection. No nightly requirement. No reimplementation of `cargo test`. No mandatory runtime. The boundary is clear: SpecForge observes your tests and maps them to your specs. It does not modify your tests or replace your test infrastructure. When `specforge collect` runs nextest, it runs exactly the command the pack declares, after you approve it — your runner, your config layered under its own, your output. The line does not move.
 
 ---
 
@@ -296,25 +344,21 @@ No custom test harness. No unstable features. No `build.rs` injection. No nightl
 
 A green build means tests pass. It says nothing about whether those tests cover what you specified.
 
-A project can have 100% code coverage — every line executed, every branch taken — and 0% spec coverage. Every behavior in the `.spec` files can be unverified. The build is green. The graph is red. Nobody knows because nobody is checking.
+A project can have 100% code coverage — every line executed, every branch taken — and no proven requirement. Every requirement in the `.spec` files can be unproven. The build is green. The graph is red. Nobody knows because nobody is checking.
 
-### The three-stage pipeline
+### The two-stage pipeline
 
-**Stage 1: Spec Validation** (`specforge check --strict`) — Under one second. Validates references, detects orphans, checks graph consistency. The cheapest check with the highest signal-per-second ratio. This is a core command.
+**Stage 1: Test Execution and Collection** (`specforge collect --yes`) — Expensive. Compilation and tests take
+minutes. The command that runs is the one `@rust/test` declares.
 
-**Stage 2: Test Execution and Collection** (`specforge collect --yes`) — Expensive. Compilation and tests take minutes. Runs second because if the spec graph is broken, there is no point compiling. The command that runs is the one `@specforge/cargo-test` declares.
+**Stage 2: Spec Validation** (`specforge check --strict`) — Under one second. Validates references, detects orphans,
+checks graph consistency, and runs `@gsd/core`'s rules over the requirements and plans with the facts just collected.
 
-**Stage 3: Spec Coverage Gate** (`specforge analyze coverage --min 90`) — Reads the graph and the recorded results, computes spec coverage, fails the build if coverage drops below threshold. The analysis is `@specforge/testing`'s coverage pass.
+Expensive work first, then the cheap gate that reads it.
 
-Three stages. Seconds, then minutes, then milliseconds. Cheap checks first. Expensive work in the middle. Gates at the end.
+### Proof as a first-class metric
 
-### Spec coverage as a first-class metric
-
-"90% of our specified behaviors have passing tests" is a stronger statement than "87% of lines were executed." The first tells you that 90% of what you said the system should do has been verified. The second tells you that 87% of your code was touched during testing — which includes error handlers, logging statements, and utility functions. Both metrics matter. But spec coverage is the one that answers the question stakeholders actually ask: "does the system do what we said it should do?"
-
-### Progressive strictness
-
-**Day 1:** `specforge check` — informational. **Day 30:** `specforge check --strict` — warnings are errors. **Day 90:** `specforge analyze coverage --min 50` — low bar. **Day 180:** `specforge analyze coverage --min 90` — high bar. Teams ratchet up as coverage grows. The ratchet only moves in one direction.
+"Every v1 requirement is proven" is a stronger statement than "87% of lines were executed." The first tells you that what you said the system should do has been verified. The second tells you that 87% of your code was touched during testing — which includes error handlers, logging statements, and utility functions. Both metrics matter. But requirement proof is the one that answers the question stakeholders actually ask: "does the system do what we said it should do?"
 
 ---
 
@@ -324,37 +368,51 @@ Three stages. Seconds, then minutes, then milliseconds. Cheap checks first. Expe
 
 It would take an afternoon to hardcode Rust collection into the CLI. It would also be the first crack in the architecture. The moment Rust-specific logic enters the compiler core, the compiler knows something about a language. These are facts about Rust, not facts about specification graphs. They do not belong in the core.
 
-There is no "pragmatic Phase 1" exception. `specforge collect` is generic: it asks the enabled runner extensions for their collectors, runs the command a collector declares (only after the user approves it for the project), and passes the report to the collector's pure Wasm export. Every fact about Rust — the command, where the report lands, how to read it — lives in `@specforge/cargo-test`. The core knows none of it.
+There is no "pragmatic Phase 1" exception. `specforge collect` is generic: it asks the enabled packs for their
+collectors, runs the command a collector declares (only after the user approves it for the project), and passes the
+report to the collector's pure Wasm export. Every fact about Rust — the manifests, the module tree, the command, where
+the report lands, how to read it — lives in the Rust packs. The core knows none of it.
 
-### The runner-extension pattern
+### The pack pattern
 
-`@specforge/cargo-test` is small by design. It declares one collector: the file that selects it (`Cargo.toml`), the command (`cargo test --workspace --no-fail-fast`), the report location, and a pure function that maps per-binary reports to entity results. It declares no entity kinds and no validators. It sits at the boundary between a language ecosystem and the SpecForge graph.
+Each Rust pack is small by design. `@rust/cargo` declares one collector that reads manifests and runs nothing.
+`@rust/source` declares one that walks each target's module tree. `@rust/test` declares one with the file that
+selects it (`Cargo.toml`), the command (`cargo-nextest nextest run --workspace ...`), the config file it writes, the
+report location, and a pure function that maps the JUnit report to `test` facts. None declares an entity kind: the
+kinds are `@code/core`'s. They sit at the boundary between a language ecosystem and the SpecForge graph.
 
-The host runs the command; the extension only reads bytes. The report schema is a contract. The extension honors one side. The core honors the other. Neither reaches across.
+The host runs the command; the pack only reads bytes. The fact schema is a contract. The pack honors one side. The core honors the other. Neither reaches across.
 
-### Peer dependency composition
+### Peer composition
 
-`@specforge/cargo-test` requires one peer extension:
+`@rust/test` requires its peers, and `specforge add @rust/test` enables them:
 
-- **@specforge/testing** gives `verify` its meaning, makes kinds testable, and scores coverage from the recorded results
+- **`@rust/source`** reads each test's item and the entity its attribute names
+- **`@rust/cargo`** gives the items their packages
+- **`@code/core`** declares the fact kinds and checks every reference a spec writes to them
 
-`@specforge/software` provides the entity vocabulary those results attach to. The runner produces data; the extensions give that data meaning in the graph — clear inputs, clear outputs, no shared mutable state.
+`@gsd/core` takes `@code/core` as an optional peer: loaded, a requirement's computed values read the collected tests.
+The runner produces data; the extensions give that data meaning in the graph — clear inputs, clear outputs, no shared
+mutable state.
 
 ### Commands stay generic
 
 The core CLI contains structural graph operations — `init`, `check`, `export`, `query`, `trace`, `format`, `stats`, `analyze` — and `collect`, which is generic in the same way `analyze` is: `analyze` runs whatever passes extensions contribute, `collect` runs whatever collectors they contribute. Neither knows a language.
 
-This follows Principle 2 exactly. Terraform's core has `init`, `plan`, `apply`, `destroy` — structural operations on infrastructure state. All cloud knowledge lives in providers. All test-runner knowledge lives in runner extensions. `specforge collect` with no argument matches each collector's detection files (`Cargo.toml` → cargo-test, `vitest.config.*` → vitest) and runs every runner the project uses; `--runner` picks one.
+This follows Principle 2 exactly. Terraform's core has `init`, `plan`, `apply`, `destroy` — structural operations on
+infrastructure state. All cloud knowledge lives in providers. All test-runner knowledge lives in the packs.
+`specforge collect` with no argument matches each collector's detection files (`Cargo.toml` → the Rust packs,
+`package.json` → the JavaScript ones) and runs every collector the project uses; `--runner` picks one.
 
 ### Separate release cycle
 
-The proc macro crate on crates.io evolves independently of the compiler. When `custom_test_frameworks` stabilizes, @specforge/rust updates. The compiler does not know this happened. When a new test runner appears, it gets its own runner extension. The compiler does not know this happened. The compiler's release cycle is governed by graph protocol evolution, not by the release schedules of `rustc` or `cargo`.
+The proc macro crate evolves independently of the compiler. When `custom_test_frameworks` stabilizes, the Rust packs update. The compiler does not know this happened. When a new test runner appears, it gets its own pack. The compiler does not know this happened. The compiler's release cycle is governed by graph protocol evolution, not by the release schedules of `rustc` or `cargo`.
 
 ### The extension test
 
 Principle #7's test: "Could this be an extension instead?" Apply it: does it require changes to the parser grammar? No. The graph engine? No. The resolver? No. The validator? No. Every answer is no. The extension boundary is not a compromise — it is the natural boundary.
 
-If tomorrow someone builds @specforge/zig, they follow the same pattern. Zero compiler changes. That ordinariness is the point.
+If tomorrow someone builds Zig packs, they follow the same pattern. Zero compiler changes. That ordinariness is the point.
 
 ---
 
@@ -362,11 +420,12 @@ If tomorrow someone builds @specforge/zig, they follow the same pattern. Zero co
 
 ### Low-friction entry
 
-One dev-dependency, one attribute in place of `#[test]`, one `specforge collect`. No custom harness, no build script, no nightly. Zero-dependency naming conventions are the planned next step down in friction.
+One dev-dependency, one attribute in place of `#[test]`, one `specforge collect`. No custom harness, no build script, no nightly.
 
 ### The spectrum of precision
 
-A test can name just the behavior it covers, or the exact `verify` obligation it proves. Critical behaviors get per-obligation links; the rest can start coarse. No all-or-nothing.
+A test can name the requirement it covers, or a truth of the plan that delivers it. Critical requirements get
+explicit truths a named test must keep passing; the rest can start coarse. No all-or-nothing.
 
 ### Retroactive adoption
 
@@ -374,11 +433,14 @@ An existing Rust project with 500 tests can adopt SpecForge without renaming any
 
 ### The ratchet
 
-Teams start with 5% spec coverage. Each sprint, they add a few more behaviors. `specforge analyze coverage --min` ratchets up. Regression is prevented. Progress is irreversible. This is how real adoption works — not a mandate from above, but a monotonically increasing floor, enforced by CI, driven by the natural rhythm of development.
+Teams start with a handful of proven requirements. Each sprint, they add a few more. A requirement once proven that
+turns red shows up as `failed` on the next collect. Regression is visible. Progress is durable. This is how real
+adoption works — not a mandate from above, but a rising floor, enforced by CI, driven by the natural rhythm of
+development.
 
 ### One file is enough
 
-A single `spec/behaviors/auth.spec` file with three behaviors and their verify declarations already gives an AI agent more information than 20 pages of README. The minimum viable spec is tiny. The maximum is unbounded.
+A single `spec/requirements.spec` file with three requirements already gives an AI agent more information than 20 pages of README. The minimum viable spec is tiny. The maximum is unbounded.
 
 ---
 
@@ -389,25 +451,13 @@ A single `spec/behaviors/auth.spec` file with three behaviors and their verify d
 No existing tool provides all six capabilities:
 
 1. A specification language with compiler validation
-2. Test intent declaration in the spec (verify/scenario)
-3. Linkage from spec entities to actual test files
+2. Requirements, plans and truths as checked entities in the spec
+3. Linkage from spec entities to actual tests, written in the tests
 4. Consumption of test results for pass/fail proof
-5. A four-level traceability matrix (declared → linked → executed → passing)
+5. A traceability thread per requirement (declared → named → run → passing)
 6. Designed for AI agent consumption
 
 TRLC gets layer one. Serenity BDD gets layers four and five. Allure gets layer four. DOORS/Jama/Polarion cover layers one through five, behind a GUI, behind a six-figure contract. No tool provides all six. SpecForge does.
-
-### Spec-as-prompt
-
-The killer differentiator. A `verify` statement is three things simultaneously:
-
-```
-verify unit "validates email uniqueness under concurrent registration"
-```
-
-For a **human reviewer**, this is a requirement. For a **test framework**, this is an expectation mapped to a function name via deterministic slugification. For an **AI agent**, this is an instruction — what to test, what property to verify, what the acceptance criterion is.
-
-This triple identity — requirement, expectation, instruction — is the architecture. Write it once, and three consumers use it for three different purposes. No other tool treats specifications as agent prompts.
 
 ### The feedback loop advantage
 
@@ -415,11 +465,11 @@ Allure produces beautiful reports. And they are endpoints. They do not feed back
 
 ### Developer-first, not enterprise-first
 
-DOORS costs $10,000 per seat. Polarion requires a dedicated administrator. SpecForge is `cargo install specforge-cli`. One command. No account. No license key. A developer can go from zero to a validated spec graph in sixty seconds, alone, without asking anyone for permission.
+DOORS costs $10,000 per seat. Polarion requires a dedicated administrator. SpecForge is one binary. No account. No license key. A developer can go from zero to a validated spec graph in sixty seconds, alone, without asking anyone for permission.
 
 ### The standard play
 
-`specforge-report.json` is an open format. If Allure adds an exporter, SpecForge wins. If a new Rust test framework adopts the format natively, SpecForge wins. The moat is the standard, not the tool. Ten compilers producing the same graph schema is success. The value is in the shared contract that an ecosystem forms around.
+The fact schema is open. If a new Rust test framework writes JUnit, a pack reads it. The moat is the standard, not the tool. Ten compilers producing the same graph schema is success. The value is in the shared contract that an ecosystem forms around.
 
 ---
 
@@ -427,36 +477,33 @@ DOORS costs $10,000 per seat. Polarion requires a dedicated administrator. SpecF
 
 ### Test traceability as a graph primitive
 
-Every entity in the graph has two kinds of relationships: structural and operational. Structural relationships describe architecture — a behavior references a port. Operational relationships describe reality — a behavior has four tests, three pass. Both belong in the graph because agents need both to do their jobs.
+Every entity in the graph has two kinds of relationships: structural and operational. Structural relationships describe intent — a requirement sits in a phase. Operational relationships describe reality — a requirement has four tests, three pass. Both belong in the graph because agents need both to do their jobs.
 
-The Graph Protocol represents coverage as a four-level progression on every testable entity. These levels are not metadata. They are graph state. An agent reading the graph sees them the same way it sees edge labels and field values — as structured, typed, queryable data.
-
-### The report format as a micro-standard
-
-`specforge-report.json` is deliberately simple. An array of entities, each with test results. The entire schema fits in a compact JSON Schema. A junior developer can write an adapter in an afternoon. Any test runner that emits this format automatically participates in the traceability loop.
+A test's `names` edge and its status are not metadata. They are graph state. An agent reading the graph sees them the
+same way it sees edge labels and field values — as structured, typed, queryable data.
 
 ### Multi-language graph consistency
 
-A polyglot project's graph contains Rust behaviors and TypeScript behaviors. Both have the same coverage fields. Both show the same four-level progression. The graph schema doesn't know or care about the source language. This is what a standard means.
+A polyglot project's graph holds Rust tests and JavaScript tests. Both are the same `test` kind with the same fields. Both reach a requirement the same way. The graph schema doesn't know or care about the source language. This is what a standard means.
 
 ### The network effect
 
-Every language integration that produces `specforge-report.json` makes every other integration more valuable. Every AI agent that learns to read coverage data from the Graph Protocol benefits from all language integrations simultaneously. The flywheel accelerates with each new integration.
+Every language pack that produces `@code/core` facts makes every other pack more valuable. Every AI agent that learns to read test facts from the graph benefits from all language integrations simultaneously. The flywheel accelerates with each new integration.
 
-The graph without coverage is a blueprint. The graph with coverage is a living system. Standards win when they describe living systems.
+The graph without test facts is a blueprint. The graph with them is a living system. Standards win when they describe living systems.
 
 ---
 
 ## What This Is NOT
 
-**Not a test framework.** `cargo test` and `cargo-nextest` run tests. SpecForge's compiler never executes anything; `specforge collect` runs the one command `@specforge/cargo-test` declares, after you approve it, and reads the results. The boundary is absolute.
+**Not a test framework.** `cargo test` and `cargo-nextest` run tests. SpecForge's compiler never executes anything; `specforge collect` runs the one command `@rust/test` declares, after you approve it, and reads the results. The boundary is absolute.
 
-**Not a code coverage tool.** Spec coverage and code coverage are orthogonal. Both matter. Both should be measured. They answer different questions. @specforge/rust measures spec coverage — "did we test what the spec says?" — not code coverage — "did our tests touch all the code?"
+**Not a code coverage tool.** Requirement proof and code coverage are orthogonal. Both matter. Both should be measured. They answer different questions. The Rust test pack measures proof — "did we test what the spec says?" — not code coverage — "did our tests touch all the code?"
 
-**Not a Rust framework.** @specforge/rust does not change how you write Rust code, structure your crates, or organize your tests. It observes what you already do and maps it to your specifications.
+**Not a Rust framework.** The Rust packs do not change how you write Rust code, structure your crates, or organize your tests. They observe what you already do and map it to your specifications.
 
-**Not the last language integration.** It is the first. And the pattern it establishes — a runner extension, an in-test annotation, a universal report format — scales to every language an AI agent will ever need to understand.
+**Not the last language integration.** It is the first. And the pattern it establishes — packs that read the project, an in-test annotation, one fact schema — scales to every language an AI agent will ever need to understand.
 
 ---
 
-*@specforge/rust closes the loop between what the spec says and what the tests prove. The graph remembers. The agent reads. The system improves. Every test run makes the next agent task more accurate. This is not a feature. It is the mechanism by which structured intent becomes verified reality.*
+*The Rust packs close the loop between what the spec says and what the tests prove. The graph remembers. The agent reads. The system improves. Every test run makes the next agent task more accurate. This is not a feature. It is the mechanism by which structured intent becomes verified reality.*

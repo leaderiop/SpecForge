@@ -20,7 +20,6 @@ CORE_DIRS=(
   crates/pipeline/graph/src
   crates/surfaces/lsp/src
   crates/surfaces/mcp/src
-  crates/leaf/coverage/src
   crates/app/ops/src
   crates/adapters/ops-registry/src
   crates/adapters/registry-wire/src

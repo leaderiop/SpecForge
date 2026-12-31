@@ -182,6 +182,32 @@ fn settings_lines_never_print_a_secret_of_any_shape() {
     assert!(!all.contains("SECRET") && !all.contains("4242"), "{all}");
 }
 
+/// A Serply key, a string or held in an object, is reported by its variable like Brave's, never printed.
+#[test]
+fn a_serply_search_key_is_never_printed() {
+    for config in [
+        json!({"serply_search": "sk-SECRET-SERPLY"}),
+        json!({"serply_search": {"api_key": "sk-SECRET-SERPLY"}}),
+        json!({"serply_search.api_key": "sk-SECRET-SERPLY"}),
+    ] {
+        let (lines, entries) = run(config.clone(), &[]);
+        assert_eq!(
+            lines,
+            ["specforge settings set @gsd/core serply_search true"],
+            "{config}"
+        );
+        assert_eq!(entries.len(), 1, "{entries:?}");
+        let (key, _, reason) = &entries[0];
+        assert_eq!(key, "serply_search");
+        assert!(
+            reason.contains("SERPLY_API_KEY") && reason.contains("not printed"),
+            "{reason}"
+        );
+        let all = format!("{lines:?}{entries:?}");
+        assert!(!all.contains("SECRET"), "{all}");
+    }
+}
+
 #[test]
 fn settings_lines_report_what_has_no_line() {
     let (lines, entries) = run(
@@ -225,8 +251,27 @@ fn settings_lines_report_what_has_no_line() {
         reason("workflow.auto_prune_state"),
         "STATE.md is derived, nothing to prune"
     );
-    assert_eq!(reason("made_up"), "not a gsd-core 1.19 setting");
+    assert_eq!(reason("made_up"), "not a gsd-core setting");
     assert_eq!(reason("a;rm.b"), "not a setting name");
+}
+
+/// gsd-core ignores `claude_orchestration.min_agent_sdk_version` since v1.21.0 (#6070): the import says it is not
+/// applicable and why, and prints no line for it.
+#[test]
+fn min_agent_sdk_version_is_not_applicable() {
+    let (lines, entries) = run(
+        json!({"claude_orchestration": {"min_agent_sdk_version": "0.3.149", "enabled": true}}),
+        &[],
+    );
+    assert_eq!(
+        lines,
+        ["specforge settings set @gsd/core claude_orchestration.enabled true"]
+    );
+    assert_eq!(entries.len(), 1, "{entries:?}");
+    let (key, outcome, reason) = &entries[0];
+    assert_eq!(key, "claude_orchestration.min_agent_sdk_version");
+    assert_eq!(*outcome, Outcome::Unmapped);
+    assert!(reason.contains("#6070"), "{reason}");
 }
 
 #[test]
@@ -235,6 +280,7 @@ fn settings_lines_map_gsds_loose_shapes() {
         json!({
             "resolve_model_ids": "omit",
             "agent_tools": {"*": ["Read"], "gsd-planner": ["Bash"]},
+            "model_overrides": {"gsd-executor:tdd-red": "opus", "gsd-executor:tdd-green-refactor": "haiku"},
             "model_profile_overrides": {
                 "claude": {"opus": "claude-opus-4", "haiku": {"model": "h", "reasoning_effort": "low"}}
             },
@@ -246,6 +292,8 @@ fn settings_lines_map_gsds_loose_shapes() {
         [
             "specforge settings set @gsd/core agent_tools.all 'Read'",
             "specforge settings set @gsd/core agent_tools.gsd-planner 'Bash'",
+            "specforge settings set @gsd/core model_overrides.gsd-executor.tdd-green-refactor 'haiku'",
+            "specforge settings set @gsd/core model_overrides.gsd-executor.tdd-red 'opus'",
             "specforge settings set @gsd/core model_profile_overrides.claude.haiku --value-json '{\"model\":\"h\",\"reasoning_effort\":\"low\"}'",
             "specforge settings set @gsd/core model_profile_overrides.claude.opus --value-json '{\"model\":\"claude-opus-4\"}'",
             "specforge settings set @gsd/core resolve_model_ids omit",

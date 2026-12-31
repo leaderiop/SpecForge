@@ -6,15 +6,18 @@
 //! prompt's own boundary, after which every word is plain text. `specforge <short> <id>` renders the same prompt
 //! when no command of the extension has the name ([`crate::extension_command`]).
 
+use crate::extension_command::asks_for_json;
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal};
 use crate::project::ProjectArg;
-use crate::terminal::{Terminal, errln, outln};
-use specforge_ops::OpErrorKind;
+use crate::terminal::{Stream, Terminal, errln};
+use serde_json::json;
+use specforge_ops::extension::command::RunError;
 use specforge_ops::extension::prompt::{ExtensionPrompts, PromptArgs, RenderError, render};
 use specforge_ops::host::Host;
 use specforge_ops::view::ProjectView;
+use specforge_ops::{OpError, OpErrorKind};
 use specforge_project::CompiledProject;
-use specforge_protocol_types::PromptDescriptor;
+use specforge_protocol_types::{CommandFormat, PromptDescriptor};
 
 /// `specforge prompt`'s command line.
 #[derive(clap::Args)]
@@ -74,11 +77,20 @@ impl Args {
 
     pub(crate) fn run(self, terminal: &Terminal, ports: &specforge_effects::Ports) -> Exit {
         let rest = self.words();
+        // Asked for before the prompt or among its words: every refusal is in it, the first one too.
+        let format = match asks_for_json(&rest, false) {
+            true => OutputFormat::Json,
+            false => self.output.format,
+        };
         let project = match self.project_of(&rest).compile(ports) {
             Ok(project) => project,
+            Err(error) if format == OutputFormat::Json => {
+                refused(error.as_ref(), terminal);
+                return Exit::Failed;
+            }
             Err(error) => return Refusal::fixed().report(terminal, &error),
         };
-        run_in(&project, &self.name, rest, self.output.format, terminal)
+        run_in(&project, &self.name, rest, format, terminal)
     }
 }
 
@@ -127,12 +139,29 @@ pub(crate) fn served(
     let prompts = ExtensionPrompts::build(&view);
     let cli_name = specforge_protocol_types::command_args::option_name(id);
     let Some(prompt) = prompts.by_cli_name(short, &cli_name) else {
-        errln!(terminal, "error: no prompt '{short}.{id}' in the project");
+        let named = crate::shown::line(&format!("{short}.{id}"));
+        let env = project.environment();
+        let unsaid = specforge_ops::extension::undeclared(env);
+        let message = match unsaid.or_else(|| env.registries().refused_short(short)) {
+            Some(why) => format!(
+                "no prompt '{named}' in the project, which cannot say every prompt its extensions contribute: {}",
+                crate::shown::line(&why)
+            ),
+            None => format!("no prompt '{named}' in the project"),
+        };
         let served: Vec<String> = prompts
             .all()
             .iter()
             .map(|p| format!("{}.{}", p.short(), p.id()))
             .collect();
+        if format == OutputFormat::Json || asks_for_json(&rest, false) {
+            let kind = OpErrorKind::EntityNotFound;
+            let error = OpError::new(kind, "unknown_prompt", message)
+                .with_data(&json!({ "prompts": served }));
+            refused(&error, terminal);
+            return Exit::Unjudged;
+        }
+        errln!(terminal, "error: {message}");
         if !served.is_empty() {
             errln!(terminal, "  prompts: {}", served.join(", "));
         }
@@ -140,35 +169,43 @@ pub(crate) fn served(
     };
     // The host's options stand before the first `--`; that `--` is the host's, and ends them (ADR 0314). A second
     // one is the prompt's own, and is left for it.
+    let words = rest.clone();
     let mut options = || -> Result<(Option<String>, Option<String>), String> {
         take(&mut rest, "path")?;
         let chosen = take(&mut rest, "format")?;
         Ok((chosen, take(&mut rest, "host")?))
     };
+    // `options` takes the format out of the words, and may stop before it.
+    let asked = asks_for_json(&words, false);
     let (chosen, host) = match options() {
         Ok(options) => options,
         Err(message) => {
-            errln!(terminal, "error: {message}");
-            return Exit::Unjudged;
+            if asked {
+                format = OutputFormat::Json;
+            }
+            return misused(message, format, terminal);
         }
     };
     match chosen.as_deref() {
         Some("json") => format = OutputFormat::Json,
         Some("human") | None => {}
         Some(other) => {
-            errln!(terminal, "error: unknown format '{other}': human or json");
-            return Exit::Unjudged;
+            let message = format!(
+                "unknown format '{}': human or json",
+                crate::shown::line(other)
+            );
+            return misused(message, format, terminal);
         }
     }
     let host = match host {
         Some(flag) => match Host::from_flag(&flag) {
             Some(host) => Some(host),
             None => {
-                errln!(
-                    terminal,
-                    "error: unknown host '{flag}': claude-code, codex or cursor"
+                let message = format!(
+                    "unknown host '{}': claude-code, codex or cursor",
+                    crate::shown::line(&flag)
                 );
-                return Exit::Unjudged;
+                return misused(message, format, terminal);
             }
         },
         None => None,
@@ -181,55 +218,79 @@ pub(crate) fn served(
             match format {
                 OutputFormat::Json => terminal.json(&rendered.document()),
                 OutputFormat::Human => {
+                    // Each message is prose the runtime read whole: through the display door (D-31).
                     for message in &rendered.messages {
-                        outln!(terminal, "{}", message.text);
+                        let text = crate::shown::prose(&message.text);
+                        terminal.write_document(Stream::Out, &format!("{text}\n"));
                     }
-                    outln!(
-                        terminal,
-                        "{}",
-                        serde_json::to_string_pretty(&rendered.payload)
-                            .expect("a payload serializes")
-                    );
+                    terminal.json(&rendered.payload);
                 }
             }
             Exit::Passed
         }
-        Err(error) => failed(&error, format, terminal),
+        Err(error) => failed(error, format, terminal),
     }
+}
+
+/// `error` on stderr, as `--format json` writes a prompt's refusal: `{code, message, suggestion, data}` on one line.
+fn refused(error: &OpError, terminal: &Terminal) {
+    let refused = crate::shown::refusal(&json!({
+        "code": error.code, "message": error.message, "suggestion": error.suggestion, "data": error.data(),
+    }));
+    terminal.json_line(Stream::Err, &refused);
+}
+
+/// One of the host's own options that does not read, in the format asked for: exit 2.
+fn misused(message: String, format: OutputFormat, terminal: &Terminal) -> Exit {
+    match format {
+        OutputFormat::Json => {
+            refused(
+                &OpError::new(OpErrorKind::InvalidInput, "invalid_input", message),
+                terminal,
+            );
+        }
+        OutputFormat::Human => errln!(terminal, "error: {message}"),
+    }
+    Exit::Unjudged
 }
 
 /// A prompt that did not render, on stderr in the format asked for, and the exit code: 2 for an argument the
 /// declaration refuses, as the arg rule of a command, else 1.
-fn failed(error: &RenderError, format: OutputFormat, terminal: &Terminal) -> Exit {
-    let (refusal, usage) = match error {
-        RenderError::Refused(e) => (
-            Some(e),
-            matches!(
+fn failed(error: RenderError, format: OutputFormat, terminal: &Terminal) -> Exit {
+    let (error, exit) = match error {
+        RenderError::Refused(e) => {
+            let usage = matches!(
                 e.kind,
                 OpErrorKind::InvalidInput | OpErrorKind::EntityNotFound
-            ),
-        ),
-        RenderError::Gate(e) => (Some(e), false),
-        RenderError::Call(_) => (None, false),
+            );
+            (e, if usage { Exit::Unjudged } else { Exit::Failed })
+        }
+        RenderError::Gate(e) => (e, Exit::Failed),
+        // An export that did not answer, as a command's is written.
+        RenderError::Call(call) => {
+            let format = match format {
+                OutputFormat::Json => CommandFormat::Json,
+                OutputFormat::Human => CommandFormat::Human,
+            };
+            let text = crate::extension_command::written(&RunError::Call(call), format);
+            crate::extension_command::write_refusal(terminal, format, &text);
+            return Exit::Failed;
+        }
     };
-    let text = match (refusal, format) {
-        (Some(e), OutputFormat::Json) => serde_json::json!({
-            "code": e.code, "message": e.message, "suggestion": e.suggestion, "data": e.data,
-        })
-        .to_string(),
-        (Some(e), OutputFormat::Human) => crate::extension_command::failed_gate(e),
-        (None, _) => match error {
-            RenderError::Call(call) => crate::extension_command::call_text(&call.diagnostic()),
-            _ => unreachable!("only a call has no refusal"),
-        },
-    };
-    errln!(terminal, "{}", text.trim_end());
-    if usage { Exit::Unjudged } else { Exit::Failed }
+    match format {
+        OutputFormat::Json => refused(&error, terminal),
+        OutputFormat::Human => {
+            let text = crate::extension_command::failed_gate(&error);
+            terminal.write_document(Stream::Err, &format!("{}\n", text.trim_end()));
+        }
+    }
+    exit
 }
 
 /// The prompt `declared`, routed as `cli_name`, as a subcommand of its extension's command line: what completions and `--help` list. Its arguments are
 /// the declaration's, each as a command's would be (a required one positional, a bool a flag, any other an option),
-/// then the host's own `--host`, `--path` and `--format`.
+/// then the host's own `--host`, `--path` and `--format`. An option of the prompt's own with one of these names is not
+/// listed: before the first `--` the name is the host's, and nothing completes what stands after it (ADR 0314).
 pub(crate) fn subcommand(cli_name: &str, declared: &PromptDescriptor) -> clap::Command {
     use clap::{Arg, ArgAction};
     use specforge_protocol_types::command_args::option_name;
@@ -237,7 +298,16 @@ pub(crate) fn subcommand(cli_name: &str, declared: &PromptDescriptor) -> clap::C
         .about(format!("{} (prompt)", declared.title))
         .long_about(declared.description.clone());
     for arg in &declared.args {
-        let mut clap_arg = Arg::new(arg.name.clone());
+        let hosts = ["host", ProjectArg::NAME, OutputArg::NAME].contains(&&*option_name(&arg.name));
+        if hosts && (arg.field_type == "bool" || !arg.required) {
+            continue;
+        }
+        // clap knows an argument by its id: a positional one of a host option's name is another.
+        let id = match hosts {
+            true => format!("{}_argument", arg.name),
+            false => arg.name.clone(),
+        };
+        let mut clap_arg = Arg::new(id);
         clap_arg = if arg.field_type == "bool" {
             clap_arg
                 .long(option_name(&arg.name))

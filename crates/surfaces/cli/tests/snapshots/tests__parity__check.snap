@@ -5,13 +5,15 @@ expression: snapshot
 {
   "both": {
     "check": {
-      "diagnostics": [],
+      "diagnostics": [
+        "Info I204"
+      ],
       "ok": true
     },
     "config": {
       "extensions": [
-        "@specforge/software",
-        "@specforge/governance"
+        "@specforge/checks",
+        "@gsd/core"
       ],
       "name": "demo",
       "registries": [
@@ -24,9 +26,21 @@ expression: snapshot
       "spec_root": "spec",
       "version": "0.1.0"
     },
-    "document": [],
+    "document": [
+      {
+        "code": "I204",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "not in a git repository: nothing is judged against history",
+        "severity": "Info",
+        "span": null,
+        "suggestion": null,
+        "title": "Nothing judged against history"
+      }
+    ],
     "files": {
-      "spec/main.spec": "behavior alpha \"Alpha\" {\n  category core\n  contract \"The system MUST work\"\n}\n"
+      "spec/main.spec": "requirement alpha \"Alpha\" {\n  text     \"The system works\"\n  category \"Core\"\n  tier     v2\n}\n"
     },
     "ok": true
   },

@@ -33,6 +33,7 @@ const SECRETS: &[(&str, &str)] = &[
     ("ref_search_key", "REF_API_KEY"),
     ("perplexity_key", "PERPLEXITY_API_KEY"),
     ("jina_key", "JINA_API_KEY"),
+    ("serply_search_key", "SERPLY_API_KEY"),
 ];
 
 fn severity(s: Severity) -> ValidationSeverity {

@@ -41,7 +41,75 @@ fn tls_rejection_is_one_class() {
             OutcomeClass::Unreachable(Unreachable::Tls),
             "{outcome:?}"
         );
+        // Told apart from a server that speaks no TLS: its certificate is one this machine does not trust.
+        assert_eq!(
+            outcome.cause,
+            Some(specforge_effects::Cause::UntrustedCertificate),
+            "{outcome:?}"
+        );
         assert!(outcome.body.is_empty());
+    }
+}
+
+/// A server that answers in neither TLS nor HTTP (an SSH banner): `https://` to it met no TLS, `http://` no HTTP,
+/// each its own cause beside the class (`tls`, and the `reset` every other failure to read an answer is), so a
+/// person reads which.
+/// A server that speaks first (an SSH banner on accept) and holds the connection until the client has written: an
+/// `https://` call reads it as no TLS, an `http://` one as no HTTP, on every run, whether hyper read the banner before
+/// it wrote the request (its unexpected message) or after (a head it cannot parse).
+#[test]
+fn a_server_that_speaks_neither_tls_nor_http_is_told_apart() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { continue };
+            let _ = stream.write_all(b"SSH-2.0-OpenSSH_9.6\r\n");
+            // to the end: a close with bytes unread is a reset, and Windows drops the banner with it
+            let _ = std::io::copy(&mut stream, &mut std::io::sink());
+        }
+    });
+    // The banner first, then a pause before the server reads: hyper sees bytes while no request is in flight.
+    let early = TcpListener::bind("127.0.0.1:0").unwrap();
+    let early_port = early.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for stream in early.incoming() {
+            let Ok(mut stream) = stream else { continue };
+            let _ = stream.write_all(b"SSH-2.0-OpenSSH_9.6\r\n");
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            // to the end: a close with bytes unread is a reset, and Windows drops the banner with it
+            let _ = std::io::copy(&mut stream, &mut std::io::sink());
+        }
+    });
+    for _ in 0..20 {
+        let http =
+            Client::new().request(&private(&format!("http://127.0.0.1:{early_port}/")), &Any);
+        assert_eq!(
+            http.cause,
+            Some(specforge_effects::Cause::NotHttp),
+            "{http:?}"
+        );
+    }
+    let https = Client::new().request(&private(&format!("https://127.0.0.1:{port}/")), &Any);
+    assert_eq!(
+        (https.class, https.cause),
+        (
+            OutcomeClass::Unreachable(Unreachable::Tls),
+            Some(specforge_effects::Cause::NotTls)
+        ),
+        "{https:?}"
+    );
+    for _ in 0..20 {
+        let http = Client::new().request(&private(&format!("http://127.0.0.1:{port}/")), &Any);
+        assert_eq!(
+            http.cause,
+            Some(specforge_effects::Cause::NotHttp),
+            "{http:?}"
+        );
+        assert!(
+            matches!(http.class, OutcomeClass::Unreachable(_)),
+            "{http:?}"
+        );
     }
 }
 

@@ -139,11 +139,11 @@ fn a_json_key_is_located_at_its_text() {
     let y = locate(text, &["a", "y"]).unwrap();
     assert_eq!(&text[y.value], "2");
 
-    // Lines and columns: 1-based, columns in characters.
+    // Lines and columns: 1-based, columns in bytes like every host span (`é` is two).
     let text = "{\n  \"é\": {\"k\": 1}\n}";
     let k = locate(text, &["é", "k"]).unwrap();
     let at = span(text, "specforge.json", k.key.unwrap());
-    assert_eq!((at.start_line, at.start_col, at.end_col), (2, 9, 12));
+    assert_eq!((at.start_line, at.start_col, at.end_col), (2, 10, 13));
     assert_eq!(at.file.as_str(), "specforge.json");
 
     // Not JSON: indexed as far as it is well formed.

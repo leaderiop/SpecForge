@@ -1,4 +1,4 @@
-//! Ported from gsd-core v1.19.0 src/edge-probe.cts, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 src/edge-probe.cts, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! The edge probe, the engine's first adapter: the five data and behaviour shapes a requirement's prose shows, the
 //! closed taxonomy of eight edge categories each shape raises, the proposal of one unresolved row per raised category

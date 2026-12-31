@@ -242,8 +242,8 @@ fn schema_states_which_field_a_refusal_is_about() {
 /// project. The `published-schemas` gate check runs this module.
 mod published {
     use crate::compiled_support::{
-        TestProject, built, checked, exported, exported_text, exported_with, published, schema_of,
-        specs,
+        TestProject, built, built_on_gsd, checked, exported, exported_text, exported_with,
+        published, schema_of, specs,
     };
     use specforge_ops::analysis::check::CheckOptions;
     use specforge_ops::read::export::{FORMAT, Format, Request, Schema};
@@ -253,19 +253,35 @@ mod published {
     use specforge_test_macros::test as specforge_test;
     use std::collections::BTreeSet;
 
-    /// SOFTWARE in a project that enables @specforge/software, so the
-    /// schema has registered kinds and edge types.
-    fn software_project() -> (TestProject, CompiledProject) {
+    /// specs::ROADMAP in a project that enables specs::GSD, so the schema has
+    /// registered kinds and edge types.
+    fn gsd_project() -> (TestProject, CompiledProject) {
         let project = TestProject::new()
-            .enabling(&["@specforge/software"])
+            .enabling(&specs::GSD)
             .config(|c| c["spec_root"] = "spec".into())
-            .file("spec/main.spec", specs::SOFTWARE);
+            .file("spec/main.spec", specs::ROADMAP);
         let compiled = project.compile();
         (project, compiled)
     }
 
-    /// The kinds @specforge/software registers.
-    const SOFTWARE_KINDS: [&str; 4] = ["behavior", "event", "port", "type"];
+    /// The kinds specs::ROADMAP holds, among those @gsd/core registers.
+    const ROADMAP_KINDS: [&str; 4] = ["decision", "milestone", "phase", "requirement"];
+
+    /// The edge types of the reference fields specs::ROADMAP writes.
+    const ROADMAP_EDGE_TYPES: [&str; 4] = [
+        "DecisionPhase",
+        "PhaseDependsOn",
+        "PhaseMilestone",
+        "PhaseRequirements",
+    ];
+
+    /// Field `name` of kind `kind` in a `specforge schema` document.
+    fn field<'a>(schema: &'a serde_json::Value, kind: &str, name: &str) -> &'a serde_json::Value {
+        let kinds = schema["entity_kinds"].as_array().unwrap();
+        let declared = kinds.iter().find(|k| k["name"] == kind).unwrap();
+        let fields = declared["fields"].as_array().unwrap();
+        fields.iter().find(|f| f["name"] == name).unwrap()
+    }
 
     /// The format `name` is, as `--format` parses it.
     fn format_named(name: &str) -> Format {
@@ -323,7 +339,7 @@ mod published {
 
     #[specforge_test(requirement = "FEATURE-120")]
     fn schema_command_outputs_valid_json() {
-        let (_project, compiled) = software_project();
+        let (_project, compiled) = gsd_project();
         let parsed = schema_of(&compiled, &SchemaRequest::default());
 
         assert_eq!(
@@ -332,34 +348,32 @@ mod published {
         );
         assert_eq!(
             names(&parsed["extensions"], "name"),
-            strings(&serde_json::json!(["@specforge/software"]))
+            strings(&serde_json::json!(["@gsd/core", "@specforge/checks"]))
         );
-        // Every kind the extension registers, with its field definitions.
+        // The kinds the roadmap uses are registered, with their field definitions.
+        let kinds = names(&parsed["entity_kinds"], "name");
+        assert!(
+            ROADMAP_KINDS.iter().all(|k| kinds.contains(*k)),
+            "{kinds:?}"
+        );
+        let goal = field(&parsed, "phase", "goal");
         assert_eq!(
-            names(&parsed["entity_kinds"], "name"),
-            SOFTWARE_KINDS.iter().map(|s| s.to_string()).collect()
+            (&goal["field_type"], &goal["required"]),
+            (&"string".into(), &true.into())
         );
-        let behavior = parsed["entity_kinds"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|k| k["name"] == "behavior")
-            .unwrap();
-        let contract = behavior["fields"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|f| f["name"] == "contract")
-            .expect("behavior.contract");
-        assert_eq!(contract["field_type"], "string");
-        assert_eq!(contract["source_extension"], "@specforge/software");
+        assert_eq!(goal["source_extension"], "@gsd/core");
+        let depends_on = field(&parsed, "phase", "depends_on");
+        assert_eq!(depends_on["field_type"], "reference_list");
+        assert_eq!(depends_on["edge"], "PhaseDependsOn");
+        let tier = field(&parsed, "requirement", "tier");
+        assert_eq!(tier["field_type"], "enum");
+        assert_eq!(
+            tier["enum_values"],
+            serde_json::json!(["v1", "v2", "out_of_scope"])
+        );
         // And its edge types.
         let edge_types = names(&parsed["edge_types"], "label");
-        for label in [
-            "BehaviorEnforcesInvariant",
-            "BehaviorProducesEvent",
-            "BehaviorUsesPort",
-        ] {
+        for label in ROADMAP_EDGE_TYPES {
             assert!(
                 edge_types.contains(label),
                 "{label} missing: {edge_types:?}"
@@ -369,26 +383,37 @@ mod published {
 
     #[test]
     fn schema_kind_filter_returns_single_kind() {
-        // Note: with GraphProtocolSchema::empty(), entity_kinds is empty.
-        // This test verifies the --kind flag behavior: unknown kind exits 1
-        let (_project, compiled) = built(&[("main.spec", specs::SOFTWARE)]);
+        let (_project, compiled) = gsd_project();
+        let phase = schema_of(
+            &compiled,
+            &SchemaRequest {
+                kind: Some("phase"),
+                ..Default::default()
+            },
+        );
+        assert_eq!(
+            names(&phase["entity_kinds"], "name"),
+            strings(&serde_json::json!(["phase"]))
+        );
 
-        // Any kind filter on empty schema is refused (kind not found; the command exits 1)
-        assert!(schema_refused(&compiled, "behavior"));
+        // Untyped on purpose: with no extension the schema registers no kind,
+        // so any kind filter is refused (kind not found; the command exits 1).
+        let (_bare, bare) = built(&[("main.spec", specs::REQUIREMENTS)]);
+        assert!(schema_refused(&bare, "requirement"));
     }
 
     #[test]
     fn schema_kind_filter_unknown_exits_one() {
-        let (_project, compiled) = built(&[("main.spec", specs::SOFTWARE)]);
+        let (_project, compiled) = gsd_project();
 
         assert!(schema_refused(&compiled, "nonexistent_kind"));
     }
 
     #[specforge_test(requirement = "FEATURE-048")]
     fn schema_publish_produces_json_schema_draft() {
-        let (_software, with_software) = software_project();
-        let (_bare, bare) = built(&[("main.spec", specs::SOFTWARE)]);
-        for compiled in [&with_software, &bare] {
+        let (_gsd, with_gsd) = gsd_project();
+        let (_bare, bare) = built(&[("main.spec", specs::REQUIREMENTS)]);
+        for compiled in [&with_gsd, &bare] {
             let parsed = published(compiled, Format::Graph);
             assert_eq!(
                 parsed["$schema"], "https://json-schema.org/draft/2020-12/schema",
@@ -403,133 +428,9 @@ mod published {
         }
     }
 
-    /// A project with an edge from nearly every reference field the software,
-    /// product and governance extensions declare.
-    const EDGES_SPEC: &str = r#"
-invariant graph_acyclic "Graph Acyclicity" {
-  guarantee "The dependency graph MUST be acyclic"
-}
-
-type parse_result "Parse Result" {
-  description "Result of a parse"
-}
-
-type typed_result "Typed Result" {
-  description    "A parse result with types"
-  extends        parse_result
-  composed_types [parse_result]
-}
-
-port file_reader "File Reader" {
-  direction inbound
-}
-
-event input_parsed "Input Parsed" {
-  payload parse_result
-}
-
-behavior parse_input "Parse Input" {
-  contract   "The system MUST parse all valid input"
-  invariants [graph_acyclic]
-  types      [parse_result]
-  ports      [file_reader]
-  produces   [input_parsed]
-  features   [fast_parsing]
-}
-
-behavior emit_output "Emit Output" {
-  contract "The system MUST emit structured output"
-  consumes [input_parsed]
-}
-
-feature fast_parsing "Fast Parsing" {
-  problem    "Users need quick feedback"
-  solution   "Incremental parsing"
-  depends_on [slow_parsing]
-}
-
-feature slow_parsing "Slow Parsing" {
-  problem  "Some input is large"
-  solution "Batch parsing"
-}
-
-persona developer "Developer" {
-  description  "Writes specs"
-  key_features [fast_parsing]
-}
-
-journey developer_workflow "Developer Workflow" {
-  description "A developer writes and validates specs"
-  flow        ["write a spec", "run check"]
-  persona     developer
-  features    [fast_parsing]
-}
-
-module parser_module "Parser Module" {
-  description   "Handles .spec file parsing"
-  features      [fast_parsing]
-  ports_defined [file_reader]
-}
-
-milestone v1_release "V1 Release" {
-  description "First stable release"
-  behaviors   [parse_input]
-  features    [fast_parsing]
-  modules     [parser_module]
-}
-
-deliverable cli_tool "CLI Tool" {
-  description   "The specforge CLI binary"
-  artifact_type "cli"
-  journeys      [developer_workflow]
-  modules       [parser_module]
-  milestones    [v1_release]
-}
-
-term spec_file "Spec File" {
-  definition "A .spec file"
-  module     parser_module
-}
-
-decision use_treesitter "Use Tree-Sitter" {
-  status           accepted
-  context          "We need a parser"
-  decision         "Use tree-sitter"
-  consequences     ["Fast incremental parsing"]
-  invariants       [graph_acyclic]
-  affects_features [fast_parsing]
-}
-
-constraint parse_latency "Parse Latency" {
-  category    performance
-  priority    critical
-  description "Parsing MUST finish in 100ms"
-  constrains  [parse_input]
-  protects    [graph_acyclic]
-}
-
-failure_mode parser_crash "Parser Crash" {
-  description        "The parser panics on bad input"
-  cause              "malformed input"
-  effect             "no output"
-  severity           "high"
-  affected_behaviors [parse_input]
-  invariant          graph_acyclic
-  threatens_features [fast_parsing]
-}
-"#;
-
     #[specforge_test(requirement = "FEATURE-048")]
     fn schema_publish_validates_a_real_export() {
-        let project = TestProject::new()
-            .enabling(&[
-                "@specforge/software",
-                "@specforge/product",
-                "@specforge/governance",
-            ])
-            .config(|c| c["spec_root"] = "spec".into())
-            .files(&[("spec/main.spec", EDGES_SPEC)]);
-        let compiled = project.compile();
+        let (_project, compiled) = gsd_project();
         let published = published(&compiled, Format::Graph);
         let export = exported(&compiled);
 
@@ -539,30 +440,10 @@ failure_mode parser_crash "Parser Crash" {
         assert_eq!(
             labels,
             strings(&serde_json::json!([
-                "affected_behaviors",
-                "affects_features",
-                "behaviors",
-                "composed_types",
-                "constrains",
-                "consumes",
                 "depends_on",
-                "extends",
-                "features",
-                "invariant",
-                "invariants",
-                "journeys",
-                "key_features",
-                "milestones",
-                "module",
-                "modules",
-                "payload",
-                "persona",
-                "ports",
-                "ports_defined",
-                "produces",
-                "protects",
-                "threatens_features",
-                "types"
+                "milestone",
+                "phase",
+                "requirements"
             ]))
         );
 
@@ -593,41 +474,30 @@ failure_mode parser_crash "Parser Crash" {
     }
 
     #[specforge_test(requirement = "FEATURE-018")]
-    fn schema_publish_validates_an_export_with_a_coerced_string_list() {
+    fn schema_publish_validates_an_export_with_coerced_values() {
         let project = TestProject::new()
-            .enabling(&["@specforge/software", "@specforge/governance"])
+            .enabling(&specs::GSD)
             .config(|c| c["spec_root"] = "spec".into())
             .files(&[(
                 "spec/main.spec",
-                r#"decision d1 "D" {
-  status accepted
-  context "c"
-  decision "x"
-  consequences "just a string"
-}
-failure_mode fm1 "F" {
-  cause "disk full"
-  effect "writes fail"
-  severity high
-  rpn "12"
-}
-"#,
+                "milestone v1 \"V1\" {\n  accomplishments \"just a string\"\n}\n",
             )]);
-        let compiled = project.compile();
-        let published = published(&compiled, Format::Graph);
-        let export = exported(&compiled);
-
-        let errors = conforms(&published, &export);
-        assert!(
-            errors.is_empty(),
-            "the export does not validate against the published schema:\n{}",
-            errors.join("\n")
-        );
+        // A quoted integer coerced to a number: `@test/vocabulary` declares `rpn` an integer.
+        let fm = "failure_mode fm1 \"F\" {\n  cause \"c\"\n  effect \"e\"\n  severity high\n  rpn \"12\"\n}\n";
+        let rpn = crate::vocabulary::compile(&[("main.spec", fm)]);
+        for compiled in [&project.compile(), &rpn.project] {
+            let errors = conforms(&published(compiled, Format::Graph), &exported(compiled));
+            assert!(
+                errors.is_empty(),
+                "the export does not validate against the published schema:\n{}",
+                errors.join("\n")
+            );
+        }
     }
 
     #[specforge_test(requirement = "FEATURE-048")]
     fn schema_publish_includes_node_kind_enum() {
-        let (_project, compiled) = software_project();
+        let (_project, compiled) = gsd_project();
         let parsed = published(&compiled, Format::Graph);
 
         // One node branch per kind an export can hold: the registered ones and
@@ -638,10 +508,9 @@ failure_mode fm1 "F" {
             .map(|k| k.to_string())
             .collect();
         let declared: BTreeSet<String> = kinds.difference(&structural).cloned().collect();
-        assert_eq!(
-            declared,
-            SOFTWARE_KINDS.iter().map(|s| s.to_string()).collect(),
-            "the node branches list every registered kind"
+        assert!(
+            ROADMAP_KINDS.iter().all(|k| declared.contains(*k)),
+            "the node branches list every registered kind: {declared:?}"
         );
         // The same set `specforge schema` reports as registered.
         let registered = schema_of(&compiled, &SchemaRequest::default());
@@ -650,7 +519,7 @@ failure_mode fm1 "F" {
 
     #[specforge_test(requirement = "FEATURE-048")]
     fn schema_publish_includes_edge_label_enum() {
-        let (_project, compiled) = software_project();
+        let (_project, compiled) = gsd_project();
         let parsed = published(&compiled, Format::Graph);
 
         // The embedded schema block names every registered edge type, no more.
@@ -661,13 +530,7 @@ failure_mode fm1 "F" {
         let listed = strings(&label["enum"]);
         let registered = schema_of(&compiled, &SchemaRequest::default());
         assert_eq!(listed, names(&registered["edge_types"], "label"));
-        for expected in [
-            "BehaviorEnforcesInvariant",
-            "BehaviorProducesEvent",
-            "BehaviorConsumesEvent",
-            "BehaviorUsesPort",
-            "EventCarriesPayloadType",
-        ] {
+        for expected in ROADMAP_EDGE_TYPES {
             assert!(listed.contains(expected), "{expected} missing: {listed:?}");
         }
 
@@ -684,38 +547,28 @@ failure_mode fm1 "F" {
             .filter(|f| f["edge"].is_string())
             .map(|f| f["name"].as_str().unwrap().to_string())
             .collect();
-        assert_eq!(
-            declaring,
-            strings(&serde_json::json!([
-                "composed_types",
-                "consumes",
-                "extends",
-                "features",
-                "invariants",
-                "payload",
-                "ports",
-                "produces",
-                "types"
-            ]))
-        );
+        for written in ["depends_on", "milestone", "phase", "requirements"] {
+            assert!(declaring.contains(written), "{written}: {declaring:?}");
+        }
         assert_eq!(strings(&edge_label["examples"]), declaring);
     }
 
     #[specforge_test(requirement = "FEATURE-120")]
     fn export_v2_schema_has_entity_kinds() {
-        let (_project, compiled) = built(&[("main.spec", specs::SOFTWARE)]);
+        let (_project, compiled) = built_on_gsd(&[("main.spec", specs::REQUIREMENTS)]);
 
         let parsed = exported(&compiled);
         assert_eq!(parsed["format_version"], "2.0");
         assert!(
-            parsed["schema"]["entity_kinds"].is_array(),
-            "V2 schema should have entity_kinds"
+            names(&parsed["schema"]["entity_kinds"], "name").contains("requirement"),
+            "V2 schema should have entity_kinds: {}",
+            parsed["schema"]
         );
     }
 
     #[specforge_test(requirement = "FEATURE-120")]
     fn export_v2_schema_has_edge_types() {
-        let (_project, compiled) = software_project();
+        let (_project, compiled) = gsd_project();
         let parsed = exported(&compiled);
 
         // Format 2.0, carrying the project's schema.
@@ -726,7 +579,7 @@ failure_mode fm1 "F" {
             "the embedded schema is the project's"
         );
         assert!(
-            names(&parsed["schema"]["edge_types"], "label").contains("BehaviorEnforcesInvariant"),
+            names(&parsed["schema"]["edge_types"], "label").contains("PhaseDependsOn"),
             "{}",
             parsed["schema"]["edge_types"]
         );
@@ -746,7 +599,7 @@ failure_mode fm1 "F" {
 
     #[specforge_test(requirement = "FEATURE-048")]
     fn export_schema_version_negotiation() {
-        let (_project, compiled) = built(&[("main.spec", specs::SOFTWARE)]);
+        let (_project, compiled) = built_on_gsd(&[("main.spec", specs::REQUIREMENTS)]);
         let versioned = |version: &'static str| {
             exported_text(
                 &compiled,
@@ -807,8 +660,8 @@ behavior gamma "G" { contract "first" features [alpha] }
                 c["name"] = "s".into();
                 c["spec_root"] = "src".into();
             })
-            .enabling(&["@specforge/product"])
-            .file("src/a.spec", "type W { id string @unique }");
+            .enabling(&specs::GSD)
+            .file("src/a.spec", specs::REQUIREMENTS);
         let compiled = project.compile();
 
         let run = |fmt: &str| {
@@ -940,11 +793,11 @@ behavior gamma "G" { contract "first" features [alpha] }
     /// The projects whose exports must validate against what they publish.
     const PUBLISHED_PROJECTS: [&str; 9] = [
         ".",
-        "integrations/rust/spec",
+        "integrations/rust",
         "examples/todo-app",
         "examples/shop",
         "crates/surfaces/cli/tests/fixtures/parity/clean",
-        "crates/surfaces/cli/tests/fixtures/parity/body_parser_type",
+        "crates/surfaces/cli/tests/fixtures/parity/one_criterion",
         "crates/surfaces/cli/tests/fixtures/read_views/rv1",
         "crates/surfaces/cli/tests/fixtures/coverage/fx1",
         "xtask/tests/fixtures/requirement-links",
@@ -968,13 +821,14 @@ behavior gamma "G" { contract "first" features [alpha] }
 
     #[specforge_test(requirement = "FEATURE-048")]
     fn agent_exports_validate_against_their_published_schema() {
+        let spec = format!(
+            "spec \"fixture\" {{\n  version \"1.0\"\n}}\n{}",
+            specs::REQUIREMENTS
+        );
         let project = TestProject::new()
-        .enabling(&["@specforge/software", "@specforge/governance"])
-        .config(|c| c["spec_root"] = "spec".into())
-        .files(&[(
-            "spec/main.spec",
-            "spec \"fixture\" {\n  version \"1.0\"\n}\n\nbehavior register \"Register\" {\n  contract \"registers an id\"\n}\n",
-        )]);
+            .enabling(&specs::GSD)
+            .config(|c| c["spec_root"] = "spec".into())
+            .files(&[("spec/main.spec", &spec)]);
         let compiled = project.compile();
         for with_schema in [false, true] {
             for format in ["context", "brief"] {
@@ -1001,78 +855,56 @@ behavior gamma "G" { contract "first" features [alpha] }
         }
     }
 
+    /// A project of the roadmap kinds writing a block list, an enum list, a date, a string list, an enum and a bool.
     const ADMITTED_SPEC: &str = r#"spec "fixture" {
   version "1.0"
 }
 
-invariant unique_ids "Unique ids" {
-  guarantee "ids are unique"
-  expression expr {
-    duplicates < 1
-    collisions <= 0
-  }
+project halo "Halo" {
+  name       "Halo"
+  what       "A desk lamp that follows the day"
+  core_value "Light that needs no setup"
+  context    "A small hardware launch"
+  constraints [
+    { kind budget what "One production run" why "the approved budget" },
+  ]
 }
 
-behavior register "Register" {
-  contract   "registers an id"
-  invariants [unique_ids]
-  produces   [registered]
-  requires {
-    id_free "the id is not taken"
-  }
-  ensures {
-    id_taken "the id is taken"
-  }
-  maintains {
-    unique_ids "ids stay unique"
-  }
+requirement LIGHT-01 "Light that follows the day" {
+  text     "The lamp warms its colour through the afternoon"
+  category "Product"
+  tier     v1
+  defined  2026-07-02
+  shapes   [numeric_range, stateful]
 }
 
-type Registration "Registration" {
-  id     string
-  fields RegistrationFields
-  kind   string
+milestone v1 "Launch" {
+  goal            "Ship the lamp"
+  accomplishments ["The lamp ships"]
 }
 
-type RegistrationFields "Registration fields" {
-  entries string[]
+phase 01 "Product" {
+  milestone        v1
+  slug             "product"
+  goal             "The light behaves as promised"
+  mode             standard
+  requirements     [LIGHT-01]
+  success_criteria ["The shift is visible", "The dial works alone"]
 }
 
-event registered "Registered" {
-  payload Registration
-  sync {
-    timeout "5s"
-  }
-}
-
-failure_mode clash "Clash" {
-  cause    "two writers"
-  effect   "duplicate ids"
-  severity "high"
-  rpn      12
-  post_mitigation {
-    severity low
-    rpn      2
-  }
-}
-
-decision d1 "D" {
-  status       accepted
-  context      "c"
-  decision     "x"
-  consequences 5
+decision dial_only "One dial" {
+  phase         01
+  text          "Every control is on the dial"
+  origin        context
+  reversibility costly
+  settled       true
 }
 "#;
 
     #[specforge_test(requirement = "FEATURE-048")]
     fn an_export_of_a_project_check_admits_validates_against_its_published_schema() {
         let project = TestProject::new()
-            .enabling(&[
-                "@specforge/software",
-                "@specforge/product",
-                "@specforge/governance",
-                "@specforge/formal",
-            ])
+            .enabling(&specs::GSD)
             .config(|c| c["spec_root"] = "spec".into())
             .files(&[("spec/main.spec", ADMITTED_SPEC)]);
         let compiled = project.compile();

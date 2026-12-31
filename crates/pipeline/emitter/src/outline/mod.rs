@@ -215,13 +215,18 @@ pub(crate) fn filter_dependencies(
 /// Each extension is one card, detailed to `options.detail`. The output
 /// shows the dependencies `options.deps` selects (in every format, JSON
 /// included), the enhancements and the cross-extension edges. It is drawn
-/// in `options.format`, each extension in its declared `theme_color`.
-pub fn export(declarations: &[ExtensionDeclaration], options: &OutlineOptions) -> String {
+/// in `options.format`, each extension in its declared `theme_color`. Its JSON is written for `reader` (a model reads
+/// its prose masked, D-30(1)).
+pub fn export(
+    declarations: &[ExtensionDeclaration],
+    options: &OutlineOptions,
+    reader: specforge_common::remedy::Reader,
+) -> String {
     let outline = OutlineIntermediate::of(declarations);
     match options.format {
         OutlineFormat::Markdown => markdown::render_markdown(&outline, options),
         OutlineFormat::Mermaid => mermaid::render_mermaid(&outline, options),
         OutlineFormat::Dot => dot::render_dot(&outline, options),
-        OutlineFormat::Json => json::render_json(&outline, options),
+        OutlineFormat::Json => json::render_json(&outline, options, reader),
     }
 }

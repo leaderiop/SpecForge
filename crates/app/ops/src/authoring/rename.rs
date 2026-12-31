@@ -18,6 +18,7 @@ use crate::view::EntityField;
 use crate::{Caller, OpError, OpErrorKind, Refusal, Wrote};
 use serde::Serialize;
 use specforge_common::Sym;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_graph::{Form, Holder, Node, written_tokens};
 use specforge_parser::lex::lex;
@@ -364,10 +365,10 @@ pub fn run_revised(
 /// spell, flattened beside it (ADR 0164 D3, ADR 0052 D2).
 #[derive(Debug, Clone, Serialize, Shape)]
 pub struct RenameDocument {
-    pub old_name: String,
-    pub new_name: String,
+    pub old_name: Data<String>,
+    pub new_name: Data<String>,
     /// The files the edits touch, relative to the project root, sorted.
-    pub affected_files: Vec<String>,
+    pub affected_files: Vec<Data<String>>,
     /// The rename was only planned: nothing was written.
     pub dry_run: bool,
 }
@@ -376,13 +377,14 @@ impl Renamed {
     /// The document `specforge.rename` answers.
     pub fn document(&self) -> RenameDocument {
         RenameDocument {
-            old_name: self.plan.old_id.clone(),
-            new_name: self.plan.new_id.clone(),
+            old_name: specforge_common::remedy::Data(self.plan.old_id.clone()),
+            new_name: specforge_common::remedy::Data(self.plan.new_id.clone()),
             affected_files: self
                 .plan
                 .change()
                 .affected_files()
                 .map(String::from)
+                .map(Data)
                 .collect(),
             dry_run: self.wrote.previewed(),
         }
@@ -397,7 +399,7 @@ mod tests {
 
     fn project(files: &[(&str, &str)]) -> (tempfile::TempDir, specforge_project::CompiledProject) {
         project_with_config(
-            r#"{"name":"r","extensions":["@specforge/software","@specforge/governance"]}"#,
+            r#"{"name":"r","extensions":["@specforge/checks","@gsd/core"]}"#,
             files,
         )
     }
@@ -436,12 +438,16 @@ mod tests {
         )
     }
 
-    const LIMIT: &str = "invariant session_limit \"Limit\" {\n  guarantee \"x\"\n}\n";
-    const LOGIN: &str = "behavior login \"Login\" {\n  invariants [session_limit]\n}\n";
+    /// A requirement, `session_limit`.
+    const LIMIT: &str =
+        "requirement session_limit \"Limit\" {\n  text \"x\"\n  category \"c\"\n  tier v1\n}\n";
+    /// Milestone `login` and its phase `01`, which holds `session_limit`.
+    const LOGIN: &str = "milestone login \"Login\" {\n}\n\nphase 01 \"Gate\" {\n  milestone login\n  slug \"gate\"\n  goal \"g\"\n  requirements [session_limit]\n  success_criteria [\"a\", \"b\"]\n}\n";
 
     #[specforge_test(requirement = "FEATURE-111")]
     fn a_config_that_hides_the_sources_refuses_the_rename() {
-        let hiding = r#"{"name":"r","extensions":["@specforge/software","@specforge/governance"],"spec_root":["spec"]}"#;
+        let hiding =
+            r#"{"name":"r","extensions":["@specforge/checks","@gsd/core"],"spec_root":["spec"]}"#;
         let (_dir, project) = project_with_config(hiding, &[("limit.spec", LIMIT)]);
         let refused = plan(&nav(&project), "session_limit", "session_cap").unwrap_err();
         assert_eq!(refused.error.code, "config_invalid");
@@ -455,7 +461,7 @@ mod tests {
         assert_eq!(refused.error.code, "config_invalid");
 
         // A problem the plan goes around plans as usual.
-        let around = r#"{"name":7,"extensions":["@specforge/software","@specforge/governance"]}"#;
+        let around = r#"{"name":7,"extensions":["@specforge/checks","@gsd/core"]}"#;
         let (_dir, project) = project_with_config(around, &[("limit.spec", LIMIT)]);
         assert!(plan(&nav(&project), "session_limit", "session_cap").is_ok());
     }
@@ -465,21 +471,23 @@ mod tests {
         let (dir, project) = project(&[("limit.spec", LIMIT), ("login.spec", LOGIN)]);
 
         let plan = plan(&nav(&project), "session_limit", "session_cap").unwrap();
+        // The harness ledger records the renamed `@gsd/core` entity too.
         assert_eq!(
             plan.change().affected_files().collect::<Vec<_>>(),
-            ["limit.spec", "login.spec"]
+            ["limit.spec", "login.spec", "specforge-harness"]
         );
         crate::authoring::apply::testing::apply(plan.change(), crate::testing::caller()).unwrap();
         let login = std::fs::read_to_string(dir.path().join("login.spec")).unwrap();
-        assert!(login.contains("invariants [session_cap]"), "{login}");
+        assert!(login.contains("requirements [session_cap]"), "{login}");
         let limit = std::fs::read_to_string(dir.path().join("limit.spec")).unwrap();
-        assert!(limit.starts_with("invariant session_cap "), "{limit}");
+        assert!(limit.starts_with("requirement session_cap "), "{limit}");
     }
 
     #[specforge_test(requirement = "FEATURE-111")]
     fn a_plan_leaves_prose_alone() {
-        let text = "invariant session_limit \"session_limit cap\" {\n  guarantee \"session_limit is never exceeded\"\n}\n\
-                    behavior login \"Login\" {\n  invariants [session_limit]\n  // keeps session_limit\n  verify unit \"login respects session_limit\"\n}\n";
+        let text = "requirement session_limit \"session_limit cap\" {\n  text \"session_limit is never exceeded\"\n  category \"c\"\n  tier v1\n}\n\
+                    milestone login \"Login\" {\n}\n\
+                    phase 01 \"Gate\" {\n  milestone login\n  slug \"gate\"\n  goal \"g\"\n  requirements [session_limit]\n  // keeps session_limit\n  success_criteria [\"login respects session_limit\", \"b\"]\n}\n";
         let (dir, project) = project(&[("a.spec", text)]);
 
         let plan = plan(&nav(&project), "session_limit", "session_cap").unwrap();
@@ -488,11 +496,11 @@ mod tests {
             .iter()
             .map(|e| (e.span.start_line, e.span.start_col))
             .collect();
-        assert_eq!(at, [(1, 11), (5, 15)], "the declaration and the reference");
+        assert_eq!(at, [(1, 13), (12, 17)], "the declaration and the reference");
         crate::authoring::apply::testing::apply(plan.change(), crate::testing::caller()).unwrap();
         assert_eq!(
             std::fs::read_to_string(dir.path().join("a.spec")).unwrap(),
-            text.replace("invariant session_limit", "invariant session_cap")
+            text.replace("requirement session_limit", "requirement session_cap")
                 .replace("[session_limit]", "[session_cap]")
         );
     }

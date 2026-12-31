@@ -61,7 +61,7 @@
     "</step>",
     ""
   ],
-  "bytes": 20885,
+  "bytes": 21738,
   "end": [
     "",
     "</process>",
@@ -172,7 +172,6 @@
     "  \"audit.enabled\": false,",
     "  \"claude_orchestration.enabled\": false,",
     "  \"claude_orchestration.execution_backend\": \"auto\",",
-    "  \"claude_orchestration.min_agent_sdk_version\": \"0.3.149\",",
     "  \"context_window\": 200000,",
     "  \"effort.default\": \"high\",",
     "  \"executor.stall_detect_interval_minutes\": 5,",
@@ -184,18 +183,19 @@
     "  \"external_job.submit_timeout_ms\": 30000,",
     "  \"fast_mode.enabled\": false,",
     "  \"features.global_learnings\": false,",
-    "  \"features.thinking_partner\": false,"
+    "  \"features.thinking_partner\": false,",
+    "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 528,
+  "lines": 538,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/resume-work.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:f53fda8e2c65edb1f8fec9a872e8f559859d85a68c5bb4a6bb31a0aa0bd5ca5a",
+    "digest": "sha256:0290be0a423d7841210da6a5924678db342401425d13b2ca28f12cf3eecb3178",
     "prompt": "@gsd/core@VERSION:resume_work",
     "steps": [
       {
@@ -207,5 +207,5 @@
       }
     ]
   },
-  "sha256": "f53fda8e2c65edb1f8fec9a872e8f559859d85a68c5bb4a6bb31a0aa0bd5ca5a"
+  "sha256": "0290be0a423d7841210da6a5924678db342401425d13b2ca28f12cf3eecb3178"
 }

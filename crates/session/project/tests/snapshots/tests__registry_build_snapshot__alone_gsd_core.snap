@@ -46,6 +46,10 @@ expression: "digest(&load(&runtime, &[name]))"
     },
     {
       "extension": "@gsd/core",
+      "name": "criterion_baseline"
+    },
+    {
+      "extension": "@gsd/core",
       "name": "file_scope"
     },
     {
@@ -252,6 +256,11 @@ expression: "digest(&load(&runtime, &[name]))"
       "route": "gsd resolve-conflict"
     },
     {
+      "export": "cmd__review_lane_cap",
+      "extension": "@gsd/core",
+      "route": "gsd review-lane-cap"
+    },
+    {
       "export": "cmd__user_story_validate",
       "extension": "@gsd/core",
       "route": "gsd user-story-validate"
@@ -340,6 +349,11 @@ expression: "digest(&load(&runtime, &[name]))"
       "export": "cmd__surface",
       "extension": "@gsd/core",
       "route": "gsd surface"
+    },
+    {
+      "export": "cmd__version_at_least",
+      "extension": "@gsd/core",
+      "route": "gsd version-at-least"
     }
   ],
   "diagnostics": [
@@ -3669,6 +3683,22 @@ expression: "digest(&load(&runtime, &[name]))"
       "source_extension": "@gsd/core",
       "target_kind": null
     },
+    "decision.autonomous": {
+      "derived_from": null,
+      "description": "taken by smart discuss without asking (its mark alone)",
+      "edge": null,
+      "exempts_obligations": false,
+      "field_name": "autonomous",
+      "field_type": "Bool",
+      "headline": false,
+      "inverse_of": null,
+      "kind_name": "decision",
+      "normative": false,
+      "proof_role": null,
+      "required": false,
+      "source_extension": "@gsd/core",
+      "target_kind": null
+    },
     "decision.origin": {
       "derived_from": null,
       "description": "where it was recorded",
@@ -6757,6 +6787,22 @@ expression: "digest(&load(&runtime, &[name]))"
       "source_extension": "@gsd/core",
       "target_kind": null
     },
+    "plan.executor_runtime": {
+      "derived_from": null,
+      "description": "`executor_runtime:`; informational, read by no rule",
+      "edge": null,
+      "exempts_obligations": false,
+      "field_name": "executor_runtime",
+      "field_type": "String",
+      "headline": false,
+      "inverse_of": null,
+      "kind_name": "plan",
+      "normative": false,
+      "proof_role": null,
+      "required": false,
+      "source_extension": "@gsd/core",
+      "target_kind": null
+    },
     "plan.files_deleted": {
       "derived_from": null,
       "description": "`files_deleted:` (checked while the plan is pending: E016; closed once it is complete)",
@@ -6972,6 +7018,22 @@ expression: "digest(&load(&runtime, &[name]))"
       "exempts_obligations": false,
       "field_name": "success_criteria",
       "field_type": "StringList",
+      "headline": false,
+      "inverse_of": null,
+      "kind_name": "plan",
+      "normative": false,
+      "proof_role": null,
+      "required": false,
+      "source_extension": "@gsd/core",
+      "target_kind": null
+    },
+    "plan.summarized": {
+      "derived_from": null,
+      "description": "true exactly when a summary names this plan",
+      "edge": null,
+      "exempts_obligations": false,
+      "field_name": "summarized",
+      "field_type": "Bool",
       "headline": false,
       "inverse_of": null,
       "kind_name": "plan",
@@ -8244,6 +8306,22 @@ expression: "digest(&load(&runtime, &[name]))"
       "required": true,
       "source_extension": "@gsd/core",
       "target_kind": "plan"
+    },
+    "review.refused": {
+      "derived_from": null,
+      "description": "`refused_reviewers:`: each lane refused because its prompt exceeds its context cap, never trimmed: its estimated tokens, the cap and where the cap came from",
+      "edge": null,
+      "exempts_obligations": false,
+      "field_name": "refused",
+      "field_type": "BlockList",
+      "headline": false,
+      "inverse_of": null,
+      "kind_name": "review",
+      "normative": false,
+      "proof_role": null,
+      "required": false,
+      "source_extension": "@gsd/core",
+      "target_kind": null
     },
     "review.reviewed_at": {
       "derived_from": null,
@@ -10829,6 +10907,7 @@ expression: "digest(&load(&runtime, &[name]))"
       "context.specifics": "string",
       "context.status": "enum (gathering, ready_for_planning)",
       "decision.area": "string",
+      "decision.autonomous": "bool",
       "decision.origin": "enum (context, project, summary, checkpoint)",
       "decision.outcome": "enum (good, revisit, pending)",
       "decision.phase": "reference",
@@ -11022,6 +11101,7 @@ expression: "digest(&load(&runtime, &[name]))"
       "plan.estimate": "block",
       "plan.estimate_error": "block",
       "plan.estimate_slices": "integer",
+      "plan.executor_runtime": "string",
       "plan.files_deleted": "string_list",
       "plan.files_modified": "string_list",
       "plan.files_touched": "string_list",
@@ -11036,6 +11116,7 @@ expression: "digest(&load(&runtime, &[name]))"
       "plan.status": "enum (draft, checked, ready, executing, complete, halted, blocked)",
       "plan.strict_wave": "integer",
       "plan.success_criteria": "string_list",
+      "plan.summarized": "bool",
       "plan.type": "enum (execute, tdd)",
       "plan.verification": "string_list",
       "plan.wave": "integer",
@@ -11115,6 +11196,7 @@ expression: "digest(&load(&runtime, &[name]))"
       "review.open": "block",
       "review.phase": "reference",
       "review.plans": "reference_list",
+      "review.refused": "block_list",
       "review.reviewed_at": "string",
       "review.reviewers": "block_list",
       "review.strengths": "string_list",
@@ -13373,7 +13455,7 @@ expression: "digest(&load(&runtime, &[name]))"
               {
                 "arg_type": "string",
                 "default_value": null,
-                "description": "required; the round as JSON: plans, reviewers [{name, model, source}], lanes [{reviewer, summary, strengths, suggestions, risk}], coverage [{reviewer, total, missing}], consensus, strengths, divergent, unchecked [{symbol, why}], concerns [{plan, reviewers, severity, text, actionable, drift, evidence}]",
+                "description": "required; the round as JSON: plans, reviewers [{name, model, source}], lanes [{reviewer, summary, strengths, suggestions, risk}], coverage [{reviewer, total, missing}], refused [{reviewer, reason, estimated_tokens, cap, cap_source}] (the lanes refused for their prompt cap: review_lane_cap's refusal), consensus, strengths, divergent, unchecked [{symbol, why}], concerns [{plan, reviewers, severity, text, actionable, drift, evidence}]",
                 "name": "review",
                 "required": false
               },
@@ -13463,6 +13545,45 @@ expression: "digest(&load(&runtime, &[name]))"
             "description": "Resolve a revision conflict: the one conflict named, or every open one of a named plan",
             "export": "cmd__resolve_conflict",
             "id": "resolve_conflict",
+            "title": ""
+          },
+          {
+            "args": [
+              {
+                "arg_type": {
+                  "enum": {
+                    "values": [
+                      "claude",
+                      "codex",
+                      "coderabbit",
+                      "opencode",
+                      "qwen",
+                      "cursor",
+                      "antigravity",
+                      "ollama",
+                      "lm_studio",
+                      "llama_cpp",
+                      "kimi-code"
+                    ]
+                  }
+                },
+                "default_value": null,
+                "description": "the reviewer lane's slug",
+                "name": "lane",
+                "required": false
+              },
+              {
+                "arg_type": "integer",
+                "default_value": null,
+                "description": "the review prompt's size in bytes, `specforge files stat <prompt> --pick '.entries[0].size'`",
+                "name": "prompt_bytes",
+                "required": false
+              }
+            ],
+            "category": null,
+            "description": "Whether a cross-AI review lane may run on the review prompt: the lane's cap from review.max_prompt_tokens_per_reviewer.<lane>, review.max_prompt_tokens or 65% of its context window, against the prompt's estimated tokens (a quarter of its bytes); a prompt over the cap is refused, never trimmed. Answers lane, estimated_tokens, cap, cap_source, cap_key, context_window_tokens, refused, the stub a refused lane's review file holds, and the refusal row record_review takes",
+            "export": "cmd__review_lane_cap",
+            "id": "review_lane_cap",
             "title": ""
           },
           {
@@ -13957,6 +14078,29 @@ expression: "digest(&load(&runtime, &[name]))"
             "description": "Show which skill clusters are shown, or print the lines that show or hide one; it changes no setting itself",
             "export": "cmd__surface",
             "id": "surface",
+            "title": ""
+          },
+          {
+            "args": [
+              {
+                "arg_type": "string",
+                "default_value": null,
+                "description": "the text a program printed for its version, such as Claude Code's version line",
+                "name": "version",
+                "required": false
+              },
+              {
+                "arg_type": "string",
+                "default_value": null,
+                "description": "the minimum version, x.y.z",
+                "name": "min",
+                "required": false
+              }
+            ],
+            "category": null,
+            "description": "Whether a program's version text names at least a minimum version: the first x.y.z of the text, compared part by part as numbers; answers found (null when the text names none), minimum and at_least",
+            "export": "cmd__version_at_least",
+            "id": "version_at_least",
             "title": ""
           }
         ],
@@ -16562,6 +16706,66 @@ expression: "digest(&load(&runtime, &[name]))"
       "edge_type": null,
       "field": "plans",
       "message_template": "review '{id}' is missing required field 'plans'",
+      "owner": "",
+      "severity": "Error",
+      "target_kind": "review",
+      "wasm_function": null
+    },
+    {
+      "check": "missing_required_field",
+      "code": "E006",
+      "constraint": null,
+      "edge_type": null,
+      "field": "refused.cap",
+      "message_template": "review '{id}' is missing required member 'refused.cap'",
+      "owner": "",
+      "severity": "Error",
+      "target_kind": "review",
+      "wasm_function": null
+    },
+    {
+      "check": "missing_required_field",
+      "code": "E006",
+      "constraint": null,
+      "edge_type": null,
+      "field": "refused.cap_source",
+      "message_template": "review '{id}' is missing required member 'refused.cap_source'",
+      "owner": "",
+      "severity": "Error",
+      "target_kind": "review",
+      "wasm_function": null
+    },
+    {
+      "check": "missing_required_field",
+      "code": "E006",
+      "constraint": null,
+      "edge_type": null,
+      "field": "refused.estimated_tokens",
+      "message_template": "review '{id}' is missing required member 'refused.estimated_tokens'",
+      "owner": "",
+      "severity": "Error",
+      "target_kind": "review",
+      "wasm_function": null
+    },
+    {
+      "check": "missing_required_field",
+      "code": "E006",
+      "constraint": null,
+      "edge_type": null,
+      "field": "refused.reason",
+      "message_template": "review '{id}' is missing required member 'refused.reason'",
+      "owner": "",
+      "severity": "Error",
+      "target_kind": "review",
+      "wasm_function": null
+    },
+    {
+      "check": "missing_required_field",
+      "code": "E006",
+      "constraint": null,
+      "edge_type": null,
+      "field": "refused.reviewer",
+      "message_template": "review '{id}' is missing required member 'refused.reviewer'",
       "owner": "",
       "severity": "Error",
       "target_kind": "review",

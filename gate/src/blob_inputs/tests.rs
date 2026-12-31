@@ -9,12 +9,9 @@ fn fed(paths: &[&str]) -> Vec<String> {
 }
 
 /// The blobs that record their inputs today: the builtins. The fixtures join at the round's re-vendor.
-const BUILTIN_CRATES: [&str; 26] = [
-    "extensions/cargo-test",
+const BUILTIN_CRATES: [&str; 19] = [
     "extensions/checks",
     "extensions/code/core",
-    "extensions/formal",
-    "extensions/governance",
     "extensions/javascript/api",
     "extensions/javascript/coverage",
     "extensions/javascript/deps",
@@ -24,7 +21,6 @@ const BUILTIN_CRATES: [&str; 26] = [
     "extensions/javascript/playwright",
     "extensions/javascript/source",
     "extensions/javascript/vitest",
-    "extensions/product",
     "extensions/rust/api",
     "extensions/rust/cargo",
     "extensions/rust/coverage",
@@ -33,9 +29,6 @@ const BUILTIN_CRATES: [&str; 26] = [
     "extensions/rust/proof",
     "extensions/rust/source",
     "extensions/rust/test",
-    "extensions/software",
-    "extensions/testing",
-    "extensions/vitest",
 ];
 
 /// The builtins that link code-facts. code-facts links code-junit, so these are junit's linkers too.
@@ -146,18 +139,6 @@ fn a_change_to_the_workspace_library_feeds_the_javascript_builtins_that_link_it(
 }
 
 #[test]
-fn a_change_to_coverage_feeds_the_blobs_that_record_it() {
-    assert_eq!(
-        fed(&["crates/leaf/coverage/src/lib.rs"]),
-        [
-            "extensions/formal",
-            "extensions/product",
-            "extensions/testing"
-        ]
-    );
-}
-
-#[test]
 fn protocol_types_and_the_root_manifest_feed_every_builtin() {
     assert_eq!(
         fed(&["crates/leaf/protocol-types/src/lib.rs"]),
@@ -210,14 +191,11 @@ fn a_gsd_crate_builds_with_the_gsd_lock_and_config() {
         workspace_inputs("gsd/core"),
         ["gsd/Cargo.lock", "gsd/.cargo/config.toml"]
     );
+    assert_eq!(lock_of("extensions/checks"), "extensions/checks/Cargo.lock");
+    assert_eq!(cargo_dir("extensions/checks"), ".");
     assert_eq!(
-        lock_of("extensions/product"),
-        "extensions/product/Cargo.lock"
-    );
-    assert_eq!(cargo_dir("extensions/product"), ".");
-    assert_eq!(
-        workspace_inputs("extensions/product"),
-        ["extensions/product/Cargo.lock"]
+        workspace_inputs("extensions/checks"),
+        ["extensions/checks/Cargo.lock"]
     );
     // A directory that only begins with the workspace's name is not in it.
     assert_eq!(lock_of("gsdx/core"), "gsdx/core/Cargo.lock");

@@ -42,14 +42,10 @@ fn project(extensions: &[&str]) -> tempfile::TempDir {
 
 #[specforge_test(requirement = "FEATURE-021")]
 fn a_peer_a_builtin_satisfies_is_not_reported_by_doctor() {
-    let dir = project(&["@specforge/software", "@acme/app"]);
+    let dir = project(&["@code/core", "@acme/app"]);
     let runtime = InProcessRuntime::new()
-        .with(served("@specforge/software", "1.0.0", &[]))
-        .with(served(
-            "@acme/app",
-            "1.0.0",
-            &[("@specforge/software", "^1.0")],
-        ));
+        .with(served("@code/core", "1.0.0", &[]))
+        .with(served("@acme/app", "1.0.0", &[("@code/core", "^1.0")]));
     specforge_installed::testing::install(dir.path(), &runtime, &["@acme/app"]);
 
     let compiled = compile_at(dir.path(), Some(Arc::new(runtime)));
@@ -176,15 +172,15 @@ type Case = (
 
 /// The table `add_and_check_agree_on_the_project_peer_set` and the dry run's twin walk.
 fn add_cases() -> Vec<Case> {
-    use specforge_ops::testing::{BASE_1, BASE_2, DEP_1, NEEDS_SOFTWARE_1, NEEDS_SOFTWARE_9};
+    use specforge_ops::testing::{BASE_1, BASE_2, DEP_1, NEEDS_CODE_CORE_1, NEEDS_CODE_CORE_9};
 
     vec![
         (
             "builtin out of range",
-            &["@specforge/software"],
+            &["@code/core"],
             &[],
             &[],
-            Adds::Local(NEEDS_SOFTWARE_9),
+            Adds::Local(NEEDS_CODE_CORE_9),
             Some("E027"),
         ),
         (
@@ -192,15 +188,15 @@ fn add_cases() -> Vec<Case> {
             &[],
             &[],
             &[],
-            Adds::Local(NEEDS_SOFTWARE_1),
+            Adds::Local(NEEDS_CODE_CORE_1),
             None,
         ),
         (
             "enabling breaks an installed one",
-            &["@probe/needs-software"],
+            &["@probe/needs-code-core"],
             &[],
-            &[("@probe/needs-software", NEEDS_SOFTWARE_9)],
-            Adds::Builtin("@specforge/software"),
+            &[("@probe/needs-code-core", NEEDS_CODE_CORE_9)],
+            Adds::Builtin("@code/core"),
             Some("E027"),
         ),
         (
@@ -417,11 +413,11 @@ fn removal_project(
 fn remove_and_check_agree_on_the_project_peer_set() {
     use specforge_ops::extension::{self, RemoveRequest};
     use specforge_ops::testing::{
-        BASE_1, BASE_2, DEP_1, NEEDS_SOFTWARE_1, NEEDS_SOFTWARE_9, probes,
+        BASE_1, BASE_2, DEP_1, NEEDS_CODE_CORE_1, NEEDS_CODE_CORE_9, probes,
     };
 
-    let software_needs_9: Locked = ("@probe/needs-software", NEEDS_SOFTWARE_9);
-    let software_needs_1: Locked = ("@probe/needs-software", NEEDS_SOFTWARE_1);
+    let code_core_needs_9: Locked = ("@probe/needs-code-core", NEEDS_CODE_CORE_9);
+    let code_core_needs_1: Locked = ("@probe/needs-code-core", NEEDS_CODE_CORE_1);
     let dep_needs_base: Locked = ("@probe/dep", DEP_1);
     let base_locked: Locked = ("@probe/base", BASE_1);
     // name, config, files, locked, the argument, force, whether it is refused
@@ -440,19 +436,19 @@ fn remove_and_check_agree_on_the_project_peer_set() {
     )> = vec![
         (
             "a locked extension no entry enables keeps nothing",
-            &["@specforge/software"],
+            &["@code/core"],
             &[],
-            vec![software_needs_9],
-            "@specforge/software",
+            vec![code_core_needs_9],
+            "@code/core",
             false,
             false,
         ),
         (
             "an enabled dependent refuses",
-            &["@specforge/software", "@probe/needs-software"],
+            &["@code/core", "@probe/needs-code-core"],
             &[],
-            vec![software_needs_1],
-            "@specforge/software",
+            vec![code_core_needs_1],
+            "@code/core",
             false,
             true,
         ),
@@ -476,10 +472,10 @@ fn remove_and_check_agree_on_the_project_peer_set() {
         ),
         (
             "force removes what is required",
-            &["@specforge/software", "@probe/needs-software"],
+            &["@code/core", "@probe/needs-code-core"],
             &[],
-            vec![software_needs_1],
-            "@specforge/software",
+            vec![code_core_needs_1],
+            "@code/core",
             true,
             false,
         ),
@@ -527,14 +523,14 @@ fn remove_and_check_agree_on_the_project_peer_set() {
                 Some(specforge_ops::extension::RemoveField::Name),
                 "{case}"
             );
-            if name == "@specforge/software" {
+            if name == "@code/core" {
                 assert!(
-                    error.error.message.contains("'@probe/needs-software'"),
+                    error.error.message.contains("'@probe/needs-code-core'"),
                     "{case}: {error:?}"
                 );
                 assert!(
                     error.error.suggestion.as_deref().is_some_and(
-                        |s| s.ends_with("or force the removal of '@specforge/software' anyway")
+                        |s| s.ends_with("or force the removal of '@code/core' anyway")
                     ),
                     "{case}: {error:?}"
                 );
@@ -559,16 +555,16 @@ fn remove_and_check_agree_on_the_project_peer_set() {
 #[specforge_test(requirement = "FEATURE-028")]
 fn a_removal_judged_on_the_compiled_config_never_writes_another() {
     use specforge_ops::extension::{self, RemoveRequest};
-    use specforge_ops::testing::{NEEDS_SOFTWARE_1, probes};
+    use specforge_ops::testing::{NEEDS_CODE_CORE_1, probes};
 
-    let software_needs_1: Locked = ("@probe/needs-software", NEEDS_SOFTWARE_1);
-    let dir = removal_project(&["@specforge/software"], &[], &[software_needs_1]);
+    let code_core_needs_1: Locked = ("@probe/needs-code-core", NEEDS_CODE_CORE_1);
+    let dir = removal_project(&["@code/core"], &[], &[code_core_needs_1]);
     let root = dir.path();
     let compiled = compile_at(root, Some(Arc::new(probes())));
-    // A hand edit after the compile: the removal judged software alone, and now a dependent is enabled.
+    // A hand edit after the compile: the removal judged @code/core alone, and now a dependent is enabled.
     std::fs::write(
         root.join("specforge.json"),
-        r#"{"extensions": ["@specforge/software", "@probe/needs-software"], "name": "t", "version": "0.1.0"}"#,
+        r#"{"extensions": ["@code/core", "@probe/needs-code-core"], "name": "t", "version": "0.1.0"}"#,
     )
     .unwrap();
     let before = snapshot(root);
@@ -576,7 +572,7 @@ fn a_removal_judged_on_the_compiled_config_never_writes_another() {
     let error = extension::remove(
         &ProjectView::of(&compiled),
         &RemoveRequest {
-            name: "@specforge/software",
+            name: "@code/core",
             force: false,
             dry_run: false,
             caller: specforge_ops::testing::caller(),

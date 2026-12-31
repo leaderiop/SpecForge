@@ -29,7 +29,7 @@ fn hover_shows_the_last_compiles_coverage_while_the_session_is_out() {
         .unwrap();
     assert_eq!(
         coverage_line(&held).as_deref(),
-        Some("**Coverage** · `covered` · 1/1 obligations proven · 1 test")
+        Some("**Coverage** · `uncovered`")
     );
     assert_eq!(coverage_line(&out), coverage_line(&held));
 }

@@ -1,8 +1,9 @@
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
-use specforge_coverage::Status;
-use specforge_graph::{Computed, Graph, Members, Node, Selected};
+use specforge_common::coverage::Status;
+use specforge_common::remedy::Reader;
+use specforge_graph::{Computed, FieldForms, Graph, Members, Node, Selected};
 use specforge_protocol_types::Judgement;
 use specforge_registry::{FieldRegistry, RegistryBuild};
 
@@ -54,7 +55,7 @@ pub struct EmitOptions<'a> {
     /// edge types DOT styles, the fields context and markdown keep, the forms markdown links by.
     /// Default: the empty build, a project with no extension.
     pub registries: &'a RegistryBuild,
-    /// Each entity's coverage status, by id (`ProjectCoverage::statuses`,
+    /// Each entity's coverage status, by id (`EntitySnapshot::statuses`,
     /// ADR 0216). With it, every node whose entity has one carries it as
     /// `coverage_status` (graph, context and brief; DOT draws none), and a
     /// token budget counts the key. Default: None — no node carries one.
@@ -68,6 +69,10 @@ pub struct EmitOptions<'a> {
     /// Each entity's checked values by id (ADR 0336). With it, a node whose entity has some lists them as `checks`
     /// (graph and context); a token budget counts the key. Default: None.
     pub checks: Option<&'a BTreeMap<String, Vec<crate::json::ValueCheckJson>>>,
+    /// Who reads the export (D-28(1)): a program (a file, a pipe, the CLI), every value as written; a model (MCP), its
+    /// prose masked and its ids, kinds, files and edges exact, DOT's node ids generated and its labels masked, markdown
+    /// read as prose. Default: a program.
+    pub reader: Reader,
 }
 
 /// Default: graph format 1.0 of the whole graph against the unversioned
@@ -85,6 +90,7 @@ impl Default for EmitOptions<'_> {
             computed: None,
             judgements: None,
             checks: None,
+            reader: Reader::Program,
         }
     }
 }
@@ -127,13 +133,16 @@ pub fn emit(graph: &Graph, options: &EmitOptions<'_>) -> Result<String, EmitterE
             &selected,
             &crate::dot::DotOptions {
                 registries: options.registries,
+                reader: options.reader,
                 ..Default::default()
             },
         ));
     }
 
     if options.format == EmitFormat::Markdown {
-        return Ok(crate::markdown::render(graph, &selected, options));
+        return Ok(options
+            .reader
+            .prose(&crate::markdown::render(graph, &selected, options)));
     }
 
     // Scoped exports reference the published schema instead of embedding it
@@ -148,10 +157,13 @@ pub fn emit(graph: &Graph, options: &EmitOptions<'_>) -> Result<String, EmitterE
         schema: options.schema,
         attach: options.attach_schema.then_some(attach),
         fields: options.registries.fields(),
+        forms: options.registries.field_forms(),
         coverage: options.coverage,
         computed: options.computed,
         judgements: options.judgements,
         checks: options.checks,
+        reader: options.reader,
+        whole: graph,
     };
     match options.token_budget {
         None => shape.render(&selected, None),
@@ -193,7 +205,7 @@ fn select<'g>(graph: &'g Graph, options: &EmitOptions<'_>) -> Cow<'g, Graph> {
 }
 
 /// How one export is written: its format, its schema and how it is attached,
-/// and the field registry the context format reads.
+/// the field registry the context format reads, and the forms that say which field values name an entity.
 pub(crate) struct Shape<'a> {
     /// Never DOT: it is rendered before a `Shape` exists.
     pub(crate) format: EmitFormat,
@@ -201,10 +213,14 @@ pub(crate) struct Shape<'a> {
     /// How the schema is carried; `None`: not at all.
     pub(crate) attach: Option<SchemaAttachment>,
     pub(crate) fields: &'a FieldRegistry,
+    pub(crate) forms: &'a FieldForms,
     pub(crate) coverage: Option<&'a BTreeMap<String, Status>>,
     pub(crate) computed: Option<&'a Computed>,
     pub(crate) judgements: Option<&'a BTreeMap<String, Vec<Judgement>>>,
     pub(crate) checks: Option<&'a BTreeMap<String, Vec<crate::json::ValueCheckJson>>>,
+    pub(crate) reader: Reader,
+    /// The whole project's graph, which says what a node of the exported one names.
+    pub(crate) whole: &'a Graph,
 }
 
 impl Shape<'_> {
@@ -222,6 +238,8 @@ impl Shape<'_> {
                     Some(ExportVersion::V1),
                     graph_nodes(
                         graph,
+                        self.whole,
+                        self.forms,
                         self.coverage,
                         self.computed,
                         self.judgements,
@@ -229,7 +247,7 @@ impl Shape<'_> {
                     ),
                     budget,
                 )
-                .to_json(),
+                .to_json(self.reader),
             EmitFormat::Context => self
                 .envelope(
                     graph,
@@ -237,16 +255,18 @@ impl Shape<'_> {
                     context_nodes(
                         graph,
                         self.fields,
+                        self.whole,
+                        self.forms,
                         self.coverage,
                         self.computed,
                         self.checks,
                     ),
                     budget,
                 )
-                .to_json(),
+                .to_json(self.reader),
             EmitFormat::Brief => self
                 .envelope(graph, None, brief_nodes(graph, self.coverage), budget)
-                .to_json(),
+                .to_json(self.reader),
             EmitFormat::Dot | EmitFormat::Markdown => {
                 unreachable!("DOT and markdown are rendered before a Shape exists")
             }
@@ -295,6 +315,8 @@ fn status_of(node: &Node, coverage: Option<&BTreeMap<String, Status>>) -> Option
 
 fn graph_nodes(
     graph: &Graph,
+    whole: &Graph,
+    forms: &FieldForms,
     coverage: Option<&BTreeMap<String, Status>>,
     computed: Option<&Computed>,
     judgements: Option<&BTreeMap<String, Vec<Judgement>>>,
@@ -303,13 +325,18 @@ fn graph_nodes(
     graph
         .nodes()
         .into_iter()
-        .map(|n| crate::json::graph_node(n, status_of(n, coverage), computed, judgements, checks))
+        .map(|n| {
+            let members = members_of(n, forms, computed, whole);
+            crate::json::graph_node(n, members, status_of(n, coverage), judgements, checks)
+        })
         .collect()
 }
 
 fn context_nodes(
     graph: &Graph,
     fields: &FieldRegistry,
+    whole: &Graph,
+    forms: &FieldForms,
     coverage: Option<&BTreeMap<String, Status>>,
     computed: Option<&Computed>,
     checks: Option<&BTreeMap<String, Vec<crate::json::ValueCheckJson>>>,
@@ -317,7 +344,10 @@ fn context_nodes(
     graph
         .nodes()
         .into_iter()
-        .map(|n| crate::context::context_node(n, fields, status_of(n, coverage), computed, checks))
+        .map(|n| {
+            let members = members_of(n, forms, computed, whole);
+            crate::context::context_node(n, fields, members, status_of(n, coverage), checks)
+        })
         .collect()
 }
 
@@ -332,11 +362,17 @@ fn brief_nodes(
         .collect()
 }
 
-/// `node`'s members, with the values compute passes gave it when `computed` holds any (ADR 0287).
-pub(crate) fn members_of(node: &Node, computed: Option<&Computed>) -> Members {
-    let members = Members::of(node);
+/// `node`'s members read by `forms` (each entity id a field names known), with the values compute passes gave it when
+/// `computed` holds any (ADR 0287). `whole` is the project's graph, never the part an export draws.
+pub(crate) fn members_of(
+    node: &Node,
+    forms: &FieldForms,
+    computed: Option<&Computed>,
+    whole: &Graph,
+) -> Members {
+    let members = Members::of(node, forms, whole);
     match computed {
-        Some(computed) => members.with_computed(node.id.raw.as_str(), computed),
+        Some(computed) => members.with_computed(node.id.raw, computed, whole),
         None => members,
     }
 }

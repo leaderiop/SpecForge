@@ -111,6 +111,19 @@ pub(crate) fn extension_id(name: &str) -> String {
         .collect()
 }
 
+/// An extension's short name in a diagram: a first-party name without its
+/// leading `@specforge/`, any other name as written.
+pub(crate) fn short_extension_name(name: &str) -> &str {
+    name.strip_prefix("@specforge/").unwrap_or(name)
+}
+
+/// The id of an extension's DOT cluster, the one both DOT writers (graph and
+/// model) draw: its short name as a bare identifier (`@specforge/checks` is
+/// `checks`, `@gsd/core` is `gsd_core`).
+pub(crate) fn cluster_id(name: &str) -> String {
+    extension_id(short_extension_name(name))
+}
+
 /// Text in a Markdown table cell: `|` escaped as `\|`, a line break as a
 /// space, so the cell cannot split its row.
 pub(crate) fn markdown_cell(text: &str) -> Cow<'_, str> {
@@ -228,10 +241,21 @@ mod tests {
     }
 
     #[test]
+    fn a_cluster_id_strips_the_first_party_prefix_only_where_it_leads() {
+        assert_eq!(cluster_id("@specforge/checks"), "checks");
+        assert_eq!(cluster_id("@gsd/core"), "gsd_core");
+        assert_eq!(cluster_id("@acme/@specforge/x"), "acme_specforge_x");
+        assert_eq!(
+            short_extension_name("@acme/@specforge/x"),
+            "@acme/@specforge/x"
+        );
+    }
+
+    #[test]
     fn extension_ids_are_bare_identifiers() {
         assert_eq!(
-            extension_id("@specforge/cargo-test"),
-            "specforge_cargo_test"
+            extension_id("@javascript/node-test"),
+            "javascript_node_test"
         );
         assert_eq!(extension_id("@a/b.c d"), "a_b_c_d");
     }

@@ -21,50 +21,35 @@ fn walk<'t>(node: tree_sitter::Node<'t>, out: &mut Vec<tree_sitter::Node<'t>>) {
     }
 }
 
+/// The frozen pre-swap corpus is text only (ADR 0394 D3), so its tokens are compared on a structural view: no
+/// extension is loaded and no kind declares a semantic token.
 #[spec(requirement = "FEATURE-121")]
 fn tokens_agree_with_the_grammar() {
     let root = specforge_repo_root::repo_root();
-    let project = specforge_project::testing::compile_at(
-        &root.join(crate::OLD_PROJECT),
-        Some(specforge_project::testing::component_runtime()),
-    );
+    let project = specforge_project::testing::TestProject::new().compile_bare();
     let view = ProjectView::of(&project);
-    let declared: Vec<&str> = view
-        .registries()
-        .kinds()
-        .iter()
-        .filter_map(|(_, entry)| entry.declared.semantic_token.as_deref())
-        .collect();
     let mut files = Vec::new();
     crate::spec_files(&root.join(crate::OLD_SPEC), &mut files);
     assert!(files.len() > 150, "found only {} spec files", files.len());
     for path in &files {
         let text = std::fs::read_to_string(path).unwrap();
-        agrees(path, &text, &view, &declared);
+        agrees(path, &text, &view);
     }
 }
 
+/// The lexer fixture's forms, compared on the same structural view.
 #[spec(requirement = "FEATURE-121")]
 fn tokens_agree_with_the_grammar_on_the_forms_the_corpus_does_not_write() {
     let root = specforge_repo_root::repo_root();
-    let project = specforge_project::testing::compile_at(
-        &root.join(crate::OLD_PROJECT),
-        Some(specforge_project::testing::component_runtime()),
-    );
+    let project = specforge_project::testing::TestProject::new().compile_bare();
     let view = ProjectView::of(&project);
-    let declared: Vec<&str> = view
-        .registries()
-        .kinds()
-        .iter()
-        .filter_map(|(_, entry)| entry.declared.semantic_token.as_deref())
-        .collect();
     let fixture = root.join("crates/kernel/parser/tests/fixtures/lexemes.spec");
     let text = std::fs::read_to_string(&fixture).unwrap();
-    agrees(&fixture, &text, &view, &declared);
+    agrees(&fixture, &text, &view);
 }
 
 /// Every token of `text` (read from `path`) agrees with the grammar's node it sits on.
-fn agrees(path: &Path, text: &str, view: &ProjectView, declared: &[&str]) {
+fn agrees(path: &Path, text: &str, view: &ProjectView) {
     let doc = Document::new(text.to_string());
     let index = doc.index();
     let tokens = doc.tokens(view);
@@ -206,7 +191,7 @@ fn agrees(path: &Path, text: &str, view: &ProjectView, declared: &[&str]) {
                 let token = token_at(node).unwrap_or_else(|| panic!("{}", where_(node)));
                 assert_ne!(token.1 & MOD_REFERENCE, 0, "{}", where_(node));
                 assert!(
-                    token.0 == "variable" || token.0 == "function" || declared.contains(&token.0),
+                    token.0 == "variable" || token.0 == "function",
                     "{}: {token:?}",
                     where_(node)
                 );

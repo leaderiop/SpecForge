@@ -1,12 +1,13 @@
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal};
-use crate::terminal::{Terminal, outln};
+use crate::terminal::{Stream, Terminal, outln};
+use specforge_common::remedy::Values;
 use specforge_ops::read::infer::{InferenceGuide, KindGuide, guide, kind_guide};
 use specforge_ops::view::ProjectView;
 
 // `specforge infer-guide`'s command line.
 #[derive(clap::Args)]
 pub(crate) struct Args {
-    /// Entity kind (omit for every declared kind)
+    /// Entity kind (omit for the guides of the kinds an agent infers, and the names of the others)
     kind: Option<String>,
 
     #[command(flatten)]
@@ -19,7 +20,8 @@ pub(crate) struct Args {
 impl Args {
     /// `specforge infer-guide [KIND]`: the inference guide read view over
     /// the project compiled at `path` (ADR 0015, "Prompt read views"):
-    /// every declared kind's guide, or one kind's. The JSON is the infer
+    /// the guides of the kinds an agent infers and the names of the others
+    /// with why (ADR 0397 D9), or one kind's guide. The JSON is the infer
     /// prompt's overview or kind-scope data without the prompt's own
     /// `output_format` and `validation` text. An undeclared kind is
     /// `unknown_kind` naming the closest declared kind (exit 1).
@@ -68,7 +70,11 @@ fn indented(text: &str, indent: &str) -> String {
 }
 
 fn print_overview(guide: &InferenceGuide, terminal: &Terminal) {
-    for kind in &guide.kinds {
+    for kind in guide
+        .kinds
+        .iter()
+        .filter(|kind| kind.not_inferred.is_none())
+    {
         match kind.description {
             Some(description) => outln!(
                 terminal,
@@ -91,8 +97,26 @@ fn print_overview(guide: &InferenceGuide, terminal: &Terminal) {
             .collect();
         outln!(terminal, "  fields: {}", fields.join(", "));
         if !kind.guide.is_empty() {
-            outln!(terminal, "{}", indented(&kind.guide, "  "));
+            write_lines(&kind.guide, terminal);
         }
+    }
+    // One line per reason, in the order the reasons first come.
+    let mut reasons: Vec<(&str, Vec<&str>)> = Vec::new();
+    for kind in &guide.kinds {
+        let Some(why) = kind.why_not_inferred() else {
+            continue;
+        };
+        match reasons.iter_mut().find(|(reason, _)| *reason == why) {
+            Some((_, kinds)) => kinds.push(kind.keyword),
+            None => reasons.push((why, vec![kind.keyword])),
+        }
+    }
+    for (why, kinds) in reasons {
+        outln!(
+            terminal,
+            "Not inferred from a codebase ({why}): {}",
+            kinds.join(", ")
+        );
     }
     outln!(terminal);
     outln!(terminal, "Spec directory: {}", guide.spec_directory);
@@ -101,7 +125,21 @@ fn print_overview(guide: &InferenceGuide, terminal: &Terminal) {
     }
 }
 
+/// The lines of a guide or an example, indented: they hold the project's own guide and a declared value, so they go
+/// through a door into a pipe too (D-35(6)).
+fn write_lines(text: &str, terminal: &Terminal) {
+    let text = format!("{}\n", indented(text, "  "));
+    terminal.write_document(Stream::Out, &terminal.out_text(&text));
+}
+
 fn print_kind(guide: &KindGuide, terminal: &Terminal) {
+    if let Some(why) = guide.why_not_inferred() {
+        outln!(
+            terminal,
+            "Agents do not infer '{}' entities from a codebase: {why}.",
+            guide.keyword
+        );
+    }
     match guide.description {
         Some(description) => outln!(
             terminal,
@@ -115,8 +153,8 @@ fn print_kind(guide: &KindGuide, terminal: &Terminal) {
     outln!(terminal, "Fields:");
     for field in &guide.fields {
         let declared = field.declared();
-        let absent = match declared.default_value.as_deref() {
-            Some(default) => format!(" (absent: {default})"),
+        let absent = match declared.declared_default() {
+            Some(default) => format!(" (absent: {})", crate::shown::line(default.exact())),
             None => String::new(),
         };
         outln!(
@@ -134,7 +172,7 @@ fn print_kind(guide: &KindGuide, terminal: &Terminal) {
         outln!(terminal, "Existing: {}", guide.existing.join(", "));
     }
     outln!(terminal, "Guide:");
-    outln!(terminal, "{}", indented(&guide.guide, "  "));
+    write_lines(&guide.guide, terminal);
     outln!(terminal, "Example:");
-    outln!(terminal, "{}", indented(&guide.example(), "  "));
+    write_lines(&guide.example(), terminal);
 }

@@ -3,16 +3,18 @@
 
 use crate::{Containment, Held, OpError, OpErrorKind};
 use specforge_common::codes;
-use specforge_effects::Uses;
+use specforge_common::remedy::Declared;
+use specforge_effects::collected::{CAPTURE_STDOUT, collector_refusal};
 use specforge_effects::git::{Git, Located};
+use specforge_effects::{CollectorRun, Uses};
 use specforge_protocol_types::{
     CONFIG_PLACEHOLDER, ExtensionDeclaration, FILTER_PLACEHOLDER, Input, Inputs, Operation,
-    PortScope, ProcessConfig, REPORT_PLACEHOLDER, is_report_name, is_wild,
+    PortScope, REPORT_PLACEHOLDER, is_report_name, is_wild,
 };
 use std::path::Path;
 
 /// A collector contributed by an enabled extension.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Collector {
     pub extension: String,
     pub name: String,
@@ -20,10 +22,12 @@ pub struct Collector {
     pub detect: Vec<String>,
     /// Also detected in any git repository, at its top or below, as the git port locates one ([`in_a_repository`]).
     pub detect_repository: bool,
-    pub run: Vec<String>,
-    /// Report file or directory, relative to the project root: none for a collector with no command that names
-    /// none, which reads through its ports (ADR 0345 D2).
-    pub report: Option<String>,
+    pub run: Declared<Vec<String>>,
+    /// The files its run is told and writes, its report first, as the question a person answers shows them (D-36(1)):
+    /// none for a collector with no command that names no report, which reads through its ports (ADR 0345 D2).
+    pub files: Option<CollectorRun>,
+    /// Why it cannot run or be read (W021): its name or its report is not plain ([`collector_refusal`]).
+    pub refused: Option<String>,
     /// What else the host keeps from the run: `"stdout"` or nothing.
     pub capture: Option<String>,
     /// It answers an edit plan, so it receives the graph and the revisions (ADR 0289).
@@ -36,15 +40,23 @@ pub struct Collector {
     /// The collected kinds whose facts it answers (ADR 0345 D3): it runs before a collector whose `facts` input names
     /// one, and serves it this collect's facts of that kind.
     pub answers: Vec<String>,
-    /// The config file its command reads, from its process capability (ADR 0348 D1): written before a run.
-    pub config: Option<ProcessConfig>,
+    /// The text of the config file its command reads, the host's placeholder in it, from its process capability (ADR
+    /// 0348 D1): written before a run, where [`Collector::files`] says.
+    pub config: Option<Declared>,
     /// The arguments its process capability appends after `run` when a caller passes a filter (ADR 0360), `{filter}`
     /// in one of them the caller's text: empty when it takes none.
-    pub filter: Vec<String>,
+    pub filter: Declared<Vec<String>>,
     /// What installs its programs, said when one is not found (ADR 0348 D4).
     pub install: Option<String>,
     /// The other programs its command runs beside `run`'s first, which doctor looks up too (ADR 0389 D3).
     pub requires: Vec<String>,
+}
+
+/// Its command and its config are not shown: whoever shows one names a door ([`Declared`]).
+impl std::fmt::Debug for Collector {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Collector({} {})", self.extension, self.name)
+    }
 }
 
 impl Collector {
@@ -57,19 +69,21 @@ impl Collector {
     /// Whether it reads through its ports (ADR 0345 D2): no command, no report and not the checks' outcomes. It is
     /// called under a run and a no-run alike with no report, and needs no approval.
     pub(super) fn reads_ports(&self) -> bool {
-        self.report.is_none() && !self.reads_outcomes()
+        self.files.is_none() && !self.reads_outcomes()
+    }
+
+    /// Its report, relative to the project root: a file, a directory or a glob.
+    pub fn report(&self) -> Option<&str> {
+        self.files.as_ref().map(|files| files.report.as_str())
     }
 }
-
-/// The only `capture` value: the command's standard output.
-pub(super) const CAPTURE_STDOUT: &str = "stdout";
 
 /// Every collector the enabled extensions declare, in declaration order.
 pub fn collectors(declarations: &[ExtensionDeclaration]) -> Vec<Collector> {
     declarations
         .iter()
         .flat_map(|d| {
-            let sound = d.sound_capabilities();
+            let sound = specforge_effects::sound_capabilities(d);
             d.collectors.iter().map(move |c| {
                 let process = c
                     .capability
@@ -101,20 +115,18 @@ fn collector(
             .map(|d| d.file_patterns.clone())
             .unwrap_or_default(),
         detect_repository: c.auto_detect.as_ref().is_some_and(|d| d.repository),
-        run: process.map(|p| p.argv.clone()).unwrap_or_default(),
-        // The default report is a command's: a collector with none that names none reads through its ports.
-        report: c.report.clone().or_else(|| {
-            c.capability
-                .as_ref()
-                .map(|_| format!(".specforge/reports/{}.json", c.name))
-        }),
+        run: Declared::new(process.map(|p| p.argv.clone()).unwrap_or_default()),
+        files: CollectorRun::of(c, process),
+        refused: collector_refusal(c),
         capture: c.capture.clone(),
         writes: c.writes,
         inputs: c.inputs.clone(),
         capability: c.capability.clone(),
         answers: c.answers.clone(),
-        config: process.and_then(|p| p.config.clone()),
-        filter: process.map(|p| p.filter.clone()).unwrap_or_default(),
+        config: process
+            .and_then(|p| p.config.clone())
+            .map(|config| Declared::new(config.template)),
+        filter: Declared::new(process.map(|p| p.filter.clone()).unwrap_or_default()),
         install: c.install.clone(),
         requires: c.requires.clone(),
     }
@@ -216,10 +228,8 @@ pub(super) fn wildcard(pattern: &str, name: &str) -> bool {
 
 /// The collector's report when it is a glob (ADR 0389): one of its `/`-separated segments holds `*` or `?`.
 pub(super) fn report_glob(collector: &Collector) -> Option<&str> {
-    collector
-        .report
-        .as_deref()
-        .filter(|report| report.split('/').any(is_wild))
+    let files = collector.files.as_ref()?;
+    files.reports_a_glob().then_some(files.report.as_str())
 }
 
 /// The report location, held: the report itself, or for a glob its literal base directory (the segments before the
@@ -232,7 +242,7 @@ pub(super) fn report_path(
     root: &Path,
     containment: &Containment,
 ) -> Result<Held, OpError> {
-    let Some(report) = &collector.report else {
+    let Some(report) = collector.report() else {
         return Err(reads_no_report(collector));
     };
     let Some(relative) = crate::containment::declared(Path::new(report)) else {
@@ -313,24 +323,6 @@ pub(super) fn captures_stdout(collector: &Collector) -> Result<bool, String> {
     }
 }
 
-/// Where a captured standard output is kept, held: inside a report directory
-/// (a report path without an extension), else next to the report file.
-pub(super) fn capture_path(
-    collector: &Collector,
-    report: &Held,
-    containment: &Containment,
-) -> Result<Held, OpError> {
-    let spelled = &report.at;
-    let named = if report.real.is_dir() || report.real.extension().is_none() {
-        spelled.join(format!("{}.stdout.txt", collector.name))
-    } else {
-        let mut name = spelled.file_name().unwrap_or_default().to_os_string();
-        name.push(".stdout.txt");
-        spelled.with_file_name(name)
-    };
-    Ok(containment.resolve(&named)?)
-}
-
 /// The captured standard output at `held`, if there is one. Runner output
 /// isn't always UTF-8 (tests print what they like), so it's read lossily, and
 /// `\r\n` as `\n` (a Windows runner's lines).
@@ -344,26 +336,27 @@ pub(super) fn read_capture(held: &Held) -> Option<String> {
 pub(super) struct ConfigFile {
     /// `.specforge/reports/<collector>.<name>`, a name the run owns.
     pub(super) held: Held,
-    /// The template, each `{report}` the report's absolute path.
+    /// The template, each `{report}` the path the command is told.
     pub(super) text: String,
 }
 
-/// The collector's config file for a run whose report is at `report`; none when its command reads no config.
+/// The collector's config file for a run whose command is told its report is at `report`; none when its command reads no config.
 pub(super) fn config_file(
     collector: &Collector,
     root: &Path,
     containment: &Containment,
     report: &Path,
 ) -> Result<Option<ConfigFile>, OpError> {
-    let Some(config) = &collector.config else {
+    let named = collector
+        .files
+        .as_ref()
+        .and_then(|files| files.config.as_ref());
+    let (Some(named), Some(template)) = (named, &collector.config) else {
         return Ok(None);
     };
-    let named = root
-        .join(".specforge/reports")
-        .join(format!("{}.{}", collector.name, config.name));
     Ok(Some(ConfigFile {
-        held: containment.resolve(&named)?,
-        text: expanded_config(&config.template, report),
+        held: containment.resolve(&root.join(named))?,
+        text: expanded_config(template.exact(), report),
     }))
 }
 
@@ -385,14 +378,19 @@ pub(super) fn expanded_config(template: &str, report: &Path) -> String {
 }
 
 impl Collector {
+    /// Whether its command is told the path of a file of the project, in its argv or in its config.
+    pub(super) fn is_told_a_path(&self) -> bool {
+        self.config.is_some() || self.told_its_report()
+    }
+
     /// Whether its command is told where its report goes, through `{report}` in its argv or its config: then it writes
     /// the report itself, and `SPECFORGE_REPORT` is not set for it.
     pub fn told_its_report(&self) -> bool {
-        self.run.iter().any(|arg| arg.contains(REPORT_PLACEHOLDER))
+        (self.run.exact().iter()).any(|arg| arg.contains(REPORT_PLACEHOLDER))
             || self
                 .config
                 .as_ref()
-                .is_some_and(|config| config.template.contains(REPORT_PLACEHOLDER))
+                .is_some_and(|template| template.exact().contains(REPORT_PLACEHOLDER))
     }
 }
 
@@ -409,15 +407,18 @@ pub(super) fn command_line(
     let filtered = filter.map(|text| {
         collector
             .filter
+            .exact()
             .iter()
             .map(move |arg| arg.replace(FILTER_PLACEHOLDER, text))
     });
     collector
         .run
+        .exact()
         .iter()
-        .map(|arg| {
-            arg.replace(REPORT_PLACEHOLDER, &report)
-                .replace(CONFIG_PLACEHOLDER, &config)
+        // One placeholder an argument (`capability_problems`), so a path that spells the other one is not filled.
+        .map(|arg| match arg.contains(REPORT_PLACEHOLDER) {
+            true => arg.replace(REPORT_PLACEHOLDER, &report),
+            false => arg.replace(CONFIG_PLACEHOLDER, &config),
         })
         .chain(filtered.into_iter().flatten())
         .collect()

@@ -41,8 +41,7 @@ detected pack runs that is not installed, with its install line and the codes it
 `@rust/proof` mints a `test` per Kani harness, `rust:<crate>#<harness path>`, placed at its function. Kani runs on
 Linux x86_64 and macOS only, not on Windows. There is no JavaScript proof pack: no JavaScript tool proves a property of
 all inputs with a verdict per harness the way Kani does, property-based testing already reports as tests through the
-runner packs, and TypeScript's checker proves types, not behaviour (ADR 0389 D2). The legacy `@specforge/vitest`
-stays a separate pack beside `@javascript/vitest`; their collectors are `vitest` and `javascript-vitest`.
+runner packs, and TypeScript's checker proves types, not behaviour (ADR 0389 D2).
 
 ## What each reader accepts and mints
 

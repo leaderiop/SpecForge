@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use specforge_common::codes;
+use specforge_common::remedy::Data;
 use specforge_common::shape::{self, Shape};
 use specforge_graph::Found;
 use std::collections::{HashMap, HashSet};
@@ -22,7 +23,7 @@ pub struct PlanOutcome {
     /// (`PlanGapKind::fails`).
     pub ok: bool,
     /// Plan entries that name an entity in the graph, in plan order.
-    pub resolved_entries: Vec<String>,
+    pub resolved_entries: Vec<Data<String>>,
     /// Unresolved entries (in entry order), then the entities that count
     /// toward coverage and have no entry (in id order), then ordering
     /// gaps (in graph edge order).
@@ -107,8 +108,8 @@ impl AgentPlan {
 
     /// The plan the JSON `text` holds ([`Self::read`] of its value).
     pub fn parse(text: &str) -> Result<AgentPlan, NotAPlan> {
-        let value =
-            serde_json::from_str::<Value>(text).map_err(|e| NotAPlan::NotJson(e.to_string()))?;
+        let value = specforge_common::written_json::ordinary(text.as_bytes())
+            .map_err(|e| NotAPlan::NotJson(e.to_string()))?;
         AgentPlan::read(&value)
     }
 }
@@ -118,9 +119,9 @@ impl AgentPlan {
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct PlanGap {
     #[serde(rename = "source_entity")]
-    pub source: String,
+    pub source: Data<String>,
     #[serde(rename = "target_entity")]
-    pub target: String,
+    pub target: Data<String>,
     #[serde(rename = "missing_link_type")]
     pub kind: PlanGapKind,
     /// The gap in a sentence (an unresolved entry's starts with E003).
@@ -188,8 +189,8 @@ pub fn check(view: &ProjectView, plan: &AgentPlan) -> PlanOutcome {
                 id
             );
             gaps.push(PlanGap {
-                source: PLAN.to_string(),
-                target: id.to_string(),
+                source: specforge_common::remedy::Data(PLAN.to_string()),
+                target: specforge_common::remedy::Data(id.to_string()),
                 kind: PlanGapKind::UnresolvedEntity,
                 context: message,
             });
@@ -206,8 +207,8 @@ pub fn check(view: &ProjectView, plan: &AgentPlan) -> PlanOutcome {
                 record.kind
             );
             gaps.push(PlanGap {
-                source: PLAN.to_string(),
-                target: id.clone(),
+                source: specforge_common::remedy::Data(PLAN.to_string()),
+                target: specforge_common::remedy::Data(id.clone()),
                 kind: PlanGapKind::MissingPlanEntry,
                 context: message,
             });
@@ -218,7 +219,7 @@ pub fn check(view: &ProjectView, plan: &AgentPlan) -> PlanOutcome {
 
     PlanOutcome {
         ok: !gaps.iter().any(|gap| gap.kind.fails()),
-        resolved_entries: validated_entries,
+        resolved_entries: validated_entries.into_iter().map(Data).collect(),
         gaps,
     }
 }
@@ -282,8 +283,8 @@ fn ordering_gaps(graph: &specforge_graph::Graph, plan_ids: &[String]) -> Vec<Pla
             )
         };
         gaps.push(PlanGap {
-            source: entry.to_string(),
-            target: needed.to_string(),
+            source: specforge_common::remedy::Data(entry.to_string()),
+            target: specforge_common::remedy::Data(needed.to_string()),
             kind: PlanGapKind::Ordering,
             context,
         });

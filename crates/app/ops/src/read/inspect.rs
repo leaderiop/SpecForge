@@ -4,19 +4,20 @@
 //! none of them reads the graph or the registries for it, and those that
 //! show coverage ask [`coverage`] for it.
 
+use specforge_common::remedy::Data;
 use std::collections::BTreeMap;
 
 use specforge_common::Diagnostic;
+use specforge_common::coverage::Status;
 use specforge_emitter::context::Headline;
 use specforge_graph::{Members, Node, Obligation};
-use specforge_project::coverage::{Status, Verdict};
 use specforge_project::values::ValueRow;
 use specforge_protocol_types::Judgement;
 use specforge_registry::{KindRegistryEntry, Standing};
 
+use crate::Refusal;
 use crate::read::navigate::{References, is_about};
 use crate::view::{Entity, EntityField, ProjectView};
-use crate::{OpError, Refusal};
 
 /// How the hover and the review document quote a statement (ADR 0152 D6) and list obligations
 /// (ADR 0273).
@@ -62,35 +63,21 @@ pub struct EntityFacts<'v> {
     pub checks: Vec<ValueCheckJson>,
 }
 
-/// An entity's coverage: its verdict, and whether a recorded report was
-/// read at the view's root (without one every verdict has no tests).
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// An entity's coverage: its coverage status (ADR 0216), and nothing of
+/// proof (ADR 0394 D5). No verdict, test count or failing count is kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EntityCoverage {
-    pub verdict: Verdict,
-    /// Its coverage status (ADR 0216), its standing's for the verdict.
+    /// Its coverage status: its standing's ([`Standing::status`]).
     pub status: Status,
-    pub recorded: bool,
 }
 
-/// The coverage of an entity `inspect` answered, under the one rule, over the
-/// view's recorded report: what MCP inspect reports (`coverage_status`) and
-/// the hover's Coverage line. A surface that shows no coverage (the context
-/// prompt) does not call it, so it reads no report. A recorded report that
-/// cannot be used is its E045 (ADR 0029 D1): MCP inspect fails on it (ADR 0004
-/// D2-e), the hover shows it (ADR 0015 I3).
-pub fn coverage(view: &ProjectView, facts: &EntityFacts) -> Result<EntityCoverage, OpError> {
-    view.recorded().map(|recorded| {
-        let verdict: Verdict = recorded
-            .coverage
-            .verdict(facts.node.id.raw.as_str())
-            .cloned()
-            .unwrap_or_default();
-        EntityCoverage {
-            status: facts.standing.status(&verdict),
-            verdict,
-            recorded: recorded.report.is_some(),
-        }
-    })
+/// The coverage of an entity `inspect` answered, read from its standing:
+/// what MCP inspect reports (`coverage_status`) and the hover's Coverage
+/// line. It reads no test report, so it cannot fail.
+pub fn coverage(facts: &EntityFacts) -> EntityCoverage {
+    EntityCoverage {
+        status: facts.standing.status(),
+    }
 }
 
 /// The facts of the entity `entity_id`, with the diagnostics the view
@@ -108,7 +95,11 @@ pub fn inspect<'v>(
     } = view.entity(entity_id, EntityField::EntityId)?;
     Ok(EntityFacts {
         node,
-        members: Members::of(node).with_computed(node.id.raw.as_str(), view.computed()),
+        members: Members::of(node, view.registries().field_forms(), graph).with_computed(
+            node.id.raw,
+            view.computed(),
+            graph,
+        ),
         kind: view.registries().kinds().get(node.kind.raw.as_str()),
         headline: specforge_emitter::context::headline_statement(node, view.registries().fields()),
         standing,
@@ -138,15 +129,15 @@ pub fn inspect<'v>(
 /// One row as every output writes it.
 fn value_check(row: &ValueRow) -> ValueCheckJson {
     ValueCheckJson {
-        field: row.field.clone(),
+        field: Data(row.field.clone()),
         item: row.item,
         value: row.value.clone(),
-        checker: row.checker.to_string(),
+        checker: Data(row.checker.to_string()),
         status: row.status,
         outcome: row.outcome_class.as_ref().map(ToString::to_string),
         observed_at: row.observed_at,
         from_cache: row.from_cache,
-        codes: row.codes.clone(),
+        codes: row.codes.clone().into_iter().map(Data).collect(),
     }
 }
 

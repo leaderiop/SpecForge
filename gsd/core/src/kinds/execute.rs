@@ -22,7 +22,7 @@ pub const PLAN_START: Kind = Kind::new(
             .doc("the commit the plan opened at, written once by the same command; none on an unborn branch"),
     ],
 )
-.scoped_by("plan");
+.scoped_by("plan").never_inferred();
 
 /// `NN-MM-SUMMARY.md`, named `03-02-SUMMARY` and scoped by its plan. It lives in the plan's own file, so the executors
 /// of one wave never write the same file. GSD's `actuals.tokens` is not held: `actuals` is computed, and the harness
@@ -72,7 +72,8 @@ pub const SUMMARY: Kind = Kind::new(
             .doc("`key-files: modified`, from the plan's commits"),
     ],
 )
-.scoped_by("plan");
+.scoped_by("plan")
+.never_inferred();
 
 const KIND: &[&str] = &[
     "unit",
@@ -106,7 +107,8 @@ pub const DELIVERABLE: Kind = Kind::new(
             .doc("`verification:`; a check's `ref` is `path#test name`, GSD's own test link"),
     ],
 )
-.scoped_by("summary");
+.scoped_by("summary")
+.never_inferred();
 
 const DEVIATION_KIND: &[&str] = &["deviation", "issue"];
 
@@ -128,7 +130,8 @@ pub const DEVIATION: Kind = Kind::new(
     ],
 )
 .append_only()
-.scoped_by("summary");
+.scoped_by("summary")
+.never_inferred();
 
 const HANDOFF_STATE: &[&str] = &["in_progress", "blocked", "almost_done"];
 const WORK_STATE: &[&str] = &["done", "in_progress", "not_started"];
@@ -154,7 +157,8 @@ pub const PAUSE: Kind = Kind::new(
         rf("handoff", "handoff").doc("`.continue-here.md`"),
     ],
 )
-.scoped_by("phase");
+.scoped_by("phase")
+.never_inferred();
 
 /// `.continue-here.md`, named `HO1`.
 pub const HANDOFF: Kind = Kind::new(
@@ -175,7 +179,8 @@ pub const HANDOFF: Kind = Kind::new(
         str("next_action").r().doc("`<next_action>`"),
     ],
 )
-.scoped_by("phase");
+.scoped_by("phase")
+.never_inferred();
 
 /// STATE.md's `### Blockers/Concerns`, named `BL1`, in the project scope.
 pub const BLOCKER: Kind = Kind::new(
@@ -194,7 +199,7 @@ pub const BLOCKER: Kind = Kind::new(
         block("resolved", RESOLVED)
             .doc("how and when it was resolved (an authored time: gsd/E107)"),
     ],
-);
+).never_inferred();
 
 const BATCH_STATUS: &[&str] = &["open", "complete"];
 
@@ -222,4 +227,4 @@ pub const QUICK_BATCH: Kind = Kind::new(
             "the items whose plan has not started, halted or blocked and whose `depends_on` are all complete, in item order; empty, never absent",
         ),
     ],
-);
+).never_inferred();

@@ -29,9 +29,9 @@ pub(crate) enum Source {
 /// package reference `@scope/name[@requirement]` (it starts with `@` and does
 /// not end in `.wasm`), or else a local path (a `.wasm` file or an extension's
 /// crate directory, with or without `./`). A package reference that is not one
-/// is E054, a requirement that is none R-RES-003, and a path that names
-/// nothing is E040 when it is read ([`LocalFile::read`](super::super::candidate::LocalFile::read)). No registry is
-/// asked for either.
+/// is E054, a requirement that is none R-RES-003, a package v1.8 retired (ADR 0394) E028 with what to enable instead,
+/// and a path that names nothing is E040 when it is read
+/// ([`LocalFile::read`](super::super::candidate::LocalFile::read)). No registry is asked for any of them.
 pub(crate) fn parse(specifier: &str) -> Result<Source, OpError> {
     let specifier = specifier.trim();
     if specifier.is_empty() {
@@ -65,7 +65,17 @@ pub(crate) fn parse(specifier: &str) -> Result<Source, OpError> {
     {
         return Ok(Source::Local(PathBuf::from(specifier)));
     }
-    Ok(Source::Registry(PackageRef::parse(specifier)?))
+    let package = PackageRef::parse(specifier)?;
+    // A package v1.8 retired (ADR 0394) is refused before any lock or registry is read: none holds it.
+    if let Some(retired) = specforge_common::retired::retired_extension(package.name.as_str()) {
+        return Err(OpError::coded(
+            crate::OpErrorKind::ExtensionNotFound,
+            codes::E028,
+            retired.message(),
+        )
+        .with_suggestion(retired.instead()));
+    }
+    Ok(Source::Registry(package))
 }
 
 /// What an `add` argument may be, as the suggestion of E054.
@@ -144,8 +154,10 @@ impl Source {
     }
 }
 
-/// E064: a git source is not installable yet.
+/// E064: a git source is not installable yet. Its URL is quoted on one line, a credential it holds written `‹masked›` (on
+/// the raw text, then escaped: D-19).
 pub(crate) fn git_not_supported(url: &str) -> OpError {
+    let url = specforge_common::remedy::printable(url);
     OpError::coded(
         crate::OpErrorKind::InvalidInput,
         codes::E064,

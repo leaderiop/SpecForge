@@ -23,7 +23,7 @@ fn a_dangling_link_is_e080_with_the_e003_in_its_data() {
             .message
             .contains("error[E003]: unresolved reference 'nope_rule'")
     );
-    let data = error.data.unwrap();
+    let data = error.data().unwrap();
     assert_eq!(data["diagnostics"][0]["code"], "E003");
 }
 
@@ -85,7 +85,15 @@ fn an_inserted_block_does_not_count_moved_errors_as_new() {
 #[specforge_test_macros::test(requirement = "FEATURE-131")]
 fn an_added_warning_is_written_and_reported() {
     let c = tasks();
-    let planned = plan(&c, &[unset("list_tasks", "category")]).unwrap();
+    // Two links that close a cycle add the core's W061.
+    let planned = plan(
+        &c,
+        &[
+            link("list_tasks", "depends_on", "complete_task"),
+            link("complete_task", "depends_on", "list_tasks"),
+        ],
+    )
+    .unwrap();
     assert!(!planned.change().is_empty());
     let added: Vec<&str> = planned
         .report()
@@ -94,7 +102,7 @@ fn an_added_warning_is_written_and_reported() {
         .iter()
         .map(|d| d.code.as_str())
         .collect();
-    assert_eq!(added, vec!["W006"]);
+    assert_eq!(added, vec!["W061"]);
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-131")]
@@ -133,7 +141,7 @@ fn an_edit_planned_while_the_checks_are_skipped_is_not_refused_for_an_error_the_
     use specforge_project::testing::TestProject;
     use specforge_project::{Buffer, CheckMode};
     let dir = TestProject::new()
-        .enabling(&["@specforge/software"])
+        .enabling(crate::vocabulary::VOCABULARY)
         .files(&[
             ("tasks.spec", TASKS),
             (
@@ -144,7 +152,8 @@ fn an_edit_planned_while_the_checks_are_skipped_is_not_refused_for_an_error_the_
                 "draft.spec",
                 "behavior draft \"Draft\" {\n  category query\n}\n",
             ),
-        ]);
+        ])
+        .serving(crate::vocabulary::vocabulary());
     let mut session = dir.session_in(dir.runtime());
     assert!(
         session

@@ -4,12 +4,44 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
+use specforge_common::slashed;
 use specforge_effects::git::{Git, Located, locate_within};
 use specforge_protocol_types::{CommitFact, GitFacts, PathFact, shell};
 
-/// The paths a tool's input names: `file_path`, `path`, `notebook_path`, each of `paths` and each file a patch text
-/// names.
-pub fn path_names(input: &Value) -> Vec<String> {
+use crate::host::{HostHookEvent, ToolUse};
+
+/// The secret guard's grammar (`@gsd/core`'s `secrets/grammar.rs` and its wrapper table `secrets/wrappers.rs`),
+/// compiled here as modules of this one: the commit fact and the guard read the same words one way.
+#[path = "../../../../../../gsd/core/src/hooks/secrets/grammar.rs"]
+#[expect(
+    dead_code,
+    reason = "`ShellArgs::stdin`: a shell's script read from its input holds no words here; \
+              `GIT_GLOBAL_EQUALS_FORM_OPTIONS`: the commit fact reads any `--opt=value` as one word"
+)]
+mod grammar;
+#[path = "../../../../../../gsd/core/src/hooks/secrets/wrappers.rs"]
+#[expect(
+    dead_code,
+    reason = "`Wrapper::shell` names the options that start a shell reading its input, which holds no command's words here"
+)]
+mod table;
+mod wrappers;
+
+use crate::shells::{is_shell, program};
+use grammar::{git_subcommand, shell_scripts};
+use wrappers::{Runs, runs};
+
+/// The paths a tool's call names: the ones its input's members do ([`named`]) and each file its patch does
+/// ([`patch::texts_of`](super::patch::texts_of)).
+pub fn path_names(tool: &ToolUse) -> Vec<String> {
+    let mut out = named(&tool.input);
+    let patches = super::patch::texts_of(tool);
+    out.extend(patches.into_iter().flat_map(super::patch::paths));
+    out
+}
+
+/// The paths a tool's input names by a member: `file_path`, `path`, `notebook_path` and each of `paths`.
+pub fn named(input: &Value) -> Vec<String> {
     let mut out = Vec::new();
     for key in ["file_path", "path", "notebook_path"] {
         if let Some(path) = input.get(key).and_then(Value::as_str) {
@@ -19,41 +51,70 @@ pub fn path_names(input: &Value) -> Vec<String> {
     if let Some(paths) = input.get("paths").and_then(Value::as_array) {
         out.extend(paths.iter().filter_map(Value::as_str).map(str::to_string));
     }
-    if let Some(patch) = super::patch::text_of(input) {
-        out.extend(super::patch::paths(patch));
-    }
     out
 }
 
-/// `path` relative to `root` with `/`, when it lies inside.
-pub fn relative_to(root: &Path, cwd: &Path, path: &str) -> Option<String> {
-    let real_root = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
-    // Made absolute against `cwd` and walked link by link, so a link is followed before a `..` after it (ADR 0335).
-    let inside = specforge_effects::RealFs::landing(&cwd.join(path));
-    let rel = inside.strip_prefix(&real_root).ok()?;
-    Some(rel.to_string_lossy().replace('\\', "/"))
+/// Where the paths an event names are read from: the folder it happened in, for the project at `root`.
+#[derive(Debug, Clone, Copy)]
+pub struct Place<'a> {
+    pub root: &'a Path,
+    /// The folder of a linked worktree that stands for `root`: a path in it is the same path of `root`.
+    pub worktree: Option<&'a Path>,
+    pub cwd: &'a Path,
 }
 
-/// The fact about each path `input` names. `spec_root` is the spec directory relative to `root` (empty: the root).
-pub fn path_facts(root: &Path, cwd: &Path, spec_root: &str, input: &Value) -> Vec<PathFact> {
-    let new_bytes = input
-        .get("content")
-        .and_then(Value::as_str)
-        .map(|c| c.len() as u64);
-    path_names(input)
+impl<'a> Place<'a> {
+    /// Where `event` happened; one that names no folder happened at `root`.
+    pub fn of(event: &'a HostHookEvent, root: &'a Path) -> Self {
+        Place {
+            root,
+            worktree: event.worktree.as_deref(),
+            cwd: event.cwd.as_deref().map_or(root, Path::new),
+        }
+    }
+
+    /// Where `path` is on the disk: made absolute against the folder and walked link by link, so a link is followed
+    /// before a `..` after it (ADR 0335).
+    pub fn landing(&self, path: &str) -> PathBuf {
+        specforge_effects::RealFs::landing(&self.cwd.join(path))
+    }
+
+    /// `path` from the project's root with `/`, when it lies inside.
+    pub fn key(&self, path: &str) -> Option<String> {
+        self.inside(path).map(|(_, key)| key)
+    }
+
+    /// [`Self::key`], and the folder it is from: the worktree's file and the main checkout's are two files of one key.
+    pub fn inside(&self, path: &str) -> Option<(&'a Path, String)> {
+        let landed = self.landing(path);
+        (self.worktree.into_iter().chain([self.root])).find_map(|base| {
+            let real = std::fs::canonicalize(base).unwrap_or_else(|_| base.to_path_buf());
+            let rel = landed.strip_prefix(&real).ok()?;
+            Some((base, slashed(rel)))
+        })
+    }
+}
+
+/// The fact about each path of `names`, `content` the text the call writes. `spec_root` is the spec directory relative to
+/// the project's root (empty: the root).
+pub fn path_facts(
+    place: Place<'_>,
+    spec_root: &str,
+    names: Vec<String>,
+    content: Option<&str>,
+) -> Vec<PathFact> {
+    let new_bytes = content.map(|c| c.len() as u64);
+    names
         .into_iter()
-        .map(|name| match relative_to(root, cwd, &name) {
+        .map(|name| match place.key(&name) {
             Some(rel) => {
-                let meta = std::fs::metadata(root.join(&rel))
-                    .ok()
-                    .filter(|m| m.is_file());
+                let landed = place.landing(&name);
+                let meta = std::fs::metadata(&landed).ok().filter(|m| m.is_file());
                 let in_spec_root = spec_root.is_empty()
                     || rel == spec_root
                     || rel.starts_with(&format!("{spec_root}/"));
                 PathFact {
-                    real: specforge_effects::RealFs::landing(&cwd.join(&name))
-                        .to_string_lossy()
-                        .into_owned(),
+                    real: landed.to_string_lossy().into_owned(),
                     path: rel,
                     in_project: true,
                     in_spec_root,
@@ -64,9 +125,7 @@ pub fn path_facts(root: &Path, cwd: &Path, spec_root: &str, input: &Value) -> Ve
                 }
             }
             None => PathFact {
-                real: specforge_effects::RealFs::landing(&cwd.join(&name))
-                    .to_string_lossy()
-                    .into_owned(),
+                real: place.landing(&name).to_string_lossy().into_owned(),
                 path: name,
                 in_project: false,
                 in_spec_root: false,
@@ -137,46 +196,49 @@ pub fn shell_commands(input: &Value) -> Vec<Vec<String>> {
 /// The `git commit` a command line makes: its message (`-m` or `--message`, alone or in a cluster of short options such
 /// as `-am`) and whether it amends; none when no command of the line is a commit. A message the commit takes from
 /// elsewhere (`-F`, `-C`, `-c`, `--fixup`, `--squash`, the editor) is none, not empty.
-// shortcut: `git commit` is found by its words (global options and the wrappers `env`, `command`, `sudo`, `exec`,
-// `nohup`, `time` skipped, `sh -c '…'` read); an alias, a script or `xargs` is not seen. The cleanup mode a
-// git config sets is not read.
+// shortcut: `git commit` is found by its words (the wrappers of the secret guard's table walked with their options,
+// git's global options skipped, a shell's `-c` script and env's `-S` string read, three deep); an alias, a script file,
+// `xargs` and a command a variable holds are not seen, and the cleanup mode a git config sets is not read. Upgrade
+// when a commit hook must judge those.
 pub fn commit(input: &Value) -> Option<CommitFact> {
     commit_of_line(input.get("command")?.as_str()?, 0)
 }
 
 fn commit_of_line(line: &str, depth: usize) -> Option<CommitFact> {
     let commands = shell::commands(line).ok()?;
-    for words in &commands {
-        if let Some(inner) = shell_c(words).filter(|_| depth < 3) {
-            if let Some(fact) = commit_of_line(inner, depth + 1) {
-                return Some(fact);
+    commands
+        .iter()
+        .find_map(|words| commit_of_words(words, depth))
+}
+
+/// The commit one command's words make: git's, or one in the script a shell they start runs, or in the words env
+/// splits, `depth` such readings deep.
+fn commit_of_words(words: &[String], depth: usize) -> Option<CommitFact> {
+    let scripts = |args: &[String]| {
+        shell_scripts(args)
+            .into_iter()
+            .filter(|_| depth < 3)
+            .find_map(|script| commit_of_line(&script, depth + 1))
+    };
+    match runs(words) {
+        Runs::Command(at) => {
+            if program(&words[at]) == "git" {
+                commit_args(&words[at + 1..]).map(|(globals, args)| commit_fact(globals, args))
+            } else if is_shell(&words[at]) {
+                scripts(&words[at + 1..])
+            } else {
+                None
             }
-        } else if let Some((globals, args)) = commit_args(words) {
-            return Some(commit_fact(globals, args));
         }
+        Runs::Shell(at) => scripts(&words[at..]),
+        Runs::Split(split) if depth < 3 => commit_of_words(&split, depth + 1),
+        Runs::Split(_) | Runs::Nothing => None,
     }
-    None
 }
 
-/// The script of `sh -c '…'` (or bash, zsh), the wrappers skipped.
-fn shell_c(words: &[String]) -> Option<&str> {
-    let mut it = words.iter().skip_while(|w| wrapper(w));
-    let name = it.next()?.rsplit('/').next()?;
-    if !matches!(name, "sh" | "bash" | "zsh") {
-        return None;
-    }
-    let flag = |w: &String| w.starts_with('-') && !w.starts_with("--");
-    let mut rest = it.skip_while(|w| flag(w) && !w.ends_with('c'));
-    rest.next().filter(|w| flag(w) && w.ends_with('c'))?;
-    rest.next().map(String::as_str)
-}
-
-fn wrapper(word: &str) -> bool {
-    (word.contains('=') && !word.starts_with('-'))
-        || matches!(
-            word,
-            "env" | "command" | "sudo" | "exec" | "nohup" | "time" | "nice"
-        )
+/// The scripts a shell's words after its name can hand it, as the secret guard reads them: what the human guard reads too.
+pub(super) fn scripts(args: &[String]) -> Vec<String> {
+    shell_scripts(args)
 }
 
 /// Whether `name` is `--cleanup` or a prefix of it git accepts (at least `--cl`).
@@ -269,24 +331,11 @@ fn commit_fact(globals: &[String], words: &[String]) -> CommitFact {
     }
 }
 
-/// The words after `commit` when `words` is `git [global options] commit …`, the wrappers skipped.
+/// `(globals, args)` when `words`, git's after its name, are `[global options] commit …`: the global options and the
+/// words after `commit`, by the walk the secret guard's grammar and `@gsd/core`'s workflow guard read
+/// (`grammar::git_subcommand`: an option no list holds is read both with and without a value).
 fn commit_args(words: &[String]) -> Option<(&[String], &[String])> {
-    let start = words.iter().take_while(|w| wrapper(w)).count();
-    let mut it = words.iter().enumerate().skip(start);
-    if it.next().map(|(_, w)| w.as_str()) != Some("git") {
-        return None;
-    }
-    while let Some((at, word)) = it.next() {
-        match word.as_str() {
-            "-C" | "-c" | "--git-dir" | "--work-tree" | "--namespace" => {
-                it.next();
-            }
-            w if w.starts_with('-') => {}
-            "commit" => return Some((&words[start..at], &words[at + 1..])),
-            _ => return None,
-        }
-    }
-    None
+    git_subcommand(words, "commit").map(|at| (&words[..at], &words[at + 1..]))
 }
 
 #[cfg(test)]
@@ -294,6 +343,11 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn the_guard_and_the_host_know_the_same_shells() {
+        assert_eq!(grammar::SHELL_INTERPRETERS, crate::shells::SHELLS);
+    }
 
     #[cfg(unix)]
     #[test]
@@ -504,6 +558,147 @@ mod tests {
         assert_eq!(shell_commands(&json!({"command": heredoc})).len(), 1);
     }
 
+    fn message_of(line: &str) -> Option<String> {
+        commit_of(line).and_then(|fact| fact.message)
+    }
+
+    #[test]
+    fn a_commit_behind_nice_n_is_found() {
+        for line in [
+            "nice -n 5 git commit -m x",
+            "nice -n5 git commit -m x",
+            "nice --adjustment 5 git commit -m x",
+            "/usr/bin/nice -n 5 git commit -m x",
+            "env -u HOME git commit -m x",
+            "env -i A=1 -u HOME git commit -m x",
+            "stdbuf -oL git commit -m x",
+            "stdbuf -o L git commit -m x",
+            "exec -a name git commit -m x",
+            "sudo -u bob git commit -m x",
+            "sudo -u bob -- git commit -m x",
+            "doas -u bob git commit -m x",
+            "time -o t.txt git commit -m x",
+            "nohup setsid command git commit -m x",
+            "A=1 nice -n 5 env B=2 git commit -m x",
+        ] {
+            assert_eq!(message_of(line).as_deref(), Some("x"), "{line}");
+        }
+    }
+
+    #[test]
+    fn a_commit_behind_timeout_with_its_duration_is_found() {
+        for line in [
+            "timeout -k 2 5 git commit -m x",
+            "timeout 5 git commit -m x",
+            "timeout -s KILL 5 git commit -m x",
+            "timeout --kill-after 2 5 git commit -m x",
+            "timeout 5 -- git commit -m x",
+        ] {
+            assert_eq!(message_of(line).as_deref(), Some("x"), "{line}");
+        }
+    }
+
+    #[test]
+    fn a_commit_after_a_value_taking_git_global_is_found() {
+        for line in [
+            "git --attr-source HEAD commit -m x",
+            "git --config-env core.editor=EDITOR commit -m x",
+            "git --super-prefix sub/ commit -m x",
+            "git --super-prefix -C commit -m x",
+            "git --namespace ns -C sub commit -m x",
+            "git --attr-source=HEAD commit -m x",
+            "git --shallow-file nofile commit -m x",
+            "git --git-dir=.git --work-tree . commit -m x",
+            "git --git-dir .git commit -m x",
+            "git -c user.name=a -C sub commit -m x",
+            "git --exec-path=/usr/libexec/git-core commit -m x",
+            "git --no-pager -P --bare commit -m x",
+        ] {
+            assert_eq!(message_of(line).as_deref(), Some("x"), "{line}");
+        }
+    }
+
+    #[test]
+    fn a_status_after_attr_source_is_no_commit() {
+        for line in [
+            "git --attr-source HEAD status",
+            "git --config-env commit=X status",
+        ] {
+            assert!(commit_of(line).is_none(), "{line}");
+        }
+    }
+
+    #[test]
+    fn a_commit_inside_a_wrapped_sh_c_is_found() {
+        for line in [
+            "nice -n 5 sh -c 'git commit -m x'",
+            "timeout -k 2 5 bash -lc 'git commit -m x'",
+            "sudo -u bob sh -c 'git commit -m x'",
+        ] {
+            assert_eq!(message_of(line).as_deref(), Some("x"), "{line}");
+        }
+    }
+
+    #[test]
+    fn sudo_login_is_a_flag_not_a_login_class() {
+        assert_eq!(
+            message_of("sudo --login git commit -m x").as_deref(),
+            Some("x")
+        );
+        assert_eq!(
+            message_of("sudo --login-class staff git commit -m x").as_deref(),
+            Some("x")
+        );
+        // An unambiguous prefix of a valued long option takes the next word, as getopt_long reads it.
+        assert_eq!(
+            message_of("sudo --us bob git commit -m x").as_deref(),
+            Some("x")
+        );
+    }
+
+    #[test]
+    fn a_commit_behind_flock_is_found() {
+        for line in [
+            "flock /tmp/l git commit -m x",
+            "flock -w 5 /tmp/l git commit -m x",
+            "flock --timeout 5 /tmp/l git commit -m x",
+        ] {
+            assert_eq!(message_of(line).as_deref(), Some("x"), "{line}");
+        }
+    }
+
+    #[test]
+    fn a_commit_behind_chroot_or_busybox_is_found() {
+        for line in [
+            "chroot / git commit -m x",
+            "busybox sh -c 'git commit -m x'",
+        ] {
+            assert_eq!(message_of(line).as_deref(), Some("x"), "{line}");
+        }
+    }
+
+    /// flock(1)'s `flock FILE -c COMMAND` runs `sh -c COMMAND`; chroot's `--userspec` and `--groups` take a value; the
+    /// command is git by its last path segment; env's `-S` string and a reserved word stand before a command.
+    #[test]
+    fn a_commit_behind_flock_c_chroot_userspec_or_a_path_is_found() {
+        for line in [
+            "flock /tmp/l -c 'git commit -m x'",
+            "flock -w 5 /tmp/l --command 'git commit -m x'",
+            "chroot --userspec bob:bob / git commit -m x",
+            "chroot --groups a,b / git commit -m x",
+            "nice -n 5 /usr/bin/git commit -m x",
+            "/usr/bin/git commit -m x",
+            "./git commit -m x",
+            "~/bin/git commit -m x",
+            "env -S 'git commit -m x'",
+            "if true; then git commit -m x; fi",
+            "bash -cx 'git commit -m x'",
+            "dash -c 'git commit -m x'",
+        ] {
+            assert_eq!(message_of(line).as_deref(), Some("x"), "{line}");
+        }
+    }
+
     #[test]
     fn what_is_no_commit_is_none() {
         for line in [
@@ -511,6 +706,13 @@ mod tests {
             "git log --grep commit",
             "echo git commit",
             "git",
+            "command -v git commit -m x",
+            "command -V git commit -m x",
+            "sudo -l git commit -m x",
+            "sudo --list git commit -m x",
+            "sudo -e git commit -m x",
+            // nice runs a program named `B=2`: only env takes an assignment
+            "nice -n 5 B=2 git commit -m x",
         ] {
             assert!(commit_of(line).is_none(), "{line}");
         }
@@ -519,11 +721,16 @@ mod tests {
     #[test]
     fn a_path_outside_the_project_is_named_as_given_with_its_real_path() {
         let dir = tempfile::tempdir().unwrap();
+        let place = Place {
+            root: dir.path(),
+            worktree: None,
+            cwd: dir.path(),
+        };
         let facts = path_facts(
-            dir.path(),
-            dir.path(),
+            place,
             "",
-            &json!({"file_path": "/etc/hosts", "content": "x"}),
+            named(&json!({"file_path": "/etc/hosts", "content": "x"})),
+            Some("x"),
         );
         assert_eq!(facts.len(), 1);
         assert!(!facts[0].in_project && !facts[0].exists && facts[0].bytes.is_none());

@@ -2,7 +2,7 @@
 //! contribute (ADR 0008).
 //!
 //! Any first argument that is not a built-in command names an extension by
-//! its short name (`product` for `@specforge/product`); `ext:command` is the
+//! its short name (`test` for `@rust/test`); `ext:command` is the
 //! same as `ext command`. The project is the one at `--path` (default `.`),
 //! and the output the one `--format` asks for (`human`, the default, or
 //! `json`): options every extension command has, the host's, which no
@@ -21,30 +21,30 @@
 use crate::outcome::Exit;
 use crate::pick::{FIELDS, PICK, Picked};
 use crate::project::ProjectArg;
-use crate::terminal::{Stream, Terminal, err, errln, out};
-use clap::builder::PossibleValuesParser;
+use crate::terminal::{Stream, Terminal, errln};
+use clap::builder::{PossibleValue, PossibleValuesParser};
 use clap::parser::ValueSource;
 use clap::{Arg, ArgAction, ArgMatches, Command};
 use serde_json::{Map, Value};
 use specforge_common::ProjectRoot;
+use specforge_common::remedy::Declared;
 use specforge_ops::extension::command::{
-    ArgShape, ArgValue, CommandFormat, ExtensionArg, ExtensionCommand, ExtensionCommands, RunError,
+    ArgShape, ArgValue, CommandFormat, DRY_RUN_FLAG as DRY_RUN, DRY_RUN_HELP, ExtensionArg,
+    ExtensionCommand, ExtensionCommands, RunError,
 };
 use specforge_ops::host::Host;
 use specforge_ops::view::ProjectView;
 use specforge_project::{CompiledProject, Environment};
-use specforge_protocol_types::command_args::{ArgError, normalize_arg};
-use specforge_protocol_types::{CommandError, CommandOutput};
+use specforge_protocol_types::CommandOutput;
 use std::sync::Arc;
+pub(crate) use usage::usage_refusal;
+use usage::{INVALID_INPUT_EXIT, is_display, refused_in_json, usage_error};
 
 /// The host's own option on every extension command: the output asked for.
 const FORMAT: &str = "format";
 
 /// The host's option on every extension command that declares no arg of the name: the host calling it (ADR 0318).
 const HOST: &str = "host";
-
-/// The host's option on a writing command: show its plan, write nothing.
-const DRY_RUN: &str = "dry-run";
 
 /// The host's option on every extension command that declares no arg of the name: the effects mode of what the command
 /// is lent (ADR 0337 D4).
@@ -67,7 +67,7 @@ pub fn run(
     let Some((first, rest)) = argv.split_first() else {
         return INVALID_INPUT_EXIT;
     };
-    // `product:features` is `product features`.
+    // `gsd:health` is `gsd health`.
     let (ext, rest) = match first.split_once(':') {
         Some((ext, command)) => {
             let mut rest = rest.to_vec();
@@ -89,7 +89,11 @@ pub fn run(
             } else {
                 CommandFormat::Human
             };
-            err!(terminal, "{}", written(&RunError::NoProject(error), format));
+            write_refusal(
+                terminal,
+                format,
+                &written(&RunError::NoProject(error), format),
+            );
             return Exit::Failed.code();
         }
     };
@@ -137,17 +141,34 @@ pub(crate) fn run_in(
         return crate::prompt::served(&project, ext, &name, rest, format, terminal).code();
     }
     if commands.is_empty() {
-        errln!(
-            terminal,
-            "error: unrecognized subcommand '{ext}': no built-in command, and no extension of the project at {} with that name contributes commands",
-            root.dir().display()
-        );
+        let (word, dir) = (crate::shown::line(ext), root.dir().display());
+        // One of an extension it names may be meant: say what keeps the project from saying so (D-36(10)).
+        let unsaid = specforge_ops::extension::undeclared(&env);
+        let short = || env.registries().refused_short(ext);
+        let refused = match unsaid.or_else(short) {
+            Some(why) => format!(
+                "unrecognized subcommand '{word}': no built-in command, and the project at {dir} cannot say every command its extensions contribute: {}",
+                crate::shown::line(&why)
+            ),
+            None => format!(
+                "unrecognized subcommand '{word}': no built-in command, and no extension of the project at {dir} with that name contributes commands"
+            ),
+        };
         let mut names: Vec<&str> = builtins.iter().map(String::as_str).collect();
         names.extend(routed.shorts());
-        if let Some(close) = specforge_common::find_close_match(ext, names) {
-            errln!(terminal, "\n  tip: a similar subcommand exists: '{close}'");
+        let tip = specforge_common::find_close_match(ext, names)
+            .map(|close| format!("a similar subcommand exists: '{close}'"));
+        // no command is known: the kernel's `--pick` counts
+        if asks_for_json(&rest, true) {
+            return refused_in_json(refused, tip, terminal);
         }
-        errln!(terminal, "\nFor more information, try 'specforge --help'.");
+        errln!(terminal, "error: {refused}");
+        if let Some(tip) = tip {
+            errln!(terminal);
+            errln!(terminal, "  tip: {tip}");
+        }
+        errln!(terminal);
+        errln!(terminal, "For more information, try 'specforge --help'.");
         return INVALID_INPUT_EXIT;
     }
     let requested = rest.first().and_then(|requested| {
@@ -158,12 +179,15 @@ pub(crate) fn run_in(
     });
     if let Some(command) = requested {
         if let Some(why) = command.refusal() {
-            errln!(
-                terminal,
-                "error: {}'s command '{}' cannot run on the command line: {why}",
+            let refused = format!(
+                "{}'s command '{}' cannot run on the command line: {why}",
                 command.extension(),
                 command.cli_name()
             );
+            if asks_for_json(&rest, kernel_picks(command)) {
+                return refused_in_json(refused, None, terminal);
+            }
+            errln!(terminal, "error: {refused}");
             return INVALID_INPUT_EXIT;
         }
         // A later extension's command of this name is not routed (D13):
@@ -190,24 +214,11 @@ pub(crate) fn run_in(
     let matches = match command_line(ext, &commands).try_get_matches_from(rest) {
         Ok(matches) => matches,
         Err(e) if json && !is_display(&e) => {
-            errln!(terminal, "{}", usage_error(&e, requested));
+            let refused = crate::shown::refusal(&usage_error(&e, requested));
+            terminal.json_line(Stream::Err, &refused);
             return INVALID_INPUT_EXIT;
         }
-        Err(e) => {
-            // Clap's own error, coloured as the stream it goes to is.
-            let (stream, color) = if e.use_stderr() {
-                (Stream::Err, terminal.facts().color_err)
-            } else {
-                (Stream::Out, terminal.facts().color_out)
-            };
-            let rendered = e.render();
-            if color {
-                terminal.write(stream, format_args!("{}", rendered.ansi()));
-            } else {
-                terminal.write(stream, format_args!("{rendered}"));
-            }
-            return e.exit_code();
-        }
+        Err(e) => return terminal.clap_error(e),
     };
     let Some((name, matches)) = matches.subcommand() else {
         return INVALID_INPUT_EXIT;
@@ -222,19 +233,11 @@ pub(crate) fn run_in(
         && matches.value_source(FORMAT) == Some(ValueSource::CommandLine)
         && format != CommandFormat::Json
     {
-        let refused = CommandError::new(
-            specforge_protocol_types::command_args::INVALID_INPUT,
-            format!(
-                "--pick implies --format json: it takes no --format {}",
-                format.as_str()
-            ),
+        let refused = format!(
+            "--pick implies --format json: it takes no --format {}",
+            format.as_str()
         );
-        errln!(
-            terminal,
-            "{}",
-            serde_json::to_string(&refused).expect("a command error serializes")
-        );
-        return INVALID_INPUT_EXIT;
+        return refused_in_json(refused, None, terminal);
     }
     let format = if picked.picks() {
         CommandFormat::Json
@@ -305,12 +308,12 @@ fn ended(
 ) -> i32 {
     match outcome {
         Ok(output) => {
-            out!(terminal, "{}", output.stdout);
-            err!(terminal, "{}", output.stderr);
+            write_output(terminal, format, &output.stdout);
+            terminal.write_document(Stream::Err, &output.stderr);
             output.exit_code
         }
         Err(error) => {
-            err!(terminal, "{}", written(&error, format));
+            write_refusal(terminal, format, &written(&error, format));
             match error {
                 RunError::Args(_) => Exit::Unjudged.code(),
                 RunError::NoProject(_)
@@ -326,39 +329,57 @@ fn ended(
 /// object ([`RunError::to_command_error`]) on one line; under `human` the
 /// arg rule's `error: <message>`, the E028 diagnostic's plain rendering, or
 /// `error[no_project]: <message>`.
-fn written(error: &RunError, format: CommandFormat) -> String {
+pub(crate) fn written(error: &RunError, format: CommandFormat) -> String {
     match format {
-        CommandFormat::Json => {
-            let mut line = match error {
-                // The refusal of a gate carries what failed: each gated code and the errors in its scope.
-                RunError::Gate(refusal) => serde_json::json!({
-                    "code": refusal.code, "message": refusal.message,
-                    "suggestion": refusal.suggestion, "data": refusal.data,
-                })
-                .to_string(),
-                // What the guest was refused on its way to failing.
-                RunError::Call(call) if !call.denials.is_empty() => {
-                    let mut line = serde_json::to_value(error.to_command_error())
-                        .expect("command error serialization cannot fail");
-                    line["data"] = serde_json::json!({ "denials": call.denials });
-                    line.to_string()
-                }
-                _ => serde_json::to_string(&error.to_command_error())
-                    .expect("command error serialization cannot fail"),
-            };
-            line.push('\n');
-            line
-        }
+        CommandFormat::Json => match error {
+            // The refusal of a gate carries what failed: each gated code and the errors in its scope.
+            RunError::Gate(refusal) => crate::shown::refusal_line(&serde_json::json!({
+                "code": refusal.code, "message": refusal.message,
+                "suggestion": refusal.suggestion, "data": refusal.data(),
+            })),
+            // What the guest was refused on its way to failing.
+            RunError::Call(call) if !call.denials.is_empty() => {
+                let mut refused = serde_json::to_value(error.to_command_error())
+                    .expect("command error serialization cannot fail");
+                refused["data"] = serde_json::json!({ "denials": call.denials });
+                crate::shown::refusal_line(&refused)
+            }
+            _ => crate::shown::refusal_line(&error.to_command_error()),
+        },
         CommandFormat::Human => match error {
-            RunError::Args(error) => format!("error: {error}\n"),
+            RunError::Args(error) => {
+                let refused = specforge_ops::extension::command::refused(error).message;
+                crate::shown::held(format_args!("error: {refused}\n"))
+            }
             RunError::Call(error) => {
                 specforge_ops::extension::lend::written(&error.denials)
                     + &call_text(&error.diagnostic())
             }
-            RunError::NoProject(error) => format!("error[{}]: {}\n", error.code, error.message),
-            RunError::State(error) => format!("error[{}]: {}\n", error.code, error.message),
+            RunError::NoProject(error) => {
+                crate::shown::held(format_args!("error[{}]: {}\n", error.code, error.message))
+            }
+            RunError::State(error) => {
+                crate::shown::held(format_args!("error[{}]: {}\n", error.code, error.message))
+            }
             RunError::Gate(error) => failed_gate(error),
         },
+    }
+}
+
+/// What a command printed on stdout: under `json` its JSON document, through the JSON door; under `human` a document.
+pub(crate) fn write_output(terminal: &Terminal, format: CommandFormat, stdout: &str) {
+    match format {
+        CommandFormat::Json => terminal.write_json_text(Stream::Out, stdout),
+        CommandFormat::Human => terminal.write_document(Stream::Out, stdout),
+    }
+}
+
+/// A refusal on stderr: one line of JSON text under `json` (its control characters JSON escapes), a document a person
+/// reads under `human`.
+pub(crate) fn write_refusal(terminal: &Terminal, format: CommandFormat, text: &str) {
+    match format {
+        CommandFormat::Json => terminal.write_json_text(Stream::Err, text),
+        CommandFormat::Human => terminal.write_document(Stream::Err, text),
     }
 }
 
@@ -369,40 +390,53 @@ pub(crate) fn call_text(diagnostic: &specforge_common::Diagnostic) -> String {
 
 /// A refused gate on stderr: the refusal, then each failing diagnostic as `check` prints one without a snippet.
 pub(crate) fn failed_gate(refusal: &specforge_ops::OpError) -> String {
-    let mut text = format!("error[{}]: {}\n", refusal.code, refusal.message);
+    let mut text = crate::shown::held(format_args!(
+        "error[{}]: {}\n",
+        refusal.code, refusal.message
+    ));
     let failing: Vec<specforge_common::Diagnostic> = refusal
-        .data
-        .as_deref()
+        .data()
         .and_then(|data| data.get("failing"))
         .and_then(|failing| serde_json::from_value(failing.clone()).ok())
         .unwrap_or_default();
     for diagnostic in &failing {
-        text.push_str(&format!("{}\n", specforge_common::render_plain(diagnostic)));
+        // Rendered as `check` renders it: a message's later lines already indented under it.
+        text.push_str(&specforge_common::render_plain(diagnostic));
+        text.push('\n');
     }
     if let Some(help) = &refusal.suggestion {
-        text.push_str(&format!("  = help: {help}\n"));
+        text.push_str(&crate::shown::held(format_args!("  = help: {help}\n")));
     }
     text
 }
 
 /// `cli` with a subcommand per extension of the project at `root` that
-/// contributes commands, as `specforge <ext>` routes them: what shell
-/// completions are generated from. An extension whose short name is a
+/// contributes commands, as `specforge <ext>` routes them: what
+/// `shell`'s completions are generated from, each allowed value as that shell
+/// spells it ([`completions::completable`]). An extension whose short name is a
 /// built-in command's is left out (the built-in wins), and so is any
 /// command the host refuses.
-pub fn with_extension_commands(cli: Command, root: &ProjectRoot) -> Command {
+pub fn with_extension_commands(
+    cli: Command,
+    root: &ProjectRoot,
+    shell: clap_complete::Shell,
+) -> Command {
     let env = Environment::load(
         root,
         Some(Arc::new(
             specforge_component::ComponentRuntime::with_user_cache(),
         )),
     );
-    with_commands_of(cli, &env)
+    with_commands_of(cli, &env, shell)
 }
 
 /// [`with_extension_commands`] over the environment that routes them: a subcommand per extension that contributes
 /// commands or prompts, each prompt a subcommand of its extension's.
-pub(crate) fn with_commands_of(mut cli: Command, env: &Environment) -> Command {
+pub(crate) fn with_commands_of(
+    mut cli: Command,
+    env: &Environment,
+    shell: clap_complete::Shell,
+) -> Command {
     let routed = ExtensionCommands::build(env.registries());
     let prompts = env.registries().prompts();
     let mut shorts = routed.shorts();
@@ -422,20 +456,16 @@ pub(crate) fn with_commands_of(mut cli: Command, env: &Environment) -> Command {
                     route.declaration(),
                 ));
             }
-            cli = cli.subcommand(line);
+            cli = cli.subcommand(completions::completable(&line, shell));
         }
     }
     cli
 }
 
-/// The exit code of a usage error clap catches, `INVALID_INPUT`'s: the
-/// one commands give the usage errors they catch themselves (ADR 0011).
-const INVALID_INPUT_EXIT: i32 = crate::outcome::Exit::Unjudged.code();
-
 /// Whether `args` ask for `--format json` (`--format json` or
 /// `--format=json`) or, when `picks` (the kernel adds `--pick`), name `--pick`; read before the command line is
 /// parsed.
-fn asks_for_json(args: &[String], picks: bool) -> bool {
+pub(crate) fn asks_for_json(args: &[String], picks: bool) -> bool {
     let flag = format!("--{FORMAT}");
     let pick = format!("--{PICK}");
     let json = CommandFormat::Json.as_str();
@@ -472,114 +502,10 @@ fn beside_pick(command: &ExtensionCommand) -> Vec<&'static str> {
         .collect()
 }
 
-/// Whether `e` is clap's help or version rather than a usage error.
-fn is_display(e: &clap::Error) -> bool {
-    use clap::error::ErrorKind;
-    matches!(
-        e.kind(),
-        ErrorKind::DisplayHelp
-            | ErrorKind::DisplayVersion
-            | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
-    )
-}
-
-/// A usage error clap caught on an extension's command line (`command`'s,
-/// when the command line named one), as the error object commands write
-/// under `json` (`{code, message, suggestion?}`): `INVALID_INPUT`, with the
-/// message and suggestion of the one arg rule
-/// (`specforge_protocol_types::command_args`), the ones MCP answers for the
-/// same mistake; an unknown option is named as typed, with clap's
-/// suggestion.
-fn usage_error(e: &clap::Error, command: Option<&ExtensionCommand>) -> Value {
-    use clap::error::{ContextKind, ContextValue, ErrorKind};
-    let text = |kind| match e.get(kind) {
-        Some(ContextValue::String(s)) => Some(s.clone()),
-        Some(ContextValue::Strings(s)) => s.first().cloned(),
-        _ => None,
-    };
-    // The declared arg clap names, and the value it refused.
-    let declared = text(ContextKind::InvalidArg).and_then(|shown| {
-        let arg = shown_arg(command?, &shown)?;
-        command?
-            .declaration()
-            .args
-            .iter()
-            .find(|d| d.name == arg.name)
-    });
-    let refused = match (e.kind(), declared) {
-        (ErrorKind::InvalidValue | ErrorKind::ValueValidation, Some(declared)) => {
-            let value = Value::String(text(ContextKind::InvalidValue).unwrap_or_default());
-            normalize_arg(declared, &value).err()
-        }
-        (ErrorKind::MissingRequiredArgument, _) => {
-            let names = match e.get(ContextKind::InvalidArg) {
-                Some(ContextValue::Strings(args)) => args
-                    .iter()
-                    .map(|a| {
-                        command
-                            .and_then(|c| shown_arg(c, a))
-                            .map_or_else(|| a.clone(), |arg| arg.name.clone())
-                    })
-                    .collect(),
-                _ => Vec::new(),
-            };
-            Some(ArgError::Missing { names })
-        }
-        (ErrorKind::UnknownArgument, _) => Some(ArgError::Unknown {
-            name: text(ContextKind::InvalidArg).unwrap_or_default(),
-            suggestion: text(ContextKind::SuggestedArg),
-        }),
-        _ => None,
-    };
-    if let Some(refused) = refused {
-        return refused.to_json();
-    }
-    let (message, suggestion) = match e.kind() {
-        ErrorKind::InvalidSubcommand => (
-            format!(
-                "unknown command '{}'",
-                text(ContextKind::InvalidSubcommand).unwrap_or_default()
-            ),
-            text(ContextKind::SuggestedSubcommand),
-        ),
-        _ => {
-            let rendered = e.render().to_string();
-            let first = rendered.lines().next().unwrap_or_default();
-            (
-                first.strip_prefix("error: ").unwrap_or(first).to_string(),
-                None,
-            )
-        }
-    };
-    serde_json::to_value(CommandError {
-        suggestion,
-        ..CommandError::new(
-            specforge_protocol_types::command_args::INVALID_INPUT,
-            message,
-        )
-    })
-    .expect("a command error serializes to a JSON object")
-}
-
 /// The value name clap shows for `arg` (`<SORT_ORDER>`'s `SORT_ORDER`): its
 /// declared name upper-cased.
 fn value_name(arg: &ExtensionArg) -> String {
     arg.name.to_uppercase()
-}
-
-/// The declared arg clap names `shown` in a usage error: the one
-/// [`declared_arg`] renders so (`<MILESTONE>`, `--sort-order <SORT_ORDER>`,
-/// `--details`). Matching the rendering, not undoing it, keeps a declared
-/// name's case (`sortOrder`) and its hyphens.
-fn shown_arg<'c>(command: &'c ExtensionCommand, shown: &str) -> Option<&'c ExtensionArg> {
-    command.args().iter().find(|arg| {
-        let rendered = match &arg.shape {
-            ArgShape::Positional { .. } => format!("<{}>", value_name(arg)),
-            ArgShape::Option { long } => format!("--{long} <{}>", value_name(arg)),
-            ArgShape::Flag { long } => format!("--{long}"),
-        };
-        rendered == shown
-    })
 }
 
 /// `specforge <ext>`'s command line: one subcommand per command the host
@@ -642,7 +568,7 @@ fn command_line(ext: &str, commands: &[&ExtensionCommand]) -> Command {
                 Arg::new(DRY_RUN)
                     .long(DRY_RUN)
                     .action(ArgAction::SetTrue)
-                    .help("Show the plan the command answers and write nothing"),
+                    .help(DRY_RUN_HELP),
             );
         }
         cli = cli.subcommand(sub);
@@ -654,7 +580,12 @@ fn command_line(ext: &str, commands: &[&ExtensionCommand]) -> Command {
 /// `--option <VALUE>` or a `--flag`; an integer at least its minimum (a
 /// negative one given as a value, not taken for an option), one of its
 /// values; its default shown and filled.
+///
+/// clap lays a value out in its help as it is, so one that holds a line break would start a line of its own (D-14):
+/// such a value is parsed and filled all the same, and the arg's help names it escaped.
 fn declared_arg(declared: &ExtensionArg) -> Arg {
+    let forges = |text: &str| text.contains(crate::shown::is_control);
+    let mut notes = Vec::new();
     let mut arg = Arg::new(declared.name.clone());
     arg = match &declared.shape {
         ArgShape::Positional { .. } => arg.value_name(value_name(declared)).required(true),
@@ -673,15 +604,37 @@ fn declared_arg(declared: &ExtensionArg) -> Arg {
                 None => arg.value_parser(integer),
             }
         }
-        ArgValue::OneOf(values) => arg.value_parser(PossibleValuesParser::new(values)),
+        ArgValue::OneOf(values) => {
+            let laid_out = |value: &Declared| {
+                PossibleValue::new(value.exact().clone()).hide(forges(value.exact()))
+            };
+            notes.extend(
+                values
+                    .iter()
+                    .filter(|v| forges(v.exact()))
+                    .map(|v| format!("[also: {}]", crate::shown::line(v.exact()))),
+            );
+            arg.value_parser(PossibleValuesParser::new(values.iter().map(laid_out)))
+        }
         ArgValue::Text | ArgValue::Path | ArgValue::Flag => arg,
     };
     if let Some(default) = &declared.default {
-        let shown = match default {
+        let shown = match default.exact() {
             Value::String(s) => s.clone(),
-            other => other.to_string(),
+            // The value the command gets when none is given: data, exact (D-26).
+            other => String::from(
+                specforge_common::remedy::json_document(other, false)
+                    .expect("a JSON value serializes"),
+            ),
         };
-        arg = arg.default_value(shown);
+        if forges(&shown) {
+            notes.push(format!("[default: {}]", crate::shown::line(&shown)));
+        }
+        arg = arg.hide_default_value(forges(&shown)).default_value(shown);
+    }
+    if !notes.is_empty() {
+        let help = declared.description.iter().chain(&notes);
+        arg = arg.help(help.map(String::as_str).collect::<Vec<_>>().join(" "));
     }
     arg
 }
@@ -716,10 +669,14 @@ fn arg_values(command: &ExtensionCommand, matches: &ArgMatches) -> Map<String, V
     args
 }
 
+mod completions;
+#[cfg(test)]
+mod keyed;
 mod plan;
 #[cfg(test)]
 mod prompts;
 #[cfg(test)]
 mod tests;
+mod usage;
 #[cfg(test)]
 mod writes;

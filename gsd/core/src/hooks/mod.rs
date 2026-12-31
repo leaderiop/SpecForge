@@ -12,6 +12,9 @@ mod facts;
 mod guards;
 mod injection;
 mod isolation;
+#[cfg(test)]
+#[path = "../../tests/common/pending.rs"]
+mod pending;
 pub mod roster;
 mod secrets;
 mod statusline;

@@ -3,13 +3,15 @@
 //! over the project view. The infer prompt's overview, kind and file scopes,
 //! `specforge infer-guide` and the LSP's keyword completion render it.
 
+use specforge_common::remedy::{Data, Declared, Values};
+use specforge_graph::field_form::spell;
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde::Serialize;
 use specforge_common::shape::Shape;
 use specforge_protocol_types::{EntityKindDescriptor, ExtensionDeclaration};
-use specforge_registry::{FieldRegistryEntry, FieldType};
+use specforge_registry::{FieldRegistryEntry, FieldType, KindRegistryEntry, NotInferred};
 
 use crate::Refusal;
 use crate::view::ProjectView;
@@ -27,15 +29,29 @@ pub struct KindGuide<'a> {
     /// extension's shared fields, other extensions' enhancements), by name.
     pub fields: Vec<&'a FieldRegistryEntry>,
     /// The extension's `inference_guide`, then the project's own guide for
-    /// the kind (`inference.<kind>` in specforge.json) after a blank line and
+    /// the kind (`inference.kinds.<kind>` in specforge.json) after a blank line and
     /// `**Project-specific:**`; either alone when the other is absent; empty
     /// when neither is.
     pub guide: String,
     /// The kind's entities, in id order.
     pub existing: Vec<&'a str>,
+    /// Why no agent infers the kind's entities from a codebase, or `None` when an agent does: the registry's
+    /// `KindRegistryEntry::not_inferred` (ADR 0397 D9); [`Self::why_not_inferred`] says it in words.
+    pub not_inferred: Option<NotInferred>,
 }
 
 impl KindGuide<'_> {
+    /// Why no agent infers the kind's entities, as the guide says it; `None` when an agent does.
+    pub fn why_not_inferred(&self) -> Option<&'static str> {
+        self.not_inferred.map(|reason| match reason {
+            NotInferred::Declared => "records of the work, written by their extension's commands",
+            NotInferred::HumanOnly => "only a person writes them",
+            NotInferred::Collected => {
+                "facts a collector writes with `specforge collect`, never a spec file"
+            }
+        })
+    }
+
     /// An example entity of the kind: its required fields, then its first
     /// three optional ones, in name order, each written the way its type is
     /// written (`"..."`, `0`, `true`, an enum's declared default else its
@@ -63,20 +79,32 @@ impl KindGuide<'_> {
     /// and the infer prompt's kind scope write it.
     pub fn document(&self) -> KindGuideDocument {
         KindGuideDocument {
-            kind: self.keyword.to_string(),
-            extension: self.extension.to_string(),
+            kind: specforge_common::remedy::Data(self.keyword.to_string()),
+            not_inferred: self.why_not_inferred(),
+            extension: specforge_common::remedy::Data(self.extension.to_string()),
             description: self.description.map(str::to_string),
-            existing_entity_ids: self.existing.iter().map(|id| id.to_string()).collect(),
+            existing_entity_ids: self
+                .existing
+                .iter()
+                .map(|id| id.to_string())
+                .map(Data)
+                .collect(),
             fields: self
                 .fields
                 .iter()
                 .map(|field| GuideField {
-                    name: field.name().to_string(),
-                    field_type: field.field_type().as_str().to_string(),
+                    name: specforge_common::remedy::Data(field.name().to_string()),
+                    field_type: specforge_common::remedy::Data(
+                        field.field_type().as_str().to_string(),
+                    ),
                     required: field.declared().required,
                     description: field.declared().description.clone(),
-                    values: field.enum_values().to_vec(),
-                    default: field.declared().default_value.clone(),
+                    values: field
+                        .enum_values()
+                        .iter()
+                        .map(|v| Data(v.exact().clone()))
+                        .collect(),
+                    default: (field.declared().declared_default()).map(Declared::into_exact),
                 })
                 .collect(),
             inference_guide: self.guide.clone(),
@@ -89,11 +117,14 @@ impl KindGuide<'_> {
 /// infer prompt's kind scope print it.
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct KindGuideDocument {
-    pub kind: String,
-    pub extension: String,
+    pub kind: Data<String>,
+    /// Why no agent infers the kind's entities from a codebase; absent when an agent does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub not_inferred: Option<&'static str>,
+    pub extension: Data<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    pub existing_entity_ids: Vec<String>,
+    pub existing_entity_ids: Vec<Data<String>>,
     pub fields: Vec<GuideField>,
     pub inference_guide: String,
     pub example: String,
@@ -102,15 +133,15 @@ pub struct KindGuideDocument {
 /// One field of a kind's guide.
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct GuideField {
-    pub name: String,
+    pub name: Data<String>,
     #[serde(rename = "type")]
-    pub field_type: String,
+    pub field_type: Data<String>,
     pub required: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// An enum's values, in order; absent for any other type.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub values: Vec<String>,
+    pub values: Vec<Data<String>>,
     /// What an absent value counts as (the declared default), if any.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub default: Option<String>,
@@ -126,10 +157,9 @@ fn example_value(field: &FieldRegistryEntry) -> String {
         FieldType::Date => "2026-01-01".into(),
         FieldType::Enum => field
             .declared()
-            .default_value
-            .clone()
+            .declared_default()
             .or_else(|| field.enum_values().first().cloned())
-            .unwrap_or_else(|| "\"...\"".into()),
+            .map_or("\"...\"".into(), |v| spell::value(field.form(), v.exact())),
         FieldType::Identifier => "word".into(),
         FieldType::StringList => "[\"item1\", \"item2\"]".into(),
         FieldType::Reference => "ref_id".into(),
@@ -137,7 +167,8 @@ fn example_value(field: &FieldRegistryEntry) -> String {
         FieldType::Block => "{\n  }".into(),
         FieldType::EnumList => format!(
             "[{}]",
-            field.enum_values().first().map_or("word", String::as_str)
+            (field.enum_values().first())
+                .map_or("word".into(), |v| spell::value(field.form(), v.exact()))
         ),
         FieldType::BlockList => "[\n    { }\n  ]".into(),
     }
@@ -176,6 +207,7 @@ impl<'a> InferenceGuide<'a> {
                 .extensions
                 .iter()
                 .map(|name| name.to_string())
+                .map(Data)
                 .collect(),
             existing_entities: self
                 .entities_by_kind
@@ -185,9 +217,10 @@ impl<'a> InferenceGuide<'a> {
             kinds: self
                 .kinds
                 .iter()
+                .filter(|kind| kind.not_inferred.is_none())
                 .map(|kind| GuideKind {
-                    kind: kind.keyword.to_string(),
-                    extension: kind.extension.to_string(),
+                    kind: specforge_common::remedy::Data(kind.keyword.to_string()),
+                    extension: specforge_common::remedy::Data(kind.extension.to_string()),
                     description: kind.description.map(str::to_string),
                     fields: kind
                         .fields
@@ -199,12 +232,24 @@ impl<'a> InferenceGuide<'a> {
                                 field.name().to_string()
                             }
                         })
+                        .map(Data)
                         .collect(),
                     inference_guide: kind.guide.clone(),
                 })
                 .collect(),
+            not_inferred: self
+                .kinds
+                .iter()
+                .filter_map(|kind| {
+                    kind.why_not_inferred().map(|why| NotInferredKind {
+                        kind: specforge_common::remedy::Data(kind.keyword.to_string()),
+                        extension: specforge_common::remedy::Data(kind.extension.to_string()),
+                        why,
+                    })
+                })
+                .collect(),
             project_conventions: self.conventions.unwrap_or("").to_string(),
-            spec_directory: self.spec_directory.clone(),
+            spec_directory: specforge_common::remedy::Data(self.spec_directory.clone()),
         }
     }
 }
@@ -213,30 +258,43 @@ impl<'a> InferenceGuide<'a> {
 /// infer prompt's overview print it.
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct GuideDocument {
-    pub installed_extensions: Vec<String>,
+    pub installed_extensions: Vec<Data<String>>,
+    #[serde(serialize_with = "specforge_common::remedy::data_keys")]
+    #[shape(as = BTreeMap<String, usize>)]
     pub existing_entities: BTreeMap<String, usize>,
+    /// The guides of the kinds an agent infers.
     pub kinds: Vec<GuideKind>,
+    /// The other kinds, each with why no agent infers it, in guide order; absent when there is none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_inferred: Vec<NotInferredKind>,
     pub project_conventions: String,
-    pub spec_directory: String,
+    pub spec_directory: Data<String>,
+}
+
+/// A kind the overview leaves out: no agent infers its entities from a codebase.
+#[derive(Debug, Clone, PartialEq, Serialize, Shape)]
+pub struct NotInferredKind {
+    pub kind: Data<String>,
+    pub extension: Data<String>,
+    pub why: &'static str,
 }
 
 /// One kind in the overview.
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct GuideKind {
-    pub kind: String,
-    pub extension: String,
+    pub kind: Data<String>,
+    pub extension: Data<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// Field names, a required one followed by `*`.
-    pub fields: Vec<String>,
+    pub fields: Vec<Data<String>>,
     pub inference_guide: String,
 }
 
-/// The project's inference guide: its kinds are the authored ones, never a kind a collector writes (its entities
-/// are facts, not inferred).
+/// The project's inference guide: every registered kind, each marked with why no agent infers it when none does (a
+/// collector's facts too, ADR 0397 D9); a surface that lists kinds to infer keeps the unmarked ones.
 pub fn guide<'a>(view: &ProjectView<'a>) -> InferenceGuide<'a> {
     let existing = existing_by_kind(view);
-    let registered = view.registries().kinds();
     let kinds = view
         .registries()
         .declarations()
@@ -248,7 +306,6 @@ pub fn guide<'a>(view: &ProjectView<'a>) -> InferenceGuide<'a> {
                 .map(move |descriptor| (declaration, descriptor))
         })
         .filter(|(declaration, descriptor)| registered_for(view, declaration, descriptor))
-        .filter(|(_, descriptor)| !registered.is_collected(keyword(descriptor)))
         .map(|(declaration, descriptor)| kind_of(view, declaration, descriptor, &existing))
         .collect();
     InferenceGuide {
@@ -354,6 +411,11 @@ fn kind_of<'a>(
             view.env().config().inference.kinds.get(keyword),
         ),
         existing: existing.get(keyword).cloned().unwrap_or_default(),
+        not_inferred: view
+            .registries()
+            .kinds()
+            .get(keyword)
+            .and_then(KindRegistryEntry::not_inferred),
     }
 }
 

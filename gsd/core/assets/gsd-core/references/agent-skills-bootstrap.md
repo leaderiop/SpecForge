@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/references/agent-skills-bootstrap.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/references/agent-skills-bootstrap.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 # Agent Skills Self-Load (Bootstrap)
 
 > **Shared contract.** Every `agent_skills` consumer agent self-loads its configured
@@ -8,7 +8,7 @@
 > delegation does not reliably execute the delegated workflow's bash, such as Cursor;
 > see open-gsd/gsd-core#1600 / #1601). This is the durable counterpart to the
 > orchestrator-side injection documented under
-> [Agent Skills Injection](https://github.com/open-gsd/gsd-core/blob/v1.19.0/docs/CONFIGURATION.md).
+> [Agent Skills Injection](https://github.com/open-gsd/gsd-core/blob/v1.24.0/docs/CONFIGURATION.md).
 
 ## When to run
 
@@ -74,7 +74,7 @@ run the query without it from inside an agent.
 - **No new config keys.** This reuses the existing `agent_skills` map and the existing
   `buildAgentSkillsBlock` / `cmdAgentSkills` machinery (`src/init.cts`). The 22 consumer
   agent types are mirrored in `tests/agent-skills.test.cjs` (`CONSUMER_AGENTS`) and
-  guarded against drift by `tests/agent-skills-bootstrap.test.cjs`.
+  guarded against drift by the `agent-skills-bootstrap` text contract.
 - **Checkers / read-only agents.** Bash is universal across consumer agents, so
   self-load works for plan-checkers, verifiers, and auditors too; the bootstrap assumes
   no tool an agent lacks.

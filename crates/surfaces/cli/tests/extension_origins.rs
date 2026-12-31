@@ -5,11 +5,11 @@ use crate::support::{Cli, TestProject};
 use serde_json::{Value, json};
 use specforge_test_macros::test as specforge_test;
 
-/// `@specforge/product`'s component: a `.wasm` file declaring a builtin's name.
-fn product_wasm() -> &'static [u8] {
+/// `@code/core`'s component: a `.wasm` file declaring a builtin's name.
+fn code_core_wasm() -> &'static [u8] {
     specforge_component::builtins::BUILTIN_EXTENSIONS
         .iter()
-        .find(|(name, _)| *name == "@specforge/product")
+        .find(|(name, _)| *name == "@code/core")
         .map(|(_, bytes)| *bytes)
         .unwrap()
 }
@@ -21,7 +21,7 @@ fn project(entries: Value, lock: Option<Value>) -> TestProject {
         json!({"name": "p", "version": "0.1.0", "spec_root": "spec", "extensions": entries})
             .to_string(),
     );
-    project.write("prod.wasm", product_wasm());
+    project.write("code.wasm", code_core_wasm());
     project.write("greet.wasm", specforge_component::committed::GREET.read());
     if let Some(lock) = lock {
         project.write("specforge.lock", lock.to_string());
@@ -46,23 +46,23 @@ fn row(name: &str, source: &str, status: &str) -> (String, String, String) {
 #[specforge_test(requirement = "FEATURE-028")]
 fn each_source_is_where_the_load_took_the_extension() {
     let stale_lock = json!({"lockfile_version": 1, "entries": [
-        {"name": "@specforge/product", "version": "9.9.9", "source": "registry", "wasm_hash": "0000000000000000000000000000000000000000000000000000000000000000"},
+        {"name": "@code/core", "version": "9.9.9", "source": "registry", "wasm_hash": "0000000000000000000000000000000000000000000000000000000000000000"},
         {"name": "@acme/stale", "version": "3.0.0", "source": "local:/x/stale.wasm", "wasm_hash": "0000000000000000000000000000000000000000000000000000000000000000"},
     ]});
     let cases = [
         // A file declaring a builtin's name is refused.
         (
-            json!(["prod.wasm"]),
+            json!(["code.wasm"]),
             None,
-            vec![row("prod.wasm", "file:prod.wasm", "not_loaded")],
+            vec![row("code.wasm", "file:code.wasm", "not_loaded")],
         ),
         // A builtin, and a file declaring it.
         (
-            json!(["@specforge/product", "prod.wasm"]),
+            json!(["@code/core", "code.wasm"]),
             None,
             vec![
-                row("@specforge/product", "builtin", "loaded"),
-                row("prod.wasm", "file:prod.wasm", "not_loaded"),
+                row("@code/core", "builtin", "loaded"),
+                row("code.wasm", "file:code.wasm", "not_loaded"),
             ],
         ),
         // Neither loads.
@@ -82,11 +82,11 @@ fn each_source_is_where_the_load_took_the_extension() {
         ),
         // A builtin's name with a stray lock entry, and a lock entry no entry enables.
         (
-            json!(["@specforge/product"]),
+            json!(["@code/core"]),
             Some(stale_lock),
             vec![
                 row("@acme/stale", "local:/x/stale.wasm", "not_configured"),
-                row("@specforge/product", "builtin", "loaded"),
+                row("@code/core", "builtin", "loaded"),
             ],
         ),
     ];

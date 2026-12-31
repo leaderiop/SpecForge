@@ -61,7 +61,7 @@
     "   chain. Or proceed anyway to accept the gaps as tech debt.",
     ""
   ],
-  "bytes": 13957,
+  "bytes": 13978,
   "end": [
     "4. **Close the milestone:** `specforge gsd close-milestone v{{version}}` records its completion against the latest audit and creates its retrospective; the roadmap is computed from the phases.",
     "",
@@ -73,7 +73,7 @@
     "",
     "   - Stage: spec",
     "   - Commit: `chore: archive v{{version}} milestone`",
-    "   - Tag: `git tag -a v{{version}} -m \"[milestone summary]\"`",
+    "   - Tag: `specforge git tag v{{version}} -m \"[milestone summary]\"`",
     "   - Ask about pushing tag",
     "",
     "8. **Offer next steps:**",
@@ -186,16 +186,16 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 322,
+  "lines": 323,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/complete-milestone.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:4e3e4a70a65ecb6cefe63b03a511d818856ac6c8a9334e49ef12c4a61fa9cb96",
+    "digest": "sha256:591eeabc119e9ad37e195e25182e925e5f8232964ceaa26cf3f73f4a48dbc318",
     "prompt": "@gsd/core@VERSION:complete_milestone",
     "steps": [
       {
@@ -239,5 +239,5 @@
     ],
     "subject": "v1.0"
   },
-  "sha256": "4e3e4a70a65ecb6cefe63b03a511d818856ac6c8a9334e49ef12c4a61fa9cb96"
+  "sha256": "591eeabc119e9ad37e195e25182e925e5f8232964ceaa26cf3f73f4a48dbc318"
 }

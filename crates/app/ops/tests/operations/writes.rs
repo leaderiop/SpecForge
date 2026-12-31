@@ -101,12 +101,12 @@ impl Blobs {
 }
 
 /// What the tests serve in process: the blobs, and the builtin
-/// `@specforge/product` as a look-alike.
+/// `@gsd/core` as a look-alike.
 pub(crate) fn candidates() -> InProcessRuntime {
     serving_builtin(
         testing::candidates(),
-        "@specforge/product",
-        declaring("@specforge/product", "1.0.0", &[]),
+        "@gsd/core",
+        declaring("@gsd/core", "1.0.0", &[]),
     )
 }
 
@@ -211,11 +211,12 @@ fn format_writes_are_the_files_it_rewrote() {
 fn rename_writes_are_the_files_it_edited() {
     use specforge_ops::authoring::rename;
     use specforge_ops::read::navigate::Navigator;
-    let limit = "invariant session_limit \"Limit\" {\n  guarantee \"x\"\n}\n";
-    let login = "behavior login \"Login\" {\n  invariants [session_limit]\n}\n";
-    let other = "behavior other \"Other\" {\n}\n";
+    let limit = "requirement LIMIT-01 \"Limit\" {\n  text \"Logins are limited\"\n  category \"Core\"\n  tier v1\n}\n";
+    let login = "phase 01 \"Login\" {\n  milestone v1\n  slug \"login\"\n  goal \"Users log in\"\n  \
+                 requirements [LIMIT-01]\n  success_criteria [\"A user logs in\", \"A sixth try waits\"]\n}\n";
+    let other = "milestone v1 \"Other\" {}\n";
     let dir = project(
-        &["@specforge/software", "@specforge/governance"],
+        &["@specforge/checks", "@gsd/core"],
         &[
             ("limit.spec", limit),
             ("login.spec", login),
@@ -224,10 +225,19 @@ fn rename_writes_are_the_files_it_edited() {
     );
     let root = dir.path();
     let project = compiled_with_builtins(root);
+    let errors: Vec<_> = project
+        .diagnostics()
+        .into_iter()
+        .filter(|d| d.severity == specforge_common::Severity::Error)
+        .collect();
+    assert!(
+        errors.is_empty(),
+        "the writes are the only subject: {errors:?}"
+    );
     let plan = rename::plan(
         &Navigator::new(ProjectView::of(&project)),
-        "session_limit",
-        "session_cap",
+        "LIMIT-01",
+        "LIMIT-02",
     )
     .unwrap();
     let before = files_under(root);
@@ -238,8 +248,26 @@ fn rename_writes_are_the_files_it_edited() {
     )
     .unwrap();
 
-    assert_eq!(listed(&writes, root), ["limit.spec", "login.spec"]);
-    assert_eq!(changed_since(root, &before), ["limit.spec", "login.spec"]);
+    // The loaded extensions declare harness values, so the write also records the ledger and its
+    // merge attribute (ADR 0287); other.spec, which names nothing renamed, is untouched. The lock
+    // that serialized the write stays on disk and is no file the rename edited (ADR 0289).
+    let edited = [
+        ".gitattributes",
+        "limit.spec",
+        "login.spec",
+        "specforge-harness",
+    ];
+    assert_eq!(listed(&writes, root), edited);
+    assert_eq!(
+        changed_since(root, &before),
+        [
+            ".gitattributes",
+            ".specforge/write.lock",
+            "limit.spec",
+            "login.spec",
+            "specforge-harness",
+        ]
+    );
 }
 
 /// The component runtime that loads the builtins, with the per-user cache.
@@ -249,7 +277,7 @@ fn enabling_a_builtin_writes_the_config_only() {
     let root = dir.path();
     let before = files_under(root);
 
-    let added = add(root, "@specforge/product").unwrap();
+    let added = add(root, "@gsd/core").unwrap();
 
     assert!(matches!(
         added.added[0].outcome,
@@ -269,11 +297,11 @@ fn enabling_a_builtin_writes_the_config_only() {
 
 #[test]
 fn enabling_an_enabled_builtin_writes_nothing() {
-    let dir = project(&["@specforge/product"], &[]);
+    let dir = project(&["@gsd/core"], &[]);
     let root = dir.path();
     let before = files_under(root);
 
-    let added = add(root, "@specforge/product").unwrap();
+    let added = add(root, "@gsd/core").unwrap();
 
     assert!(matches!(
         added.added[0].outcome,
@@ -436,23 +464,19 @@ fn removing_an_install_writes_its_module_lock_and_config() {
 
 #[test]
 fn disabling_a_builtin_writes_the_config_only() {
-    let dir = project(&["@specforge/product"], &[]);
+    let dir = project(&["@gsd/core"], &[]);
     let root = dir.path();
     let before = files_under(root);
 
-    let outcome = remove_over(&compiled_with_builtins(root), "@specforge/product", false);
+    let outcome = remove_over(&compiled_with_builtins(root), "@gsd/core", false);
 
     assert_eq!(listed(&outcome.writes, root), ["specforge.json"]);
     assert_eq!(changed_since(root, &before), ["specforge.json"]);
 
     // A dry run writes nothing.
-    let dir = project(&["@specforge/product"], &[]);
+    let dir = project(&["@gsd/core"], &[]);
     let before = files_under(dir.path());
-    let preview = remove_over(
-        &compiled_with_builtins(dir.path()),
-        "@specforge/product",
-        true,
-    );
+    let preview = remove_over(&compiled_with_builtins(dir.path()), "@gsd/core", true);
     assert!(preview.writes.is_empty());
     assert_eq!(changed_since(dir.path(), &before), Vec::<String>::new());
 }
@@ -477,12 +501,12 @@ fn stranded_lists_the_entities_by_id() {
         outcome.stranded,
         [
             StrandedEntity {
-                entity_id: "hello".to_string(),
-                kind: "greeting".to_string(),
+                entity_id: specforge_common::remedy::Data("hello".to_string()),
+                kind: specforge_common::remedy::Data("greeting".to_string()),
             },
             StrandedEntity {
-                entity_id: "zeta".to_string(),
-                kind: "greeting".to_string(),
+                entity_id: specforge_common::remedy::Data("zeta".to_string()),
+                kind: specforge_common::remedy::Data("greeting".to_string()),
             },
         ]
     );

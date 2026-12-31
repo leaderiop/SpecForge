@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/workflows/pr-branch.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/workflows/pr-branch.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 @~/.claude/gsd-core/references/response-language-directive.md
 
 <purpose>
@@ -21,6 +21,8 @@ default branch via the single resolver (#1146).
 # the commands below are specforge commands: there is no launcher to define
 CURRENT_BRANCH=$(specforge git head --pick .branch)
 TARGET="{{arg:target|}}"; [ -n "$TARGET" ] || TARGET="{{setting:git.base_branch|}}"; [ -n "$TARGET" ] || TARGET=$(specforge git remotes --pick '.remotes[name=origin].head' 2>/dev/null) || true; [ -n "$TARGET" ] || for b in main master; do [ "$(specforge git rev "$b" --pick '.revs[0].exists')" = true ] && TARGET=$b && break; done
+# #5972: `gh --base` takes the bare branch name; git operations keep the full ref in $TARGET.
+PR_BASE=$(specforge git rev "$TARGET" --pick '.revs[0].remote_branch'); [ -n "$PR_BASE" ] || PR_BASE=$TARGET
 ```
 
 Check preconditions:
@@ -263,7 +265,7 @@ Planning deletions: {PLANNING_DELETIONS} (must be 0 — #3679)
 
 Next steps:
   git push origin {PR_BRANCH}
-  gh pr create --base {TARGET} --head {PR_BRANCH}
+  gh pr create --base '{PR_BASE}' --head '{PR_BRANCH}'
 
 Or use /gsd:ship to create the PR automatically.
 ```

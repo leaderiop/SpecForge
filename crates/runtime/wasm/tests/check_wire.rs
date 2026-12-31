@@ -39,9 +39,16 @@ fn called(phase: &'static str) -> (CheckPlan, CheckValuesInput) {
     let runtime = answering();
     let golden = wire(&format!("check_values.{phase}.input.json"));
     let input: CheckValuesInput = serde_json::from_value(golden.clone()).unwrap();
-    let plan = ExtensionCalls::new(&runtime)
-        .check_values(EXT, &input)
-        .unwrap();
+    // As the host keeps it: each finding's words through the display door (the golden's hold none to mask).
+    let plan = CheckPlan {
+        items: ExtensionCalls::new(&runtime)
+            .check_values(EXT, &input)
+            .unwrap()
+            .items
+            .into_iter()
+            .map(specforge_wasm::CheckedItem::written)
+            .collect(),
+    };
     assert_eq!(runtime.calls().last().unwrap().input, golden);
     (plan, input)
 }

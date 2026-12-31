@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { startClient, stopClient } from "./lsp-client";
 import { registerCommands } from "./commands";
+import { shown } from "./display";
 import { registerEntityTree } from "./entity-tree";
 import { registerOnboarding } from "./onboarding";
 import {
@@ -52,7 +53,7 @@ export async function activate(
     const message = err instanceof Error ? err.message : String(err);
     setError(message);
     vscode.window.showErrorMessage(
-      `SpecForge LSP failed to start: ${message}`
+      shown(`SpecForge LSP failed to start: ${message}`)
     );
   }
 

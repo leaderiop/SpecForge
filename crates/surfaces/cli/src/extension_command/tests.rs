@@ -1,3 +1,4 @@
+use super::usage::shown_arg;
 use super::*;
 use crate::terminal::Facts;
 use specforge_protocol_types::Operation;
@@ -312,7 +313,7 @@ fn declared_args_become_typed_values() {
     );
 }
 
-#[specforge_test(requirement = "FEATURE-095")]
+#[specforge_test(requirement = "FEATURE-125")]
 fn every_command_takes_the_hosts_format_human_by_default() {
     let (args, format) = parse_with_format(&["milestone-completion", "m1"]).unwrap();
     assert_eq!(format, CommandFormat::Human);

@@ -10,6 +10,7 @@ use specforge_project::{Deadline, RuntimeSource};
 use specforge_watch::Debouncer;
 
 use crate::changes::Change;
+use crate::display::Shown;
 use crate::editor::ClientEditor;
 use crate::reaction::Reaction;
 use crate::views;
@@ -56,13 +57,18 @@ pub struct Backend {
     /// Where a project the server does not serve loads its extensions, for formatting its
     /// documents; the reaction's too.
     runtime: RuntimeSource,
-    /// Dropped with the backend: the editor's calls give up once the server is gone, so a
-    /// request the editor never answers cannot hold the reaction's thread (and the runtime's
-    /// shutdown) for good.
-    _gone: watch::Sender<()>,
+    /// Set to `true` once the editor is gone ([`Self::editor_gone`]).
+    gone: watch::Sender<bool>,
 }
 
 impl Backend {
+    /// Where the transport says that the editor is gone (it said `exit`, or its end of the input is closed): it answers
+    /// nothing more and is sent nothing more, so what still waits for it is given up, and holds neither the changes
+    /// queued behind it nor the server's end.
+    pub fn editor_gone(&self) -> watch::Sender<bool> {
+        self.gone.clone()
+    }
+
     /// What every session the server opens parses each source file within.
     pub async fn parse_deadline(&self) -> Deadline {
         self.state.read().await.parse_deadline()
@@ -72,7 +78,7 @@ impl Backend {
         let state = Arc::new(RwLock::new(
             LspState::with_git(ports.git).with_parse_deadline(parse_deadline),
         ));
-        let (gone, closed) = watch::channel(());
+        let (gone, closed) = watch::channel(false);
         let runtime = RuntimeSource::project();
         let reaction: Shared = Arc::new(Mutex::new(Reaction::new(
             ClientEditor::new(client.clone(), closed),
@@ -101,7 +107,7 @@ impl Backend {
             update_tx,
             reaction,
             runtime,
-            _gone: gone,
+            gone,
         }
     }
 }
@@ -381,21 +387,34 @@ impl LanguageServer for Backend {
 impl Backend {
     /// `specforge/graph`: the session's graph, its kinds' symbol kinds and its degrees.
     async fn graph(&self) -> Result<serde_json::Value> {
-        self.answering(views::GRAPH, views::graph).await
+        self.answering_data(views::GRAPH, views::graph).await
     }
 
     /// `specforge/entity`: the graph node the cursor names, `null` where it names none.
     async fn entity(&self, at: TextDocumentPositionParams) -> Result<Option<serde_json::Value>> {
-        self.answering(views::ENTITY, |state| {
+        self.answering_data(views::ENTITY, |state| {
             views::entity(state, &at.text_document.uri, at.position)
         })
         .await
     }
 
+    /// [`Self::answering_data`] for an LSP answer the editor shows: every text it shows held
+    /// ([`Shown::held`]).
+    async fn answering<T: Shown>(
+        &self,
+        method: &str,
+        answer: impl FnOnce(&LspState) -> Result<T>,
+    ) -> Result<T> {
+        self.answering_data(method, |state| answer(state).map(Shown::held))
+            .await
+    }
+
     /// What `answer` reads from the state, or -32603 InternalError after telling the client what `method`
     /// panicked with: a panic in a handler is a fault of the server, not the end of the session
-    /// (`lsp_survives_its_faults`). `tokio::sync::RwLock` does not poison, so the state is whole after it.
-    async fn answering<T>(
+    /// (`lsp_survives_its_faults`). `tokio::sync::RwLock` does not poison, so the state is whole after it. An
+    /// error's message is held as a message is ([`crate::display::held_lines`]). The answer itself is as `answer`
+    /// gave it: the editor client's own views are data, the graph export's JSON (ADR 0268).
+    async fn answering_data<T>(
         &self,
         method: &str,
         answer: impl FnOnce(&LspState) -> Result<T>,
@@ -410,7 +429,10 @@ impl Backend {
             crate::unwind::unwinding(|| answer(&state))
         };
         match outcome {
-            Ok(result) => result,
+            Ok(result) => result.map_err(|mut error| {
+                error.message = crate::display::held_lines(&error.message).into();
+                error
+            }),
             Err(panic) => {
                 self.fault(method, &panic).await;
                 Err(tower_lsp::jsonrpc::Error::internal_error())
@@ -420,7 +442,7 @@ impl Backend {
 
     /// [`Self::answering`] a request about a `.spec` document only: one about a source document (`uri`, ADR 0349 D7)
     /// answers nothing, its language's own server answers it.
-    async fn answering_spec<T>(
+    async fn answering_spec<T: Shown>(
         &self,
         method: &str,
         uri: &Url,
@@ -451,7 +473,7 @@ impl Backend {
         self.client
             .log_message(
                 MessageType::ERROR,
-                format!("specforge-lsp: {method} failed: {panic}"),
+                crate::display::held_lines(&format!("specforge-lsp: {method} failed: {panic}")),
             )
             .await;
     }
@@ -466,8 +488,12 @@ impl Backend {
         options: &FormattingOptions,
         lines: Option<format::Lines>,
     ) -> Result<Option<Vec<TextEdit>>> {
+        // Its edits show nothing; its findings and its notice are held where they are sent.
         let formatted = self
-            .answering_spec("textDocument/formatting", uri, |state| {
+            .answering_data("textDocument/formatting", |state| {
+                if source_document::is_source(state, uri) {
+                    return Ok(None);
+                }
                 Ok(answers::formatting(
                     state,
                     &self.runtime,
@@ -490,12 +516,15 @@ impl Backend {
         };
         if let Some(send) = send {
             self.client
-                .publish_diagnostics(send.uri, send.diagnostics, send.version)
+                .publish_diagnostics(send.uri, send.diagnostics.held(), send.version)
                 .await;
         }
         if let Some((_, message)) = notice {
-            self.client.log_message(MessageType::INFO, message).await;
+            self.client
+                .log_message(MessageType::INFO, crate::display::held_lines(&message))
+                .await;
         }
+        // An edit is data the editor applies: exact, a credential's shape included (D-26).
         Ok(Some(formatted.edits))
     }
 }

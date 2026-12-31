@@ -19,7 +19,6 @@ testing = ["dep:tempfile", "specforge-effects/testing", "dep:specforge-extension
 [dependencies]
 specforge-common = { workspace = true }
 specforge-component = { workspace = true }
-specforge-coverage = { path = "../../leaf/coverage" }
 specforge-diagnostics = { path = "../../leaf/diagnostics" }
 # A context pack is fitted and sealed here, so a check can evaluate a record again (ADR 0356).
 specforge-emitter = { path = "../../pipeline/emitter" }
@@ -47,7 +46,7 @@ specforge-repo-root = { path = "../../leaf/repo-root" }
 specforge-project = { path = ".", features = ["testing"] }
 # The git port a surface installs, and the repositories the tests that commit build with it.
 specforge-git = { path = "../../adapters/git", features = ["testing"] }
-# The corpus the reference-field guard reads.
+# The .spec corpus the scope tests read (`specforge_parser::testing::corpus`).
 specforge-parser = { workspace = true, features = ["testing"] }
 # The builtins, loaded outside the extension load by the tests.
 specforge-component = { path = "../../runtime/component", features = ["testing"] }

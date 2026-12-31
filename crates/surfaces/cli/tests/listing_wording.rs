@@ -6,11 +6,22 @@ use crate::support::{Cli, TestProject};
 use serde_json::json;
 use specforge_test_macros::test as specforge_test;
 
-/// A builtin enabled, a `.wasm` entry whose file is missing, a named entry nothing installs.
+/// A builtin enabled with its required peer, a `.wasm` entry whose file is missing, a named entry nothing
+/// installs.
 fn project() -> TestProject {
     TestProject::new()
-        .config(|c| c["extensions"] = json!(["@specforge/product", "gone.wasm", "@acme/x@1.0.0"]))
-        .file("spec/a.spec", "feature login \"Login\" {\n}\n")
+        .config(|c| {
+            c["extensions"] = json!([
+                "@specforge/checks",
+                "@gsd/core",
+                "gone.wasm",
+                "@acme/x@1.0.0"
+            ])
+        })
+        .file(
+            "spec/a.spec",
+            "requirement LOGIN-01 \"Login\" {\n  text \"Users log in\"\n  category \"c\"\n  tier v1\n}\n",
+        )
 }
 
 fn stdout(dir: &TestProject, args: &[&str]) -> String {
@@ -24,13 +35,14 @@ fn the_listing_does_not_call_enabled_rows_installed() {
     let text = stdout(&project(), &["extensions"]);
     assert!(!text.contains("installed"), "{text}");
     assert!(text.starts_with("Extensions of the project:\n"), "{text}");
-    assert!(text.ends_with("\n3 extension(s), 1 loaded.\n"), "{text}");
+    assert!(text.ends_with("\n4 extension(s), 2 loaded.\n"), "{text}");
 }
 
 #[specforge_test(requirement = "FEATURE-028")]
 fn one_entity_is_one_entity() {
     let text = stdout(&project(), &["extensions"]);
-    assert!(text.contains("(builtin): 1 entity ("), "{text}");
+    assert!(text.contains("@gsd/core v"), "{text}");
+    assert!(text.contains("(builtin): 1 entity (artifact, "), "{text}");
 }
 
 #[specforge_test(requirement = "FEATURE-028")]

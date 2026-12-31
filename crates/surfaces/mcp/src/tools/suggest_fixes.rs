@@ -1,6 +1,7 @@
 use crate::target::View;
 use crate::tool::{CoreTool, Effect, ReplySpec, ToolGroup};
 use serde::Serialize;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_ops::authoring::fix::{self, Fix, FixField, FixKind, FixQuery};
 use specforge_ops::read::navigate::Navigator;
@@ -17,7 +18,7 @@ pub struct Args {
     entity_id: Option<String>,
     /// Only diagnostics in this spec file, relative to the project root
     file_path: Option<String>,
-    /// Only diagnostics with this code, e.g. W001
+    /// Only diagnostics with this code, e.g. W061
     diagnostic_code: Option<String>,
 }
 
@@ -35,10 +36,10 @@ pub struct Suggestion {
     kind: FixKind,
     /// The code of the diagnostic the fix resolves.
     #[serde(skip_serializing_if = "Option::is_none")]
-    diagnostic_code: Option<String>,
+    diagnostic_code: Option<Data<String>>,
     /// The entity the fix is about.
     #[serde(skip_serializing_if = "Option::is_none")]
-    entity_id: Option<String>,
+    entity_id: Option<Data<String>>,
     edits: Vec<crate::reply::TextEdit>,
 }
 
@@ -47,8 +48,8 @@ impl Suggestion {
         Suggestion {
             title: fix.title.clone(),
             kind: fix.kind,
-            diagnostic_code: fix.diagnostic_code.clone(),
-            entity_id: fix.subject.as_ref().map(ToString::to_string),
+            diagnostic_code: fix.diagnostic_code.clone().map(Data),
+            entity_id: fix.subject.as_ref().map(ToString::to_string).map(Data),
             edits: fix.edits.iter().map(Into::into).collect(),
         }
     }

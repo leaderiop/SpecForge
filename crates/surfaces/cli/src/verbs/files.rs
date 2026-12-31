@@ -13,7 +13,7 @@ use specforge_ops::verbs::files::{
 
 use super::{VerbArgs, shown};
 use crate::outcome::Exit;
-use crate::terminal::{Terminal, out, outln};
+use crate::terminal::{Stream, Terminal, outln};
 
 #[derive(clap::Subcommand)]
 pub(crate) enum Action {
@@ -300,7 +300,8 @@ impl Action {
                             files::read(&verbs, &args.file)
                         }
                     },
-                    |terminal, answer| out!(terminal, "{}", answer.text),
+                    // The file's text: exact into a pipe, escaped before a terminal.
+                    |terminal, answer| terminal.write_document(Stream::Out, &answer.text),
                 )
             }
             Action::Temp(args) => {

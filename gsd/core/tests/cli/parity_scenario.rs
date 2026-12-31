@@ -15,17 +15,17 @@ const SCENARIO: [(&str, &str, &str); 19] = [
     ),
     (
         "decision-coverage-plan-2",
-        "taskboard_plan_verdicts_match",
+        "taskboard_decision_coverage_matches",
         "decision-coverage-plan-2",
     ),
     (
         "gap-analysis-plan-post-1",
-        "taskboard_plan_verdicts_match",
+        "taskboard_gap_analysis_matches",
         "gap-analysis-plan-post-",
     ),
     (
         "gap-analysis-plan-post-2",
-        "taskboard_plan_verdicts_match",
+        "taskboard_gap_analysis_matches",
         "gap-analysis-plan-post-",
     ),
     (
@@ -65,12 +65,12 @@ const SCENARIO: [(&str, &str, &str); 19] = [
     ),
     (
         "verify-command-paths-1",
-        "taskboard_plan_verdicts_match",
+        "taskboard_command_verdicts_match",
         "verify-command-paths",
     ),
     (
         "verify-command-paths-2",
-        "taskboard_plan_verdicts_match",
+        "taskboard_command_verdicts_match",
         "verify-command-paths",
     ),
     (
@@ -80,12 +80,12 @@ const SCENARIO: [(&str, &str, &str); 19] = [
     ),
     (
         "verify-failure-directions-1",
-        "taskboard_plan_verdicts_match",
+        "taskboard_command_verdicts_match",
         "verify-failure-directions",
     ),
     (
         "verify-failure-directions-2",
-        "taskboard_plan_verdicts_match",
+        "taskboard_command_verdicts_match",
         "verify-failure-directions",
     ),
     (

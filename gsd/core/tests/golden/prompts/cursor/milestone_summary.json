@@ -61,7 +61,7 @@
     "",
     "**Always available:**"
   ],
-  "bytes": 20661,
+  "bytes": 20675,
   "end": [
     "```",
     "</file>",
@@ -186,16 +186,16 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 477,
+  "lines": 478,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/milestone-summary.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:661b0a1b75aaeec84c8175248f10e2a5b95fc025e20351e79b85003984535b65",
+    "digest": "sha256:7152b9c03e2b8d00ecd5dc8fb99d83d90e95f2295d31ed1a897d24922dbbef8b",
     "prompt": "@gsd/core@VERSION:milestone_summary",
     "steps": [
       {
@@ -207,5 +207,5 @@
       }
     ]
   },
-  "sha256": "661b0a1b75aaeec84c8175248f10e2a5b95fc025e20351e79b85003984535b65"
+  "sha256": "7152b9c03e2b8d00ecd5dc8fb99d83d90e95f2295d31ed1a897d24922dbbef8b"
 }

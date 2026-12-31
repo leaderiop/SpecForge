@@ -186,7 +186,11 @@ fn graph_inputs(inputs: &GraphInputs) -> Value {
         .map(|((kind, field), form)| {
             let label = match form.enum_values() {
                 [] => form.field_type().as_str().to_string(),
-                values => format!("{} ({})", form.field_type().as_str(), values.join(", ")),
+                values => format!(
+                    "{} ({})",
+                    form.field_type().as_str(),
+                    specforge_common::remedy::listed(values)
+                ),
             };
             (format!("{kind}.{field}"), label)
         })

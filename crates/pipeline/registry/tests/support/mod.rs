@@ -82,11 +82,11 @@ pub fn optional_peer(name: &str, range: &str) -> PeerDependency {
     }
 }
 
-/// `@specforge/software`-like: the testable `behavior` (fields `contract`, a
+/// `@test/software`: the testable `behavior` (fields `contract`, a
 /// block, and `invariants`, enforcing `invariant`s over the `enforces`
 /// edge) and `invariant` kinds; the edge `enforces` (dashed).
 pub fn software() -> ExtensionDeclaration {
-    declare("@specforge/software", |c| {
+    declare("@test/software", |c| {
         c.kind("Behavior", |k| {
             k.keyword("behavior")
                 .testable(true)
@@ -119,14 +119,14 @@ pub fn software() -> ExtensionDeclaration {
     })
 }
 
-/// `@specforge/product`-like, a peer of software (`>=1.0.0`): the
+/// `@test/product`, a peer of software (`>=1.0.0`): the
 /// untestable `feature` kind, composing `behavior`s over the `composes`
 /// edge.
 pub fn product() -> ExtensionDeclaration {
-    let mut c = extension("@specforge/product");
+    let mut c = extension("@test/product");
     c.meta
         .peer_dependencies
-        .push(peer("@specforge/software", ">=1.0.0"));
+        .push(peer("@test/software", ">=1.0.0"));
     c.kind("Feature", |k| {
         k.keyword("feature").testable(false).dot_shape("box");
         k.field("behaviors", |f| {
@@ -141,10 +141,10 @@ pub fn product() -> ExtensionDeclaration {
     c.declaration()
 }
 
-/// `@specforge/formal`-like, a peer of software: enhances `invariant` with an `expression` field.
+/// `@test/formal`, a peer of software: enhances `invariant` with an `expression` field.
 pub fn formal() -> ExtensionDeclaration {
-    declare("@specforge/formal", |c| {
-        c.meta.peer_dependencies = vec![peer("@specforge/software", "^1")];
+    declare("@test/formal", |c| {
+        c.meta.peer_dependencies = vec![peer("@test/software", "^1")];
         c.enhance("invariant", |e| {
             e.field("expression", |f| {
                 f.field_type(FieldType::String)

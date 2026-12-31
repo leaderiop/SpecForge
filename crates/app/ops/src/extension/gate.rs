@@ -152,7 +152,17 @@ pub fn refusal(what: &str, states: &[GateState]) -> OpError {
         format!("the gate of `{what}` fails: {}", failing.join(", ")),
     )
     .with_suggestion("fix what the failing diagnostics report, or turn the check off in the extension's settings")
-    .with_data(json!({"gates": states, "failing": diagnostics}))
+    .with_data(&GateRefusal {
+        failing: diagnostics,
+        gates: states,
+    })
+}
+
+/// What a gate's refusal says: the diagnostics that fail it and every gate's state.
+#[derive(Serialize)]
+struct GateRefusal<'a> {
+    failing: Vec<&'a Diagnostic>,
+    gates: &'a [GateState],
 }
 
 /// The entity a surface's `spelling` names, as its full path: a short form is accepted (ADR 0284), an ambiguous one

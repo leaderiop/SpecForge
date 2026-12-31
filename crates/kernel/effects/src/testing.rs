@@ -224,7 +224,7 @@ impl FakeFs {
                     .keys()
                     .filter_map(|f| f.strip_prefix(&root).ok())
                     .filter(|f| f.starts_with(rel) || rel.is_empty())
-                    .map(|f| f.to_string_lossy().replace('\\', "/"))
+                    .map(specforge_common::slashed)
                     .filter(|f| !crate::contained::in_host_state(f))
                     .filter(|f| {
                         glob.as_deref()
@@ -390,6 +390,7 @@ impl FakeGit {
                 common_dir: toplevel.join(".git"),
                 shallow: false,
                 index: None,
+                typed: None,
             }),
             head: Ok(Some(Sha::new(sha))),
             files: Ok(files),
@@ -681,6 +682,7 @@ pub fn consent_contract(consent: &dyn crate::Consent) {
         provenance: KeyedBy::Builtin,
         scope: "history".to_string(),
         granted: PortScope::Git(GitScope { ops: ops.to_vec() }),
+        runs: Vec::new(),
         call_kinds: Vec::new(),
         secret_env: None,
         digest: None,

@@ -1,5 +1,5 @@
 //! The ported workflows, references, templates and command files against the vendored upstream files (gsd-core
-//! v1.19.0): the vendored tree lists every asset, nothing waits for a re-port, and the hook stubs ask the capability
+//! v1.24.0): the vendored tree lists every asset, nothing waits for a re-port, and the hook stubs ask the capability
 //! extensions. `port::the_port_lock_maps_every_asset` maps each span by span (ADR 0332).
 
 use std::path::{Path, PathBuf};
@@ -20,6 +20,8 @@ mod pending;
 mod port_map;
 #[path = "common/specforge_only.rs"]
 mod specforge_only;
+#[path = "common/workflow_steps.rs"]
+mod workflow_steps;
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf()
@@ -196,7 +198,7 @@ fn every_hook_stub_asks_the_capability_extensions() {
             asked += 1;
         }
     }
-    assert_eq!(asked, 24);
+    assert_eq!(asked, 25);
     // upstream passes the flag at exactly these two sites (verify-phase-goal.md omits it on purpose)
     fingerprinted.sort();
     assert_eq!(
@@ -247,5 +249,43 @@ fn the_threat_id_gate_names_threat_ids_not_init() {
     for text in [execute, read("plan-phase.md")] {
         assert!(text.contains(r#""error":"threat-ids failed""#));
         assert!(text.contains("never read it as no duplicates"));
+    }
+}
+
+/// v1.22 #59 (upstream #6082): a loop point a workflow declares in its `gsd:loop-host` header is one its run
+/// dispatches. Every point of the `points:` line of every embedded workflow is asked of the capability extensions by
+/// the workflow or by a step file it names; a declared point nothing asks for is a contribution that never runs.
+#[test]
+fn every_declared_loop_point_is_rendered() {
+    let declaring: Vec<&str> = gsd_core::prompts::asset_paths()
+        .filter(|p| p.starts_with("gsd-core/workflows/"))
+        .filter(|p| {
+            gsd_core::prompts::asset(p)
+                .is_some_and(|text| text.lines().any(|l| l.starts_with("points:")))
+        })
+        .collect();
+    assert!(
+        declaring.len() >= 6,
+        "the workflows that declare loop points: {declaring:?}"
+    );
+    for path in declaring {
+        let texts = workflow_steps::with_steps(path);
+        let points: Vec<String> = texts[0]
+            .1
+            .lines()
+            .find_map(|l| l.strip_prefix("points:"))
+            .expect("a `points:` header")
+            .split(',')
+            .map(|p| p.trim().to_string())
+            .filter(|p| !p.is_empty())
+            .collect();
+        assert!(!points.is_empty(), "{path}: an empty `points:` header");
+        for point in points {
+            let ask = format!("specforge gsd \"$c-hooks\" {point} ");
+            assert!(
+                texts.iter().any(|(_, text)| text.contains(&ask)),
+                "{path}: declares `{point}`, which neither it nor a step it names asks the capability extensions for"
+            );
+        }
     }
 }

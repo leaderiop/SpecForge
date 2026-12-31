@@ -2,6 +2,7 @@
 //! its digest, the verdict's current state, and the `basis` a `set_verdict` is checked against. `specforge query
 //! <entity> --inputs <rule>` and `specforge.verdict_inputs` render it.
 
+use specforge_common::remedy::Data;
 use std::collections::BTreeMap;
 
 use serde::Serialize;
@@ -46,27 +47,27 @@ pub struct InputsRequest<'a> {
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct VerdictState {
     /// `fresh`, `stale`, `missing`, `unrecorded` or `unreadable`.
-    pub state: String,
+    pub state: Data<String>,
     /// Fresh, recorded and its outcome passing.
     pub passed: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub outcome: Option<String>,
+    pub outcome: Option<Data<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub at: Option<String>,
     /// The inputs that changed since the verdict (stale only).
-    pub changed: Vec<String>,
+    pub changed: Vec<Data<String>>,
 }
 
 /// One named input (`McpVerdictInput`).
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct InputRow {
-    pub name: String,
-    pub selector: String,
+    pub name: Data<String>,
+    pub selector: Data<String>,
     /// `entities`, `files` or `tests`.
-    pub kind: String,
+    pub kind: Data<String>,
     /// The entities (by path) or files (from the project root) it picked.
-    pub members: Vec<String>,
-    pub digest: String,
+    pub members: Vec<Data<String>>,
+    pub digest: Data<String>,
     /// It differs from what the current verdict was judged over.
     pub changed: bool,
 }
@@ -74,22 +75,22 @@ pub struct InputRow {
 /// What the verdict cites (`McpVerdictCited`).
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct CitedRow {
-    pub entities: Vec<String>,
-    pub files: Vec<String>,
-    pub tests: Vec<String>,
-    pub digest: String,
+    pub entities: Vec<Data<String>>,
+    pub files: Vec<Data<String>>,
+    pub tests: Vec<Data<String>>,
+    pub digest: Data<String>,
 }
 
 /// A judged rule's inputs for one entity (`McpVerdictInputsResult`).
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct JudgedInputs {
     /// The entity's path.
-    pub entity: String,
+    pub entity: Data<String>,
     /// The rule's qualified code.
-    pub rule: String,
-    pub judge: String,
-    pub outcomes: Vec<String>,
-    pub passing: Vec<String>,
+    pub rule: Data<String>,
+    pub judge: Data<String>,
+    pub outcomes: Vec<Data<String>>,
+    pub passing: Vec<Data<String>>,
     /// The rule's setting is off: nothing is read and nothing is judged.
     pub gated: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -97,6 +98,8 @@ pub struct JudgedInputs {
     pub inputs: Vec<InputRow>,
     pub cited: CitedRow,
     /// Every input's name and `cited` with its digest: what `set_verdict` names as its `basis`.
+    #[serde(serialize_with = "specforge_common::remedy::data_keys")]
+    #[shape(as = BTreeMap<String, String>)]
     pub basis: BTreeMap<String, String>,
 }
 
@@ -117,7 +120,7 @@ pub(crate) fn cited_of(view: &ProjectView<'_>, cites: &[Cite]) -> Result<Cited, 
                 // RealFs is only Contained's Lookup here (it looks paths up, reads no file): not an Fs effect.
                 let held = view.root().is_some_and(|_| {
                     Contained::new(&view.env().read_roots(), &RealFs)
-                        .resolve(file, Root::Project)
+                        .on_disk(file, Root::Project)
                         .is_ok_and(|resolved| resolved.exists && resolved.case.is_none())
                 });
                 if !held {
@@ -177,43 +180,58 @@ pub fn judged_inputs(
         }
     })?;
     let verdict = described.judgement.as_ref().map(|j| VerdictState {
-        state: j.state.clone(),
+        state: specforge_common::remedy::Data(j.state.clone()),
         passed: j.passed,
-        outcome: j.outcome.clone(),
+        outcome: j.outcome.clone().map(Data),
         at: j.at.clone(),
-        changed: j.changed.clone(),
+        changed: j.changed.clone().into_iter().map(Data).collect(),
     });
     let moved: Vec<String> = verdict
         .as_ref()
         .map(|v| v.changed.clone())
-        .unwrap_or_default();
+        .unwrap_or_default()
+        .into_iter()
+        .map(Data::into_inner)
+        .collect();
     let changed = |name: &str| moved.iter().any(|c| c == name);
     let inputs = described.inputs.unwrap_or_default();
     Ok(JudgedInputs {
-        entity: described.entity,
-        rule: described.rule.code.clone(),
-        judge: described.rule.judge.clone(),
-        outcomes: described.rule.outcomes.clone(),
-        passing: described.rule.passing.clone(),
+        entity: specforge_common::remedy::Data(described.entity),
+        rule: specforge_common::remedy::Data(described.rule.code.clone()),
+        judge: specforge_common::remedy::Data(described.rule.judge.clone()),
+        outcomes: described
+            .rule
+            .outcomes
+            .clone()
+            .into_iter()
+            .map(Data)
+            .collect(),
+        passing: described
+            .rule
+            .passing
+            .clone()
+            .into_iter()
+            .map(Data)
+            .collect(),
         gated: described.gated,
         verdict,
         inputs: inputs
             .reports
             .iter()
             .map(|input| InputRow {
-                name: input.name.clone(),
-                selector: input.selector.clone(),
-                kind: input.kind.to_string(),
-                members: input.members.clone(),
-                digest: input.digest.clone(),
+                name: specforge_common::remedy::Data(input.name.clone()),
+                selector: specforge_common::remedy::Data(input.selector.clone()),
+                kind: specforge_common::remedy::Data(input.kind.to_string()),
+                members: input.members.clone().into_iter().map(Data).collect(),
+                digest: specforge_common::remedy::Data(input.digest.clone()),
                 changed: changed(&input.name),
             })
             .collect(),
         cited: CitedRow {
-            entities: inputs.cited.entities,
-            files: inputs.cited.files,
-            tests: inputs.cited.tests,
-            digest: inputs.cited.digest,
+            entities: inputs.cited.entities.into_iter().map(Data).collect(),
+            files: inputs.cited.files.into_iter().map(Data).collect(),
+            tests: inputs.cited.tests.into_iter().map(Data).collect(),
+            digest: specforge_common::remedy::Data(inputs.cited.digest),
         },
         basis: inputs.digests.into_iter().collect(),
     })

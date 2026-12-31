@@ -6,7 +6,7 @@
 
 use crate::notes::Notes;
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal};
-use crate::terminal::{Terminal, outln};
+use crate::terminal::{Stream, Terminal, outln};
 use specforge_common::{codes, diagnostic_summary, render_diagnostics, truncate_diagnostics};
 use specforge_ops::Caller;
 use specforge_ops::analysis::analyze::{
@@ -20,8 +20,8 @@ use std::path::PathBuf;
 // `specforge analyze`'s command line.
 #[derive(clap::Args)]
 pub(crate) struct Args {
-    /// Analysis pass to run: all (default), coverage, contracts, or a pass
-    /// an extension declares (`<extension>:<pass>`)
+    /// Analysis pass to run: all (default), contracts, or a pass an
+    /// extension declares (`<extension>:<pass>`)
     pass: Option<String>,
 
     #[command(flatten)]
@@ -34,12 +34,13 @@ pub(crate) struct Args {
     #[arg(long, default_value_t = false)]
     strict: bool,
 
-    /// Test-results report for proof-level verdicts (default: the project's
-    /// specforge-report.json, written by `specforge collect`)
+    /// Test-results report for the extension passes and the stray-record
+    /// check (default: the project's specforge-report.json, written by
+    /// `specforge collect`)
     #[arg(long)]
     test_results: Option<PathBuf>,
 
-    /// Verify declared bounds and claims with an SMT solver (z3)
+    /// Check the fields an extension gives a proof role with the SMT solver z3: the bounds agree and imply the claims
     #[arg(long, default_value_t = false)]
     prove: bool,
 
@@ -52,11 +53,6 @@ pub(crate) struct Args {
         value_parser = clap::value_parser!(u64).range(1..)
     )]
     prove_timeout: u64,
-
-    /// Fail with a non-zero exit when proof coverage falls below this
-    /// percentage (needs test results)
-    #[arg(long)]
-    min: Option<f64>,
 }
 
 impl Args {
@@ -86,7 +82,6 @@ impl Args {
                 },
                 None => ReportSource::Recorded,
             },
-            min: self.min,
             prove: self.prove.then_some(solver),
         }
     }
@@ -118,15 +113,7 @@ impl Args {
             OutputFormat::Json => terminal.json(&outcome.document()),
             OutputFormat::Human => human(&outcome, &project, terminal),
         }
-
-        // The gate comes after the reports print, so the operator still
-        // sees the full analysis. Under `--format json` the document carries where
-        // it landed and nothing goes to stderr.
-        if let Some(failure) = outcome.gate_failure() {
-            let lines = crate::outcome::error_lines(&failure, None);
-            notes.person(format_args!("{}", lines.trim_end()));
-        }
-        Exit::of(outcome.verdict())
+        Exit::of_verdict(outcome.ok())
     }
 }
 
@@ -152,8 +139,8 @@ fn human(outcome: &AnalyzeOutcome, project: &CompiledProject, terminal: &Termina
     // Human output is capped at the codebase-wide diagnostic limit so a
     // noisy first run stays readable; JSON output is never truncated.
     let color = terminal.facts().color_out;
-    // The text each file was compiled from, to quote in snippets.
-    let sources = project.source_texts();
+    // The text each file was compiled from, specforge.json's masked, to quote in snippets.
+    let sources = project.diagnostic_sources();
     for report in reports {
         outln!(terminal, "analyze/{} — {}", report.name, report.description);
         if report.findings.is_empty() {
@@ -163,7 +150,7 @@ fn human(outcome: &AnalyzeOutcome, project: &CompiledProject, terminal: &Termina
             truncate_diagnostics(&mut rendered_findings);
             let rendered = render_diagnostics(&rendered_findings, &sources, color);
             if !rendered.is_empty() {
-                outln!(terminal, "{rendered}");
+                terminal.write_rendered(Stream::Out, &format!("{rendered}\n"));
             } else {
                 for d in &rendered_findings {
                     outln!(terminal, "  [{d}]");
@@ -180,17 +167,14 @@ fn human(outcome: &AnalyzeOutcome, project: &CompiledProject, terminal: &Termina
         }
         outln!(terminal);
     }
-    outln!(
-        terminal,
-        "{}",
-        diagnostic_summary(
-            &reports
-                .iter()
-                .flat_map(|r| r.findings.iter().cloned())
-                .collect::<Vec<_>>(),
-            color,
-        )
+    let summary = diagnostic_summary(
+        &reports
+            .iter()
+            .flat_map(|r| r.findings.iter().cloned())
+            .collect::<Vec<_>>(),
+        color,
     );
+    terminal.write_rendered(Stream::Out, &format!("{summary}\n"));
 }
 
 /// A pass summary as `key: value` lines, nested keys dotted. Its shape is
@@ -210,9 +194,14 @@ fn summary_lines(value: &serde_json::Value, prefix: &str, out: &mut Vec<String>)
             }
         }
         serde_json::Value::String(s) => out.push(format!("{prefix}: {s}")),
-        other => out.push(format!("{prefix}: {other}")),
+        other => out.push(format!("{prefix}: {}", crate::shown::json(other))),
     }
 }
+
+#[cfg(test)]
+mod manifest;
+#[cfg(test)]
+mod solve;
 
 #[cfg(test)]
 mod summary_tests {
@@ -241,24 +230,21 @@ mod summary_tests {
         let plain = plain_args.options(&z3, caller);
         assert_eq!(plain.pass, specforge_ops::analysis::analyze::EVERY_PASS);
         assert!(matches!(plain.report, ReportSource::Recorded));
-        assert!(plain.prove.is_none() && plain.min.is_none() && !plain.strict);
+        assert!(plain.prove.is_none() && !plain.strict);
 
         let asked_args = args(&[
-            "coverage",
+            "contracts",
             "--test-results",
             "r.json",
             "--prove",
-            "--min",
-            "80",
             "--strict",
         ]);
         let asked = asked_args.options(&z3, caller);
-        assert_eq!(asked.pass, "coverage");
+        assert_eq!(asked.pass, "contracts");
         assert!(
             matches!(&asked.report, ReportSource::Named { path, .. } if path == std::path::Path::new("r.json"))
         );
         assert!(asked.prove.is_some() && asked.strict);
-        assert_eq!(asked.min, Some(80.0));
     }
 
     #[test]

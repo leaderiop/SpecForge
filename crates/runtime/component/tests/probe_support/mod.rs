@@ -178,6 +178,7 @@ impl Http for SlowHttp {
             headers: Vec::new(),
             body: Vec::new(),
             detail: None,
+            cause: None,
         }
     }
 

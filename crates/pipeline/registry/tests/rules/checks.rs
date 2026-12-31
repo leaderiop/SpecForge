@@ -162,6 +162,38 @@ fn matches(code: &str, pattern: &str) -> ValidationRuleDescriptor {
     }
 }
 
+/// A pattern is matched as it was written (D-35(4)): over several lines, with a tab in it. One that is no regular
+/// expression is quoted on one line, with no character of its own acting on a terminal.
+#[test]
+fn a_pattern_of_several_lines_is_matched_as_it_was_written() {
+    let release = |version: &str| entity("r1", "release", 1, 0).with_field("version", version);
+    for (pattern, passes) in [
+        ("(?x)\n  ^ v\t\\d+  # a number\n  $", "v12"),
+        ("^a\n\tb$", "a\n\tb"),
+    ] {
+        let built = one(matches("W093", pattern));
+        assert!(check(&built, &[release(passes)]).is_empty(), "{pattern:?}");
+        assert_eq!(check(&built, &[release("vx")]).len(), 1, "{pattern:?}");
+    }
+    let built = one(matches("W093", "(\n\t\u{1b}[31m\u{202e}"));
+    let [refused] = built.diagnostics.as_slice() else {
+        panic!("{:?}", built.diagnostics)
+    };
+    assert_eq!(refused.code, "W112");
+    assert!(
+        refused
+            .message
+            .contains(r"invalid regex pattern '(\n\t\u{1b}[31m\u{202e}'"),
+        "{}",
+        refused.message
+    );
+    assert!(
+        !refused.message.contains(['\u{1b}', '\u{202e}']),
+        "{:?}",
+        refused.message
+    );
+}
+
 const SEMVER: &str = r"^\d+\.\d+\.\d+(-[a-zA-Z0-9.]+)?(\+[a-zA-Z0-9.]+)?$";
 
 #[test]

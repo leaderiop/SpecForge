@@ -1,0 +1,8 @@
+---
+source: crates/surfaces/cli/tests/check_surfaces.rs
+expression: "normalized(&doc, dir.root())"
+---
+{
+  "exit": 0,
+  "stderr": "[gsd/W103] Warning: phase 'v1.0/01' has 1 success criteria; a phase has 2 to 5\n    ╭─[ main.spec:12:1 ]\n    │\n 12 │ ╭─▶ phase 01 \"Payments\" {\n    ┆ ┆\n 18 │ ├─▶ }\n    │ │\n    │ ╰───────\n    │\n    │     Help: add the observable behaviours that show the phase is done\n────╯\n\ninfo[I204]: not in a git repository: nothing is judged against history\n0 errors, 1 warning, 1 info\n  I204 (1)\n  gsd/W103 (1)\n\nhint: run `specforge explain <code>` for details on any diagnostic code\n"
+}

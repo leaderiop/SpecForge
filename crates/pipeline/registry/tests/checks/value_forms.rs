@@ -27,7 +27,7 @@ fn w159(text: &str) -> Vec<(String, usize, usize)> {
         .into_iter()
         .map(|d| {
             let at = d.span.as_ref().expect("W159 has a span");
-            (d.message.clone(), at.start_line, at.start_col)
+            (d.message.to_string(), at.start_line, at.start_col)
         })
         .collect()
 }

@@ -3,7 +3,8 @@
 
 use std::path::Path;
 
-use specforge_common::{Diagnostic, codes};
+use specforge_common::remedy::printable;
+use specforge_common::{Code, Diagnostic, codes};
 use specforge_protocol_types::{PROTOCOL_VERSION, ProtocolError};
 use specforge_wasm::LoadError;
 use specforge_wasm::runtime::{foreign, listed, unprovided};
@@ -12,6 +13,13 @@ use crate::LoadProblem;
 
 /// The remedy of an E028 about a binary: it is not what the SDK builds.
 const REBUILD: &str = "build it with specforge-extension-sdk for wasm32-wasip2";
+
+/// A diagnostic whose message quotes an entry of specforge.json or what a binary declared, written through the door
+/// (`remedy::printable`): a credential's shape masked on the raw text, then every control character
+/// escaped, so the message is one line and a key right after an escaped character is masked (D-19).
+pub(crate) fn said(code: Code, text: impl AsRef<str>) -> Diagnostic {
+    Diagnostic::new(code, printable(text.as_ref()))
+}
 
 /// What a problem is about, for its message.
 pub(crate) enum Subject<'a> {
@@ -34,8 +42,8 @@ impl Subject<'_> {
     /// the same words for every kind of subject: `what` says what failed.
     pub(crate) fn says(&self, code: specforge_common::Code, what: String) -> Diagnostic {
         match self {
-            Subject::Named(name) => Diagnostic::new(code, format!("extension '{name}' {what}")),
-            Subject::File { key, file, .. } => Diagnostic::new(
+            Subject::Named(name) => said(code, format!("extension '{name}' {what}")),
+            Subject::File { key, file, .. } => said(
                 code,
                 format!(
                     "extension entry '{key}' in specforge.json: {} {what}",
@@ -48,7 +56,7 @@ impl Subject<'_> {
                     Some(name) => format!("extension '{name}' "),
                     None => "not a loadable SpecForge extension: it ".to_string(),
                 };
-                Diagnostic::new(code, format!("{prefix}{what}")).with_suggestion(REBUILD)
+                said(code, format!("{prefix}{what}")).with_suggestion(REBUILD)
             }
         }
     }
@@ -98,7 +106,7 @@ pub(crate) fn diagnostic(problem: &LoadProblem, subject: &Subject) -> Option<Dia
         (
             LoadProblem::NotAComponent { reason } | LoadProblem::NoDeclaration { reason },
             Subject::Candidate { .. },
-        ) => Diagnostic::new(
+        ) => said(
             codes::E028,
             format!("not a loadable SpecForge extension: {reason}"),
         )
@@ -116,7 +124,7 @@ pub(crate) fn diagnostic(problem: &LoadProblem, subject: &Subject) -> Option<Dia
             Subject::Candidate {
                 declared: Some(name),
             },
-        ) => Diagnostic::new(
+        ) => said(
             codes::E088,
             format!(
                 "extension '{name}' speaks protocol {declared}, newer than the {host} this specforge speaks: \
@@ -131,10 +139,10 @@ pub(crate) fn diagnostic(problem: &LoadProblem, subject: &Subject) -> Option<Dia
                      so it is not loaded"
                 ),
             )
-            .with_suggestion(format!(
+            .with_suggestion(printable(&format!(
                 "update specforge to a release that speaks protocol {declared} (`specforge --version` \
                  names it), or install a version of the extension built for protocol {host}"
-            )),
+            ))),
         (LoadProblem::OlderProtocol { declared, host }, _) => subject
             .says(
                 codes::E088,
@@ -143,11 +151,11 @@ pub(crate) fn diagnostic(problem: &LoadProblem, subject: &Subject) -> Option<Dia
                      is not loaded"
                 ),
             )
-            .with_suggestion(format!(
+            .with_suggestion(printable(&format!(
                 "install a version of the extension built for protocol {}.x, or rebuild it with a \
                  specforge-extension-sdk of that protocol",
                 semver::Version::parse(host).map_or_else(|_| host.clone(), |host| host.major.to_string())
-            )),
+            ))),
         (LoadProblem::UnknownPorts { ports, host }, _) => subject
             .says(
                 codes::E088,
@@ -156,11 +164,11 @@ pub(crate) fn diagnostic(problem: &LoadProblem, subject: &Subject) -> Option<Dia
                     unprovided(ports, &format!(" (extension protocol {host})"))
                 ),
             )
-            .with_suggestion(format!(
+            .with_suggestion(printable(&format!(
                 "update specforge to a release that provides {} (`specforge --version` names the protocol a \
                  binary speaks), or install a version of the extension built for protocol {host}",
                 listed(ports)
-            )),
+            ))),
         (LoadProblem::UnbackedImport { ports }, _) => subject
             .says(
                 codes::E089,

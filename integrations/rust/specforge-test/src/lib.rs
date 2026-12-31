@@ -15,7 +15,7 @@ pub mod report;
 /// ```compile_fail
 /// use specforge_test::prelude::*;
 ///
-/// #[specforge_test(behavior = "create_user")]
+/// #[specforge_test(requirement = "USER-01")]
 /// #[test]
 /// fn creates_a_user() {}
 /// ```
@@ -26,7 +26,7 @@ pub mod report;
 /// ```compile_fail
 /// use specforge_test::prelude::*;
 ///
-/// #[specforge_test(behavior = "create_user", verfy = "rejects a duplicate email")]
+/// #[specforge_test(requirement = "USER-01", verfy = "rejects a duplicate email")]
 /// fn rejects_a_duplicate_email() {}
 /// ```
 pub mod prelude {

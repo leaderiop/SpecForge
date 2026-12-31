@@ -12,6 +12,9 @@ use crate::tool_errors::mcp_error;
 
 const GREET: &str = "@sdk/greet";
 
+/// A `@gsd/core` requirement `alpha`.
+const REQUIREMENT: &str = "requirement alpha \"Alpha\" {\n  text \"The system MUST work\"\n  category \"c\"\n  tier v2\n}\n";
+
 /// A tool's JSON answer.
 fn answer(resp: &Value) -> Value {
     let text = resp["result"]["content"][0]["text"]
@@ -111,15 +114,17 @@ fn project_codes(report: &Value) -> Vec<String> {
 
 #[specforge_test(requirement = "FEATURE-070")]
 fn extensions_lists_the_lock_entries_and_the_kinds_in_the_graph() {
-    let config = json!({"name": "t", "version": "0.1.0", "extensions": ["@specforge/software"]});
+    let config =
+        json!({"name": "t", "version": "0.1.0", "extensions": ["@specforge/checks", "@gsd/core"]});
 
-    // No lock: no lock entries; the graph's one behavior.
-    let (mut server, _root) = server_over(config.clone());
+    // No lock: no lock entries; the graph's one requirement, as the call reads the project on disk.
+    let (mut server, root) = server_over(config.clone());
+    std::fs::write(root.path().join("test.spec"), REQUIREMENT).unwrap();
     let listed = answer(&call_tool(&mut server, "specforge.extensions", json!({})));
     assert_eq!(listed["lock_file_entries"], json!([]), "{listed}");
     assert_eq!(
         listed["entity_kinds_in_graph"],
-        json!(["behavior"]),
+        json!(["requirement"]),
         "{listed}"
     );
 
@@ -128,7 +133,7 @@ fn extensions_lists_the_lock_entries_and_the_kinds_in_the_graph() {
     std::fs::write(dir.path().join("specforge.json"), config.to_string()).unwrap();
     std::fs::write(
         dir.path().join("test.spec"),
-        "behavior alpha \"Alpha\" {\n}\ninvariant beta \"Beta\" {\n}\n",
+        format!("{REQUIREMENT}milestone v1 \"First\" {{\n  goal \"g\"\n}}\n"),
     )
     .unwrap();
     let lock = json!({"lockfile_version": 1, "entries": [
@@ -152,7 +157,7 @@ fn extensions_lists_the_lock_entries_and_the_kinds_in_the_graph() {
     );
     assert_eq!(
         listed["entity_kinds_in_graph"],
-        json!(["behavior", "invariant"]),
+        json!(["milestone", "requirement"]),
         "{listed}"
     );
 }
@@ -247,9 +252,9 @@ fn remove_extension_with_an_unreadable_config_changes_nothing() {
 #[specforge_test(requirement = "FEATURE-070")]
 fn add_and_remove_extension_refuse_an_unusable_config_alike() {
     for config in [
-        r#"{ "extensions": ["@specforge/product",  }"#,
+        r#"{ "extensions": ["@gsd/core",  }"#,
         "[1,2]",
-        r#"{"extensions": "@specforge/product"}"#,
+        r#"{"extensions": "@gsd/core"}"#,
     ] {
         let (mut server, root) = server_over_text(config);
         let before = files_under(root.path());
@@ -260,16 +265,13 @@ fn add_and_remove_extension_refuse_an_unusable_config_alike() {
         for (tool, arguments) in [
             (
                 "specforge.add_extension",
-                json!({"specifiers": ["@specforge/product"]}),
+                json!({"specifiers": ["@gsd/core"]}),
             ),
             (
                 "specforge.add_extension",
-                json!({"specifiers": ["@specforge/product"], "dry_run": true}),
+                json!({"specifiers": ["@gsd/core"], "dry_run": true}),
             ),
-            (
-                "specforge.remove_extension",
-                json!({"name": "@specforge/product"}),
-            ),
+            ("specforge.remove_extension", json!({"name": "@gsd/core"})),
         ] {
             let resp = call_tool(&mut server, tool, arguments.clone());
 
@@ -425,7 +427,7 @@ fn doctor_names_a_wasm_file_entry_by_its_file() {
     std::fs::write(
         dir.path().join("specforge.json"),
         json!({"name": "p", "version": "0.1.0",
-            "extensions": ["@specforge/software", "greet.wasm"]})
+            "extensions": ["@code/core", "greet.wasm"]})
         .to_string(),
     )
     .unwrap();

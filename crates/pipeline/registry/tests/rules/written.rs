@@ -110,7 +110,7 @@ fn an_edge_rule_reports_no_cascade_of_an_unresolved_reference() {
             declared.message_template = "{id}".to_string();
             over_text(&implementing(declared, true), UNRESOLVED)
                 .into_iter()
-                .map(|d| d.message)
+                .map(|d| d.message.into())
                 .collect()
         };
     // Its edge type's fields: `elsewhere`'s unresolved event is another
@@ -241,7 +241,7 @@ fn obligation_rule(code: &str, target: Option<&str>, field: &str) -> ValidationR
     }
 }
 
-#[spec(requirement = "FEATURE-127")]
+#[spec(requirement = "INVARIANT-140")]
 fn w004_reads_statements_and_the_exemption_not_field_names() {
     // A rule for `behavior` and one for `type` (a union has no body to hold obligations).
     let built = rules(vec![

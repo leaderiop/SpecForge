@@ -13,7 +13,12 @@ fn codes(files: &[(&str, &str)]) -> Vec<(String, String)> {
     let files: Vec<(&str, &SpecFile)> = parsed.iter().map(|(k, f)| (*k, f)).collect();
     resolve_imports(&files, &[], Path::new(SPEC_DIR))
         .into_iter()
-        .map(|d| (d.code.to_string(), d.suggestion.unwrap_or_default()))
+        .map(|d| {
+            (
+                d.code.to_string(),
+                d.suggestion.map(String::from).unwrap_or_default(),
+            )
+        })
         .collect()
 }
 

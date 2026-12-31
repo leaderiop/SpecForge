@@ -497,7 +497,7 @@ fn capability_problems_of(declare: impl FnOnce(&mut ContributionsBuilder)) -> Ve
     let found: Vec<String> = diagnostics(&build)
         .into_iter()
         .filter(|d| d.code == "W021")
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect();
     found
 }
@@ -666,6 +666,24 @@ fn a_collector_capture_without_a_command_is_w021() {
     );
 }
 
+/// A collector's name and its report fill the paths its command is given: one that is not plain is refused, with its
+/// command, and the message says what to write (D-36(1)).
+#[specforge_test_macros::test(requirement = "FEATURE-128")]
+fn a_collector_whose_report_is_code_to_a_shell_is_w021() {
+    let found = capability_problems_of(|c| {
+        c.collector("reader", |k| {
+            k.run(&["sh", "-c", "x > {report}"])
+                .report("r$(y).txt")
+                .collect(|_| Ok(CollectOutput::default()));
+        });
+    });
+    assert_eq!(found.len(), 2, "{found:#?}");
+    assert!(found[0].contains("collector 'reader' cannot run: its report 'r$(y).txt' holds"));
+    assert!(
+        found[1].contains("capability 'reader' grants nothing: its collector reader is refused")
+    );
+}
+
 #[specforge_test_macros::test(requirement = "FEATURE-028")]
 fn capabilities_a_post_from_a_from_values_capability_is_w021() {
     let found = capability_problems_of(|c| {
@@ -719,7 +737,7 @@ fn capabilities_max_bytes_over_a_sixteenth_of_memory_is_w021() {
     let found: Vec<String> = diagnostics(&build)
         .into_iter()
         .filter(|d| d.code == "W021")
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect();
     let expect = [
         "capability 'sixteen' grants nothing: its `max_bytes` 16777216 is over a sixteenth of the 128 MB",
@@ -761,7 +779,7 @@ fn a_cycle_among_loaded_collectors_is_e119() {
     let cycles: Vec<String> = diagnostics(&build)
         .into_iter()
         .filter(|d| d.code == "E119")
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect();
     assert_eq!(cycles.len(), 1, "{cycles:?}");
     assert!(

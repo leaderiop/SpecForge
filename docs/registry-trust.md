@@ -32,7 +32,7 @@ reference registry server you run yourself (`specforge-registry`,
 - With no `registries`, `specforge add @scope/name@version`, `update`,
   `search`, `publish` and `login` (and the MCP `add_extension` tool) fail with
   [E063](diagnostics.md#e063) **before any network call**.
-- Builtin extensions (`specforge add @specforge/product`) and local `.wasm`
+- Builtin extensions (`specforge add @code/core`) and local `.wasm`
   files need no registry.
 
 ## What is verified
@@ -169,8 +169,12 @@ text read withholds files that look like credentials (`.env*`, `*.pem`, `*.key`,
 `.git/config`) and refuses anything whose
 real path leaves the project, but any other project file is readable, and nothing asks
 you first. `specforge extensions` and `specforge doctor` list every declared read: look
-before you add an extension you do not trust (ADR 0293). The host embeds wasmtime 49.x
+before you add an extension you do not trust (ADR 0293). The host embeds wasmtime 51.x
 directly through the component model, with no intermediate plugin layer, so
 runtime security fixes can be taken as soon as wasmtime ships them. CI runs
-`cargo audit` against every committed `Cargo.lock` with no ignore list and
-fails on vulnerabilities, unsound crates, and yanked versions.
+`cargo audit` against every committed `Cargo.lock` and fails on vulnerabilities,
+unsound crates, and yanked versions. It ignores only what `.cargo/audit.toml`
+lists: the heapless advisories RUSTSEC-2026-0574 to 0582, which reach the build
+only through faster-hex's no-alloc build (gix) and name structures it does not
+use, and chrono's unmaintained notice RUSTSEC-2026-0543, which has no fixed
+version. The file says when each entry goes.

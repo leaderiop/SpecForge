@@ -55,18 +55,18 @@ fn set_mtime(path: &std::path::Path) {
     file.set_modified(old()).unwrap();
 }
 
-/// A project of `files` with `@specforge/software`, every file's mtime old
+/// A project of `files` with `@test/ext`'s behavior and invariant, every file's mtime old
 /// before it is served, so its stamps carry no content hash.
 fn served_old(files: &[(&str, &str)]) -> Served {
     let project = files.iter().fold(
-        TestProject::new().enabling(&["@specforge/software", "@specforge/governance"]),
+        TestProject::new().enabling(&[crate::support::extension::EXT]),
         |project, (file, text)| project.file(file, text),
     );
     set_mtime(&project.root().join("specforge.json"));
     for (file, _) in files {
         set_mtime(&project.root().join(file));
     }
-    project.serve_components()
+    project.serve(&[TestExtension::software()])
 }
 
 /// Rewrite `file` in place with `text` of the same length and restore its
@@ -179,8 +179,8 @@ fn rename_edits_are_the_spans_find_references_answers() {
 /// A reference written in a duplicate declaration (E002) is a token rename edits and find_references lists (ADR 0176).
 #[specforge_test(requirement = "FEATURE-069")]
 fn find_references_and_rename_agree_on_a_duplicate_declaration() {
-    let duplicate = "behavior a \"A\" {\n  ports [Repo]\n}\n\nbehavior a \"Again\" {\n  ports [Repo]\n}\n\n\
-                     port Repo \"Repo\" {\n  direction inbound\n}\n";
+    let duplicate = "behavior a \"A\" {\n  invariants [Repo]\n}\n\nbehavior a \"Again\" {\n  invariants [Repo]\n}\n\n\
+                     invariant Repo \"Repo\" {\n  guarantee \"g\"\n}\n";
     let mut server = TestProject::new()
         .file("main.spec", duplicate)
         .serve(&[TestExtension::software()]);
@@ -210,7 +210,7 @@ fn find_references_and_rename_agree_on_a_duplicate_declaration() {
         .collect();
     spans.sort_unstable();
     ranges.sort_unstable();
-    let want = vec![(2, 10, 2, 14), (6, 10, 6, 14), (9, 6, 9, 10)];
+    let want = vec![(2, 15, 2, 19), (6, 15, 6, 19), (9, 11, 9, 15)];
     assert_eq!(ranges, want, "{renamed}");
     assert_eq!(spans, want, "{found}");
 }

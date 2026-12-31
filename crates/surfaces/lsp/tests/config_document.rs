@@ -116,6 +116,23 @@ fn config_hover_shows_value_and_origin() {
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-028")]
+fn config_hover_shows_a_value_shaped_like_a_credential_masked() {
+    // A declared setting that is no secret, holding a known issuer's token: the hover shows it as the listing does.
+    let text = "{\n  \"settings\": {\n    \"@t/s\": {\n      \"no|tes\": \"ghp_LEAKTOKENVALUE0123456789abcdefABCDEF\"\n    }\n  }\n}\n";
+    let (served, uri, at) = editing(text);
+    let state = served.state();
+    let shown = match specforge_lsp::answers::hover(&state, &uri, at)
+        .unwrap()
+        .contents
+    {
+        tower_lsp::lsp_types::HoverContents::Markup(m) => m.value,
+        other => panic!("{other:?}"),
+    };
+    assert!(shown.contains("value: `\"‹masked›\"`"), "{shown}");
+    assert!(!shown.contains("LEAKTOKENVALUE"), "{shown}");
+}
+
+#[specforge_test_macros::test(requirement = "FEATURE-028")]
 fn config_diagnostics_follow_the_buffer_and_reload_on_save() {
     // E086 at its range on an unsaved edit; cleared on fix; a save reloads (a raise is visible in the .spec diagnostics).
     let typo = "{\n  \"settings\": {\n    \"@t/s\": {\n      \"levl\": 2\n    }\n  }\n}\n";
@@ -218,4 +235,32 @@ fn specforge_json_findings_are_published_once_at_their_key() {
     let last = shown.last().unwrap();
     assert_eq!(last.len(), 1, "{last:?}");
     assert!(last[0].message.contains("'levl'"), "{last:?}");
+}
+
+#[specforge_test_macros::test(requirement = "FEATURE-028")]
+fn a_member_nothing_reads_is_w204_at_its_key_as_it_is_typed() {
+    // The flat `inference.<kind>` form and a top-level look-alike: W204 at each key, a warning; cleared once fixed.
+    let typed = "{\n  \"nmae\": \"p\",\n  \"inference\": {\n    \"decision\": \"Look\"\n  }\n}\n";
+    let (mut served, uri, _) = editing(&format!("{typed}|"));
+    let sent = served.sent();
+    let last = publications(&sent, &uri)
+        .last()
+        .cloned()
+        .expect("checked when it opens");
+    assert_eq!(last.len(), 2, "{last:?}");
+    assert_eq!(last[0].range.start, Position::new(1, 2));
+    assert_eq!(last[1].range.start, Position::new(3, 4));
+    for found in &last {
+        assert_eq!(found.severity, Some(DiagnosticSeverity::WARNING));
+        assert!(
+            matches!(&found.code, Some(tower_lsp::lsp_types::NumberOrString::String(c)) if c.ends_with("W204")),
+            "{found:?}"
+        );
+    }
+    assert!(last[0].message.contains("'nmae'"), "{}", last[0].message);
+    let fixed = "{\n  \"name\": \"p\",\n  \"inference\": {\n    \"kinds\": {\"decision\": \"Look\"}\n  }\n}\n";
+    served.type_into(&uri, fixed);
+    served.apply(Change::Edited(vec![uri.clone()]));
+    let sent = served.sent();
+    assert_eq!(publications(&sent, &uri).last().unwrap().len(), 0);
 }

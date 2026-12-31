@@ -302,12 +302,13 @@ fn a_command_runs_in_the_runtime_that_read_the_declarations() {
     let dir = tempfile::TempDir::new().unwrap();
     std::fs::write(
         dir.path().join("specforge.json"),
-        json!({"name": "p", "version": "0.1.0", "extensions": ["@specforge/product"]}).to_string(),
+        json!({"name": "p", "version": "0.1.0", "extensions": ["@specforge/checks", "@gsd/core"]})
+            .to_string(),
     )
     .unwrap();
     std::fs::write(
         dir.path().join("main.spec"),
-        "feature f1 \"One\" {\n  status done\n  problem \"p\"\n}\n",
+        "requirement R1 \"One\" {\n  text \"t\"\n  category \"c\"\n  tier v1\n}\n",
     )
     .unwrap();
 
@@ -322,8 +323,8 @@ fn a_command_runs_in_the_runtime_that_read_the_declarations() {
     let loaded = runtime.loaded_names();
     assert_eq!(
         loaded,
-        ["@specforge/product"],
-        "only what the project enables"
+        ["@gsd/core", "@specforge/checks"],
+        "only what the project enables, sorted"
     );
     assert!(
         project
@@ -333,15 +334,15 @@ fn a_command_runs_in_the_runtime_that_read_the_declarations() {
             .all(|e| e.failure.is_none())
     );
     let commands = ExtensionCommands::build(project.environment().registries());
-    let features = commands
+    let stats = commands
         .all()
         .iter()
-        .find(|c| c.id() == "features")
-        .expect("product declares `features`");
+        .find(|c| c.extension() == "@gsd/core" && c.id() == "stats")
+        .expect("@gsd/core declares `stats`");
 
     let out = run(
         &ProjectView::of(&project),
-        features,
+        stats,
         &Map::new(),
         CommandFormat::Json,
         None,
@@ -350,7 +351,8 @@ fn a_command_runs_in_the_runtime_that_read_the_declarations() {
     .unwrap();
     assert_eq!(out.exit_code, 0, "{}", out.stderr);
     let listed: Value = serde_json::from_str(&out.stdout).unwrap();
-    assert_eq!(listed["features"][0]["id"], "f1", "{listed}");
+    // The command read the project's graph: its one v1 requirement.
+    assert_eq!(listed["requirements_total"], 1, "{listed}");
     assert_eq!(
         runtime.loaded_names(),
         loaded,
@@ -363,7 +365,8 @@ fn an_export_the_guest_does_not_route_is_an_extension_error() {
     let dir = tempfile::TempDir::new().unwrap();
     std::fs::write(
         dir.path().join("specforge.json"),
-        json!({"name": "p", "version": "0.1.0", "extensions": ["@specforge/product"]}).to_string(),
+        json!({"name": "p", "version": "0.1.0", "extensions": ["@specforge/checks", "@gsd/core"]})
+            .to_string(),
     )
     .unwrap();
     let runtime = std::sync::Arc::new(specforge_component::ComponentRuntime::new());
@@ -372,12 +375,12 @@ fn an_export_the_guest_does_not_route_is_an_extension_error() {
         Some(runtime.clone()),
     );
     let unrouted = CommandDescriptor {
-        export: "cmd__product_no_such_command".into(),
+        export: "cmd__gsd_no_such_command".into(),
         ..command("no_such_command")
     };
     let err = run(
         &ProjectView::of(&project),
-        &ExtensionCommand::new("@specforge/product", "product", &unrouted),
+        &ExtensionCommand::new("@gsd/core", "gsd", &unrouted),
         &Map::new(),
         CommandFormat::Json,
         None,
@@ -390,8 +393,8 @@ fn an_export_the_guest_does_not_route_is_an_extension_error() {
     assert_eq!(err.diagnostic().code, "E028");
     assert_eq!(
         err.to_string(),
-        "command cmd__product_no_such_command() of '@specforge/product' trapped: guest_error: \
-             unknown export 'cmd__product_no_such_command'"
+        "command cmd__gsd_no_such_command() of '@gsd/core' trapped: guest_error: \
+             unknown export 'cmd__gsd_no_such_command'"
     );
 }
 

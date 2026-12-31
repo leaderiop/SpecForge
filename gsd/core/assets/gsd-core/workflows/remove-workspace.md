@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/workflows/remove-workspace.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/workflows/remove-workspace.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 <purpose>
 Remove a GSD workspace, cleaning up git worktrees and deleting the workspace directory.
 </purpose>
@@ -39,7 +39,7 @@ Run this workflow again with the provided name as `--name`: one path segment, or
 
 ## 2. Safety Checks
 
-**If `has_dirty_repos` is true:**
+**If `has_dirty_repos` is true,** display:
 
 ```
 Cannot remove workspace "$WORKSPACE_NAME" — the following repos have uncommitted changes:

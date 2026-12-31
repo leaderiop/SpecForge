@@ -29,10 +29,10 @@ pub mod gsd_prompts;
 pub mod gsd_writes;
 pub mod items;
 pub mod judged;
+pub mod keyed;
 pub mod routed;
 pub mod scoped;
 pub mod settings;
-pub mod specs;
 pub mod typed;
 
 pub use assembled::Assembled;
@@ -68,6 +68,7 @@ pub use judged::{
     declare_gsd_judged, gsd_judged_builder, gsd_judged_project, gsd_judged_rules,
     gsd_judged_runtime, gsd_judged_tests_project, gsd_judged_wire,
 };
+pub use keyed::{KEY, KEY_NAME, KEYED, keyed_runtime, keyed_url};
 pub use routed::{
     GSD_ROUTED_SPEC, ROUTED_TEST, declare_gsd_routed, declare_requirement_thread,
     gsd_routed_builder, gsd_routed_facts, gsd_routed_project, gsd_routed_project_over,
@@ -161,7 +162,7 @@ impl TestProject {
         self
     }
 
-    /// Enable `extensions`, in load order: builtins by name (`@specforge/software`), or what [`Self::serving`]
+    /// Enable `extensions`, in load order: builtins by name (`@gsd/core`), or what [`Self::serving`]
     /// serves.
     pub fn enabling(mut self, extensions: &[&str]) -> Self {
         self.extensions = Some(extensions.iter().map(|e| e.to_string()).collect());
@@ -339,7 +340,9 @@ impl TestProject {
             .collect();
         assert!(
             missing.is_empty(),
-            "enabled but not loaded: {missing:?} (loaded: {declared:?}); diagnostics: {:?}",
+            "enabled but not loaded: [{}] (loaded: [{}]); diagnostics: {:?}",
+            missing.join(", "),
+            declared.join(", "),
             compiled.diagnostics()
         );
         compiled

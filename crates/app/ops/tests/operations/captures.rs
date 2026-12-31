@@ -9,7 +9,7 @@ const PRIMITIVE: &str = "type Session \"Session\" {\n  token string\n}\n\ntype L
 const LIMIT: &str = "invariant session_limit \"Limit\" {\n  guarantee \"x\"\n}\n";
 
 fn compile(files: &[(&str, &str)]) -> crate::navigate::Compiled {
-    crate::navigate::compile(crate::navigate::SOFTWARE, files)
+    crate::vocabulary::compile(files)
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-111")]

@@ -24,7 +24,7 @@
     "- the `milestone` and `phase` entities — phase structure",
     "- the computed project state — project memory",
     "",
-    "**After this command:** Run `/gsd-plan-phase 1` to start execution.",
+    "**After this command:** Run `/gsd-discuss-phase 1` to clarify the approach (or `/gsd-plan-phase 1` to plan directly); then `/gsd-execute-phase 1` to execute.",
     "</objective>",
     "",
     "<execution_context>",
@@ -61,7 +61,7 @@
     "```bash",
     ""
   ],
-  "bytes": 75964,
+  "bytes": 77820,
   "end": [
     "TIER=\"{v1, v2 or out_of_scope}\"",
     "IFS= read -rd '' REASON <<'TEXT' || true; REASON=${REASON%$'\\n'}",
@@ -172,7 +172,6 @@
     "  \"audit.enabled\": false,",
     "  \"claude_orchestration.enabled\": false,",
     "  \"claude_orchestration.execution_backend\": \"auto\",",
-    "  \"claude_orchestration.min_agent_sdk_version\": \"0.3.149\",",
     "  \"context_window\": 200000,",
     "  \"effort.default\": \"high\",",
     "  \"executor.stall_detect_interval_minutes\": 5,",
@@ -184,18 +183,19 @@
     "  \"external_job.submit_timeout_ms\": 30000,",
     "  \"fast_mode.enabled\": false,",
     "  \"features.global_learnings\": false,",
-    "  \"features.thinking_partner\": false,"
+    "  \"features.thinking_partner\": false,",
+    "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 1851,
+  "lines": 1883,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/new-project.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:5b59cac6d2b9fd95e7c63940197706ccf2ed769f4e22ceabf9bdfd9ccc89e15d",
+    "digest": "sha256:7c60a9670d6c7841a5546adead55adc904ec5c0a5379ac4af39b995bf62c914f",
     "prompt": "@gsd/core@VERSION:new_project",
     "steps": [
       {
@@ -227,5 +227,5 @@
       }
     ]
   },
-  "sha256": "5b59cac6d2b9fd95e7c63940197706ccf2ed769f4e22ceabf9bdfd9ccc89e15d"
+  "sha256": "7c60a9670d6c7841a5546adead55adc904ec5c0a5379ac4af39b995bf62c914f"
 }

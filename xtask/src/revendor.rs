@@ -339,12 +339,12 @@ mod tests {
     /// workspace once however many of its crates commit a blob (ADR 0366 D2).
     #[test]
     fn the_stage_line_names_a_shared_lock_once() {
-        let paths = stage_paths(["extensions/product", "gsd/core", "gsd/security"]);
+        let paths = stage_paths(["extensions/rust/test", "gsd/core", "gsd/security"]);
         assert_eq!(
             paths,
             [
-                "extensions/product/wasm",
-                "extensions/product/Cargo.lock",
+                "extensions/rust/test/wasm",
+                "extensions/rust/test/Cargo.lock",
                 "gsd/core/wasm",
                 "gsd/Cargo.lock",
                 "gsd/security/wasm",
@@ -460,15 +460,25 @@ mod tests {
     }
 
     /// What the vocabulary step does with `gsd_core`, a declaration of `@gsd/core`, beside the
-    /// pinned builtins (ADR 0369 D1): it does not stop and it writes one vocabulary. The keywords
-    /// `@gsd/core` shares with the old builtins are computed from the declarations with the
-    /// vocabulary's own keyword rule, never listed here; `decision`, `deliverable` and `milestone`
-    /// are among them, and stay shared when later changes remove kinds from `@gsd/core`.
+    /// pinned builtins (ADR 0369 D1): it does not stop and it writes one vocabulary. No pinned
+    /// builtin shares a kind keyword with `@gsd/core` any more (ADR 0394), so a renamed copy of
+    /// `gsd_core` holding only `decision`, `deliverable` and `milestone` stands in for a second
+    /// declarer: those keywords have several owners, every other `@gsd/core` keyword has one.
+    /// The shared keywords are computed from the declarations with the vocabulary's own keyword
+    /// rule, so both the shared and the single-owner case run.
     fn the_step_takes_gsd_core_beside_the_builtins(gsd_core: ExtensionDeclaration) {
         assert_eq!(gsd_core.name(), "@gsd/core");
         let mut declarations = pinned_builtin_declarations().unwrap();
         // Once `@gsd/core` is a builtin itself, the declaration under test replaces its pinned one.
         declarations.retain(|declaration| declaration.name() != "@gsd/core");
+        // Owners are listed by name, so the second declarer's name sorts after `@gsd/core`.
+        let mut second = gsd_core.clone();
+        second.handshake.name = "@staged/second".to_string();
+        second.entities.retain(|kind| {
+            let keyword = kind.keyword.as_deref().unwrap_or(&kind.name);
+            ["decision", "deliverable", "milestone"].contains(&keyword)
+        });
+        declarations.push(second);
         let old = CandidateVocabulary::of(&declarations).unwrap();
         let staged = CandidateVocabulary::of(std::slice::from_ref(&gsd_core)).unwrap();
         let shared: Vec<&str> = staged
@@ -480,12 +490,11 @@ mod tests {
             shared.len(),
             shared.join(", ")
         );
-        for keyword in ["decision", "deliverable", "milestone"] {
-            assert!(
-                shared.contains(&keyword),
-                "'{keyword}' is not shared: {shared:?}"
-            );
-        }
+        assert_eq!(shared, ["decision", "deliverable", "milestone"]);
+        assert!(
+            staged.kind_keywords().count() > shared.len(),
+            "no @gsd/core keyword has a single owner"
+        );
 
         declarations.push(gsd_core);
         let dir = tempfile::tempdir().unwrap();
@@ -502,7 +511,7 @@ mod tests {
         for keyword in staged.kind_keywords() {
             let owners = written.kind_owners(keyword);
             if shared.contains(&keyword) {
-                // `@gsd/core` first, then the old builtins that declare it.
+                // `@gsd/core` first, then the other declarers.
                 let mut expected = vec!["@gsd/core"];
                 expected.extend(old.kind_owners(keyword));
                 assert_eq!(owners, expected, "the shared keyword '{keyword}'");
@@ -514,10 +523,10 @@ mod tests {
             assert_eq!(
                 written.kind_owners(keyword),
                 old.kind_owners(keyword),
-                "the old builtins' keyword '{keyword}'"
+                "the other builtins' keyword '{keyword}'"
             );
         }
-        // `@gsd/core` declares no enhancement: the fields are the old builtins'.
+        // `@gsd/core` declares no enhancement: the fields are the other declarations'.
         assert_eq!(written_fields(&text), written_fields(&old.to_json()));
     }
 
@@ -529,35 +538,37 @@ mod tests {
         the_step_takes_gsd_core_beside_the_builtins(gsd_core_kinds_golden());
     }
 
-    /// A field two builtins add to one kind still stops the step, naming both and the field
-    /// (ADR 0369 D4): a copy of `@specforge/formal` under another name adds every field it adds.
+    /// A field two builtins add to one kind still stops the step, naming both, the field and the kind
+    /// (ADR 0369 D4): two copies of `@code/core` under other names each add the same field to `requirement`.
     #[test]
     fn the_vocabulary_step_still_stops_on_a_field_two_builtins_add_to_one_kind() {
         let mut declarations = pinned_builtin_declarations().unwrap();
-        let mut copy = declarations
+        let code = declarations
             .iter()
-            .find(|declaration| declaration.name() == "@specforge/formal")
-            .expect("@specforge/formal is a builtin")
+            .find(|declaration| declaration.name() == "@code/core")
+            .expect("@code/core is a builtin")
             .clone();
-        copy.handshake.name = "@staged/formal".to_string();
-        let (kind, field) = copy
-            .enhancements
-            .iter()
-            .find_map(|enhancement| {
-                let field = enhancement.fields.first()?;
-                Some((enhancement.target_kind.clone(), field.name.clone()))
-            })
-            .expect("@specforge/formal adds a field to another extension's kind");
-        declarations.push(copy);
+        for name in ["@staged/one", "@staged/two"] {
+            let mut copy = code.clone();
+            copy.handshake.name = name.to_string();
+            copy.enhancements = vec![specforge_protocol_types::EntityEnhancementDescriptor {
+                target_kind: "requirement".to_string(),
+                fields: vec![specforge_protocol_types::FieldDescriptor {
+                    name: "staged_note".to_string(),
+                    field_type: "string".to_string(),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            }];
+            declarations.push(copy);
+        }
 
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("builtin-vocabulary.json");
         let err = write_vocabulary(&path, &declarations).unwrap_err();
-        assert!(
-            err.contains("@specforge/formal and @staged/formal both add")
-                && err.contains(&format!("'{field}'"))
-                && err.contains(&format!("'{kind}'")),
-            "{err}"
+        assert_eq!(
+            err,
+            "@staged/one and @staged/two both add the field 'staged_note' to 'requirement'"
         );
         assert!(!path.exists(), "a step that stops writes nothing");
     }

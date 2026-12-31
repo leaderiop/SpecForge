@@ -101,9 +101,8 @@ fn publish_refuses_in_one_order() {
 #[specforge_test(requirement = "FEATURE-030")]
 fn a_binary_declaring_a_builtins_name_is_refused_as_add_refuses_it() {
     let dir = tempfile::tempdir().unwrap();
-    let wasm = bytes("@specforge/product 9.0.0");
-    let runtime =
-        InProcessRuntime::new().binary(&wasm, declaring("@specforge/product", "9.0.0", &[]));
+    let wasm = bytes("@gsd/core 9.0.0");
+    let runtime = InProcessRuntime::new().binary(&wasm, declaring("@gsd/core", "9.0.0", &[]));
     let path = binary(dir.path(), &wasm);
     let registry = MemoryRegistry::new();
 
@@ -114,7 +113,7 @@ fn a_binary_declaring_a_builtins_name_is_refused_as_add_refuses_it() {
         assert_eq!(error.code, "extension_conflict", "{error:?}");
         assert_eq!(
             error.message,
-            "the extension declares the name of the builtin '@specforge/product'"
+            "the extension declares the name of the builtin '@gsd/core'"
         );
     }
     assert!(registry.accepted_publishes().is_empty());
@@ -443,4 +442,46 @@ fn the_publish_document_names_the_extension_and_what_was_done() {
     assert_eq!(json["action"], "published");
     assert_eq!(json["extension"], "@acme/x");
     assert_eq!(json["size_bytes"], wasm.len());
+}
+
+/// The registry a publish names is its alias in specforge.json, shown as every value of that file is: a credential's
+/// shape masked (D-19(2); an alias holding a control or bidirectional character is refused, E067).
+#[specforge_test(requirement = "FEATURE-133")]
+fn a_publish_names_a_registry_alias_with_a_credential_masked() {
+    let dir = tempfile::tempdir().unwrap();
+    let wasm = bytes("@acme/x 1.0.0");
+    let runtime = InProcessRuntime::new().binary(&wasm, declaring("@acme/x", "1.0.0", &[]));
+    let registry = MemoryRegistry::new().answering_as("sk-21f575e1710302d99b29fac9c2b7d266");
+
+    let published = report(&binary(dir.path(), &wasm), &registry, &runtime);
+
+    assert_eq!(published.result.expect("published").registry, "‹masked›");
+}
+
+/// The version's address a publish names is under the registry's root as the user wrote it: a key right after any
+/// escaped character in it is masked on the raw text, then the address is escaped (D-19).
+#[specforge_test(requirement = "FEATURE-133")]
+fn a_publish_masks_a_key_in_the_address_it_names() {
+    let wasm = bytes("@acme/x 1.0.0");
+    let runtime = InProcessRuntime::new().binary(&wasm, declaring("@acme/x", "1.0.0", &[]));
+    for before in ["/", "\n", "\t", "\u{202e}", "\u{1b}", " ", "\u{e9}"] {
+        let dir = tempfile::tempdir().unwrap();
+        let registry = MemoryRegistry::new().answering_at(&format!(
+            "http://127.0.0.1:1/p{before}sk-21f575e1710302d99b29fac9c2b7d266"
+        ));
+
+        let url = report(&binary(dir.path(), &wasm), &registry, &runtime)
+            .result
+            .expect("published")
+            .url;
+
+        assert!(
+            !url.contains("10302d99b29fac9c") && url.contains("‹masked›"),
+            "{before:?}: {url}"
+        );
+        assert!(
+            !url.chars().any(|c| c.is_control() || c == '\u{202e}'),
+            "{url:?}"
+        );
+    }
 }

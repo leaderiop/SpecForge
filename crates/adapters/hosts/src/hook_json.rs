@@ -3,7 +3,9 @@
 //! `decision: "block"` or a `systemMessage`.
 
 use serde_json::Value;
-use specforge_ops::host::{HookAnswer, HookReadError, Host, HostHookEvent, HostReply, ToolUse};
+use specforge_ops::host::{
+    HookAnswer, HookReadError, Host, HostHookEvent, HostReply, ToolUse, host_json,
+};
 use specforge_protocol_types::{Decision, HookEvent, ToolClass};
 
 /// `stdin` read as `host`'s event; `class` names the class of a tool the host names.
@@ -13,7 +15,7 @@ pub fn read(
     class: fn(&str) -> ToolClass,
 ) -> Result<HostHookEvent, HookReadError> {
     let label = host.as_str();
-    let v: Value = serde_json::from_slice(stdin)
+    let v = host_json(stdin)
         .map_err(|e| HookReadError(format!("{label}'s hook input is not JSON: {e}")))?;
     if !v.is_object() {
         return Err(HookReadError(format!(
@@ -43,17 +45,28 @@ pub fn read(
         name,
         input: v.get("tool_input").cloned().unwrap_or(Value::Null),
     });
+    // A subagent's input carries the parent's `session_id`: withheld, so it neither reads nor writes that session.
+    // SubagentStart and SubagentStop name the subagent in `agent_id` but run on the parent's side: they keep it.
+    let agent = text("agent_id")
+        .filter(|a| !a.is_empty())
+        .filter(|_| !matches!(event, HookEvent::SubagentStart | HookEvent::SubagentStop));
     Ok(HostHookEvent {
         event,
         host: label.into(),
         cwd: text("cwd"),
-        session: text("session_id"),
+        session: if agent.is_some() {
+            None
+        } else {
+            text("session_id")
+        },
+        subagent: agent.is_some(),
         tool,
         prompt: text("prompt"),
         response: v.get("tool_response").cloned(),
         status: (event == HookEvent::Statusline).then(|| v.clone()),
         file: text("file_path").filter(|_| event == HookEvent::FileChanged),
         change: text("event").filter(|_| event == HookEvent::FileChanged),
+        worktree: None,
     })
 }
 

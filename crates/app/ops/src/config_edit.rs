@@ -8,6 +8,7 @@
 use serde::Serialize;
 use serde_json::Value;
 use specforge_common::json_span;
+use specforge_common::remedy::exact_json;
 
 /// `text` with the member at `path` (from the root) set to `value`; created, with the objects above it, when it is
 /// not written. A `value` equal to the written one leaves the text as it is.
@@ -125,19 +126,24 @@ impl Style {
     /// `value` as the file would hold it at indentation `depth`: a scalar inline, a list or object pretty.
     fn render(&self, value: &Value, depth: &str) -> String {
         if !matches!(value, Value::Array(_) | Value::Object(_)) {
-            return value.to_string();
+            return json(value);
         }
         let mut out = Vec::new();
         let format = serde_json::ser::PrettyFormatter::with_indent(self.unit.as_bytes());
         let mut serializer = serde_json::Serializer::with_formatter(&mut out, format);
         if value.serialize(&mut serializer).is_err() {
-            return value.to_string();
+            return json(value);
         }
-        String::from_utf8_lossy(&out)
+        String::from(exact_json(&String::from_utf8_lossy(&out)))
             .lines()
             .collect::<Vec<_>>()
             .join(&format!("{}{depth}", self.newline))
     }
+}
+
+/// `value` on one line, each control and bidirectional character an escape: the file is one a person opens (D-35(7)).
+fn json(value: &Value) -> String {
+    exact_json(&value.to_string()).into()
 }
 
 /// The indentation of the line `offset` is on.
@@ -151,7 +157,7 @@ fn depth_of(text: &str, offset: usize) -> String {
 
 /// `"a": { "b": value }` for the path `["a", "b"]`, each object opened at `depth` and deeper.
 fn nested(path: &[&str], value: &Value, style: &Style, depth: &str) -> String {
-    let key = Value::String(path[0].to_string());
+    let key = json(&Value::String(path[0].to_string()));
     if path.len() == 1 {
         return format!("{key}: {}", style.render(value, depth));
     }
@@ -172,7 +178,8 @@ fn insert(text: &str, at: usize, with: &str) -> String {
 }
 
 fn parse(text: &str) -> Result<Value, String> {
-    serde_json::from_str(text).map_err(|e| format!("specforge.json is not JSON: {e}"))
+    specforge_common::written_json::ordinary(text.as_bytes())
+        .map_err(|e| format!("specforge.json is not JSON: {e}"))
 }
 
 fn lookup<'a>(document: &'a Value, path: &[&str]) -> Option<&'a Value> {
@@ -207,7 +214,7 @@ fn put(document: &mut Value, path: &[&str], value: Option<Value>) {
 
 /// The proof: `spliced` is JSON and is `expected`.
 fn prove(spliced: &str, expected: &Value) -> Result<(), String> {
-    match serde_json::from_str::<Value>(spliced) {
+    match specforge_common::written_json::ordinary(spliced.as_bytes()) {
         Ok(ref value) if value == expected => Ok(()),
         Ok(_) => Err("the edit would change more than the one setting".to_string()),
         Err(e) => Err(format!("the edit would not leave JSON: {e}")),

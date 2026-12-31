@@ -199,17 +199,20 @@ fn a_write_is_served_by_the_next_request() {
 #[test]
 fn serve_components_loads_the_builtins() {
     let served = TestProject::new()
-        .enabling(&["@specforge/software", "@specforge/governance"])
-        .file("test.spec", ALPHA)
+        .enabling(&["@specforge/checks", "@gsd/core"])
+        .file(
+            "test.spec",
+            "requirement ALPHA-01 \"Alpha\" {\n  text \"x\"\n  category \"c\"\n  tier v2\n}\n",
+        )
         .serve_components();
 
-    let behavior = served
+    let requirement = served
         .state()
         .registries()
         .kinds()
-        .get("behavior")
-        .expect("behavior is registered");
-    assert_eq!(behavior.source_extension, "@specforge/software");
-    assert!(served.state().graph().node("alpha").is_some());
+        .get("requirement")
+        .expect("requirement is registered");
+    assert_eq!(requirement.source_extension, "@gsd/core");
+    assert!(served.state().graph().node("ALPHA-01").is_some());
     assert!(served.extension_calls().is_empty());
 }

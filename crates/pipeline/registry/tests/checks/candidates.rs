@@ -93,14 +93,14 @@ fn two_extensions_declaring_term_yield_one_vocabulary_and_e024_names_both() {
             });
         })
     };
-    let vocabulary = CandidateVocabulary::of(&[term("@specforge/product"), term("@gsd/core")])
+    let vocabulary = CandidateVocabulary::of(&[term("@test/product"), term("@gsd/core")])
         .expect("a keyword two extensions declare is no error");
 
     let text = vocabulary.to_json();
     let written: serde_json::Value = serde_json::from_str(&text).unwrap();
     assert_eq!(
         written["kinds"]["term"],
-        serde_json::json!(["@gsd/core", "@specforge/product"]),
+        serde_json::json!(["@gsd/core", "@test/product"]),
         "{text}"
     );
     let read_back = CandidateVocabulary::from_json(&text);
@@ -115,13 +115,13 @@ fn two_extensions_declaring_term_yield_one_vocabulary_and_e024_names_both() {
     assert_eq!(
         e024[0].suggestion.as_deref(),
         Some(
-            "install one of the extensions that declare it with: `specforge add @gsd/core` or `specforge add @specforge/product`"
+            "install one of the extensions that declare it with: `specforge add @gsd/core` or `specforge add @test/product`"
         ),
         "{diags:?}"
     );
 }
 
-/// `@specforge/software` and `@test/behaviors` both declare the keyword `behavior`: W151, over a
+/// `@test/software` and `@test/behaviors` both declare the keyword `behavior`: W151, over a
 /// build that declares no kind, suggests each of them (ADR 0369 D2).
 #[test]
 fn w151_names_every_extension_that_declares_the_first_kind() {
@@ -137,11 +137,11 @@ fn w151_names_every_extension_that_declares_the_first_kind() {
     );
     let w151 = coded_in(&diags, "W151");
     assert_eq!(w151.len(), 1, "{diags:?}");
-    // An answer that takes the first declarer would name `@specforge/software` alone.
+    // An answer that takes the first declarer would name `@test/software` alone.
     assert_eq!(
         w151[0].suggestion.as_deref(),
         Some(
-            "install one of the extensions that declare it with: `specforge add @specforge/software` or `specforge add @test/behaviors`"
+            "install one of the extensions that declare it with: `specforge add @test/behaviors` or `specforge add @test/software`"
         ),
         "{diags:?}"
     );
@@ -181,7 +181,7 @@ fn e024_for_k_beside(loaded: &[&str], b_also_i: bool) -> String {
     );
     let e024 = coded_in(&diags, "E024");
     assert_eq!(e024.len(), 1, "{diags:?}");
-    e024[0].suggestion.clone().unwrap()
+    e024[0].suggestion.clone().unwrap().to_string()
 }
 
 #[test]

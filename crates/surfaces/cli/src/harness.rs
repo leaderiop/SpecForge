@@ -3,7 +3,7 @@
 
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal, Written};
 use crate::project::ProjectArg;
-use crate::terminal::{Terminal, outln};
+use crate::terminal::{Stream, Terminal, outln};
 use specforge_ops::authoring::apply::Origin;
 use specforge_ops::authoring::harness;
 use specforge_ops::view::ProjectView;
@@ -56,7 +56,7 @@ impl Action {
             OutputFormat::Human => {
                 let diff = collected.change.diff();
                 if !diff.is_empty() {
-                    outln!(terminal, "{}", diff.trim_end());
+                    terminal.write_document(Stream::Out, &format!("{}\n", diff.trim_end()));
                 }
                 match (collected.wrote.previewed(), diff.is_empty()) {
                     (_, true) => outln!(terminal, "nothing to write"),

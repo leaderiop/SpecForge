@@ -55,6 +55,7 @@ impl Http for GrantedPort<dyn Http> {
         match hops.denied.into_inner().unwrap_or_else(|e| e.into_inner()) {
             Some(detail) => HttpOutcome {
                 class: OutcomeClass::Denied,
+                cause: None,
                 detail: Some(detail),
                 ..outcome
             },

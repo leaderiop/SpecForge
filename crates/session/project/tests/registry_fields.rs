@@ -3,9 +3,9 @@
 #[test]
 fn no_spec_side_tests_field_is_registered() {
     let exts = vec![
-        "@specforge/software".to_string(),
-        "@specforge/testing".to_string(),
-        "@specforge/formal".to_string(),
+        "@specforge/checks".to_string(),
+        "@gsd/core".to_string(),
+        "@code/core".to_string(),
     ];
     let runtime = specforge_component::ComponentRuntime::new();
     let builtins = specforge_installed::Builtins(specforge_component::builtins::BUILTIN_EXTENSIONS);
@@ -14,7 +14,9 @@ fn no_spec_side_tests_field_is_registered() {
         .declarations;
     let build = specforge_registry::build_registries(declarations);
     let field_reg = build.fields();
-    assert!(field_reg.contains("behavior", "invariants"));
-    assert!(!field_reg.contains("behavior", "tests"));
-    assert!(!field_reg.contains("invariant", "tests"));
+    assert!(field_reg.contains("requirement", "text"));
+    assert!(field_reg.contains("item", "signature"));
+    for kind in ["requirement", "plan", "item", "test"] {
+        assert!(!field_reg.contains(kind, "tests"), "{kind}");
+    }
 }

@@ -3,9 +3,9 @@
 # hand (needs cargo-nextest, and node 24 or later with a built gsd-core for the gsd-tools goldens), never in CI.
 #
 #   gsd/parity/record-ledger.sh                     # the two test reports only
-#   git -C ~/Projects/OpenSource/gsd-core archive v1.19.0 | tar -x -C $TMP/gsd-core-1.19.0
-#   (cd $TMP/gsd-core-1.19.0 && npm ci && npm run build:lib)
-#   GSD_CORE_DIR=$TMP/gsd-core-1.19.0 gsd/parity/record-ledger.sh
+#   git -C ~/Projects/OpenSource/gsd-core archive v1.24.0 | tar -x -C $TMP/gsd-core-1.24.0
+#   (cd $TMP/gsd-core-1.24.0 && npm ci && npm run build:lib)
+#   GSD_CORE_DIR=$TMP/gsd-core-1.24.0 gsd/parity/record-ledger.sh
 #
 # The ledger's CI is red by design: quick task 261105-tcl folded the total in an i32, so `total_beyond_i32_is_exact`
 # fails. `rust-test.xml` is that run; `rust-test-before-quick.xml` is the run with the fold restored to an i64, the
@@ -21,7 +21,7 @@ out="$here/goldens/ledger"
 if [ -n "${GSD_CORE_DIR:-}" ]; then
   tools="$GSD_CORE_DIR/gsd-core/bin/gsd-tools.cjs"
   version=$(node -p 'require(process.argv[1]).version' "$GSD_CORE_DIR/package.json")
-  [ "$version" = "1.19.0" ] || { echo "record-ledger.sh: GSD_CORE_DIR is gsd-core $version, the tracked release is 1.19.0" >&2; exit 1; }
+  [ "$version" = "1.24.0" ] || { echo "record-ledger.sh: GSD_CORE_DIR is gsd-core $version, the tracked release is 1.24.0" >&2; exit 1; }
   [ -f "$tools" ] || { echo "record-ledger.sh: $tools is missing" >&2; exit 1; }
 fi
 

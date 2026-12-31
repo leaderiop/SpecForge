@@ -2,6 +2,10 @@
 
 **Status:** accepted (2026-09-30); amended the same day after the decision research. Amended by round 18 plan 08 (2026-10-19): D6-d's docs link is `CodeEntry::docs_href`, the entry's own. D4-a holds for extension commands again: [ADR 0252](0252-every-mcp-tool-refuses-with-an-mcp-error.md). D4-c: a failed call carries no `structuredContent`, [ADR 0275](0275-a-failed-mcp-tool-call-is-one-mcp-error-in-its-text-block.md). Amended by round 26 plan 11: D2-c's word reaches the coverage summary (`testable_declared`).
 
+D2-f amended by [ADR 0394](0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md): the
+`specforge-coverage` crate retires with the coverage pass; only `Status` moves into `specforge-common`, and the rest of
+the crate is deleted with its callers (D5).
+
 The architecture review in `.planning/architecture/` found that the CLI, `specforge watch`, the LSP
 and the MCP server each assemble the compiler on their own, and so drift apart. It plans six
 deepenings: a compiled-project module, one coverage rule, shared operations, an MCP tool table,

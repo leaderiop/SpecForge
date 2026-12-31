@@ -374,6 +374,46 @@ fn an_action_for_now_static_is_e312() {
     );
 }
 
+/// Task T1 of plan 01-01 with one acceptance criterion.
+fn criterion(text: &str) -> Project {
+    let p = project("plan");
+    p.edit(
+        "spec/plans.spec",
+        "  done   \"Tasks can be added and listed\"",
+        &format!("  acceptance [\"{text}\"]\n  done   \"Tasks can be added and listed\""),
+    );
+    p
+}
+
+/// gsd-core v1.24.0's rule B1 (#4309), end to end: a criterion whose baseline already holds at HEAD.
+#[test]
+fn a_criterion_already_true_at_head_is_e325_end_to_end() {
+    let p = criterion("`grep -c add src/tasks.js` [HEAD=1 EXPECT==1]");
+    assert_eq!(p.codes(), ["gsd/E325"]);
+    assert!(only(&p, "gsd/E325").contains(
+        "task 'v1.0/01/01-01/T1': the criterion '[HEAD=1 EXPECT==1]' in `acceptance` already holds at HEAD (1 == 1)"
+    ));
+    strict_fails(&p, "E325");
+    // one that fails at HEAD, or that records its guard's mutation, is silent
+    let p = criterion("`grep -c add src/tasks.js` [HEAD=0 EXPECT==1]");
+    assert_eq!(p.codes(), CLEAN);
+    let p = criterion("[HEAD=1 EXPECT==1 GUARD MUTATION: test/tasks.test.js]");
+    assert_eq!(p.codes(), CLEAN);
+}
+
+/// Rule B2 (#4309), end to end: a free-form baseline comment, and a notation that cannot be read.
+#[test]
+fn a_legacy_baseline_or_an_unreadable_notation_is_w326_end_to_end() {
+    let p = criterion("`grep -c add src/tasks.js` # baseline at HEAD: 1");
+    assert_eq!(p.codes(), ["gsd/W326"]);
+    assert!(
+        only(&p, "gsd/W326").contains("a free-form `# baseline at HEAD:` comment in `acceptance`")
+    );
+    let p = criterion("[HEAD=one EXPECT==1]");
+    assert_eq!(p.codes(), ["gsd/W326"]);
+    assert!(only(&p, "gsd/W326").contains("cannot be read"));
+}
+
 #[test]
 fn a_version_and_a_hit_its_decision_states_are_not_e312() {
     let p = with(&phase_1_decision("Ship the v1 only"));
@@ -575,4 +615,33 @@ fn a_coupling_peer_counts_as_the_kernel_resolves_it() {
         ["E003", "gsd/I321"],
         "02-01 resolves to nothing"
     );
+}
+
+/// `executor_runtime` is informational (D-32): gsd-core v1.24.0 refuses it beside a checkpoint task,
+/// `autonomous: false` or `agent_hint` (`src/verify.cts`, #6302); here no rule reads it, so each plan validates with
+/// exactly the diagnostics it has without it, and the value is the plan's field.
+#[test]
+fn executor_runtime_is_informational() {
+    const PLAIN: &str = "plan 01-01 \"Task store\" {\n";
+    // 01-02 has the checkpoint C1, so it is the plan with `autonomous: false`.
+    const CHECKPOINTED: &str = "plan 01-02 \"Completion\" {\n";
+    let runtime = |open: &str| format!("{open}  executor_runtime \"codex\"\n");
+    let hint = |open: &str| format!("{open}  agent_hint \"gsd-executor\"\n");
+    for (open, before, id) in [
+        (PLAIN, PLAIN.to_string(), "v1.0/01/01-01"),
+        (CHECKPOINTED, CHECKPOINTED.to_string(), "v1.0/01/01-02"),
+        (PLAIN, hint(PLAIN), "v1.0/01/01-01"),
+    ] {
+        let without = project("plan");
+        without.edit("spec/plans.spec", open, &before);
+        let with_runtime = project("plan");
+        with_runtime.edit("spec/plans.spec", open, &runtime(&before));
+        assert_eq!(
+            with_runtime.checked(),
+            without.checked(),
+            "{before:?} with executor_runtime"
+        );
+        assert_eq!(with_runtime.fields_of(id)["executor_runtime"], "codex");
+        assert_eq!(without.fields_of(id)["autonomous"], open == PLAIN);
+    }
 }

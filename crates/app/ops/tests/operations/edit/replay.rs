@@ -1,6 +1,7 @@
-//! The todo-app rebuilt through typed edits alone (KPI 3): every block it can express is deleted by a typed edit,
+//! The todo apps rebuilt through typed edits alone (KPI 3): every block they can express is deleted by a typed edit,
 //! created again by one, and the project has the graph it had.
 
+use super::typed_todo::{todo_example, typed_todo};
 use super::*;
 use specforge_graph::{FieldValue, Node, compute_graph_delta};
 use specforge_ops::authoring::edit::Obligation;
@@ -86,7 +87,17 @@ fn create_of(node: &Node) -> Option<Vec<Edit>> {
 
 #[specforge_test_macros::test(requirement = "FEATURE-131")]
 fn the_todo_app_replays_through_typed_edits() {
-    let todo = TestProject::copy_of(specforge_repo_root::repo_root().join("examples/todo-app"));
+    replays_through_typed_edits(&todo_example(), &["todo-app"]);
+}
+
+#[specforge_test_macros::test(requirement = "FEATURE-131")]
+fn the_typed_todo_app_replays_through_typed_edits() {
+    replays_through_typed_edits(&typed_todo(), &["todo-app", "TaskRepository", "TaskStatus"]);
+}
+
+/// Every block of `todo` but the `kept` ones is deleted by a typed edit and created again by one, and the project has
+/// the graph and the review document it had.
+fn replays_through_typed_edits(todo: &TestProject, kept: &[&str]) {
     let original = todo.compile();
     let nodes = original.graph().nodes();
     let total = nodes.len();
@@ -97,10 +108,19 @@ fn the_todo_app_replays_through_typed_edits() {
     let replayed = creates.len();
     let caller = || specforge_ops::testing::caller();
 
-    // The blocks typed edits cannot write yet (a port with methods, a union) are kept as they are written.
-    let kept: Vec<(String, String)> = nodes
+    // The blocks typed edits cannot write (the untitled `spec` block, a port with methods, a union) are kept as they
+    // are written.
+    let unwritten: Vec<_> = nodes
         .iter()
         .filter(|n| !creates.iter().any(|(id, _)| id == n.id.raw.as_str()))
+        .collect();
+    let mut unwritten_ids: Vec<&str> = unwritten.iter().map(|n| n.id.raw.as_str()).collect();
+    unwritten_ids.sort_unstable();
+    let mut expected = kept.to_vec();
+    expected.sort_unstable();
+    assert_eq!(unwritten_ids, expected, "every other block is replayed");
+    let kept: Vec<(String, String)> = unwritten
+        .iter()
         .map(|n| {
             let file = n.source_span.file.to_string();
             let text = original.source_text(&file).unwrap();
@@ -124,7 +144,9 @@ fn the_todo_app_replays_through_typed_edits() {
     for (file, block) in &kept {
         let path = root.join(file);
         let text = std::fs::read_to_string(&path).unwrap();
-        std::fs::write(&path, format!("{}\n\n{block}\n", text.trim_end())).unwrap();
+        let before = text.trim_end();
+        let gap = if before.is_empty() { "" } else { "\n\n" };
+        std::fs::write(&path, format!("{before}{gap}{block}\n")).unwrap();
     }
     let emptied = todo.compile();
     assert_eq!(emptied.graph().nodes().len(), total - replayed);
@@ -158,10 +180,6 @@ fn the_todo_app_replays_through_typed_edits() {
 
     let delta = compute_graph_delta(original.graph(), rebuilt.graph());
     assert!(delta.is_empty(), "the rebuilt graph differs: {delta:?}");
-    assert!(
-        replayed >= total - 3,
-        "{replayed} of {total} blocks were replayed (all but the `spec` block, a union and a port with methods)"
-    );
     let forms = rebuilt.environment().registries().field_forms();
     for key in rebuilt.source_keys() {
         let text = rebuilt.source_text(key).unwrap();

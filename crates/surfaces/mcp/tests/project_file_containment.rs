@@ -25,18 +25,18 @@ fn serve(root: &Path) -> McpServer {
     server
 }
 
-/// A project with one source file and no extension.
+/// A project with one `@gsd/core` requirement.
 fn plain_project() -> TempDir {
     let dir = TempDir::new().unwrap();
     fs::create_dir_all(dir.path().join("spec")).unwrap();
     fs::write(
         dir.path().join("specforge.json"),
-        r#"{"name":"p","version":"0.1.0","extensions":["@specforge/software"]}"#,
+        r#"{"name":"p","version":"0.1.0","extensions":["@specforge/checks","@gsd/core"]}"#,
     )
     .unwrap();
     fs::write(
         dir.path().join("spec/main.spec"),
-        "behavior alpha \"Alpha\" {\n  contract \"MUST work\"\n}\n",
+        "requirement alpha \"Alpha\" {\n  text \"The system MUST work\"\n  category \"c\"\n  tier v2\n}\n",
     )
     .unwrap();
     dir
@@ -73,27 +73,26 @@ fn collect_writes_no_report_through_a_symlink_that_leaves_the_project() {
     assert_eq!(fs::read_to_string(&victim).unwrap(), "ORIGINAL");
 }
 
-/// R4: a runner's captured output is a link to a file outside.
+/// R4: the report a runner left is a link to a file outside.
 #[cfg(unix)]
 #[specforge_test_macros::test(requirement = "FEATURE-070")]
-fn collect_reads_no_captured_output_through_a_symlink_that_leaves_the_project() {
+fn collect_reads_no_runner_report_through_a_symlink_that_leaves_the_project() {
+    use crate::operations_mgmt::{FACTS, RUST_TEST_REPORT, rust_packs_junit};
     let project = crate::operations_mgmt::collect_project();
     let outside = outside();
-    let secret = outside.path().join("secret.txt");
-    fs::write(&secret, "test works ... ok\n").unwrap();
-    fs::remove_file(project.path().join("target/specforge/t.json")).unwrap();
-    link(
-        &secret,
-        &project
-            .path()
-            .join("target/specforge/cargo-test.stdout.txt"),
-    );
+    let secret = outside.path().join("secret.xml");
+    fs::write(&secret, rust_packs_junit()).unwrap();
+    fs::remove_file(project.path().join(RUST_TEST_REPORT)).unwrap();
+    link(&secret, &project.path().join(RUST_TEST_REPORT));
     let mut server = serve(project.path());
 
     let reply = call_tool(&mut server, "specforge.collect", json!({}));
 
     assert_refused(&reply, None);
-    assert!(!project.path().join("specforge-report.json").exists());
+    assert!(
+        !project.path().join(FACTS).exists(),
+        "nothing was collected through the link"
+    );
 }
 
 /// R2: the manifest's temporary file is a link to a file outside.
@@ -202,10 +201,11 @@ fn read_views_read_no_hard_linked_schema_cache() {
 
 const SECRET_RECORD: &str = r#"{"schema": "OUTSIDE-SCHEMA-SECRET", "content_hash": "x"}"#;
 
-/// R7: `specforge-report.json` is a link to a report outside: no read view reads it.
+/// R7: `specforge-report.json` is a link to a report outside: analyze, the one view that reads the report, refuses
+/// it. (The coverage view, inspect and the prompts read the standings, never the report, ADR 0394 D5.)
 #[cfg(unix)]
 #[specforge_test_macros::test(requirement = "INVARIANT-066")]
-fn read_views_read_no_report_through_a_symlink_that_leaves_the_project() {
+fn analyze_reads_no_report_through_a_symlink_that_leaves_the_project() {
     let project = plain_project();
     let outside = outside();
     let report = outside.path().join("r.json");
@@ -217,30 +217,10 @@ fn read_views_read_no_report_through_a_symlink_that_leaves_the_project() {
     link(&report, &project.path().join("specforge-report.json"));
     let mut server = serve(project.path());
 
-    for (name, arguments) in [
-        ("specforge.coverage", json!({})),
-        ("specforge.stats", json!({})),
-        ("specforge.inspect", json!({"entity_id": "alpha"})),
-        ("specforge.analyze", json!({})),
-    ] {
-        let reply = call_tool(&mut server, name, arguments);
-        assert_refused(&reply, None);
-        assert!(reply.to_string().contains("E045"), "{name}: {reply}");
-        assert!(
-            !reply.to_string().contains("OUTSIDE-TEST"),
-            "{name}: {reply}"
-        );
-    }
-    let reply = call(
-        &mut server,
-        "prompts/get",
-        json!({"name": "specforge://prompts/review", "arguments": {}}),
-    );
-    assert_eq!(reply["error"]["data"]["code"], "invalid_input", "{reply}");
-    assert_eq!(
-        reply["error"]["data"]["diagnostic"]["code"], "E045",
-        "{reply}"
-    );
+    let reply = call_tool(&mut server, "specforge.analyze", json!({}));
+    assert_refused(&reply, None);
+    assert!(reply.to_string().contains("E045"), "{reply}");
+    assert!(!reply.to_string().contains("OUTSIDE-TEST"), "{reply}");
 }
 
 /// R3: a `test_results` that resolves outside the project, in every spelling.
@@ -284,7 +264,7 @@ fn analyze_test_results_outside_the_project_is_refused_before_it_is_read() {
         let reply = call_tool(
             &mut server,
             "specforge.analyze",
-            json!({"pass": "coverage", "test_results": name}),
+            json!({"test_results": name}),
         );
         let refused = reply["result"]["isError"] == true
             && serde_json::from_str::<Value>(

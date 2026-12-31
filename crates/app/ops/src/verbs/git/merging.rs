@@ -8,11 +8,12 @@ use std::path::PathBuf;
 use serde::Serialize;
 use specforge_common::remedy::printable;
 use specforge_effects::git::{
-    ConflictSide, GitConflict, GitEntryKind, GitPlace, GitStash, Merged, Merging, ResetMode,
-    Restoring,
+    ConflictSide, GitConflict, GitEntryKind, GitPlace, GitStash, Merged, Merging, Picking,
+    ResetMode, Restoring,
 };
 
 use super::commit::{Signed, pathspecs, refuse_signing, write_failed};
+use super::hooks::Hooks;
 use super::{commit_named, failed};
 use crate::verbs::Verbs;
 use crate::{OpError, OpErrorKind};
@@ -56,10 +57,10 @@ pub struct PickEndAnswer {
     pub ended: bool,
 }
 
-/// `git stash push`'s answer.
+/// `git stash push`'s answer: the stash's commit, null when there was nothing to stash.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct StashAnswer {
-    pub sha: String,
+    pub sha: Option<String>,
 }
 
 /// `git stash list`'s answer.
@@ -147,7 +148,10 @@ pub fn merge(
     if commits {
         refuse_signing(verbs, &place, Signed::Commit)?;
     }
-    clean_tree(verbs, &place, "a merge", COMMIT_OR_STASH)?;
+    // as git: what is already in changes nothing, whatever the tree holds
+    if !up_to_date {
+        clean_tree(verbs, &place, "a merge", COMMIT_OR_STASH)?;
+    }
     let branch = git.head(&place).map_err(failed)?.head;
     let message = match request.message.as_deref() {
         Some(message) => super::cleaned(message).ok_or_else(|| {
@@ -169,18 +173,30 @@ pub fn merge(
         FastForward::Only => Some(true),
         FastForward::Never => Some(false),
     };
+    let hooks = Hooks::of(verbs, &place)?;
+    // recorded by itself unless a hook of its commit has to run in between
+    let between = ["pre-merge-commit", "prepare-commit-msg", "commit-msg"];
+    let hooked = commits && hooks.any(&between);
+    if hooked {
+        hooks.may(&between)?;
+    }
     let merging = Merging {
         fast_forward: mode,
         message,
-        no_commit: request.no_commit,
+        name: revision.to_string(),
+        no_commit: request.no_commit || hooked,
         squash: request.squash,
     };
-    verbs
-        .ports()
-        .git
-        .merge(&place, &theirs, &merging)
-        .map(MergeAnswer::from)
-        .map_err(write_failed)
+    let mut merged = git.merge(&place, &theirs, &merging).map_err(write_failed)?;
+    let reflog = format!("merge {revision}");
+    if hooked && merged.conflicts.is_empty() {
+        let given = request.message.as_ref().map(|_| merging.message.as_str());
+        merged.sha = Some(hooks.record_merge(&reflog, given)?.sha);
+    }
+    if !up_to_date && merged.conflicts.is_empty() && !request.no_commit {
+        hooks.after_merge(request.squash, &reflog);
+    }
+    Ok(merged.into())
 }
 
 /// Move `HEAD` to `revision`: `hard` over a tree with changes only with `yes`, since they are lost.
@@ -203,7 +219,7 @@ pub fn reset(
     verbs
         .ports()
         .git
-        .reset(&place, &to, mode)
+        .reset(&place, &to, revision, mode)
         .map_err(write_failed)?;
     Ok(ResetAnswer {
         sha: to.as_str().to_string(),
@@ -243,11 +259,14 @@ pub fn restore(
         worktree: request.worktree || !request.staged,
         side: request.side,
     };
+    let hooks = Hooks::of(verbs, &place)?;
+    hooks.may(&["post-checkout"])?;
     verbs
         .ports()
         .git
         .restore(&place, &restored, &restoring)
         .map_err(write_failed)?;
+    hooks.after_checkout(hooks.head()?.as_ref(), false, None)?;
     Ok(RestoreAnswer { restored })
 }
 
@@ -263,7 +282,7 @@ pub fn stash_push(
         .stash_push(&place, message, untracked)
         .map_err(write_failed)?;
     Ok(StashAnswer {
-        sha: sha.as_str().to_string(),
+        sha: sha.map(|sha| sha.as_str().to_string()),
     })
 }
 
@@ -302,12 +321,22 @@ pub fn pick(
         unstaged_clean(verbs, &place, &format!("a {what} left staged"))?;
     }
     let commit = commit_named(verbs, &place, revision)?;
-    verbs
-        .ports()
-        .git
-        .pick(&place, &commit, revert, record)
-        .map(MergeAnswer::from)
-        .map_err(write_failed)
+    let hooks = Hooks::of(verbs, &place)?;
+    if record {
+        hooks.may(&["prepare-commit-msg"])?;
+    }
+    let picking = match record {
+        false => Picking::Staged,
+        true if hooks.any(&["prepare-commit-msg", "post-commit"]) => Picking::Applied,
+        true => Picking::Recorded,
+    };
+    let mut picked = (verbs.ports().git)
+        .pick(&place, &commit, revert, picking)
+        .map_err(write_failed)?;
+    if picking == Picking::Applied && picked.conflicts.is_empty() {
+        picked.sha = Some(hooks.record_pick(what)?.sha);
+    }
+    Ok(picked.into())
 }
 
 /// End the cherry-pick or revert in progress: `--quit` keeps the index and the files, `--abort` puts back what it

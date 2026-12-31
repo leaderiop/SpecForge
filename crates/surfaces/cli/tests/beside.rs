@@ -12,16 +12,13 @@ fn with_registries(registries: serde_json::Value) -> TestProject {
     })
 }
 
-/// A project with the software extension and one behavior.
-fn software() -> TestProject {
+/// A project loading `@code/core`, whose kinds (`item` among them) are collected facts, so no spec file writes one.
+fn code() -> TestProject {
     TestProject::new()
         .raw_config(
-            r#"{"name":"t","version":"0.1.0","spec_root":"spec","extensions":["@specforge/software"]}"#,
+            r#"{"name":"t","version":"0.1.0","spec_root":"spec","extensions":["@code/core"]}"#,
         )
-        .file(
-            "spec/main.spec",
-            "behavior parse_input \"Parse\" {\n  contract \"x\"\n}\n",
-        )
+        .file("spec/main.spec", "")
 }
 
 /// A project with no extension and a `spec/main.spec` of `source`.
@@ -31,22 +28,14 @@ fn bare(source: &str) -> TestProject {
         .file("spec/main.spec", source)
 }
 
-#[specforge_test(requirement = "FEATURE-126")]
+#[specforge_test(requirement = "FEATURE-128")]
 fn analyze_writes_a_stray_record_only_in_its_document() {
-    let p = TestProject::new()
-        .raw_config(
-            r#"{"name":"cov","spec_root":"src","extensions":["@specforge/software","@specforge/testing"]}"#,
-        )
-        .file(
-            "src/a.spec",
-            "type widget \"Widget\" {\n  id string @unique\n  verify unit \"widget valid\"\n}\n",
-        )
-        .file(
-            "specforge-report.json",
-            r#"{"runner":"r","results":{"widget":{"tests":[{"name":"w","status":"passed"}]},"wodget":{"tests":[{"name":"x","status":"passed"}]}}}"#,
-        );
+    let p = crate::coverage_gate::seeded().file(
+        "specforge-report.json",
+        r#"{"runner":"r","results":{"widget":{"tests":[{"name":"w","status":"passed"}]},"wodget":{"tests":[{"name":"x","status":"passed"}]}}}"#,
+    );
 
-    let doc = Cli::on(&p).document(&["analyze", "coverage"]);
+    let doc = Cli::on(&p).document(&["analyze"]);
 
     assert_eq!(
         doc.json["stray_records"],
@@ -121,17 +110,24 @@ fn search_keeps_the_registry_configuration_beside_its_document() {
 
 #[specforge_test(requirement = "FEATURE-001")]
 fn explore_writes_its_notices_only_in_its_document() {
-    let p = software();
+    let p = code();
 
+    let known = Cli::on(&p).document(&["explore", "--kind", "item"]);
     let doc = Cli::on(&p).document(&["explore", "--kind", "behaviour"]);
 
+    assert_eq!(
+        known.json["notices"],
+        serde_json::json!([]),
+        "{}",
+        known.json
+    );
     assert_eq!(doc.json["notices"][0]["code"], "I020", "{}", doc.json);
     assert_eq!(doc.stderr, "");
 }
 
 #[test]
 fn a_notice_no_document_carries_stays_beside_it() {
-    let p = software();
+    let p = code();
 
     let run = Cli::on(&p).run(&["model", "--kinds", "behaviour", "--format", "json"]);
 
@@ -146,7 +142,7 @@ fn a_notice_no_document_carries_stays_beside_it() {
 
 #[specforge_test(requirement = "FEATURE-001")]
 fn export_writes_an_unknown_kind_beside_its_document() {
-    let p = software();
+    let p = code();
 
     let run = Cli::on(&p).run(&["export", "--kinds", "behaviour", "--format", "brief"]);
 

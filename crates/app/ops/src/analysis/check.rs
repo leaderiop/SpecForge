@@ -237,18 +237,17 @@ mod tests {
     use specforge_test_macros::test as specforge_test;
     use tempfile::TempDir;
 
-    const CONFIG: &str =
-        r#"{"extensions": ["@specforge/software", "@specforge/governance", "@specforge/product"]}"#;
+    /// The roadmap kinds of `@gsd/core`, with `@specforge/checks`, the peer it requires.
+    const CONFIG: &str = r#"{"extensions": ["@specforge/checks", "@gsd/core"]}"#;
 
-    /// A feature with a lifecycle state: infos only (no error, no warning).
-    const CLEAN: &str = "feature alpha \"A\" {\n  problem \"p\"\n  status done\n}\n";
+    /// A roadmap with no diagnostic at all.
+    const CLEAN: &str = crate::testing::specs::ROADMAP;
 
-    /// An unreferenced invariant: a warning (W003), and no error.
-    const WARNING: &str = "invariant lonely \"Lonely\" {\n  guarantee \"g\"\n}\n";
+    /// A phase with one success criterion: a warning (`gsd/W103`), and no error.
+    const WARNING: &str = "milestone v1 \"First\" {\n}\n\nphase 01 \"Lonely\" {\n  milestone v1\n  slug \"lonely\"\n  goal \"g\"\n  success_criteria [\"one\"]\n}\n";
 
-    /// A behavior that names an invariant nobody declares: an error (E003).
-    const ERROR: &str =
-        "behavior act \"Act\" {\n  contract \"MUST act\"\n  invariants [missing]\n}\n";
+    /// A phase that holds a requirement nobody declares: an error (E003), and no warning.
+    const ERROR: &str = "milestone v2 \"Second\" {\n}\n\nphase 01 \"Act\" {\n  milestone v2\n  slug \"act\"\n  goal \"g\"\n  requirements [MISSING-01]\n  success_criteria [\"one\", \"two\"]\n}\n";
 
     fn project(files: &[&str]) -> TempDir {
         let dir = TempDir::new().unwrap();
@@ -275,33 +274,45 @@ mod tests {
         diagnostics.iter().map(|d| d.severity).collect()
     }
 
+    /// The codes `outcome` reports, sorted.
+    fn reported_codes(outcome: &CheckOutcome) -> Vec<&str> {
+        let mut codes: Vec<&str> = outcome.reported.iter().map(|d| d.code.as_str()).collect();
+        codes.sort_unstable();
+        codes
+    }
+
     #[specforge_test(requirement = "FEATURE-006")]
     #[specforge_test(requirement = "FEATURE-017")]
     fn the_verdict_ignores_the_severity_filter() {
-        let dir = project(&[CLEAN, ERROR]);
+        let dir = project(&[WARNING, ERROR]);
         let compiled = compile(&dir);
         let options = CheckOptions {
-            severity: Some(Severity::Info),
+            severity: Some(Severity::Warning),
             ..CheckOptions::default()
         };
         let outcome = run(&compiled, &options);
 
-        assert!(outcome.counts.errors > 0, "{:?}", outcome.reported);
-        assert!(outcome.counts.infos > 0, "{:?}", outcome.reported);
+        assert_eq!(reported_codes(&outcome), ["E003", "gsd/W103"]);
+        assert_eq!(
+            outcome.counts,
+            Counts {
+                errors: 1,
+                warnings: 1,
+                infos: 0
+            }
+        );
         assert!(!outcome.ok(), "an error the filter hides still fails");
         let shown = outcome.shown();
-        assert_eq!(
-            severities(&shown),
-            vec![Severity::Info; outcome.counts.infos]
-        );
+        assert_eq!(severities(&shown), vec![Severity::Warning]);
+        assert_eq!(shown[0].code, "gsd/W103");
         assert_eq!(
             outcome.verdict_json(),
             json!({
                 "ok": false,
-                "errors": outcome.counts.errors,
-                "warnings": outcome.counts.warnings,
-                "infos": outcome.counts.infos,
-                "shown": outcome.counts.infos,
+                "errors": 1,
+                "warnings": 1,
+                "infos": 0,
+                "shown": 1,
             })
         );
     }
@@ -313,8 +324,9 @@ mod tests {
         let compiled = compile(&dir);
 
         let lenient = run(&compiled, &CheckOptions::default());
+        assert_eq!(reported_codes(&lenient), ["gsd/W103"]);
         assert_eq!(lenient.counts.errors, 0, "{:?}", lenient.reported);
-        assert!(lenient.counts.warnings > 0, "{:?}", lenient.reported);
+        assert_eq!(lenient.counts.warnings, 1, "{:?}", lenient.reported);
         assert!(lenient.ok());
 
         let strict = run(
@@ -324,8 +336,9 @@ mod tests {
                 ..CheckOptions::default()
             },
         );
+        assert_eq!(reported_codes(&strict), ["gsd/W103"]);
         assert_eq!(strict.counts.warnings, 0);
-        assert_eq!(strict.counts.errors, lenient.counts.warnings);
+        assert_eq!(strict.counts.errors, 1);
         assert!(!strict.ok());
         // The filter sees the promoted severity.
         let errors_only = run(
@@ -341,7 +354,7 @@ mod tests {
 
     #[test]
     fn no_root_with_lint_is_refused() {
-        let reported = vec![Diagnostic::untyped("W002", Severity::Warning, "unused")];
+        let reported = vec![Diagnostic::untyped("W061", Severity::Warning, "a cycle")];
         let project = specforge_project::testing::Assembled::over(RegistryBuild::default())
             .reporting(reported);
         let view = crate::testing::Viewed::rootless_view(&project);
@@ -492,11 +505,11 @@ mod tests {
     fn counts_of_mixed() {
         let diagnostics = [
             Diagnostic::new(codes::E003, "a"),
-            Diagnostic::untyped("W003", Severity::Warning, "b"),
-            Diagnostic::untyped("W004", Severity::Warning, "c"),
-            Diagnostic::untyped("I067", Severity::Info, "d"),
-            Diagnostic::untyped("I068", Severity::Info, "e"),
-            Diagnostic::untyped("I080", Severity::Info, "f"),
+            Diagnostic::untyped("W061", Severity::Warning, "b"),
+            Diagnostic::untyped("W018", Severity::Warning, "c"),
+            Diagnostic::untyped("I002", Severity::Info, "d"),
+            Diagnostic::untyped("I003", Severity::Info, "e"),
+            Diagnostic::untyped("I004", Severity::Info, "f"),
         ];
         assert_eq!(
             Counts::of(&diagnostics),

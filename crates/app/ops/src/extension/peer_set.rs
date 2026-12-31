@@ -345,7 +345,7 @@ mod tests {
             }
         }
         let entries = [
-            "@specforge/software",
+            "@code/core",
             "@probe/dep",
             "@probe/dep@1.0.0",
             "@probe/gone",
@@ -367,7 +367,8 @@ mod tests {
     fn the_set_is_what_the_entries_load() {
         let disk = MemoryDisk::new()
             .with_file("/p/base.wasm", testing::BASE_2)
-            .with_file("/p/twin.wasm", testing::BASE_2);
+            .with_file("/p/twin.wasm", testing::BASE_2)
+            .with_file("/p/needs.wasm", testing::NEEDS_CODE_CORE_1);
         let installed = Installed::with_lock(
             Path::new("/p"),
             LockState::Read(LockFile {
@@ -378,17 +379,14 @@ mod tests {
                 ],
             }),
         );
-        let runtime = serving_builtin(
-            testing::probes(),
-            "@specforge/product",
-            declaring("@specforge/product", "1.0.0", &[]),
-        );
+        let runtime = testing::probes();
         let entries: Vec<String> = [
-            "@specforge/software",
+            "@code/core",
             "@acme/tool",
             "@acme/tool@1.0.0",
             "base.wasm",
             "twin.wasm",
+            "needs.wasm",
             "@acme/unlocked",
         ]
         .map(String::from)
@@ -410,7 +408,7 @@ mod tests {
         assert_eq!(
             members,
             [
-                ("@specforge/software", "1.0.0", &Origin::Builtin),
+                ("@code/core", "1.0.0", &Origin::Builtin),
                 (
                     "@acme/tool",
                     "1.4.0",
@@ -425,10 +423,21 @@ mod tests {
                         path: "base.wasm".to_string()
                     }
                 ),
+                (
+                    "@probe/needs-code-core",
+                    "1.0.0",
+                    &Origin::File {
+                        path: "needs.wasm".to_string()
+                    }
+                ),
             ],
             "the twin file declares a loaded name, the unlocked name loads nothing, \
              and a locked extension no entry enables is no member"
         );
+        let requirers: Vec<(&str, &str)> = (set.requirers("@code/core").into_iter())
+            .map(|(name, peer)| (name, peer.version.as_str()))
+            .collect();
+        assert_eq!(requirers, [("@probe/needs-code-core", "^1.0")]);
         assert_eq!(
             set.requirers("@probe/base").len(),
             0,
@@ -503,12 +512,7 @@ mod tests {
         let names: Vec<&str> = by_the_load.iter().map(|(name, _)| *name).collect();
         assert_eq!(
             names,
-            [
-                "@specforge/software",
-                "@probe/dep",
-                "@probe/base",
-                "@probe/gone"
-            ],
+            ["@code/core", "@probe/dep", "@probe/base", "@probe/gone"],
             "the module that is gone loses its name to the file entry, the changed one and the one its entry misrecords load nothing"
         );
         let declared: Vec<&str> = loaded.declarations.iter().map(|d| d.name()).collect();
@@ -546,19 +550,19 @@ mod tests {
         let fixture = Assembled::new()
             .runtime(std::sync::Arc::new(serving_builtin(
                 testing::probes(),
-                "@specforge/product",
-                declaring("@specforge/product", "1.0.0", &[]),
+                "@code/core",
+                declaring("@code/core", "1.0.0", &[]),
             )))
             .enabled(vec![EnabledExtension {
-                name: "@specforge/product".into(),
+                name: "@code/core".into(),
                 loaded: true,
                 ..crate::testing::unloaded("p.wasm")
             }])
-            .declarations(vec![Assembled::declaration("@specforge/product", "9.9.9")]);
+            .declarations(vec![Assembled::declaration("@code/core", "9.9.9")]);
 
         let mut loaded = Declarations::loaded_by(&fixture.view());
 
-        let builtin = loaded.builtin("@specforge/product").unwrap().unwrap();
+        let builtin = loaded.builtin("@code/core").unwrap().unwrap();
         assert_eq!(builtin.version(), "1.0.0", "the builtin's, not the file's");
     }
 }

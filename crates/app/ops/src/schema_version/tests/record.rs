@@ -18,6 +18,21 @@ fn cache_write_read_round_trip() {
     assert!(!record.content_hash.is_empty());
 }
 
+/// The cache is a file a person opens and compares: a value it records holds no control or bidirectional character raw,
+/// and reads back as it was (D-35(8)).
+#[specforge_test(requirement = "FEATURE-048")]
+fn a_recorded_value_is_written_with_no_raw_control_or_bidirectional_character() {
+    let odd = "a\u{1b}\u{7f}\u{85}\u{202e}\u{2066}\n\tb";
+    let dir = tempfile::tempdir().unwrap();
+    let mut schema = sample_schema();
+    schema.entity_kinds[0].fields[0].default_value = Some(odd.to_string());
+    let cache = SchemaCache::in_dir(dir.path());
+    cache.seed(&schema);
+    let kept = std::fs::read(dir.path().join("schema-cache.json")).unwrap();
+    assert!(kept.is_ascii(), "{}", String::from_utf8_lossy(&kept));
+    assert_eq!(cache.load(&PlainDisk).unwrap().unwrap().schema, schema);
+}
+
 #[specforge_test(requirement = "FEATURE-048")]
 fn cache_missing_returns_none() {
     let dir = tempfile::tempdir().unwrap();
@@ -124,8 +139,8 @@ fn detect_breaking_with_cached_schema() {
     // cache there is no previous schema and nothing can be "removed".
     let mut old_schema = sample_schema();
     old_schema.entity_kinds.push(SchemaEntityKind {
-        name: "legacy".to_string(),
-        source_extension: "@specforge/software".to_string(),
+        name: specforge_common::remedy::Data("legacy".to_string()),
+        source_extension: specforge_common::remedy::Data("@gsd/core".to_string()),
         testable: false,
         dot_color: None,
         fields: vec![],
@@ -341,7 +356,7 @@ fn the_w053_message_names_the_change_and_the_versions() {
     assert_eq!(diagnostics[0].code, "W053");
     assert_eq!(
         diagnostics[0].message,
-        "breaking schema change since the last export: the required flag of field `contract` of `behavior` changed from true to false"
+        "breaking schema change since the last export: the required flag of field `contract` of `requirement` changed from true to false"
     );
     assert_eq!(
         diagnostics[0].suggestion.as_deref(),
@@ -359,7 +374,7 @@ fn a_version_names_the_document_the_record_holds() {
 
     // A patch change: 1.2.3 becomes 1.2.4, and the export records it.
     let mut patched = rich_schema();
-    patched.extensions[0].version = "1.0.1".to_string();
+    patched.extensions[0].version = specforge_common::remedy::Data("1.0.1".to_string());
     let first = cache.version(patched.clone(), &PlainDisk);
     assert_eq!(first.version(), &SchemaVersion::new(1, 2, 4));
     cache.record(&first).unwrap();
@@ -372,7 +387,7 @@ fn a_version_names_the_document_the_record_holds() {
     // Other content is another version, so another hash: 1.2.4 keeps naming
     // the document it was recorded for.
     let mut other = rich_schema();
-    other.extensions[0].version = "1.0.2".to_string();
+    other.extensions[0].version = specforge_common::remedy::Data("1.0.2".to_string());
     let next = cache.version(other, &PlainDisk);
     assert_eq!(next.version(), &SchemaVersion::new(1, 2, 5));
     assert_ne!(next.content_hash(), first.content_hash());

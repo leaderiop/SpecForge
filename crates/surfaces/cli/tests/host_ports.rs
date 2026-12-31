@@ -13,14 +13,14 @@ const NEWER_PORT: &str = "specforge:host/http@9.9.0";
 fn newer_port_project() -> TestProject {
     TestProject::new()
         .config(|c| c["name"] = "p".into())
-        .enabling(&["@specforge/software"])
+        .enabling(&["@code/core"])
         .file("main.spec", "greeting hello \"Hello\" {\n  style warm\n}\n")
         .file("newer.wasm", importing(&[NEWER_PORT], PROTOCOL_VERSION))
 }
 
 #[specforge_test(requirement = "FEATURE-136")]
 fn a_wasm_file_entry_importing_a_host_port_this_specforge_lacks_is_e088() {
-    let project = newer_port_project().enabling(&["@specforge/software", "newer.wasm"]);
+    let project = newer_port_project().enabling(&["@code/core", "newer.wasm"]);
 
     let out = Cli::on(&project)
         .command(&["check", "--format", "json"])

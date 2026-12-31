@@ -184,14 +184,7 @@ const REQUIRING: &str = r#"behavior check_graph "Check the Graph" {
 
 #[specforge_test_macros::test(requirement = "FEATURE-131")]
 fn set_of_a_nested_entry_edits_one_line() {
-    let c = compile(
-        &[
-            "@specforge/software",
-            "@specforge/governance",
-            "@specforge/formal",
-        ],
-        &[("g.spec", REQUIRING)],
-    );
+    let c = project(&[("g.spec", REQUIRING)]);
     let text = after(
         &c,
         "g.spec",
@@ -225,14 +218,7 @@ fn set_of_a_nested_entry_edits_one_line() {
 
 #[test]
 fn unset_of_the_last_entry_removes_the_block_field() {
-    let c = compile(
-        &[
-            "@specforge/software",
-            "@specforge/governance",
-            "@specforge/formal",
-        ],
-        &[("g.spec", REQUIRING)],
-    );
+    let c = project(&[("g.spec", REQUIRING)]);
     let text = after(
         &c,
         "g.spec",
@@ -360,7 +346,7 @@ const FAILURE_MODES: &str = r#"failure_mode slow_disk "Slow Disk" {
 "#;
 
 fn failure_modes() -> Compiled {
-    compile(&["@specforge/governance"], &[("fm.spec", FAILURE_MODES)])
+    project(&[("fm.spec", FAILURE_MODES)])
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-131")]
@@ -373,10 +359,7 @@ fn a_number_sets_an_integer_field() {
     let whole = Input::Number(serde_json::Number::from_f64(42.0).unwrap());
     let text = after(&c, "fm.spec", &[set("slow_disk", "rpn", whole)]);
     assert_eq!(text, FAILURE_MODES.replace("rpn      10", "rpn      42"));
-    let behaviors = compile(
-        &[SOFTWARE, &["@specforge/formal"]].concat(),
-        &[("tasks.spec", TASKS)],
-    );
+    let behaviors = project(&[("tasks.spec", TASKS)]);
     let text = after(
         &behaviors,
         "tasks.spec",

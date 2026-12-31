@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/workflows/plan-review-convergence.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/workflows/plan-review-convergence.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 <purpose>
 Cross-AI plan convergence loop — automates the manual chain:
 gsd-plan-phase N → gsd-review N --codex → gsd-plan-phase N --reviews → gsd-review N --codex → ...
@@ -19,7 +19,7 @@ Read all files referenced by the invoking prompt's execution_context before star
 
 ## 1. Parse and Normalize Arguments
 
-The host has parsed the phase, the reviewer flags (the declared reviewer lane flags, plus `--all`), `--max-cycles N`, `--text` and `--ws`; the lines below read them.
+The host has parsed the phase, the reviewer flags (the declared reviewer lane flags, plus `--all`), `--max-cycles N`, `--on-escalation ask|exit` (#4617), `--text` and `--ws`; the lines below read them.
 
 ```bash
 
@@ -32,6 +32,12 @@ PHASE="{{arg:phase|}}"
 # invocation respects the configured reviewer lineup per ADR-0011 / ADR-0015.
 
 MAX_CYCLES="{{arg:max_cycles|3}}"
+
+# #4617: unattended escalation outcome. `ask` (the default) keeps the interactive question at
+# step 5c; `exit` ends a non-converged run with a CONVERGENCE_STATUS line instead. The host takes
+# `ask` or `exit` only and refuses any other value before cycle 1: a fallback to `ask` would hang
+# the exact caller (a board worker, a CI job) that passed the flag because it cannot answer.
+ON_ESCALATION="{{arg:on_escalation|ask}}"
 
 ```
 
@@ -197,14 +203,15 @@ Agent(
   description="Cross-AI review Phase {PHASE} cycle {cycle}",
   prompt="Run /gsd:review for Phase {PHASE}.
 
-Execute: Skill(skill='gsd-review', args='--phase {PHASE} {REVIEWER_FLAGS}')
+Execute: Skill(skill='gsd-review', args='--phase {PHASE} {REVIEWER_FLAGS} --cycle-summary')
 
 Complete the full review workflow. Do NOT return until the review round is recorded and committed.
 
-IMPORTANT — recording contract (required):
+IMPORTANT — recording contract (required; the CYCLE_SUMMARY line is owned by /gsd:review, #4617):
 The round you record holds this cycle's CURRENT concerns: convergence counts its open HIGH and open
 actionable concerns from the graph (`open.high`, `open.actionable` of the round), never from your
-return message. Each concern that remains unresolved is an item of the round's `concerns`.
+return message. The `--cycle-summary` flag above makes gsd-review end its response with the
+`CYCLE_SUMMARY: current_high=<N> current_actionable=<M>` line of that round. Each concern that remains unresolved is an item of the round's `concerns`.
 
 Consensus gate (applies to NEWLY RAISED HIGHs only; evaluate before the recording rules below):
   This gate engages ONLY when 2 or more reviewers actually ran and produced a review section this
@@ -377,8 +384,8 @@ fi
 HIGH_COUNT=$(specforge query "$REVIEW_ID" --depth 0 --pick '.nodes[0].fields.open.high') || exit 1
 ACTIONABLE_COUNT=$(specforge query "$REVIEW_ID" --depth 0 --pick '.nodes[0].fields.open.actionable') || exit 1
 OPEN_CONFLICTS=$(specforge query "$PHASE_ID" --depth 1 --kinds revision_conflict --pick '.nodes[fields.status=open].id' --count) || exit 1
-HIGH_COUNT=${HIGH_COUNT:-0}   # a round with no open concern of a kind prints nothing for it
-ACTIONABLE_COUNT=${ACTIONABLE_COUNT:-0}
+# the derive writes both counts on every review, 0 included: an empty answer is a count that could not be read
+[ -n "$HIGH_COUNT" ] && [ -n "$ACTIONABLE_COUNT" ] || { echo "open.high or open.actionable of $REVIEW_ID unreadable: is it a review whose counts were derived?" >&2; exit 1; }
 UNRESOLVED_COUNT=$((HIGH_COUNT + ACTIONABLE_COUNT))
 OPEN_LINES=""
 while IFS=$'\x1f' read -r severity title; do
@@ -411,6 +418,14 @@ Display:
  Next: /gsd:execute-phase {PHASE}
 ```
 
+If `ON_ESCALATION` is `exit` (#4617), also end the response with the final line below, so an
+unattended caller reads one status line for every outcome that reaches the end of the loop (a
+disabled gate, a missing review round or a failed query aborts earlier and emits none):
+
+```text
+CONVERGENCE_STATUS: converged cycles={cycle} current_high=0 current_actionable=0 open_conflicts=0
+```
+
 Exit — convergence achieved.
 
 **If HIGH_COUNT > 0 or ACTIONABLE_COUNT > 0 or OPEN_CONFLICTS > 0:** Continue to 5c.
@@ -426,6 +441,36 @@ Display: `◆ Cycle {cycle}/{MAX_CYCLES} — {HIGH_COUNT} HIGH, {ACTIONABLE_COUN
 ```
 
 **Max cycles check:** If `cycle >= MAX_CYCLES`:
+
+**If `ON_ESCALATION` is `exit` (#4617): ask nothing and record nothing.** An unattended caller
+cannot answer the question below, so end the run with a status it can route to a person through
+its own channel. Pick exactly one status, first match wins — open conflicts are blockers and
+outrank everything, a stall outranks plain exhaustion:
+
+| Condition | `CONVERGENCE_STATUS` |
+|---|---|
+| `OPEN_CONFLICTS` > 0 | `open_conflicts` |
+| `UNRESOLVED_COUNT >= prev_unresolved_count` (the stall condition above) | `stalled` |
+| otherwise | `max_cycles` |
+
+Print the round's counters and its open concerns (`{OPEN_LINES}`; `None.` when empty), then the
+final line, as the last content of the response:
+
+```text
+Plan convergence did not complete after {MAX_CYCLES} cycles.
+CYCLE_SUMMARY: current_high={HIGH_COUNT} current_actionable={ACTIONABLE_COUNT}
+
+## Open Review Concerns
+{OPEN_LINES}
+
+Review the concerns: specforge query {REVIEW_ID} --depth 1 --format context
+CONVERGENCE_STATUS: {status} cycles={cycle} current_high={HIGH_COUNT} current_actionable={ACTIONABLE_COUNT} open_conflicts={OPEN_CONFLICTS}
+```
+
+Exit workflow. Do not offer "Proceed anyway" and do not replan: the plans are left exactly as the
+last cycle left them.
+
+**Otherwise (`ON_ESCALATION` is `ask`), the interactive escalation below applies unchanged:**
 
 **If `OPEN_CONFLICTS` > 0 (#3771): "Proceed anyway" is never offered.** An open plan-revision
 conflict is a blocker — this loop's whole purpose is to surface it rather than let a success
@@ -513,7 +558,9 @@ After plan-phase completes → go back to **step 5a** (review again).
 - [ ] Replan via inline Skill("gsd-plan-phase --reviews") — NOT wrapped in Agent(); inline lets plan-phase spawn gsd-planner/gsd-plan-checker at depth 1
 - [ ] Orchestrator only does: init, config gate, loop control, read the open HIGH and actionable non-HIGH counts of the latest round, stall detection, escalation
 - [ ] HIGH and actionable non-HIGH counts read from the latest recorded round's `open` (never from the agent's return message or a review's text)
-- [ ] Review agent prompt defines the recording contract with PARTIALLY/FULLY RESOLVED/ACTIONABLE definitions
+- [ ] Review agent prompt defines the recording contract with PARTIALLY/FULLY RESOLVED/ACTIONABLE definitions and passes `--cycle-summary` to gsd-review (#4617)
+- [ ] `--on-escalation` takes only `ask` (default) or `exit`; the host refuses any other value before cycle 1 (#4617)
+- [ ] With `--on-escalation exit`: at max cycles nothing is asked and nothing is recorded, and the run ends with the CYCLE_SUMMARY line of the round's counters, its open concerns and `CONVERGENCE_STATUS: open_conflicts|stalled|max_cycles`; a converged run ends with `CONVERGENCE_STATUS: converged` (#4617)
 - [ ] Abort with clear error if no review round is recorded for the cycle
 - [ ] The review Agent fully completes gsd-review before returning (plan-phase runs inline — no Agent wrap)
 - [ ] Loop exits on: no HIGH concerns, no actionable non-HIGH concerns, and OPEN_CONFLICTS == 0 (converged) OR max cycles (escalation)

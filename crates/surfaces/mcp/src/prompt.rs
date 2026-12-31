@@ -12,7 +12,7 @@
 use serde::Serialize;
 use serde_json::{Value, json};
 use specforge_common::shape::{self, Object, Shape};
-use specforge_protocol_types::{PromptMessage, PromptRole};
+use specforge_protocol_types::PromptRole;
 
 use crate::args::{Argument, Arguments};
 use crate::protocol::JsonRpcResponse;
@@ -56,18 +56,27 @@ pub struct Prompted<P> {
 /// export said, then the host's payload (ADR 0291).
 #[derive(Debug, Clone)]
 pub struct Rendered {
-    pub messages: Vec<PromptMessage>,
+    pub messages: Vec<Message>,
+}
+
+/// One message of a rendered prompt: its role, and its text by what made it (D-28(1)).
+#[derive(Debug, Clone)]
+pub struct Message {
+    pub role: PromptRole,
+    pub text: crate::ModelText,
 }
 
 impl Rendered {
     /// A core prompt: its instruction, then its payload.
-    pub fn pair(instruction: String, payload: String) -> Self {
-        let user = |text| PromptMessage {
+    /// A core prompt's instruction (prose the host wrote) and its payload (a typed document made for a model), each a
+    /// user message.
+    pub fn pair(instruction: String, payload: crate::ModelText) -> Self {
+        let user = |text| Message {
             role: PromptRole::User,
             text,
         };
         Rendered {
-            messages: vec![user(instruction), user(payload)],
+            messages: vec![user(crate::ModelText::Prose(instruction)), user(payload)],
         }
     }
 }
@@ -156,10 +165,7 @@ impl<T: CorePrompt> PromptSpec for T {
             instruction,
             payload,
         } = T::render(view, args)?;
-        Ok(Rendered::pair(
-            instruction,
-            serde_json::to_string(&payload).expect("a payload serializes"),
-        ))
+        Ok(Rendered::pair(instruction, crate::ModelText::of(&payload)))
     }
 }
 
@@ -184,7 +190,7 @@ pub fn prompt_envelope(
                 "description": description,
                 "messages": messages
                     .iter()
-                    .map(|m| json!({ "role": m.role, "content": { "type": "text", "text": m.text } }))
+                    .map(|m| json!({ "role": m.role, "content": { "type": "text", "text": m.text.written() } }))
                     .collect::<Vec<_>>(),
             }),
         ),

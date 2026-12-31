@@ -50,18 +50,18 @@
     "",
     "```bash",
     "if [ \"$CLAUDECODE\" = \"1\" ] || [ -n \"$CLAUDE_CODE_ENTRYPOINT\" ]; then",
-    "  CC_VERSION=\"$(claude --version 2>/dev/null | grep -Eo '[0-9]+\\.[0-9]+\\.[0-9]+' | head -n1)\"",
-    "  if [ -n \"$CC_VERSION\" ] && [ \"$(printf '%s\\n' \"2.1.91\" \"$CC_VERSION\" | sort -V | head -n1)\" = \"2.1.91\" ]; then",
-    "    echo \"claude-code:${CC_VERSION}\"",
+    "  # what `claude --version` printed: empty when claude is not installed (the run's `.exit` reads 127)",
+    "  V=$(specforge run --pick .stdout -- claude --version)",
+    "  if [ \"$(specforge gsd version-at-least --version \"$V\" --min 2.1.91 --pick .at_least)\" = \"true\" ]; then",
+    "    echo \"claude-code:$(specforge gsd version-at-least --version \"$V\" --min 2.1.91 --pick .found)\"",
     "  else",
     "    echo \"\"",
     "  fi",
     "else",
     "  echo \"\"",
-    "fi",
-    "```"
+    "fi"
   ],
-  "bytes": 21497,
+  "bytes": 21629,
   "end": [
     "| Phase | Status | Plans | Progress |",
     "|-------|--------|-------|----------|",
@@ -186,16 +186,16 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 640,
+  "lines": 642,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/ultraplan-phase.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:84d32dddeb069160c54f7b1bf1f40f6fda8aa231004543c5955f3f469f774761",
+    "digest": "sha256:8aefd0ab06f9fd9d981759d16355f7a951971edd3e1567f91fd65c070d5e8269",
     "prompt": "@gsd/core@VERSION:ultraplan_phase",
     "steps": [
       {
@@ -213,5 +213,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "84d32dddeb069160c54f7b1bf1f40f6fda8aa231004543c5955f3f469f774761"
+  "sha256": "8aefd0ab06f9fd9d981759d16355f7a951971edd3e1567f91fd65c070d5e8269"
 }

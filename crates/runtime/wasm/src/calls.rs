@@ -12,7 +12,9 @@
 //! live here, over the byte-level [`WasmRuntime`] port.
 //!
 //! The text of a handshake, describe, pass or validator answer, and of a call's failure, is read
-//! printable here (ADR 0244), so no control character reaches a message, a help or a listing.
+//! printable here (ADR 0244), so no control character reaches a message, a help or a listing. The text a prompt, a
+//! renderer or a hook answers for a person or a model is read whole and typed prose ([`crate::answers`], D-31): each
+//! surface writes it through its own display door.
 //!
 //! What a failure means stays the caller's: a check pass's is a compile
 //! diagnostic, an analyze pass's a finding of that pass, a command's its
@@ -21,18 +23,21 @@
 use std::fmt;
 use std::marker::PhantomData;
 
+use crate::answers::Prompted;
 use crate::ports::PortCall;
+use crate::reported::{Checked, Noted, Passed, Ruled};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use specforge_common::remedy::{DECLARED_LINES, hold_printable, printable};
+use specforge_common::remedy::{hold_printable, printable};
+use specforge_common::written_json::{self, Json};
 use specforge_common::{Diagnostic, DiagnosticData, Severity, SourceSpan, Sym, codes};
 use specforge_protocol_types::{
     CHECK_VALUES_EXPORT, CheckPlan, CheckValuesInput, CollectInput, CollectOutput, CommandInput,
     CommandOutput, DeclaredCategory, DescribeRequest, DescribeResponse, HandshakeRequest,
     HandshakeResponse, McpResourceContent, McpResourceRequest, MigrationInput, Operation,
-    PROTOCOL_VERSION, PassAnswer, PassDiagnostic, PassInput, PassOutput, PassSeverity, PassSpan,
-    PromptInput, PromptOutput, RawGraph, ValidatorContext, ValidatorVerdict, pass_export,
+    PROTOCOL_VERSION, PassAnswer, PassInput, PassSeverity, PassSpan, PromptInput, PromptOutput,
+    RawGraph, ValidatorContext, ValidatorVerdict, pass_export,
 };
 
 use crate::runtime::{WasmCallResult, WasmRuntime};
@@ -190,20 +195,22 @@ impl<'r> ExtensionCalls<'r> {
         let bytes = encode(operation, extension, export, &request)?;
         let answer = self.call_raw(operation, extension, export, &bytes)?;
         let expected = "HandshakeResponse";
-        let wire = held(operation, &answer)
-            .map_err(|e| malformed(operation, extension, export, expected, &e))?;
-        let response: HandshakeResponse = serde_json::from_value(wire.clone())
-            .map_err(|e| malformed(operation, extension, export, expected, &e))?;
-        // The sandbox reads the held policy: W153 quotes its keys.
-        let sandbox = Sandbox::of(
-            &response.name,
-            wire.get("sandbox_policy")
-                .filter(|policy| !policy.is_null()),
-        );
+        let malformed =
+            |e: serde_json::Error| malformed(operation, extension, export, expected, &e);
+        let mut wire = written_json::declared(&answer).map_err(malformed)?;
+        let mut response: HandshakeResponse =
+            serde_json::from_value(wire.clone()).map_err(malformed)?;
+        crate::protocol::greeting(&mut response)
+            .map_err(|why| malformed(serde::de::Error::custom(why)))?;
+        // W153 quotes the policy's keys: words.
+        let mut policy = wire["sandbox_policy"].take();
+        hold_printable(&mut policy);
+        let sandbox = Sandbox::of(&response.name, Some(&policy).filter(|p| !p.is_null()));
         Ok(Handshake { response, sandbox })
     }
 
-    /// `__describe` of `category`.
+    /// `__describe` of `category`: its items raw, which the loader reads into descriptors and writes each string of
+    /// through its door ([`crate::protocol::load_declaration`]).
     pub fn describe(
         &self,
         extension: &str,
@@ -212,13 +219,12 @@ impl<'r> ExtensionCalls<'r> {
         let request = DescribeRequest {
             category: category.name().to_string(),
         };
-        self.call_typed(
-            Operation::Describe,
-            extension,
-            "__describe",
-            &request,
-            "DescribeResponse",
-        )
+        let (operation, export) = (Operation::Describe, "__describe");
+        let bytes = encode(operation, extension, export, &request)?;
+        let answer = self.call_raw(operation, extension, export, &bytes)?;
+        written_json::declared(&answer)
+            .and_then(serde_json::from_value)
+            .map_err(|e| malformed(operation, extension, export, "DescribeResponse", &e))
     }
 
     /// A command's `cmd__` export on `input`, whose graph the host already
@@ -238,36 +244,35 @@ impl<'r> ExtensionCalls<'r> {
         )
     }
 
-    /// An MCP tool's export on `arguments`: any JSON value is its answer
-    /// (the tool's output schema is the caller's to check).
+    /// An MCP tool's export on `arguments`: any JSON value is its answer, each number as the guest wrote it (D-33(2);
+    /// the tool's output schema is the caller's to check).
     pub fn call_mcp_tool(
         &self,
         extension: &str,
         export: &str,
         arguments: &Value,
-    ) -> Result<Value, CallError> {
+    ) -> Result<Json, CallError> {
         // `settings` and `secrets` are the host's to send: a client's are dropped (ADR 0288).
         let mut arguments = arguments.clone();
         if let Some(object) = arguments.as_object_mut() {
             object.remove("settings");
             object.remove("secrets");
         }
-        self.call_typed(
-            Operation::McpTool,
-            extension,
-            export,
-            &arguments,
-            "JSON value",
-        )
+        let operation = Operation::McpTool;
+        let bytes = encode(operation, extension, export, &arguments)?;
+        self.answered(operation, extension, export, &bytes, |answer| {
+            Json::answered(answer)
+                .map_err(|e| malformed(operation, extension, export, "JSON value", &e))
+        })
     }
 
-    /// A prompt's `prompt__` export on `input` (ADR 0291): the messages it answers, at least one.
+    /// A prompt's `prompt__` export on `input` (ADR 0291): the messages it answers, at least one, each typed prose.
     pub fn render_prompt(
         &self,
         extension: &str,
         export: &str,
         input: &PromptInput<RawGraph>,
-    ) -> Result<PromptOutput, CallError> {
+    ) -> Result<Prompted, CallError> {
         let output: PromptOutput =
             self.call_typed(Operation::Prompt, extension, export, input, "PromptOutput")?;
         if output.messages.is_empty() {
@@ -281,10 +286,11 @@ impl<'r> ExtensionCalls<'r> {
                 },
             ));
         }
-        Ok(output)
+        Ok(Prompted::from(output))
     }
 
-    /// An MCP resource's export, reading `uri`.
+    /// An MCP resource's export, reading `uri`. Its content is raw, prose each surface writes through its door; its MIME
+    /// type is a word, which no host code reads (D-33(1)).
     pub fn read_mcp_resource(
         &self,
         extension: &str,
@@ -301,24 +307,30 @@ impl<'r> ExtensionCalls<'r> {
             &request,
             "McpResourceContent",
         )
+        .map(
+            |McpResourceContent { content, mime_type }| McpResourceContent {
+                content,
+                mime_type: printable(&mime_type).into(),
+            },
+        )
     }
 
     /// The pass `pass`'s export ([`pass_export`]) on `input`: its
-    /// diagnostics, with its summary (empty for a bare answer). An input
+    /// diagnostics, with its summary (empty for a bare answer) and its values, typed ([`Passed`]). An input
     /// that did not encode is this call's `Unencodable` failure.
     pub fn run_pass(
         &self,
         extension: &str,
         pass: &str,
         input: &Encoded<PassInput>,
-    ) -> Result<PassOutput, CallError> {
+    ) -> Result<Passed, CallError> {
         let export = pass_export(pass);
         let bytes = input.bytes.as_ref().map_err(|failure| {
             CallError::new(Operation::Pass, extension, &export, failure.clone())
         })?;
         let answer: PassAnswer =
             self.call(Operation::Pass, extension, &export, bytes, "PassAnswer")?;
-        Ok(answer.into_output())
+        Ok(Passed::from(answer.into_output()))
     }
 
     /// A collector's `collect__` export on the report files.
@@ -359,14 +371,15 @@ impl<'r> ExtensionCalls<'r> {
         extension: &str,
         function: &str,
         context: &ValidatorContext,
-    ) -> Result<ValidatorVerdict, CallError> {
-        self.call_typed(
+    ) -> Result<Ruled, CallError> {
+        self.call_typed::<_, ValidatorVerdict>(
             Operation::Validate,
             extension,
             function,
             context,
             "ValidatorVerdict",
         )
+        .map(Ruled::from)
     }
 
     /// An extension's value checkers on `input`: its plans or its judgements, by the input's phase (ADR 0336).
@@ -374,14 +387,15 @@ impl<'r> ExtensionCalls<'r> {
         &self,
         extension: &str,
         input: &CheckValuesInput,
-    ) -> Result<CheckPlan, CallError> {
-        self.call_typed(
+    ) -> Result<Checked, CallError> {
+        self.call_typed::<_, CheckPlan>(
             Operation::CheckValues,
             extension,
             CHECK_VALUES_EXPORT,
             input,
             "CheckPlan",
         )
+        .map(Checked::from)
     }
 
     /// The migration hook `hook`. Its answer is not read: the protocol
@@ -419,8 +433,22 @@ impl<'r> ExtensionCalls<'r> {
         bytes: &[u8],
         expected: &'static str,
     ) -> Result<O, CallError> {
+        self.answered(operation, extension, export, bytes, |answer| {
+            decode(operation, extension, export, answer, expected)
+        })
+    }
+
+    /// [`Self::call`], the answer's bytes read by `read`.
+    fn answered<O>(
+        &self,
+        operation: Operation,
+        extension: &str,
+        export: &str,
+        bytes: &[u8],
+        read: impl FnOnce(&[u8]) -> Result<O, CallError>,
+    ) -> Result<O, CallError> {
         self.call_raw(operation, extension, export, bytes)
-            .and_then(|answer| decode(operation, extension, export, &answer, expected))
+            .and_then(|answer| read(&answer))
             .map_err(|mut error| {
                 if let Some(lent) = &self.lent {
                     error.denials = lent.take_denials();
@@ -494,7 +522,7 @@ impl<'r> ExtensionCalls<'r> {
                 } else {
                     CallFailure::Trapped {
                         kind: trap.kind,
-                        message: printable(&trap.message).into_owned(),
+                        message: printable(&trap.message).to_string(),
                     }
                 };
                 Err(CallError::new(operation, extension, export, failure))
@@ -530,8 +558,11 @@ fn splice(bytes: &[u8], members: &serde_json::Map<String, Value>) -> Vec<u8> {
     out
 }
 
-/// Decode an export's `answer` as the protocol type `expected` names; a text-reading operation's
-/// answer is held printable first.
+/// Decode an export's `answer` as the protocol type `expected` names, never masked (D-31, D-33(1)). Every answer is
+/// read whole and typed where it is decoded, each string prose or data its named reader acts on: a prompt's, a
+/// renderer's and a hook's ([`crate::answers`]), a pass's, a rule's and a checker's ([`crate::reported`]), a
+/// declaration's ([`crate::protocol::load_declaration`]). A text-reading operation's answer is read as JSON first, so a
+/// member it repeats is its last.
 pub(crate) fn decode<O: DeserializeOwned>(
     operation: Operation,
     extension: &str,
@@ -540,28 +571,11 @@ pub(crate) fn decode<O: DeserializeOwned>(
     expected: &'static str,
 ) -> Result<O, CallError> {
     let decoded = if operation.reads_text() {
-        held(operation, answer).and_then(serde_json::from_value)
+        written_json::ordinary(answer).and_then(serde_json::from_value)
     } else {
         serde_json::from_slice(answer)
     };
     decoded.map_err(|e| malformed(operation, extension, export, expected, &e))
-}
-
-/// `answer` as JSON with every string and key held printable (a starter template keeping its lines).
-fn held(operation: Operation, answer: &[u8]) -> Result<Value, serde_json::Error> {
-    let mut value: Value = serde_json::from_slice(answer)?;
-    let lines = match operation {
-        // A declaration's file texts (a starter template, a collector's config template) keep their lines.
-        Operation::Handshake | Operation::Describe => DECLARED_LINES,
-        // A prompt's message is a document: it keeps its lines, every other control stays escaped.
-        Operation::Prompt => &["text"],
-        // A renderer's body and a hook's words to the model or the person are documents too.
-        Operation::Render => &["body"],
-        Operation::Hook => &["context", "reason", "notice"],
-        _ => &[],
-    };
-    hold_printable(&mut value, lines);
-    Ok(value)
 }
 
 fn malformed(
@@ -571,7 +585,7 @@ fn malformed(
     expected: &'static str,
     error: &serde_json::Error,
 ) -> CallError {
-    let reason = printable(&error.to_string()).into_owned();
+    let reason = printable(&error.to_string()).to_string();
     CallError::new(
         operation,
         extension,
@@ -596,17 +610,18 @@ pub(crate) fn encode<T: Serialize>(
 /// them in. Each names `extension` as its origin
 /// ([`Diagnostic::from_extension`]); one without a span that names an entity
 /// gets that entity's (`span_of`), and one that names an entity carries it
-/// as `DiagnosticData::Subject`.
+/// as `DiagnosticData::Subject`: exact when `span_of` finds it, else prose (D-33(4)), as its message and suggestion
+/// are, written through the display door.
 pub fn pass_diagnostics(
     extension: &str,
-    output: PassOutput,
+    output: Passed,
     span_of: impl Fn(&str) -> Option<SourceSpan>,
 ) -> Vec<Diagnostic> {
     let mut diagnostics: Vec<Diagnostic> = output
         .diagnostics
         .into_iter()
         .map(|diagnostic| {
-            let PassDiagnostic {
+            let Noted {
                 code,
                 severity,
                 message,
@@ -619,13 +634,21 @@ pub fn pass_diagnostics(
                 PassSeverity::Warning => Severity::Warning,
                 PassSeverity::Info => Severity::Info,
             };
-            let mut reported = Diagnostic::from_extension(extension, code, severity, message);
+            let mut reported =
+                Diagnostic::from_extension(extension, code, severity, message.printable());
             reported.span = span.map(source_span);
-            reported.suggestion = suggestion;
+            reported.suggestion =
+                suggestion.map(|suggestion| String::from(suggestion.printable()).into());
             // The entity the guest names is the diagnostic's subject,
             // even one the graph lacks: navigation reads data, never the
             // message (ADR 0016). A guest's own `data` is not carried.
-            reported.data = entity.map(|entity| Box::new(DiagnosticData::Subject { entity }));
+            reported.data = entity.map(|named| {
+                let entity = match span_of(&named) {
+                    Some(_) => named,
+                    None => printable(&named).into(),
+                };
+                Box::new(DiagnosticData::Subject { entity })
+            });
             reported.placed_at_subject(&span_of)
         })
         .collect();

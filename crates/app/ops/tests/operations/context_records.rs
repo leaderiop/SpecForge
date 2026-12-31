@@ -57,7 +57,7 @@ fn apply(project: &TestProject, origin: &Origin, ops: Value) -> String {
         Ok(_) => "applied".to_string(),
         Err(refusal) => {
             let error = refusal.into_error();
-            let data = error.data.map_or(Value::Null, |data| *data);
+            let data = error.data().cloned().unwrap_or(Value::Null);
             data["reason"]
                 .as_str()
                 .map_or_else(|| error.code.to_string(), str::to_string)
@@ -88,6 +88,7 @@ fn read(project: &TestProject, max_tokens: Option<usize>) -> Pack {
         subject: CONTEXT_PLAN,
         max_tokens,
         format: Format::Context,
+        reader: Default::default(),
     };
     context(&ProjectView::of(&compiled), &request)
         .unwrap_or_else(|refusal| panic!("context refused: {:?}", refusal.error))

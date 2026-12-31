@@ -1,5 +1,6 @@
 // Excluded by specforge.json: its duplicate ID must not be reported.
-behavior greet "Draft duplicate" {
-  category command
-  contract "The system MUST greet the user again"
+requirement GREET-01 "Draft duplicate" {
+  text     "The system greets the user again"
+  category "Greeting"
+  tier     v2
 }

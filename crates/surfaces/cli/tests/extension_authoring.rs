@@ -147,7 +147,7 @@ fn extension_init_refuses_a_builtins_name() {
             "extension",
             "init",
             "--name",
-            "@specforge/product",
+            "@gsd/core",
             "--format",
             "json",
             "--dir",
@@ -157,7 +157,7 @@ fn extension_init_refuses_a_builtins_name() {
         .unwrap();
     assert_eq!(output.status.code(), Some(1));
     assert_eq!(json_of(&output)["code"], "extension_conflict");
-    assert!(!dir.root().join("product").exists());
+    assert!(!dir.root().join("core").exists());
 }
 
 #[specforge_test(requirement = "FEATURE-133")]

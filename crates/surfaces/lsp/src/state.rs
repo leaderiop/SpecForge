@@ -157,7 +157,12 @@ impl LspState {
         let mut fields: Vec<(&str, &str, String)> = self
             .field_registry()
             .iter()
-            .map(|(kind, field, entry)| (kind, field, format!("{:?}", entry.field_type())))
+            .map(|(kind, field, entry)| {
+                let field_type = serde_json::to_value(entry.field_type())
+                    .map(|value| value.to_string())
+                    .unwrap_or_default();
+                (kind, field, field_type)
+            })
             .collect();
         fields.sort();
         fields.hash(&mut hasher);
@@ -353,6 +358,17 @@ impl LspState {
     /// ([`Files::publish_compile`]).
     pub fn publish(&mut self, publication: Publication) -> Vec<Publish> {
         self.files.publish_compile(publication)
+    }
+
+    /// Record `specforge.json`'s settings findings and answer the file's whole list
+    /// ([`Files::publish_config`]).
+    pub fn publish_config(
+        &mut self,
+        uri: &Url,
+        sent: Vec<tower_lsp::lsp_types::Diagnostic>,
+        version: Option<i32>,
+    ) -> Publish {
+        self.files.publish_config(uri, sent, version)
     }
 
     /// Record what formatting reported and answer what to send now

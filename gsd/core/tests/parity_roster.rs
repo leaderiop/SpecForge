@@ -1,4 +1,4 @@
-//! The parity roster (D-r44-17): every item of the tracked gsd-core's inventory manifest, its 45 capabilities and its
+//! The parity roster (D-r44-17): every item of the tracked gsd-core's inventory manifest, its 47 capabilities and its
 //! configuration keys is accounted in one place, against one table of SpecForge's. Commands are compared by
 //! `roster.rs`, configuration keys by `settings_roster.rs`; this file maps those families to their tables so the
 //! whole snapshot is accounted together, and holds the tables of the rest.
@@ -21,6 +21,8 @@ mod cutover;
 mod evidence;
 #[path = "parity_roster/modules.rs"]
 mod modules;
+#[path = "common/prose.rs"]
+mod prose;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -208,9 +210,9 @@ fn agents_match_the_snapshot() {
         .iter()
         .filter_map(|a| a.strip_suffix(".compact"))
         .collect();
-    assert_eq!((all.len(), base.len(), compact.len()), (64, 35, 29));
+    assert_eq!((all.len(), base.len(), compact.len()), (65, 36, 29));
     let owners = agent_owners();
-    assert_eq!(owners.len(), 35, "the table totals 35");
+    assert_eq!(owners.len(), 36, "the table totals 36");
     let core: BTreeSet<&str> = owners
         .iter()
         .filter(|(_, o)| *o == "@gsd/core")
@@ -265,7 +267,7 @@ fn prompt_assets_match_the_snapshot() {
             }
         }
     }
-    assert_eq!((items, not_embedded, NOT_EMBEDDED.len()), (297, 78, 78));
+    assert_eq!((items, not_embedded, NOT_EMBEDDED.len()), (306, 81, 81));
     let seen: BTreeSet<(&str, &str)> = NOT_EMBEDDED.iter().map(|(f, i, _)| (*f, *i)).collect();
     assert_eq!(seen.len(), NOT_EMBEDDED.len(), "a row twice");
     let commands: BTreeSet<&str> = ROSTER
@@ -278,20 +280,40 @@ fn prompt_assets_match_the_snapshot() {
             family(fam).contains(&item.to_string()),
             "{fam}: {item} is not upstream's"
         );
-        match why {
-            Why::Owned(ext) => assert!(EXTENSIONS.contains(ext), "{item}: {ext}"),
-            Why::Command(name) => {
-                assert!(commands.contains(name), "{item}: no core command {name}")
-            }
-            Why::NotApplicable(reason) => assert!(reason.len() > 30, "{item}: a reason"),
-        }
+        assert_eq!(why_is_sound(why, &commands), Ok(()), "{item}");
     }
+}
+
+/// Whether a `NOT_EMBEDDED` row's disposition holds: its extension is one, its command is a core command, its reason
+/// is a sentence.
+fn why_is_sound(why: &Why, commands: &BTreeSet<&str>) -> Result<(), String> {
+    match why {
+        Why::Owned(ext) if !EXTENSIONS.contains(ext) => Err(format!("no extension {ext}")),
+        Why::Command(name) if !commands.contains(name) => Err(format!("no core command {name}")),
+        Why::NotApplicable(reason) | Why::Later(reason) if reason.len() <= 30 => {
+            Err(format!("no reason: {reason}"))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// A later row says why it waits, as a not-applicable row does, and ACCEPTANCE counts it named and not built.
+#[test]
+fn a_later_row_says_why() {
+    let commands = BTreeSet::new();
+    let reason = "waits for a later round, soon.";
+    assert_eq!(reason.len(), 30);
+    let short = Why::Later(reason);
+    assert!(why_is_sound(&short, &commands).is_err());
+    let said = Why::Later("the advisor pre-filter capability waits for its round");
+    assert_eq!(why_is_sound(&said, &commands), Ok(()));
+    assert_eq!(accept::column(&said), 4, "named and not built");
 }
 
 #[test]
 fn cli_modules_match_the_snapshot() {
     let modules = family("cli_modules");
-    assert_eq!(modules.len(), 288);
+    assert_eq!(modules.len(), 309);
     let owned: BTreeSet<&str> = EXTENSIONS.into_iter().collect();
     let mut uncited = Vec::new();
     for (pattern, module) in MODULES {
@@ -357,7 +379,7 @@ fn readme_capabilities() -> Vec<String> {
 #[test]
 fn capabilities_match_the_snapshot() {
     let ids: Vec<String> = serde_json::from_str(CAPABILITY_IDS).expect("capability ids");
-    assert_eq!(ids.len(), 45);
+    assert_eq!(ids.len(), 47);
     let mut rows = readme_capabilities();
     rows.sort();
     assert_eq!(
@@ -384,7 +406,7 @@ fn config_keys_match_the_snapshot() {
             .map(String::as_str),
     );
     // `settings_roster.rs` accounts each of them: declared, owned elsewhere or not applicable
-    assert_eq!(keys.len(), 212);
+    assert_eq!(keys.len(), 228);
 }
 
 /// Whether `header` names the module `pattern` (`phase.cjs`, or a prefix row `profile*`) as a whole file name: the
@@ -439,11 +461,11 @@ fn the_acceptance_counts_match() {
         .collect();
     assert_eq!(by["commands"], ROSTER.len());
     assert_eq!(by["hooks"], HOOK_ROSTER.len());
-    assert_eq!(by["cli_modules"], 288);
+    assert_eq!(by["cli_modules"], 309);
     let assets: usize = ASSET_FAMILIES.iter().map(|f| by[*f]).sum();
-    assert_eq!(assets, 297);
-    assert_eq!(by["agents"], 64);
-    assert_eq!(by.values().sum::<usize>(), 72 + 64 + 29 + 288 + 297);
+    assert_eq!(assets, 306);
+    assert_eq!(by["agents"], 65);
+    assert_eq!(by.values().sum::<usize>(), 72 + 65 + 29 + 309 + 306);
     let rows: [(&str, accept::Counts); 9] = [
         ("Commands", accept::commands()),
         ("Agents", accept::agents()),
@@ -464,10 +486,10 @@ fn the_acceptance_counts_match() {
     }
     // the totals the plan names
     assert_eq!(accept::hooks(), [29, 16, 0, 11, 2]);
-    assert_eq!(accept::capabilities(), [45, 17, 10, 0, 18]);
+    assert_eq!(accept::capabilities(), [47, 17, 11, 0, 19]);
     assert_eq!(accept::gate_cutover(), [171, 93, 51, 14, 13]);
-    assert_eq!(accept::codes(), [75, 75, 0, 0, 0]);
-    assert_eq!(accept::config_keys()[0], 212);
+    assert_eq!(accept::codes(), [77, 77, 0, 0, 0]);
+    assert_eq!(accept::config_keys()[0], 228);
 }
 
 /// Each family's "Where" file in ACCEPTANCE.md exists.
@@ -486,6 +508,14 @@ fn each_acceptance_where_path_exists() {
             .next()
             .expect("a `path` in Where");
         assert!(root.join(&path).is_file(), "{path}: no such file");
+        // the Capabilities counts are parsed from the program README's capability table: the row names that file
+        if cells[0] == "Capabilities" {
+            let named = std::fs::read_to_string(root.join(&path)).expect("readable");
+            assert_eq!(
+                named, README,
+                "{path}: not the README the capability table is parsed from"
+            );
+        }
         checked += 1;
     }
     assert_eq!(checked, 9);
@@ -521,4 +551,164 @@ fn the_program_docs_shell_blocks_parse() {
             "{name} has no shell block"
         );
     }
+}
+
+/// The counts ACCEPTANCE's prose and both READMEs quote, each from the table, directory or recording it counts: the
+/// hooks and config keys of the family table, the codes whose silent evidence is the unedited twin, the gate-cutover
+/// verdicts no twin reproduces (and security's), the commands and agents of the extensions not in the program, the
+/// goldens, the hook-case recordings and the install files pinned by digest only.
+#[test]
+fn the_docs_quote_the_counts_of_the_tables() {
+    use cutover::{Class, GATE_CUTOVER};
+    use evidence::{Evidence, RULE_EVIDENCE};
+    let parity = Path::new(env!("CARGO_MANIFEST_DIR")).join("../parity");
+    let names = |dir: &Path| -> Vec<String> {
+        let mut out: Vec<String> = std::fs::read_dir(dir)
+            .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
+            .map(|e| {
+                e.expect("an entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        out.sort();
+        out
+    };
+    let hooks = accept::hooks();
+    let keys = accept::config_keys();
+    let version = gsd_kit::tracked_version!();
+    let cut = |f: fn(&Class) -> bool| GATE_CUTOVER.iter().filter(|(_, c)| f(c)).count();
+    let not_reproduced = cut(|c| matches!(c, Class::NotReproduced(_)));
+    let diverges = cut(|c| matches!(c, Class::Diverges(_)));
+    let security_verdicts = cut(|c| matches!(c, Class::Owned(o) if *o == "@gsd/security"));
+    let twin_silent = RULE_EVIDENCE
+        .iter()
+        .filter(|(_, e)| {
+            matches!(e, Evidence::Tests { silent, .. } if *silent == "the_clean_twin_is_silent_for_the_unjudged_codes")
+        })
+        .count();
+    let commands = |ext: &'static str| {
+        ROSTER
+            .iter()
+            .filter(|(_, o)| *o == Owner::Extension(ext))
+            .count()
+    };
+    let (ops, codebase, ai, ui) = (
+        commands("@gsd/ops"),
+        commands("@gsd/codebase"),
+        commands("@gsd/ai"),
+        commands("@gsd/ui"),
+    );
+    // the agents of the four, by the Agents table of contributions/README.md (`roster.rs` holds it to the snapshot)
+    let agents: usize = gsd_kit::markdown::tables(CONTRIBUTIONS)
+        .into_iter()
+        .find(|t| t.header[..2] == ["Owner", "Agents"])
+        .expect("the Agents table")
+        .rows
+        .iter()
+        .filter(|cells| {
+            ["@gsd/ops", "@gsd/codebase", "@gsd/ai", "@gsd/ui"].contains(&cells[0].as_str())
+        })
+        .map(|cells| gsd_kit::markdown::inline_code(&cells[1]).len())
+        .sum();
+    // the taskboard goldens as the scenario check counts them (`reports/` holds tool reports); the vault's are the
+    // `.json` the security scenario compares (its `junit.xml` is a tool report)
+    let taskboard = names(&parity.join("goldens/taskboard"))
+        .iter()
+        .filter(|n| *n != "reports")
+        .count();
+    let vault = names(&parity.join("goldens/vault"))
+        .iter()
+        .filter(|n| n.ends_with(".json"))
+        .count();
+    let recordings = names(Path::new(gsd_kit::snapshot!("hook-cases")));
+    let guard = recordings
+        .iter()
+        .filter(|n| n.starts_with("gsd-secret-read-guard"))
+        .count();
+    let injection = recordings.len() - guard;
+    // the Codex and Cursor agents and skills: in `tree.json`, by bytes and digest, and in no full-text golden
+    let mut pinned = 0;
+    for host in ["codex", "cursor"] {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/golden/install")
+            .join(host);
+        let tree: Value = serde_json::from_str(
+            &std::fs::read_to_string(dir.join("tree.json")).expect("tree.json"),
+        )
+        .expect("JSON");
+        let full = names(&dir);
+        for path in tree.as_object().expect("an object").keys() {
+            if path.contains("/agents/") || path.contains("/skills/") {
+                let file = path.rsplit('/').next().expect("a name");
+                assert!(
+                    !full.iter().any(|n| n == file),
+                    "{host}: {path} has a full-text golden"
+                );
+                pinned += 1;
+            }
+        }
+    }
+    // read when the test runs, so a doc edit is judged without a rebuild
+    let doc = |path: &str| {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
+        std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+    };
+    let (acceptance, readme, readme_core) = (
+        doc("../parity/ACCEPTANCE.md"),
+        doc("../README.md"),
+        doc("README.md"),
+    );
+    prose::assert_stated(&[
+        (
+            "ACCEPTANCE.md",
+            &acceptance,
+            vec![
+                format!(
+                    "The \"silent\" evidence of {twin_silent} of the {} built codes",
+                    RULE_EVIDENCE.len()
+                ),
+                format!(
+                    "{} gate-cutover verdicts are divergences",
+                    prose::capital(diverges)
+                ),
+                format!("The {not_reproduced} other unreached verdicts are named in"),
+                format!(
+                    "A black-box twin for the {} verdicts above",
+                    not_reproduced + diverges
+                ),
+                format!("Gate-cutover verdicts of security: {security_verdicts}."),
+                format!(
+                    "{} commands (ops {ops}, codebase {codebase}, ai {ai}, ui {ui}), {agents} agents",
+                    ops + codebase + ai + ui
+                ),
+                format!("the taskboard goldens ({taskboard})"),
+                format!("the security vault goldens ({vault})"),
+                format!(
+                    "The secret-read guard's {} hook-case recordings are {version}'s",
+                    prose::word(guard)
+                ),
+                format!("its {} suites replay and account", prose::word(guard)),
+                format!("the {} injection recordings are", prose::word(injection)),
+                format!("the Codex and Cursor agents and skills ({pinned} files)"),
+            ],
+        ),
+        (
+            "README.md",
+            &readme,
+            vec![format!("hooks are {} of {}", hooks[1], hooks[0])],
+        ),
+        (
+            "core/README.md",
+            &readme_core,
+            vec![
+                format!("hooks are {} of {} upstream items", hooks[1], hooks[0]),
+                format!(
+                    "the {} core keys of gsd-core {version}'s {}",
+                    keys[1], keys[0]
+                ),
+            ],
+        ),
+    ]);
 }

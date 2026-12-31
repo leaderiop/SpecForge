@@ -6,13 +6,32 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use specforge_common::remedy::printable;
-use specforge_effects::git::{GitPlace, Located, Sha};
+use specforge_effects::git::{GitPlace, GitRemote, Located, Sha, SwitchTo};
 use specforge_effects::{FsOp, RealFs};
 
 use super::commit::{Signed, held, refuse_signing, write_failed};
+use super::hooks::Hooks;
 use super::{HeadAnswer, Worktree, commit_named, failed, head, slashed};
 use crate::verbs::{Access, Verbs};
 use crate::{OpError, OpErrorKind};
+
+/// The branch `rev` names on a remote when it is written `<remote>/<branch>`: the longest remote name of `remotes` that
+/// fits, then the rest, which `gh pr create --base` takes (upstream #5972). None when no remote fits, or when the rest is
+/// empty, starts with `-` as an option would, is the remote's `HEAD`, or holds what no branch name holds and a revision
+/// expression does (`~`, `^`, `:`, `?`, `*`, `[`, `\`, `@{`, `..`, a space or a control character).
+pub(super) fn remote_branch(rev: &str, remotes: &[GitRemote]) -> Option<String> {
+    let rest = remotes
+        .iter()
+        .filter_map(|remote| rev.strip_prefix(remote.name.as_str())?.strip_prefix('/'))
+        .min_by_key(|rest| rest.len())?;
+    let expression = rest.contains("..")
+        || rest.contains("@{")
+        || rest
+            .chars()
+            .any(|ch| ch.is_whitespace() || ch.is_control() || "~^:?*[\\".contains(ch));
+    (!rest.is_empty() && !rest.starts_with('-') && rest != "HEAD" && !expression)
+        .then(|| rest.to_string())
+}
 
 /// A branch or tag the verb wrote or deleted, and the commit it names.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -165,10 +184,13 @@ fn current(verbs: &Verbs, place: &GitPlace) -> Result<Option<String>, OpError> {
 pub fn branch_create(verbs: &Verbs, name: &str, start: Option<&str>) -> Result<RefAnswer, OpError> {
     let place = verbs.place_to_write("branch create")?;
     let sha = commit_named(verbs, &place, start.unwrap_or("HEAD"))?;
+    // as git: at `HEAD`, the branch it is on
+    let here = current(verbs, &place)?;
+    let named = start.or(here.as_deref()).unwrap_or("HEAD");
     verbs
         .ports()
         .git
-        .branch_create(&place, name, &sha)
+        .branch_create(&place, name, &sha, named)
         .map_err(write_failed)?;
     Ok(RefAnswer {
         name: name.to_string(),
@@ -219,17 +241,21 @@ pub fn switch(
 ) -> Result<HeadAnswer, OpError> {
     let place = verbs.place_to_write("switch")?;
     let git = &verbs.ports().git;
-    if create {
-        let sha = commit_named(verbs, &place, start.unwrap_or("HEAD"))?;
-        git.branch_create(&place, name, &sha)
-            .map_err(write_failed)?;
-        if let Err(error) = git.switch(&place, name) {
-            // nothing moved: the branch made for it goes too
-            let _ = git.branch_delete(&place, name);
-            return Err(write_failed(error));
-        }
-    } else {
-        git.switch(&place, name).map_err(write_failed)?;
+    let at = start
+        .map(|start| commit_named(verbs, &place, start))
+        .transpose()?;
+    let to = match (create, &at) {
+        (false, _) => SwitchTo::Existing,
+        (true, None) => SwitchTo::MadeHere,
+        (true, Some(at)) => SwitchTo::MadeAt(at, start.unwrap_or("HEAD")),
+    };
+    let hooks = Hooks::of(verbs, &place)?;
+    hooks.may(&["post-checkout"])?;
+    let from = hooks.head()?;
+    git.switch(&place, name, to).map_err(write_failed)?;
+    // before the first commit a new branch checks nothing out
+    if from.is_some() || !matches!(to, SwitchTo::MadeHere) {
+        hooks.after_checkout(from.as_ref(), true, None)?;
     }
     head(verbs)
 }
@@ -273,6 +299,7 @@ pub fn worktree_add(
 ) -> Result<Worktree, OpError> {
     let place = verbs.place_to_write("worktree add")?;
     let at = fresh(verbs, path)?;
+    Hooks::of(verbs, &place)?.may(&["post-checkout"])?;
     let git = &verbs.ports().git;
     let named = path.file_name().map(|n| n.to_string_lossy().into_owned());
     let branch = branch.map(str::to_string).or(named).ok_or_else(|| {
@@ -287,8 +314,9 @@ pub fn worktree_add(
         .map_err(failed)?
         .is_some();
     if create || !exists {
-        let sha = commit_named(verbs, &place, start.unwrap_or("HEAD"))?;
-        git.branch_create(&place, &branch, &sha)
+        let start = start.unwrap_or("HEAD");
+        let sha = commit_named(verbs, &place, start)?;
+        git.branch_create(&place, &branch, &sha, start)
             .map_err(write_failed)?;
     }
     git.worktree_add(&place, &at, &branch)
@@ -304,6 +332,9 @@ pub fn worktree_add(
                 "the new worktree is not listed".into(),
             ))
         })?;
+    if let Located::Repo(there) = git.locate(&added.path) {
+        Hooks::of(verbs, &there)?.after_checkout(None, true, Some(&place.toplevel))?;
+    }
     Ok(Worktree {
         path: slashed(&added.path),
         branch: added.branch,

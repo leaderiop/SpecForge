@@ -38,8 +38,8 @@ fn a_bare_path_is_a_local_source() {
 #[test]
 fn a_name_file_specifier_is_a_local_path_not_a_builtin() {
     assert_eq!(
-        parse("@specforge/product=./a.wasm").unwrap(),
-        Source::Local("@specforge/product=./a.wasm".into())
+        parse("@gsd/core=./a.wasm").unwrap(),
+        Source::Local("@gsd/core=./a.wasm".into())
     );
 }
 
@@ -166,10 +166,63 @@ fn every_refusal_of_a_specifier_is_about_the_extensions() {
         ("R-RES-001", OpErrorKind::ExtensionNotFound, about)
     );
 
+    // A retired extension is refused before any registry is asked.
+    let retired = specforge_common::retired::RETIRED_EXTENSIONS[0].package();
+    let (code, kind, subject) = refused(&retired, &unconfigured, &runtime());
+    assert_eq!(
+        (code.as_str(), kind, subject),
+        ("E028", OpErrorKind::ExtensionNotFound, about)
+    );
+
     // No registry is configured: a refusal of the project, about no field.
     let (code, kind, subject) = refused("@sdk/greet", &unconfigured, &runtime());
     assert_eq!(
         (code.as_str(), kind, subject),
         ("E063", OpErrorKind::PreconditionFailed, None)
     );
+}
+
+/// Each of the seven v1.8 retired (ADR 0394), typed as a specifier, is E028 about the extensions argument: its
+/// message and what to enable instead, before any registry is asked (none is configured).
+#[specforge_test(requirement = "INVARIANT-067")]
+fn a_retired_extension_is_refused_before_any_registry() {
+    let dir = project_with(EMPTY_PROJECT);
+    let root = specforge_common::ProjectRoot::of(dir.path()).unwrap();
+    for retired in specforge_common::retired::RETIRED_EXTENSIONS {
+        let request = several(&root, vec![retired.package()], false);
+        let error = add(&request, &crate::registry::Unconfigured("add"), &runtime()).unwrap_err();
+        assert_eq!(
+            error.subject,
+            Some(AddField::Extensions),
+            "{}",
+            retired.name
+        );
+        assert_eq!(error.error.kind, OpErrorKind::ExtensionNotFound);
+        assert_eq!(error.error.code.as_ref(), "E028");
+        assert_eq!(error.error.message, retired.message());
+        assert_eq!(
+            error.error.suggestion.as_deref(),
+            Some(retired.instead().as_str())
+        );
+    }
+
+    // A version after the name is still the retired extension; a near name is none, and reaches its own outcome: no
+    // registry configured (E063), or no package name (E054).
+    let software = specforge_common::retired::RETIRED_EXTENSIONS[0];
+    let package = software.package();
+    for (specifier, code) in [
+        (format!("{package}@1.0"), "E028"),
+        (format!("{package}x"), "E063"),
+        (package.replace("@specforge/", "@other/"), "E063"),
+        (package.replace("@specforge/", "@SpecForge/"), "E054"),
+    ] {
+        let request = several(&root, vec![specifier.clone()], false);
+        let error = add(&request, &crate::registry::Unconfigured("add"), &runtime()).unwrap_err();
+        assert_eq!(error.error.code.as_ref(), code, "{specifier}: {error:?}");
+        assert_eq!(
+            error.error.message == software.message(),
+            code == "E028",
+            "{specifier}: {error:?}"
+        );
+    }
 }

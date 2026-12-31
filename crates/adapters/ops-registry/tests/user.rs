@@ -24,7 +24,7 @@ fn a_kept_token_whose_secret_is_gone_refuses_the_read() {
     std::fs::create_dir_all(project.home()).unwrap();
     std::fs::write(
         project.home().join("credentials.json"),
-        r#"{"registries":{"https://local.invalid":{}}}"#,
+        r#"{"format_version":2,"registries":{"https://local.invalid":{}}}"#,
     )
     .unwrap();
     let registry = ConfiguredRegistry::for_project(&project.project_root(), "add", &crate::ports())
@@ -52,7 +52,7 @@ fn a_read_carries_the_credential_kept_for_its_root_only() {
     std::fs::create_dir_all(project.home()).unwrap();
     std::fs::write(
         project.home().join("credentials.json"),
-        r#"{"registries":{"https://a.invalid":{"token":"ta"}}}"#,
+        r#"{"format_version":2,"registries":{"https://a.invalid":{"token":"ta"}}}"#,
     )
     .unwrap();
     let client = MemoryClient::new();
@@ -85,7 +85,7 @@ fn a_user_store_another_user_could_have_written_counts_as_missing() {
     let store = project.home().join("credentials.json");
     std::fs::write(
         &store,
-        r#"{"registries":{"https://a.invalid":{"token":"ta"}}}"#,
+        r#"{"format_version":2,"registries":{"https://a.invalid":{"token":"ta"}}}"#,
     )
     .unwrap();
     std::fs::set_permissions(&store, std::fs::Permissions::from_mode(0o666)).unwrap();
@@ -114,7 +114,7 @@ fn a_user_store_a_git_worktree_tracks_is_refused_before_any_request() {
         ]);
     });
     std::fs::create_dir_all(project.home()).unwrap();
-    let store = br#"{"registries":{"https://a.invalid":{"token":"ta"}}}"#;
+    let store = br#"{"format_version":2,"registries":{"https://a.invalid":{"token":"ta"}}}"#;
     std::fs::write(project.home().join("credentials.json"), store).unwrap();
     // The home is a repository's working tree, and its `HEAD` holds the store: it came with a clone.
     let mut git = FakeGit::repo(project.home(), "abc", Vec::new());

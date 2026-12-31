@@ -18,8 +18,8 @@ use specforge_protocol_types::{
     CommandInput as WireCommandInput, DeclaredCategory, Operation, RawGraph,
 };
 use specforge_wasm::{
-    CallError, CallFailure, ExtensionCalls, WasmCallResult, WasmRuntime, WasmTrapInfo,
-    pass_diagnostics, testing::InProcessRuntime,
+    CallError, CallFailure, ExtensionCalls, Passed, Ruled, WasmCallResult, WasmRuntime,
+    WasmTrapInfo, pass_diagnostics, testing::InProcessRuntime,
 };
 
 use crate::op_table::{export_of, perform};
@@ -291,7 +291,8 @@ fn every_call_decodes_the_protocol_type() {
     assert_eq!(
         calls
             .call_mcp_tool(EXT, "mcp__tool", &json!({"q": 1}))
-            .unwrap(),
+            .unwrap()
+            .to_value(),
         json!({"echo": {"q": 1}})
     );
     assert_eq!(
@@ -301,7 +302,10 @@ fn every_call_decodes_the_protocol_type() {
         resource_answer("u://r")
     );
     let input = ExtensionCalls::encode(&PassInput::default());
-    assert_eq!(calls.run_pass(EXT, "audit", &input).unwrap(), pass_answer());
+    assert_eq!(
+        calls.run_pass(EXT, "audit", &input).unwrap(),
+        Passed::from(pass_answer())
+    );
     assert_eq!(
         calls
             .collect(EXT, "collect__x", &CollectInput::default())
@@ -312,7 +316,7 @@ fn every_call_decodes_the_protocol_type() {
         calls
             .validate(EXT, "validate__x", &validator_context())
             .unwrap(),
-        verdict_answer()
+        Ruled::from(verdict_answer())
     );
     assert_eq!(
         calls.migrate(EXT, "migrate__x", &MigrationInput::default()),
@@ -525,7 +529,7 @@ fn unknown_fields_are_ignored_and_absent_optional_fields_default() {
         .unwrap();
     assert_eq!(
         verdict,
-        ValidatorVerdict::Fail {
+        Ruled::Fail {
             field: None,
             value: None
         }
@@ -559,7 +563,7 @@ fn a_pass_answer_is_bare_or_with_a_summary_and_its_diagnostics_are_canonical() {
     let calls = ExtensionCalls::new(&runtime);
     let input = ExtensionCalls::encode(&PassInput::default());
     let with_summary = calls.run_pass(EXT, "audit", &input).unwrap();
-    assert_eq!(with_summary.summary["audited"], 2);
+    assert_eq!(with_summary.summary.printable()["audited"], 2);
     let bare = calls.run_pass(EXT, "bare", &input).unwrap();
     assert!(bare.summary.is_empty());
     assert_eq!(bare.diagnostics, with_summary.diagnostics);
@@ -616,11 +620,32 @@ fn a_pass_answer_is_bare_or_with_a_summary_and_its_diagnostics_are_canonical() {
         ],
         ..Default::default()
     };
-    let order: Vec<String> = pass_diagnostics(EXT, output, span_of)
+    let order: Vec<String> = pass_diagnostics(EXT, Passed::from(output), span_of)
         .into_iter()
-        .map(|d| d.message)
+        .map(|d| d.message.into())
         .collect();
     assert_eq!(order, ["none", "a", "c", "b"]);
+}
+
+/// The entity a pass names is exact when the graph holds it, and prose when it does not (D-33(4)): a name that names
+/// nothing is any text of the guest's.
+#[specforge_test_macros::test(requirement = "FEATURE-013")]
+fn an_entity_a_pass_names_is_exact_only_when_the_graph_holds_it() {
+    const HELD: &str = "ghp_IDENT4vUCsMehGAkWvj7FAc9QeWJKY40uvSw";
+    const KEY: &str = "ghp_u8jzPde0IgxLd6GncfBAepfJBd0Kh8oQ3wEz";
+    let output = PassOutput {
+        diagnostics: vec![
+            PassDiagnostic::warning("X1", "a").with_entity(HELD),
+            PassDiagnostic::warning("X2", "b").with_entity(KEY),
+        ],
+        ..Default::default()
+    };
+    let span_of = |id: &str| (id == HELD).then(|| span(7));
+    let subjects: Vec<String> = pass_diagnostics(EXT, Passed::from(output), span_of)
+        .iter()
+        .map(|d| d.subject().unwrap().to_string())
+        .collect();
+    assert_eq!(subjects, [HELD, "‹masked›"]);
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-013")]

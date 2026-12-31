@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 /// A token's identity across the two readings: its file, its holder's name (its path may differ, as its scope resolves
 /// differently), its field and form, and its place among the tokens of that holder's field.
-type Key = (String, String, Sym, String, String, usize);
+type Key = (String, String, Sym, Form, String, usize);
 
 /// What a move or a create does to the project's scopes.
 pub(super) struct Rekey<'a> {
@@ -85,7 +85,7 @@ impl Planner<'_> {
         let mut found: HashMap<Key, WrittenToken> = HashMap::new();
         for (key, text) in &self.snapshot() {
             let source = SourceText::new(Arc::from(text.as_str()));
-            let mut seen: HashMap<(String, Sym, String, String), usize> = HashMap::new();
+            let mut seen: HashMap<(String, Sym, Form, String), usize> = HashMap::new();
             for token in written_tokens(&parse(text, key), inputs, &rekey.after) {
                 if token.form == Form::Qualifier
                     || rekey.created == Some(token.holder.to_string().as_str())
@@ -95,7 +95,7 @@ impl Planner<'_> {
                 let at = (
                     holder_name(token.holder),
                     token.field,
-                    format!("{:?}", token.form),
+                    token.form,
                     written_text(&source, text, &token),
                 );
                 let n = seen.entry(at.clone()).or_default();
@@ -107,7 +107,7 @@ impl Planner<'_> {
         let mut places = Vec::new();
         for (key, text) in before {
             let source = SourceText::new(Arc::from(text.as_str()));
-            let mut seen: HashMap<(String, Sym, String, String), usize> = HashMap::new();
+            let mut seen: HashMap<(String, Sym, Form, String), usize> = HashMap::new();
             for token in written_tokens(&parse(text, key), inputs, scopes) {
                 if token.form == Form::Qualifier {
                     continue;
@@ -115,7 +115,7 @@ impl Planner<'_> {
                 let at = (
                     holder_name(token.holder),
                     token.field,
-                    format!("{:?}", token.form),
+                    token.form,
                     written_text(&source, text, &token),
                 );
                 let n = seen.entry(at.clone()).or_default();

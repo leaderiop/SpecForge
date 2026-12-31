@@ -125,16 +125,19 @@ pub fn resolve_imports(
                         did_you_mean: close.map(str::to_string),
                     });
                     let refused = import.path.as_str().contains(REFUSED);
-                    diagnostic.suggestion = Some(match (close, refused) {
-                        (Some(m), false) => format!("did you mean '{}'?", m),
-                        (Some(m), true) => format!("{SLASHED}: did you mean '{m}'?"),
-                        (None, true) => SLASHED.to_string(),
-                        (None, false) => {
-                            "a use path names a project source: a .spec file under the spec \
+                    diagnostic.suggestion = Some(
+                        match (close, refused) {
+                            (Some(m), false) => format!("did you mean '{}'?", m),
+                            (Some(m), true) => format!("{SLASHED}: did you mean '{m}'?"),
+                            (None, true) => SLASHED.to_string(),
+                            (None, false) => {
+                                "a use path names a project source: a .spec file under the spec \
                              root, not excluded and not under a skipped directory"
-                                .to_string()
+                                    .to_string()
+                            }
                         }
-                    });
+                        .into(),
+                    );
                     diagnostics.push(diagnostic);
                 }
             }

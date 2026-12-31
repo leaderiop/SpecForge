@@ -25,7 +25,7 @@ impl Home {
         let dir = tempfile::tempdir().expect("a temp home");
         let bin = dir.path().join("bin");
         std::fs::create_dir_all(&bin).expect("bin");
-        let binary = std::env::var_os("SPECFORGE_BIN").expect("SPECFORGE_BIN");
+        let binary = crate::harness::specforge_bin();
         std::os::unix::fs::symlink(binary, bin.join("specforge")).expect("a symlink");
         Home { dir }
     }
@@ -105,6 +105,17 @@ pub fn has_command(p: &Project, host: &str, route: &str) -> bool {
 /// Runs the installed `command` through `sh -c`, as the host does: the project root as the directory, `HOME` the
 /// test's, `specforge` first on `PATH`, `stdin` the event; its calls held to [`WORK`], not the hook's timeout.
 pub fn run_installed(p: &Project, command: &str, stdin: &str, home: &Home) -> Run {
+    run_installed_within(p, command, stdin, home, WORK)
+}
+
+/// [`run_installed`] with its calls held to `work` wasm instructions.
+pub fn run_installed_within(
+    p: &Project,
+    command: &str,
+    stdin: &str,
+    home: &Home,
+    work: u64,
+) -> Run {
     use std::io::Write;
     let path = format!(
         "{}:{}",
@@ -112,7 +123,7 @@ pub fn run_installed(p: &Project, command: &str, stdin: &str, home: &Home) -> Ru
         std::env::var("PATH").unwrap_or_default()
     );
     let mut child = Command::new("sh")
-        .env("SPECFORGE_WASM_FUEL", WORK.to_string())
+        .env("SPECFORGE_WASM_FUEL", work.to_string())
         .arg("-c")
         .arg(command)
         .current_dir(p.root())

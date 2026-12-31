@@ -11,6 +11,7 @@
 //! negotiated.
 
 use serde_json::{Value, json};
+use specforge_common::written_json::Json;
 
 use crate::lifecycle::{MODERN_PROTOCOL_VERSIONS, Revision, server_info};
 use crate::protocol::method::Method;
@@ -89,29 +90,28 @@ fn requested_version(params: &Value) -> Result<&'static str, JsonRpcError> {
         .find(|v| *v == requested)
         .ok_or_else(|| {
             JsonRpcError::new(UNSUPPORTED_PROTOCOL_VERSION, "Unsupported protocol version")
-                .with_data(json!({ "supported": MODERN_PROTOCOL_VERSIONS, "requested": requested }))
+                .with_data(json!({
+                    "supported": MODERN_PROTOCOL_VERSIONS,
+                    "requested": specforge_common::remedy::printable(requested).to_string(),
+                }))
         })
 }
 
 /// A successful result as the revision gives it: `resultType`, the server
 /// in `_meta`, and the caching hints on a list or a read.
 fn decorate(mut response: JsonRpcResponse, method: &str) -> JsonRpcResponse {
-    let Some(Value::Object(result)) = response.result.as_mut() else {
+    let Some(result) = response.result.as_mut().and_then(Json::members_mut) else {
         return response;
     };
-    result
-        .entry("resultType")
-        .or_insert_with(|| Value::from("complete"));
-    let meta = result.entry("_meta").or_insert_with(|| json!({}));
-    if let Some(meta) = meta.as_object_mut() {
-        meta.insert(
-            SERVER_INFO_META.into(),
-            serde_json::to_value(server_info()).unwrap_or_default(),
-        );
+    result.or_insert("resultType", Json::String("complete".into()));
+    let meta = result.or_insert("_meta", json!({}).into());
+    if let Some(meta) = meta.members_mut() {
+        let info = serde_json::to_value(server_info()).unwrap_or_default();
+        meta.insert(SERVER_INFO_META, info.into());
     }
     if crate::protocol::method::cacheable(method) {
-        result.insert("ttlMs".into(), Value::from(0));
-        result.insert("cacheScope".into(), Value::from("private"));
+        result.insert("ttlMs", Value::from(0).into());
+        result.insert("cacheScope", Json::String("private".into()));
     }
     response
 }

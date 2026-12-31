@@ -6,20 +6,41 @@ use super::STALE_REVISION;
 use crate::revision::{ABSENT, of_bytes, of_file};
 use crate::{Caller, OpError, OpErrorKind};
 use specforge_common::SourceRoot;
+use specforge_common::remedy::Data;
 use specforge_project::CompiledProject;
 use std::collections::BTreeMap;
 
+/// What a stale plan's refusal says: the host's digest of the file, and the file when the project holds it, are data
+/// (D-29(3)); what only the plan wrote, its own digest and a file that is not there, is prose to a model (D-33(4)).
+#[derive(serde::Serialize)]
+struct Stale<'a, File> {
+    current: Data<&'a str>,
+    file: File,
+    planned: &'a str,
+}
+
 /// A plan made over `planned` of `file`, which is `current`.
 pub(super) fn stale(file: &str, planned: &str, current: &str) -> OpError {
-    OpError::new(
+    let refused = OpError::new(
         OpErrorKind::Conflict,
         STALE_REVISION,
         format!(
             "the plan was made over {file} at {planned}, which is now {current}; nothing was written"
         ),
     )
-    .with_suggestion("run the command again over the project as it is now")
-    .with_data(serde_json::json!({"file": file, "planned": planned, "current": current}))
+    .with_suggestion("run the command again over the project as it is now");
+    match current == ABSENT {
+        true => refused.with_data(&Stale {
+            current: Data(current),
+            file,
+            planned,
+        }),
+        false => refused.with_data(&Stale {
+            current: Data(current),
+            file: Data(file),
+            planned,
+        }),
+    }
 }
 
 /// Every file of `files` is, in the compile `project` holds, at the revision the plan names.

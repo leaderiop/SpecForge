@@ -7,10 +7,9 @@ Matt Pocock engineering skills are installed at `~/.agents/skills/` (user scope,
 `domain-modeling`, `wayfinder`, `tdd`, `code-review`, `improve-codebase-architecture`,
 `diagnosing-bugs`, `handoff`, `pr`, `retro`, and others.
 
-Project skills (the `.spec` DSL authoring skills `specforge-*`, the architecture and diagram
-skills) live in `.claude/skills/`. This repository's own `spec/` runs on `@gsd/core` and `@code/core`
-(ADR 0374); the `specforge-*` DSL skills teach the old `@specforge/*` builtins' kinds, which the example
-projects and `integrations/rust/spec` still load.
+Project skills (the architecture and diagram skills) live in `.claude/skills/`. This repository's own
+`spec/` runs on `@gsd/core` and `@code/core` (ADR 0374). Writing `.spec` files is taught by the
+[authoring guide](docs/guides/authoring-spec-files.md) and the `specforge` MCP server.
 
 Configuration (created by `/setup-matt-pocock-skills`):
 

@@ -1,5 +1,5 @@
 use super::compiled_support::{
-    built, exported, exported_as, query_document, specs, trace_document,
+    built, built_on_gsd, exported, exported_as, query_document, specs, trace_document,
 };
 use specforge_ops::read::export::Format;
 use specforge_test_macros::test as specforge_test;
@@ -161,11 +161,11 @@ behavior gamma "G" { contract "first" features [alpha] }
 
 #[specforge_test(requirement = "FEATURE-130")]
 fn trace_follows_edges_across_entity_kinds() {
-    let (_project, compiled) = built(&[("main.spec", specs::CROSS_REF)]);
+    let (_project, compiled) = built_on_gsd(&[("main.spec", specs::CROSS_KIND)]);
 
-    let parsed = trace_document(&compiled, "graph_validation");
+    let parsed = trace_document(&compiled, "01");
 
-    assert_eq!(parsed["entity_id"], "graph_validation");
+    assert_eq!(parsed["entity_id"], "v1/01");
     let links = |direction: &str| -> BTreeSet<(String, String, String, u64)> {
         parsed[direction]
             .as_array()
@@ -184,20 +184,23 @@ fn trace_follows_edges_across_entity_kinds() {
     let link = |id: &str, kind: &str, label: &str, depth: u64| {
         (id.to_string(), kind.to_string(), label.to_string(), depth)
     };
-    // Upstream crosses behavior and failure_mode, each under its owning
-    // field: validate_graph -features-> graph_validation,
-    // resolve_refs -features-> graph_validation,
-    // unresolved_ref -mitigations-> resolve_refs.
+    // Upstream crosses phase and decision, each under its owning field:
+    // 02 -depends_on-> 01, base -phase-> 01.
     assert_eq!(
         links("upstream"),
         BTreeSet::from([
-            link("validate_graph", "behavior", "features", 1),
-            link("resolve_refs", "behavior", "features", 1),
-            link("unresolved_ref", "failure_mode", "mitigations", 2),
+            link("v1/02", "phase", "depends_on", 1),
+            link("v1/01/base", "decision", "phase", 1),
         ])
     );
-    // Nothing leaves the feature: the other side is derived, not written.
-    assert_eq!(links("downstream"), BTreeSet::new());
+    // Downstream crosses requirement and milestone.
+    assert_eq!(
+        links("downstream"),
+        BTreeSet::from([
+            link("CROSS-01", "requirement", "requirements", 1),
+            link("v1", "milestone", "milestone", 1),
+        ])
+    );
 }
 
 #[specforge_test(requirement = "FEATURE-001")]
@@ -243,18 +246,13 @@ invariant inv_a "I" { guarantee "always" }
 
 #[specforge_test(requirement = "FEATURE-057")]
 fn dot_export_all_entity_kinds_as_nodes() {
-    let (_project, compiled) = built(&[("main.spec", specs::MULTI_EXTENSION)]);
+    let (_project, compiled) = built_on_gsd(&[("main.spec", specs::ROADMAP)]);
 
     let stdout = exported_as(&compiled, Format::Dot);
     assert!(stdout.contains("digraph"));
 
-    // Check some entity IDs are present as nodes
-    for id in &[
-        "parse_input",
-        "fast_parsing",
-        "use_treesitter",
-        "parser_crash",
-    ] {
+    // One entity of each kind is present as a node
+    for id in &["PARSE-01", "v1/01", "v1/01/parse_first", "\"v1\""] {
         assert!(stdout.contains(id), "DOT should contain node '{}'", id);
     }
 }
@@ -279,7 +277,7 @@ failure_mode fm "FM" { severity 1 occurrence 1 detection 1 cause "x" effect "y" 
 
 #[specforge_test(requirement = "FEATURE-006")]
 fn dot_export_deterministic_output() {
-    let (_project, compiled) = built(&[("main.spec", specs::MULTI_EXTENSION)]);
+    let (_project, compiled) = built_on_gsd(&[("main.spec", specs::ROADMAP)]);
 
     let stdout1 = exported_as(&compiled, Format::Dot);
     let stdout2 = exported_as(&compiled, Format::Dot);

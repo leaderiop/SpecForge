@@ -1,6 +1,6 @@
 ---
 source: crates/surfaces/cli/tests/check_surfaces.rs
-expression: "normalized(&doc, dir.path())"
+expression: "normalized(&doc, dir.root())"
 ---
 {
   "exit": 1,
@@ -26,6 +26,17 @@ expression: "normalized(&doc, dir.path())"
       },
       "suggestion": "a use path names a project source: a .spec file under the spec root, not excluded and not under a skipped directory",
       "title": "Import resolution failed"
+    },
+    {
+      "code": "I204",
+      "column": null,
+      "file": null,
+      "line": null,
+      "message": "not in a git repository: nothing is judged against history",
+      "severity": "Info",
+      "span": null,
+      "suggestion": null,
+      "title": "Nothing judged against history"
     }
   ]
 }

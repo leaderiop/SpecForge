@@ -10,14 +10,29 @@
 //!
 //! `hover_and_inspect_agree_on_every_entity` is the linked parity test: on
 //! every entity of both projects the hover and inspect report the same
-//! standing, coverage, references and diagnostics.
+//! standing, coverage, references and diagnostics. Neither holds a testable
+//! entity, an exempt one, a method or an annotation (no surviving builtin
+//! declares a testable kind), so it also runs on a third project served in
+//! process, `@test/checks`, and asserts each of those was compared.
 //!
-//! cyc holds two behaviors, `alpha` and `beta`, that depend on each other
-//! (a reference cycle, W061, which names both in its data).
+//! cyc holds two phases of milestone `v1.0`, Alpha (`01`) and Beta (`02`), that depend on each
+//! other: a dependency cycle (gsd/E102 on each) and a reference cycle (W061, which names both).
 
 use serde_json::{Value, json};
+use specforge_extension_sdk::prelude::*;
+use specforge_lsp::changes::Change;
+use specforge_lsp::editor::{Editor, WorkDone};
+use specforge_lsp::reaction::Reaction;
+use specforge_lsp::{LspState, answers};
 use specforge_mcp::testing::Served;
+use specforge_project::{RuntimeSource, SharedRuntime};
+use specforge_wasm::testing::InProcessRuntime;
 use std::path::Path;
+use std::sync::Arc;
+use tokio::sync::RwLock;
+use tower_lsp::lsp_types::{
+    Diagnostic, FileSystemWatcher, Hover, HoverContents, MessageType, Position, Url,
+};
 
 use crate::coverage_corpus::project;
 use crate::parity::normalized;
@@ -25,18 +40,16 @@ use crate::support::TestProject;
 use crate::support::lsp::Client;
 use crate::support::pairing::{mcp_calls, served};
 
-/// The entities of fx1 the views are pinned on.
-const FX1: [&str; 6] = [
-    "login",
-    "logout",
-    "Status",
-    "signin",
-    "Payload",
-    "no_lost_login",
+/// The entities of fx1 the views are pinned on: each snapshot's name, then the entity.
+const FX1: [(&str, &str); 4] = [
+    ("login", "login"),
+    ("logout", "logout"),
+    ("reset_password", "reset_password"),
+    ("phase", "v1.0/01"),
 ];
 
-/// The entities of cyc the views are pinned on.
-const CYC: [&str; 2] = ["alpha", "beta"];
+/// The entities of cyc the views are pinned on: each snapshot's name, then the phase.
+const CYC: [(&str, &str); 2] = [("alpha", "v1.0/01"), ("beta", "v1.0/02")];
 
 /// A scratch copy of `fixtures/navigation/cyc` (its spec root is the
 /// project root).
@@ -51,8 +64,10 @@ fn inspect(entity_id: &str) -> Value {
 }
 
 /// The 0-based position of `id`'s declaration name in `text`: the line
-/// whose second word is `id`, one character into the name.
+/// whose second word is `id`'s last segment (phase `v1.0/01` is declared
+/// `phase 01`), one character into the name.
 fn declaration(text: &str, id: &str) -> (u32, u32) {
+    let id = id.rsplit('/').next().unwrap();
     text.lines()
         .enumerate()
         .find_map(|(line, l)| {
@@ -101,19 +116,22 @@ fn inspect_today() {
     let mut fx1 = served(project("fx1"));
     let root_buf = fx1.root().to_path_buf();
     let root = root_buf.as_path();
-    let mut calls: Vec<Value> = FX1.iter().map(|id| inspect(id)).collect();
+    let mut calls: Vec<Value> = FX1.iter().map(|(_, id)| inspect(id)).collect();
     calls.push(inspect("ghost"));
     let results = mcp_calls(&mut fx1, &calls);
-    for (id, result) in FX1.iter().chain(["ghost"].iter()).zip(&results) {
-        insta::assert_snapshot!(format!("inspect_fx1_{id}"), normalized(result, root));
+    // Positive control: requirement `login` carries its computed `proof`.
+    assert_eq!(results[0]["fields"]["proof"], "not_run", "{}", results[0]);
+    let names = FX1.iter().map(|(name, _)| *name).chain(["ghost"]);
+    for (name, result) in names.zip(&results) {
+        insta::assert_snapshot!(format!("inspect_fx1_{name}"), normalized(result, root));
     }
 
     let mut cyc = served(cyc());
     let root_buf = cyc.root().to_path_buf();
     let root = root_buf.as_path();
-    let calls: Vec<Value> = CYC.iter().map(|id| inspect(id)).collect();
-    for (id, result) in CYC.iter().zip(mcp_calls(&mut cyc, &calls)) {
-        insta::assert_snapshot!(format!("inspect_cyc_{id}"), normalized(&result, root));
+    let calls: Vec<Value> = CYC.iter().map(|(_, id)| inspect(id)).collect();
+    for ((name, _), result) in CYC.iter().zip(mcp_calls(&mut cyc, &calls)) {
+        insta::assert_snapshot!(format!("inspect_cyc_{name}"), normalized(&result, root));
     }
 }
 
@@ -134,30 +152,31 @@ fn hover_today() {
     let root_buf = fx1.root().to_path_buf();
     let root = root_buf.as_path();
     let text = std::fs::read_to_string(root.join("spec/main.spec")).unwrap();
-    let mut positions: Vec<(u32, u32)> = FX1.iter().map(|id| declaration(&text, id)).collect();
-    // `signin` inside `login`'s `features [signin]`.
-    positions.push((2, 13));
+    let mut positions: Vec<(u32, u32)> = FX1.iter().map(|(_, id)| declaration(&text, id)).collect();
+    // `login` inside phase `01`'s `requirements [login, logout]`.
+    positions.push((7, 21));
     let markdown = hovers(root, "spec/main.spec", &positions);
     let names = FX1
         .iter()
-        .map(|id| format!("hover_fx1_{id}"))
-        .chain(["hover_fx1_signin_reference".to_string()]);
+        .map(|(name, _)| format!("hover_fx1_{name}"))
+        .chain(["hover_fx1_login_reference".to_string()]);
     for (name, markdown) in names.zip(markdown) {
         insta::assert_snapshot!(name, markdown);
     }
 
     let cyc = cyc();
     let root = cyc.root();
-    let markdown = hovers(root, "a.spec", &[(0, 10), (3, 10)]);
-    for (id, markdown) in CYC.iter().zip(markdown) {
-        insta::assert_snapshot!(format!("hover_cyc_{id}"), markdown);
+    // One character into `01` of `phase 01` and `02` of `phase 02`.
+    let markdown = hovers(root, "a.spec", &[(3, 7), (12, 7)]);
+    for ((name, _), markdown) in CYC.iter().zip(markdown) {
+        insta::assert_snapshot!(format!("hover_cyc_{name}"), markdown);
     }
 }
 
 // ── Parity ──────────────────────────────────────────────────────────────
 
 /// The code a hover line names: the text between its first `**` pair
-/// (`**W006** · …`, `- [**I048**](…) …`, `- **X900** …`).
+/// (`**W061** · …`, `- [**E003**](…) …`, `- **X900** …`).
 fn code_of(line: &str) -> String {
     let start = line.find("**").unwrap() + 2;
     let end = start + line[start..].find("**").unwrap();
@@ -202,9 +221,14 @@ fn strings(value: &Value) -> Vec<String> {
         .collect()
 }
 
-/// Every entity of the project at `root` (its spec in `file`): its hover at
-/// its declaration name and `specforge.inspect` report the same facts.
-fn assert_hover_and_inspect_agree(served: &mut Served, file: &str) {
+/// Where a parity check reads the hovers: [`hovers`] from the real backend, or [`hovers_in`].
+type Hovers<'a> = &'a dyn Fn(&Path, &str, &[(u32, u32)]) -> Vec<String>;
+
+/// Every entity of the project at `root` (its spec in `file`): its hover at its declaration name
+/// (from `hovers`) and `specforge.inspect` report the same facts. What was compared beyond the
+/// references and diagnostics every entity has: `testable`, `exempt: <reason>`, `methods <id>`
+/// and `annotated <path>`, one per entity that has it.
+fn assert_hover_and_inspect_agree(served: &mut Served, file: &str, hovers: Hovers) -> Vec<String> {
     let root_buf = served.root().to_path_buf();
     let root = root_buf.as_path();
     let listed = mcp_calls(
@@ -225,6 +249,7 @@ fn assert_hover_and_inspect_agree(served: &mut Served, file: &str) {
     let text = std::fs::read_to_string(root.join(file)).unwrap();
     let positions: Vec<(u32, u32)> = ids.iter().map(|id| declaration(&text, id)).collect();
     let hovered = hovers(root, file, &positions);
+    let mut compared = Vec::new();
 
     for ((id, inspect), hover) in ids.iter().zip(&inspected).zip(&hovered) {
         let sections: Vec<&str> = hover.split("\n\n---\n\n").collect();
@@ -243,6 +268,9 @@ fn assert_hover_and_inspect_agree(served: &mut Served, file: &str) {
             inspect["testable"] == true,
             "{id}: testable\n{hover}"
         );
+        if inspect["testable"] == true {
+            compared.push("testable".to_string());
+        }
 
         // Every entity has a Coverage line: inspect's status first, then the
         // reason an exempt entity is exempt (obligated).
@@ -258,6 +286,7 @@ fn assert_hover_and_inspect_agree(served: &mut Served, file: &str) {
                 "its kind need not declare obligations"
             };
             assert_eq!(*line, format!("{start} · {reason}"), "{id}");
+            compared.push(format!("exempt: {reason}"));
         }
 
         // The references: each direction's ids, and their counts together.
@@ -281,6 +310,9 @@ fn assert_hover_and_inspect_agree(served: &mut Served, file: &str) {
         let methods = inspect["methods"].as_array().map_or(0, Vec::len);
         let listed = section("**Methods**").map_or(0, |s| s.lines().count() - 1);
         assert_eq!(listed, methods, "{id}: methods\n{hover}");
+        if methods > 0 {
+            compared.push(format!("methods {id}"));
+        }
         for (path, annotations) in inspect["annotations"].as_object().into_iter().flatten() {
             if path.contains('.') {
                 continue;
@@ -299,6 +331,7 @@ fn assert_hover_and_inspect_agree(served: &mut Served, file: &str) {
                 .find(|l| l.starts_with(&format!("- `{path}` = ")))
                 .unwrap_or_else(|| panic!("{id}: no line for `{path}`\n{hover}"));
             assert!(line.ends_with(&spelled), "{id}: {line} vs {spelled}");
+            compared.push(format!("annotated {path}"));
         }
 
         // The diagnostics: those under the cursor and those listed, as a
@@ -317,12 +350,169 @@ fn assert_hover_and_inspect_agree(served: &mut Served, file: &str) {
         reported.sort();
         assert_eq!(shown, reported, "{id}: diagnostics\n{hover}");
     }
+    compared
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-025")]
 #[specforge_test_macros::test(requirement = "FEATURE-064")]
 #[specforge_test_macros::test(requirement = "FEATURE-130")]
 fn hover_and_inspect_agree_on_every_entity() {
-    assert_hover_and_inspect_agree(&mut served(project("fx1")), "spec/main.spec");
-    assert_hover_and_inspect_agree(&mut served(cyc()), "a.spec");
+    assert_hover_and_inspect_agree(&mut served(project("fx1")), "spec/main.spec", &hovers);
+    assert_hover_and_inspect_agree(&mut served(cyc()), "a.spec", &hovers);
+
+    // What no surviving builtin declares (a testable kind, an exempting field), served in process.
+    let checks = checks_project();
+    let runtime: SharedRuntime = checks.served().cloned().unwrap();
+    let compared = assert_hover_and_inspect_agree(
+        &mut Served::initialized(checks),
+        "a.spec",
+        &hovers_in(runtime),
+    );
+    for expected in [
+        "testable",
+        "exempt: it owes none (a union or an exempting field)",
+        "exempt: its kind need not declare obligations",
+        "methods alpha",
+        "annotated owner",
+    ] {
+        assert!(
+            compared.iter().any(|c| c == expected),
+            "{expected}: {compared:?}"
+        );
+    }
+}
+
+/// The coverage view lists what stats counts as testable, and an entity's status is its standing's
+/// whatever a recorded report says (ADR 0394 D5): the read views' coverage contract, on the
+/// testable kind the shipped builtins lack.
+#[specforge_test_macros::test(requirement = "FEATURE-064")]
+#[specforge_test_macros::test(requirement = "FEATURE-130")]
+fn the_coverage_rows_are_what_stats_counts_and_a_report_moves_no_status() {
+    let mut served = Served::initialized(checks_project());
+    let stats = served.tool("specforge.stats", json!({}));
+    let rows = served.tool("specforge.coverage", json!({}))["entities"].clone();
+    let ids: Vec<&str> = rows
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row["entity_id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, ["alpha", "beta"], "{rows}");
+    assert_eq!(stats["testable_count"], 2, "{stats}");
+
+    let root = served.root().to_path_buf();
+    let mut alpha_status = |recorded: Option<&str>| {
+        if let Some(status) = recorded {
+            let tests = json!([{"name": "alpha_test", "status": status, "verify": "alpha runs"}]);
+            let report = json!({"runner": "fixture", "results": {"alpha": {"tests": tests}}});
+            std::fs::write(root.join("specforge-report.json"), report.to_string()).unwrap();
+        }
+        let rows = served.tool("specforge.coverage", json!({"entity_id": "alpha"}));
+        rows["entities"][0]["status"].as_str().unwrap().to_string()
+    };
+    for recorded in [None, Some("failed"), Some("passed")] {
+        assert_eq!(alpha_status(recorded), "uncovered", "{recorded:?}");
+    }
+}
+
+// ── A testable kind, in process ─────────────────────────────────────────
+
+const CHECKS: &str = "@test/checks";
+
+/// `@test/checks`: `check` is testable (verify kind `unit`) and owes obligations (W909 on no
+/// `verify`) unless its `abstract` is set; `note` is testable and owes none.
+fn checks() -> InProcessRuntime {
+    InProcessRuntime::new().with(|| {
+        let mut c = ContributionsBuilder::new(ExtensionMeta::new(CHECKS, "1.0.0"));
+        c.kind("check", |k| {
+            k.keyword("check")
+                .testable(true)
+                .supports_verify(true)
+                .verify_kinds(&["unit"]);
+            k.field("owner", |f| {
+                f.field_type(FieldType::String);
+            });
+            k.field("abstract", |f| {
+                f.field_type(FieldType::Bool).exempts_obligations();
+            });
+        });
+        c.kind("note", |k| {
+            k.keyword("note").testable(true).supports_verify(true);
+        });
+        c.rule("W909", |r| {
+            r.check(CheckKind::NoVerifyStatements)
+                .target_kind("check")
+                .field("verify")
+                .severity(ValidationSeverity::Warning)
+                .message_template("{kind} '{id}' declares no verify obligations");
+        });
+        c.code("W909", |d| {
+            d.title("No verify obligations")
+                .explanation("A check declares none.");
+        });
+        c
+    })
+}
+
+/// a.spec on `@test/checks`: `alpha` declares an obligation, a method and an annotated field;
+/// `beta` owes obligations and declares none (W909); `gamma` is abstract (exempt, obligated);
+/// `delta` is a note (exempt, not obligated).
+fn checks_project() -> TestProject {
+    TestProject::new()
+        .enabling(&[CHECKS])
+        .serving(checks())
+        .file(
+            "a.spec",
+            concat!(
+                "check alpha \"Alpha\" {\n  owner \"ops\" @reviewed \"yes\"\n",
+                "  method run(x: Int) -> Bool\n  verify unit \"alpha runs\"\n}\n\n",
+                "check beta \"Beta\" {\n}\n\n",
+                "check gamma \"Gamma\" {\n  abstract true\n}\n\n",
+                "note delta \"Delta\" {\n}\n",
+            ),
+        )
+}
+
+/// [`hovers`] from the LSP's own reaction and answers, the project's extensions run by `runtime`:
+/// the backend serves only the project's component runtime.
+fn hovers_in(runtime: SharedRuntime) -> impl Fn(&Path, &str, &[(u32, u32)]) -> Vec<String> {
+    move |root, file, positions| {
+        let state = Arc::new(RwLock::new(LspState::new()));
+        let source = RuntimeSource::Fixed(Some(Arc::clone(&runtime)));
+        let mut reaction = Reaction::new(Silent, Arc::clone(&state), source);
+        reaction.open(Some(root.to_path_buf()));
+        let path = root.join(file);
+        let uri = Url::from_file_path(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        state.blocking_write().open_document(&uri, &text, 1);
+        reaction.react(Change::Edited(vec![uri.clone()]));
+        let state = state.blocking_read();
+        positions
+            .iter()
+            .map(|&(line, character)| {
+                match answers::hover(&state, &uri, Position { line, character }) {
+                    Some(Hover {
+                        contents: HoverContents::Markup(markup),
+                        ..
+                    }) => markup.value,
+                    other => format!("{other:?}"),
+                }
+            })
+            .collect()
+    }
+}
+
+/// An editor that shows nothing: the hover is all this harness reads.
+struct Silent;
+
+impl Editor for Silent {
+    fn publish(&mut self, _: Url, _: Vec<Diagnostic>, _: Option<i32>) {}
+    fn watch(&mut self, _: &[FileSystemWatcher]) -> Result<(), String> {
+        Ok(())
+    }
+    fn log(&mut self, _: MessageType, _: String) {}
+    fn progress(&mut self, _: WorkDone) {}
+    fn refresh_tokens(&mut self) {}
+    fn refresh_lenses(&mut self) {}
+    fn graph_changed(&mut self) {}
 }

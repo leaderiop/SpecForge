@@ -173,7 +173,7 @@ fn findings(report: &DoctorReport) -> Vec<(String, String, String)> {
         .map(|f| {
             let status = serde_json::to_value(f.status).unwrap();
             (
-                f.code.clone(),
+                f.code.to_string(),
                 f.check.clone(),
                 status.as_str().unwrap().to_string(),
             )
@@ -197,7 +197,7 @@ fn doctor_reports_every_setup_diagnostic_the_environment_reports() {
                     Severity::Warning => "warn",
                     _ => "info",
                 };
-                (d.code.clone(), d.message.clone(), status.to_string())
+                (d.code.clone(), d.message.to_string(), status.to_string())
             })
             .collect();
         expected.sort();

@@ -5,6 +5,7 @@
 
 mod answers;
 mod changes;
+mod client_display;
 mod code_action_contracts;
 mod code_action_resolve;
 mod code_actions;
@@ -13,13 +14,19 @@ mod completion;
 mod computed;
 mod concurrency;
 mod config_document;
+mod config_publication;
 mod contracts;
 mod cursor;
+mod data_exact;
+mod declared_values;
 mod defaults;
+mod display_hover;
+mod display_table;
 mod document;
 mod document_links;
 mod duplicates;
 mod e2e;
+mod ends;
 mod field_references;
 mod follow;
 mod format_forms;
@@ -59,6 +66,7 @@ mod session_graph;
 mod settings;
 mod snippets;
 mod sources;
+mod spec_root_log;
 mod stale;
 mod state;
 mod token_agreement;
@@ -66,10 +74,6 @@ mod typed_members;
 mod union_title;
 mod use_bindings;
 mod watchers;
-
-/// The pre-swap root project, frozen as a corpus (ADR 0374 D8): its project file loads the builtins the old kinds
-/// come from, so the tests that need those kinds open it rather than the repository's root.
-pub const OLD_PROJECT: &str = "fixtures/old-spec";
 
 /// The frozen project's spec root, the old kinds' syntax.
 pub const OLD_SPEC: &str = "fixtures/old-spec/spec";

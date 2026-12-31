@@ -1,11 +1,11 @@
 //! The outline prints a rule's code as a diagnostic does (ADR 0286).
 
 use serde_json::Value;
+use specforge_common::remedy::Reader;
 use specforge_emitter::outline::{
     DependencyDepth, OutlineDetail, OutlineFormat, OutlineOptions, export,
 };
-use specforge_protocol_types::ExtensionDeclaration;
-use specforge_wasm::protocol::load_declaration;
+use specforge_protocol_types::{ExtensionDeclaration, ValidationRuleDescriptor};
 
 fn rules(declaration: ExtensionDeclaration) -> Value {
     let outline = export(
@@ -15,23 +15,34 @@ fn rules(declaration: ExtensionDeclaration) -> Value {
             detail: OutlineDetail::All,
             deps: DependencyDepth::Full,
         },
+        Reader::Program,
     );
     let outline: Value = serde_json::from_str(&outline).unwrap();
     outline["extensions"][0]["validation_rules"].clone()
 }
 
+/// A declaration named `name` with one rule, W176 (a code `@specforge/checks` owns).
+fn declaring_w176(name: &str) -> ExtensionDeclaration {
+    let mut declaration = ExtensionDeclaration::default();
+    declaration.handshake.name = name.into();
+    declaration.handshake.version = "1.0.0".into();
+    declaration.validation_rules = vec![ValidationRuleDescriptor {
+        code: "W176".into(),
+        message_template: "{id} is too large to check".into(),
+        check: "judged".into(),
+        ..Default::default()
+    }];
+    declaration
+}
+
 #[test]
 fn a_third_party_rule_code_is_qualified_and_a_first_party_one_is_bare() {
-    let runtime = specforge_component::ComponentRuntime::new();
-    let names = vec!["@specforge/product".to_string()];
-    specforge_component::builtins::load_builtins_for(&runtime, &names).unwrap();
-    let product = load_declaration(&runtime, "@specforge/product")
-        .unwrap()
-        .declaration;
-    let local = product.validation_rules[0].code.clone();
-    let mut third_party = product.clone();
-    third_party.handshake.name = "@acme/lint".into();
-
-    assert_eq!(rules(third_party)[0]["code"], format!("acme.lint/{local}"));
-    assert_eq!(rules(product)[0]["code"], local);
+    assert_eq!(
+        rules(declaring_w176("@acme/lint"))[0]["code"],
+        "acme.lint/W176"
+    );
+    assert_eq!(
+        rules(declaring_w176("@specforge/checks"))[0]["code"],
+        "W176"
+    );
 }

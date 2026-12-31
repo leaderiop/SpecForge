@@ -30,7 +30,7 @@ impl Scene {
         fs::create_dir_all(&outside).unwrap();
         fs::write(
             proj.join("specforge.json"),
-            r#"{"name":"p","version":"0.1.0","extensions":["@specforge/software"]}"#,
+            r#"{"name":"p","version":"0.1.0","extensions":["@code/core","@specforge/checks"]}"#,
         )
         .unwrap();
         fs::write(

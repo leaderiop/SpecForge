@@ -1,7 +1,7 @@
 //! The VS Code client's manifest and sources: every setting, view, script,
 //! command and flag they name is one the client provides and the CLI answers.
 
-use crate::docs_truth::manifest_domain_kinds;
+use crate::support::pinned::{authored_kinds, surviving};
 use crate::support::{Cli, TestProject};
 use specforge_repo_root::repo_root;
 use std::collections::BTreeSet;
@@ -137,9 +137,9 @@ fn vscode_extension_builds_every_flag_as_a_literal() {
 /// search the editor command means) is not on it (ADR 0249 D4).
 #[test]
 fn vscode_extension_calls_only_the_commands_it_means() {
-    const CALLED: [&str; 12] = [
-        "analyze", "add", "check", "doctor", "explain", "export", "init", "model", "outline",
-        "remove", "stats", "trace",
+    const CALLED: [&str; 11] = [
+        "add", "check", "doctor", "explain", "export", "init", "model", "outline", "remove",
+        "stats", "trace",
     ];
     let called: BTreeSet<String> = vscode_cli_calls()
         .iter()
@@ -335,79 +335,78 @@ fn vscode_client_asks_only_what_the_server_answers() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
-/// The init and add pickers offer the builtins that declare kinds a person writes, each with those
-/// kinds, as `builtin-vocabulary.json` lists them: every kind keyword there names each builtin that
-/// declares it (ADR 0369), and the kind is credited to all of them (ADR 0268 D5). The client keeps
-/// the list because Initialize Project runs before a project exists, and this pin fails the moment
-/// a builtin gains or loses a kind. A collector-written kind (ADR 0327) is never authored, so a
-/// builtin declaring only those (`@code/core`) is not offered: the runner pack that writes them
-/// brings it as a peer.
+/// The init and add pickers offer what the CLI `init` enables (ADR 0394 D10): the packs and runner packs it
+/// writes for a Cargo project and for a vitest project, plus every surviving builtin that declares kinds a person
+/// writes, described by those kinds. The client keeps the list because Initialize Project runs before a project
+/// exists, so the expected set is taken from the built binary's `init` and the pinned declarations, and the pin
+/// fails the moment either moves.
 #[test]
-fn vscode_pickers_offer_the_builtins_that_declare_kinds() {
+fn vscode_pickers_offer_what_the_cli_init_enables() {
+    use specforge_component::builtins::BUILTINS;
     use std::collections::BTreeMap;
     let commands = vscode_sources()
         .into_iter()
         .find(|(name, _)| name == "commands.ts")
         .expect("commands.ts")
         .1;
-    // Each `label: "@…"` and the `description: "…"` that follows it (maybe on the next line): every
-    // builtin that declares authored kinds, `@gsd/core` among them (ADR 0373 D7).
+    // Each `label: "@…"` and the `description: "…"` that follows it (maybe on the next line).
     let quoted_after = |text: &str, key: &str| -> Option<String> {
         let rest = &text[text.find(key)? + key.len()..];
         let rest = rest.trim_start().strip_prefix('"')?;
         Some(rest[..rest.find('"')?].to_string())
     };
-    let mut offered: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut offered: BTreeMap<String, String> = BTreeMap::new();
     for (at, _) in commands.match_indices("label: \"@") {
         let tail = &commands[at..];
         let label = quoted_after(tail, "label:").expect("a label");
         let description = quoted_after(tail, "description:").expect("a description");
-        offered.insert(label, description.split(", ").map(str::to_string).collect());
+        offered.insert(label, description);
     }
-    let vocabulary: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(
-            repo_root().join("crates/runtime/component/data/builtin-vocabulary.json"),
-        )
-        .expect("builtin-vocabulary.json"),
-    )
-    .expect("valid vocabulary JSON");
-    // The collector-written kinds, from the pinned declarations the vocabulary is generated from.
-    let mut collected: BTreeSet<String> = BTreeSet::new();
-    let pinned = repo_root().join("crates/runtime/component/tests/declarations");
-    for dir in std::fs::read_dir(pinned).expect("the pinned declarations") {
-        let entities = dir
-            .expect("a declaration dir")
-            .path()
-            .join("describe_entities.json");
-        let Ok(text) = std::fs::read_to_string(entities) else {
-            continue;
-        };
-        let entities: serde_json::Value = serde_json::from_str(&text).expect("valid entities JSON");
-        collected.extend(
-            entities["items"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter(|kind| kind["writer"] == "collector")
-                .filter_map(|kind| kind["name"].as_str().map(str::to_string)),
-        );
-    }
-    let mut declared: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    for (kind, builtins) in vocabulary["kinds"].as_object().expect("kinds") {
-        if collected.contains(kind) {
-            continue;
-        }
-        for builtin in builtins
-            .as_array()
-            .expect("the builtins that declare the kind")
-        {
-            declared
-                .entry(builtin.as_str().expect("builtin name").to_string())
-                .or_default()
-                .insert(kind.clone());
+
+    // The extensions the built binary's `init` writes where `file` holds `text` (as init_detected.rs builds them).
+    let init = |file: &str, text: &str| -> Vec<String> {
+        let dir = TestProject::new().without_config();
+        std::fs::write(dir.root().join(file), text).unwrap();
+        Cli::on(&dir)
+            .bare_command(&["init", "--name", "demo"])
+            .assert()
+            .success();
+        let written = std::fs::read_to_string(dir.root().join("specforge.json")).unwrap();
+        let json: serde_json::Value = serde_json::from_str(&written).unwrap();
+        serde_json::from_value(json["extensions"].clone()).unwrap()
+    };
+    let mut expected: BTreeSet<String> = init("Cargo.toml", "").into_iter().collect();
+    expected.extend(init(
+        "package.json",
+        r#"{"devDependencies":{"vitest":"^5.0.0"}}"#,
+    ));
+    let mut kinds_of: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for builtin in &surviving() {
+        let kinds = authored_kinds(std::slice::from_ref(builtin));
+        if !kinds.is_empty() {
+            expected.insert(builtin.name.to_string());
+            kinds_of.insert(builtin.name.to_string(), kinds);
         }
     }
-    assert_eq!(offered, declared, "the Initialize Project picker");
+    assert!(
+        expected.contains("@gsd/core") && expected.contains("@code/core"),
+        "the expected set lost its anchors: {expected:?}"
+    );
+    let labels: BTreeSet<String> = offered.keys().cloned().collect();
+    assert_eq!(labels, expected, "the Initialize Project picker");
+    for (label, description) in &offered {
+        match kinds_of.get(label) {
+            Some(kinds) => assert_eq!(
+                &description
+                    .split(", ")
+                    .map(str::to_string)
+                    .collect::<BTreeSet<_>>(),
+                kinds,
+                "{label}'s description lists its authored kinds"
+            ),
+            None => assert!(!description.trim().is_empty(), "{label} has no description"),
+        }
+    }
 
     // The Add Extension picker lists the same builtins.
     let add = &commands[commands
@@ -419,10 +418,19 @@ fn vscode_pickers_offer_the_builtins_that_declare_kinds() {
         .filter(|w| w.starts_with('@'))
         .map(str::to_string)
         .collect();
-    assert_eq!(
-        listed,
-        declared.keys().cloned().collect::<BTreeSet<_>>(),
-        "the Add Extension picker"
+    assert_eq!(listed, expected, "the Add Extension picker");
+
+    // Every quoted `@…` literal of commands.ts names a surviving builtin.
+    let names: Vec<&str> = BUILTINS.iter().map(|builtin| builtin.name).collect();
+    let stale: Vec<&str> = commands
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .filter(|w| w.starts_with('@') && !names.contains(w))
+        .collect();
+    assert!(
+        stale.is_empty(),
+        "commands.ts names no surviving builtin: {stale:?}"
     );
 }
 
@@ -433,7 +441,9 @@ fn vscode_pickers_offer_the_builtins_that_declare_kinds() {
 fn vscode_tree_and_graph_read_the_language_server() {
     let problems: Vec<_> = vscode_sources()
         .iter()
-        .filter(|(n, _)| n == "entity-tree.ts" || n == "graph-webview.ts")
+        .filter(|(n, _)| {
+            ["entity-tree.ts", "graph-webview.ts", "graph-script.ts"].contains(&n.as_str())
+        })
         .flat_map(|(n, t)| {
             let mut found = lines_with(n, t, "cliOutput(");
             found.extend(lines_with(n, t, "entityDegree.set("));
@@ -448,14 +458,19 @@ fn vscode_graph_panel_reads_every_field_the_client_posts() {
     let text =
         std::fs::read_to_string(repo_root().join("integrations/vscode/src/graph-webview.ts"))
             .expect("read graph-webview.ts");
+    // The page's script is graph-script.ts; the panel writes its source into the page's inline script.
+    let script =
+        std::fs::read_to_string(repo_root().join("integrations/vscode/src/graph-script.ts"))
+            .expect("read graph-script.ts");
     let start = text
         .find("<script nonce")
         .expect("the panel's inline script");
     let end = start + text[start..].find("</script>").expect("its end");
-    let (script, client) = (
-        &text[start..end],
-        format!("{}{}", &text[..start], &text[end..]),
+    assert!(
+        text[start..end].contains("${graphScript.toString()}"),
+        "the panel's inline script runs graph-script.ts"
     );
+    let client = format!("{}{}", &text[..start], &text[end..]);
     let mut problems = Vec::new();
     for (at, _) in client.match_indices("postMessage({") {
         let body = &client[at + "postMessage({".len()..];
@@ -478,28 +493,86 @@ fn vscode_graph_panel_reads_every_field_the_client_posts() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
+/// Kind names that are also everyday TypeScript and VS Code API keys (`context: vscode.ExtensionContext`,
+/// `source: e.source`): ordinary client code names them, so they do not count toward a kind table.
+const CLIENT_WORDS: [&str; 9] = [
+    "artifact", "context", "edge", "pattern", "project", "review", "source", "summary", "task",
+];
+
+/// A table keyed by kinds in `text`: three or more distinct `kinds` (outside [`CLIENT_WORDS`]) named as `k:`, `"k"`
+/// or `'k'`, `k` a whole word, within ten consecutive lines. A table is contiguous; the same names spread over a file
+/// are not one.
+fn kind_table_problems(kinds: &BTreeSet<String>, name: &str, text: &str) -> Vec<String> {
+    let whole = |line: &str, pattern: &str| {
+        line.match_indices(pattern).any(|(at, _)| {
+            !line[..at]
+                .chars()
+                .next_back()
+                .is_some_and(|c| c.is_alphanumeric() || c == '_')
+        })
+    };
+    let named: Vec<Vec<&String>> = text
+        .lines()
+        .map(|line| {
+            kinds
+                .iter()
+                .filter(|k| !CLIENT_WORDS.contains(&k.as_str()))
+                .filter(|k| {
+                    [format!("{k}:"), format!("\"{k}\""), format!("'{k}'")]
+                        .iter()
+                        .any(|p| whole(line, p))
+                })
+                .collect()
+        })
+        .collect();
+    (0..named.len())
+        .find_map(|start| {
+            let window: BTreeSet<&String> = named[start..named.len().min(start + 10)]
+                .iter()
+                .flatten()
+                .copied()
+                .collect();
+            (window.len() >= 3).then(|| {
+                format!(
+                    "{name}:{}: kinds {window:?} are named as keys or literals within ten lines",
+                    start + 1
+                )
+            })
+        })
+        .into_iter()
+        .collect()
+}
+
 /// A kind's icon, colour and order come from its declared symbol kind
-/// (ADR 0268 D4): no source keeps a table keyed by three or more builtin kinds.
+/// (ADR 0268 D4): no source keeps a table keyed by the authored kinds of the surviving builtins.
 #[test]
 fn vscode_client_keeps_no_kind_table() {
-    let kinds = manifest_domain_kinds();
-    let mut problems = Vec::new();
-    for (name, text) in vscode_sources() {
-        let named: Vec<&String> = kinds
-            .iter()
-            .filter(|k| {
-                [format!("{k}:"), format!("\"{k}\""), format!("'{k}'")]
-                    .iter()
-                    .any(|p| text.contains(p.as_str()))
-            })
-            .collect();
-        if named.len() >= 3 {
-            problems.push(format!(
-                "{name}: kinds {named:?} are named as keys or literals"
-            ));
-        }
-    }
+    let kinds = authored_kinds(&surviving());
+    let problems: Vec<String> = vscode_sources()
+        .iter()
+        .flat_map(|(name, text)| kind_table_problems(&kinds, name, text))
+        .collect();
     assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+#[test]
+fn a_planted_kind_table_is_caught() {
+    let kinds = authored_kinds(&surviving());
+    let rows: String = kinds
+        .iter()
+        .filter(|k| !CLIENT_WORDS.contains(&k.as_str()))
+        .take(3)
+        .map(|k| format!("  {k}: 1,\n"))
+        .collect();
+    let planted = format!("const icons = {{\n{rows}}};\n");
+    assert_eq!(kind_table_problems(&kinds, "planted.ts", &planted).len(), 1);
+}
+
+#[test]
+fn client_keys_that_are_kind_names_make_no_kind_table() {
+    let kinds = authored_kinds(&surviving());
+    let client = "const edge = {\n  context: ctx,\n  source: e.source,\n  summary: text,\n  transport: t,\n};\n";
+    assert!(kind_table_problems(&kinds, "client.ts", client).is_empty());
 }
 
 fn specforge_help(args: &[&str]) -> String {
@@ -517,10 +590,11 @@ fn specforge_help(args: &[&str]) -> String {
 }
 
 /// The VS Code extension shells out to the CLI. Every subcommand it names
-/// must exist, and every `--flag` it passes must be one that subcommand
-/// takes; otherwise the editor command fails at runtime with nothing to
-/// show (it called `specforge inspect` and `specforge list`, neither of
-/// which exists).
+/// must exist, every `--flag` it passes must be one that subcommand
+/// takes, and the literal arguments it passes before any flag must not be
+/// refused as usage (exit 2, as `analyze <unknown pass>` is); otherwise the
+/// editor command fails at runtime with nothing to show (it called
+/// `specforge inspect` and `specforge list`, neither of which exists).
 #[test]
 fn vscode_extension_invokes_only_existing_cli_commands() {
     let calls = vscode_cli_calls();
@@ -558,6 +632,24 @@ fn vscode_extension_invokes_only_existing_cli_commands() {
                 problems.push(format!(
                     "{}: `specforge {sub}` takes no `{name}` flag",
                     call.site
+                ));
+            }
+        }
+        let positional: Vec<&str> = call
+            .args
+            .iter()
+            .skip(1)
+            .map_while(|a| a.as_deref().filter(|a| !a.starts_with("--")))
+            .collect();
+        if !positional.is_empty() {
+            let argv: Vec<&str> = std::iter::once(sub.as_str()).chain(positional).collect();
+            let run = Cli::on(&TestProject::new()).run(&argv);
+            if run.code == 2 {
+                problems.push(format!(
+                    "{}: `specforge {}` is refused: {}",
+                    call.site,
+                    argv.join(" "),
+                    run.stderr.lines().next().unwrap_or_default()
                 ));
             }
         }

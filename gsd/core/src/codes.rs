@@ -415,6 +415,22 @@ pub static CODES: &[Code] = &[
         Severity::Warning,
     ),
     code(
+        "E325",
+        "Criterion already holds at HEAD",
+        "A task's baseline notation [HEAD=<value> EXPECT<op><value>] does not already hold at HEAD, unless it records GUARD MUTATION: <ref>",
+        "plan",
+        Severity::Error,
+        Severity::Error,
+    ),
+    code(
+        "W326",
+        "Baseline not checked",
+        "A task's criteria hold no free-form `# baseline at HEAD:` comment and no baseline notation that cannot be read",
+        "plan",
+        Severity::Warning,
+        Severity::Warning,
+    ),
+    code(
         "E507",
         "Verify command names no failing direction",
         "Each task's verify commands name their failing direction (fails_when), one statement per automated",

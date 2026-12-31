@@ -5,6 +5,9 @@ mod parse;
 #[cfg(unix)]
 mod prune;
 
+mod features;
+mod gsd_parts;
+
 const CI: &str = ".github/workflows/ci.yml";
 const BOOTSTRAP: &str = ".github/workflows/bootstrap.yml";
 
@@ -326,6 +329,7 @@ fn every_job_has_a_budget_under_its_timeout() {
             "tests",
             "effect-plane",
             "windows-subset",
+            "windows-collector",
             "dogfood",
             "cache-prune",
             "bootstrap"
@@ -333,7 +337,8 @@ fn every_job_has_a_budget_under_its_timeout() {
     );
 }
 
-/// The timeouts are the decided ones: a job fits its budget by getting faster, never by a longer timeout.
+/// The timeouts are the decided ones: a job fits its budget by getting faster, never by a longer timeout. `ci` went
+/// to 45 minutes once (ADR 0395) and is back at 40 since the gsd shard runs in three parts (ADR 0396).
 #[test]
 fn the_timeouts_are_the_decided_ones() {
     let decided = [
@@ -342,6 +347,7 @@ fn the_timeouts_are_the_decided_ones() {
         ("tests", 30),
         ("effect-plane", 30),
         ("windows-subset", 30),
+        ("windows-collector", 30),
         ("dogfood", 20),
         ("cache-prune", 10),
         ("bootstrap", 45),
@@ -360,7 +366,7 @@ fn the_timeouts_are_the_decided_ones() {
     assert_eq!(found, decided);
 }
 
-/// The Windows job runs the named subset (ADR 0375 D4): the three filters as written, and line endings and long
+/// The Windows job runs the named subset (ADR 0375 D4, amended by ADR 0394): the two filters as written, and line endings and long
 /// paths set before the checkout.
 #[test]
 fn the_windows_leg_runs_the_named_subset() {
@@ -370,7 +376,8 @@ fn the_windows_leg_runs_the_named_subset() {
         .iter()
         .filter(|job| job.key("runs-on").as_deref() == Some("windows-latest"))
         .collect();
-    assert_eq!(windows.len(), 1, "one job runs on windows-latest");
+    let ids: Vec<&str> = windows.iter().map(|job| job.id).collect();
+    assert_eq!(ids, ["windows-subset", "windows-collector"]);
     let steps = windows[0].steps();
     let runs: Vec<String> = steps
         .iter()
@@ -379,7 +386,6 @@ fn the_windows_leg_runs_the_named_subset() {
     for filter in [
         "cargo nextest run --no-fail-fast -p gate -E 'test(/^checked_tree::/)'",
         "cargo nextest run --no-fail-fast -p specforge-component --lib -E 'test(/user_compile_cache/)'",
-        "cargo nextest run --no-fail-fast -p xtask --bin absorb --test absorb_e2e",
     ] {
         assert!(
             runs.iter().any(|run| run == filter),
@@ -400,6 +406,36 @@ fn the_windows_leg_runs_the_named_subset() {
     assert!(
         config.is_some_and(|config| config < checkout),
         "no bash step sets core.autocrlf false and core.longpaths true before the checkout"
+    );
+}
+
+/// The collector machine's runner tests run on both systems of the effect plane, and on Windows in a job of their own:
+/// the build they need takes either other Windows job past its budget (ADR 0375 D4).
+#[test]
+fn the_collectors_runner_tests_have_a_windows_job_of_their_own() {
+    let workflow = read(CI);
+    let command =
+        r#"cargo nextest run -p specforge-ops --lib -E "test(/^analysis::collect::process::/)""#;
+    let ran: Vec<(String, Option<String>)> = jobs(&workflow)
+        .iter()
+        .flat_map(|job| {
+            let steps = job.steps();
+            steps
+                .iter()
+                .filter(|step| step.key("run").as_deref() == Some(command))
+                .map(|step| (job.id.to_string(), step.key("if").map(String::from)))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert_eq!(
+        ran,
+        [
+            (
+                "effect-plane".to_string(),
+                Some("runner.os != 'Windows'".to_string())
+            ),
+            ("windows-collector".to_string(), None)
+        ]
     );
 }
 
@@ -459,7 +495,7 @@ fn only_ci_and_perf_save_a_cache() {
                 );
                 let save_if = step.with("save-if");
                 let save_if = save_if.as_deref();
-                if save_if == Some(main) {
+                if save_if == Some(main) || save_if.and_then(restore_only_flag).is_some() {
                     ci_savers += 1;
                 } else {
                     assert_eq!(
@@ -510,8 +546,9 @@ fn matrix(entries: &[(&str, Option<&str>)]) -> String {
 }
 
 /// The `ci.yml` cache keys: one prefix in the workflow's env, read by every rust-cache step; every step keyed by a
-/// `shared-key` alone; six savers, each its own key, saved only on main; `dogfood` restores the specs shard's key and
-/// saves nothing (ADR 0375 D1).
+/// `shared-key` alone; seven savers, each its own key, saved only on main; the gsd shard's native part saves its own
+/// key and its two cli halves share one, which the first saves and the second restores (ADR 0396); `dogfood` restores
+/// the specs shard's key and saves nothing (ADR 0375 D1).
 #[test]
 fn every_cache_step_is_keyed_once_under_the_workflow_prefix() {
     let workflow = read(CI);
@@ -528,7 +565,8 @@ fn every_cache_step_is_keyed_once_under_the_workflow_prefix() {
         savers,
         [
             "lint",
-            "gsd-crates",
+            "gsd-native",
+            "gsd-cli",
             "specs",
             "build",
             "effect-plane",
@@ -540,7 +578,14 @@ fn every_cache_step_is_keyed_once_under_the_workflow_prefix() {
         .filter(|key| !key.saves)
         .map(|key| (key.at.as_str(), key.key.as_str()))
         .collect();
-    assert_eq!(restored, [("job `dogfood`", "specs")]);
+    assert_eq!(
+        restored,
+        [
+            ("job `ci` (matrix entry `shard: gsd`)", "gsd-cli"),
+            ("job `windows-collector`", "windows-subset"),
+            ("job `dogfood`", "specs")
+        ]
+    );
 }
 
 /// A workflow keyed once under its prefix has no finding: a literal key over a matrix of runners is one key (rust-cache

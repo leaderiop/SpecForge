@@ -1,4 +1,4 @@
-//! Ported from gsd-core v1.19.0 tests/hooks-opt-in.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 tests/hooks-opt-in.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! The suite spawns the three bash hooks (`validate-commit`, `phase-boundary`, `session-state`) in a temp project. Here
 //! `validate_commit` is a function of the message the kernel extracts and the raw command, so a case is ported when
@@ -370,3 +370,29 @@ const SKIPPED: &[(&str, &str)] = &[
         "runtime: the script's bounded scan window for options after a large command; this port has no scan window",
     ),
 ];
+
+/// ACCEPTANCE's "Not verified" counts this suite's cases and the divergences its skips name.
+#[test]
+fn acceptance_counts_the_suites_cases_and_divergences() {
+    const WORDS: [&str; 6] = ["zero", "one", "two", "three", "four", "five"];
+    let cases = accounting::cases(SUITE).len();
+    let tags: std::collections::BTreeSet<&str> = SKIPPED
+        .iter()
+        .filter_map(|(_, why)| why.strip_prefix("diverges: [")?.split(']').next())
+        .collect();
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../parity/ACCEPTANCE.md");
+    let acceptance = std::fs::read_to_string(path)
+        .expect("ACCEPTANCE.md")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    for stated in [
+        format!("`hooks-opt-in.test.cjs` ({cases} cases)"),
+        format!("or one of {} divergences", WORDS[tags.len()]),
+    ] {
+        assert!(
+            acceptance.contains(&stated),
+            "ACCEPTANCE does not state \"{stated}\""
+        );
+    }
+}

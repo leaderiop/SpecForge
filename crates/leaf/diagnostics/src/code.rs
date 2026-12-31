@@ -87,6 +87,17 @@ impl std::fmt::Display for Code {
 
 /// A core `A###` code: an analyze finding whose pass sets the severity per
 /// finding (`specforge_common::Diagnostic::graded`).
+///
+/// Only a core code has its level set by its pass; an extension's entry
+/// with one is a compile error:
+///
+/// ```compile_fail,E0080
+/// specforge_diagnostics::catalog! {
+///     A099: SetByPass checks,
+///         "A graded check finding",
+///         "A finding whose pass sets the level.";
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct GradedCode {
     id: &'static str,

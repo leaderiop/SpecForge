@@ -158,7 +158,7 @@ fn an_unknown_scope_is_refused_on_scope() {
     }
 }
 
-/// No scope, an empty scope and `overview` each answer every kind's guide.
+/// No scope, an empty scope and `overview` each answer the guides of the kinds an agent infers.
 #[specforge_test(requirement = "FEATURE-053")]
 fn the_overview_is_no_scope_or_its_own_name() {
     let mut state = make_state_with_kind("behavior", Some("guide text"));
@@ -346,6 +346,163 @@ fn workflow_scope_lists_tools_and_kinds() {
     assert!(kinds.contains(&Value::from("behavior")));
 }
 
+/// The test extension declaring `widget`, a kind an agent writes, `ledger`, which only a person writes (ADR 0289),
+/// `journal`, a record of the work no agent infers from a codebase (ADR 0397 D8), `seal`, a person's record, which
+/// reads as the record, and `gauge`, facts a collector writes (ADR 0327).
+fn widget_ledger_and_journal() -> TestExtension {
+    TestExtension::named("@specforge/test").declaring(|c| {
+        c.kind("widget", |k| {
+            k.description("A test widget entity");
+        });
+        c.kind("ledger", |k| {
+            k.description("A test ledger entity a person writes")
+                .human();
+        });
+        c.kind("journal", |k| {
+            k.description("A test journal entity: a record of the work, which no agent infers")
+                .never_inferred();
+        });
+        c.kind("seal", |k| {
+            k.description("A test seal entity: a person's record")
+                .human()
+                .never_inferred();
+        });
+        c.kind("gauge", |k| {
+            k.description("A test gauge fact a collector writes")
+                .collected(&["g"]);
+        });
+    })
+}
+
+/// Why the guide says no agent infers a record of the work, and a collector's facts.
+const RECORD: &str = "records of the work, written by their extension's commands";
+const FACTS: &str = "facts a collector writes with `specforge collect`, never a spec file";
+
+#[specforge_test(requirement = "FEATURE-054")]
+fn the_workflow_names_the_kinds_an_agent_infers() {
+    for (mut state, inferred_kinds, installed_kinds) in [
+        (
+            TestProject::new().serve(&[widget_ledger_and_journal()]),
+            vec!["widget"],
+            // Every installed kind but a collector's, whose facts are no spec file's.
+            vec!["widget", "ledger", "journal", "seal"],
+        ),
+        (TestProject::new().serve(&[]), vec![], vec![]),
+    ] {
+        let resp = infer(&mut state, json!({"scope": "workflow"}));
+        let instruction = resp["result"]["messages"][0]["content"]["text"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{resp}"));
+        let line = instruction
+            .lines()
+            .find(|line| line.starts_with("2. Identify entities"))
+            .unwrap_or_else(|| panic!("{instruction}"));
+        let payload = prompt_payload(&resp)["installed_kinds"].clone();
+        let installed: Vec<&str> = payload
+            .as_array()
+            .unwrap_or_else(|| panic!("{resp}"))
+            .iter()
+            .map(|kind| kind.as_str().unwrap())
+            .collect();
+        // The fixture serves exactly these kinds, so the empty case below is the one tested.
+        assert_eq!(installed, installed_kinds, "{payload}");
+        // The names between backticks: every odd piece of the line split at them.
+        let named: Vec<&str> = line.split('`').skip(1).step_by(2).collect();
+        assert_eq!(named, inferred_kinds, "{line}\n{payload}");
+        if inferred_kinds.is_empty() {
+            assert!(
+                line.contains(
+                    "no installed kind is one an agent infers from the codebase; add an extension"
+                ),
+                "{line}"
+            );
+        }
+    }
+}
+
+/// The `kind` of each object in `list`.
+fn kind_names(list: &Value) -> Vec<&str> {
+    list.as_array()
+        .unwrap_or_else(|| panic!("{list}"))
+        .iter()
+        .map(|kind| kind["kind"].as_str().unwrap())
+        .collect()
+}
+
+#[specforge_test(requirement = "FEATURE-053")]
+fn the_overview_names_the_kinds_no_agent_infers_apart() {
+    let mut state = TestProject::new().serve(&[widget_ledger_and_journal()]);
+    let resp = infer(&mut state, json!({}));
+    let payload = prompt_payload(&resp);
+    assert_eq!(kind_names(&payload["kinds"]), ["widget"], "{payload}");
+    assert_eq!(
+        kind_names(&payload["not_inferred"]),
+        ["ledger", "journal", "seal", "gauge"],
+        "{payload}"
+    );
+    let whys: Vec<&str> = payload["not_inferred"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|kind| kind["why"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        whys,
+        ["only a person writes them", RECORD, RECORD, FACTS],
+        "{payload}"
+    );
+    let instruction = resp["result"]["messages"][0]["content"]["text"]
+        .as_str()
+        .unwrap();
+    assert!(instruction.contains("not_inferred"), "{instruction}");
+}
+
+#[specforge_test(requirement = "FEATURE-053")]
+fn the_kind_scope_of_a_record_asks_for_no_inference() {
+    let mut state = TestProject::new().serve(&[widget_ledger_and_journal()]);
+    let resp = infer(&mut state, json!({"scope": "kind:journal"}));
+    let payload = prompt_payload(&resp);
+    assert_eq!(payload["kind"], "journal", "{payload}");
+    assert_eq!(payload["not_inferred"], RECORD);
+    let instruction = resp["result"]["messages"][0]["content"]["text"]
+        .as_str()
+        .unwrap();
+    assert!(
+        instruction.starts_with("Agents do not infer 'journal' entities"),
+        "{instruction}"
+    );
+    assert!(!instruction.contains("You are inferring"), "{instruction}");
+
+    // A person's record reads as the record; a collector's kind is no kind to infer either.
+    for (kind, why) in [("seal", RECORD), ("gauge", FACTS)] {
+        let resp = infer(&mut state, json!({"scope": format!("kind:{kind}")}));
+        assert_eq!(prompt_payload(&resp)["not_inferred"], why, "{resp}");
+        let instruction = resp["result"]["messages"][0]["content"]["text"]
+            .as_str()
+            .unwrap();
+        assert!(
+            instruction.starts_with(&format!(
+                "Agents do not infer '{kind}' entities from a codebase: {why}."
+            )),
+            "{instruction}"
+        );
+    }
+
+    let widget = prompt_payload(&infer(&mut state, json!({"scope": "kind:widget"})));
+    assert!(widget.get("not_inferred").is_none(), "{widget}");
+}
+
+#[specforge_test(requirement = "FEATURE-053")]
+fn the_file_scope_and_the_plan_leave_out_the_kinds_no_agent_infers() {
+    let mut state = TestProject::new()
+        .file("src/w.rs", "pub fn w() {}\n")
+        .serve(&[widget_ledger_and_journal()]);
+    let file = prompt_payload(&infer(&mut state, json!({"scope": "file:src/w.rs"})));
+    assert_eq!(kind_names(&file["kinds"]), ["widget"], "{file}");
+    let plan = plan_payload(&mut state, json!({"scope": "plan"}));
+    assert_eq!(kind_names(&plan["kind_priorities"]), ["widget"], "{plan}");
+}
+
 #[specforge_test(requirement = "FEATURE-053")]
 fn plan_scope_caps_file_lists_at_50() {
     let mut state = plan_state_with_sources(60);
@@ -447,7 +604,7 @@ fn file_scope_lists_the_entities_anchored_to_the_file() {
     assert_eq!(content["match_mode"], "none");
 }
 
-/// A project on disk, compiled with `@specforge/software` and `@code/core`: behavior
+/// A project on disk, compiled with `@specforge/checks`, `@gsd/core` and `@code/core`: requirement
 /// `alpha` declared in `spec/main.spec`, named by the item `login` collected at `src/login.rs:1`;
 /// `src/other.rs` anchors nothing.
 fn anchored_project() -> (McpServer, tempfile::TempDir) {
@@ -458,13 +615,13 @@ fn anchored_project() -> (McpServer, tempfile::TempDir) {
     std::fs::write(
         root.join("specforge.json"),
         json!({"name": "probe", "version": "0.1.0", "spec_root": "spec",
-               "extensions": ["@specforge/software", "@code/core"]})
+               "extensions": ["@specforge/checks", "@gsd/core", "@code/core"]})
         .to_string(),
     )
     .unwrap();
     std::fs::write(
         root.join("spec/main.spec"),
-        "behavior alpha \"Alpha\" {\n  contract \"first\"\n}\n",
+        "requirement alpha \"Alpha\" {\n  text     \"first\"\n  category \"auth\"\n  tier     v2\n}\n",
     )
     .unwrap();
     std::fs::write(root.join("src/login.rs"), "pub fn login() {}\n").unwrap();
@@ -510,13 +667,7 @@ fn entity_ids(entities: &Value) -> Vec<String> {
 #[specforge_test(requirement = "FEATURE-053")]
 fn infer_file_scope_agrees_with_find_spec_for_source() {
     let (mut server, _dir) = anchored_project();
-    for spelling in [
-        "src/login.rs",
-        "./src/login.rs",
-        "src\\login.rs",
-        "src",
-        "login.rs",
-    ] {
+    for spelling in ["src/login.rs", "./src/login.rs", "src", "login.rs"] {
         let infer = prompt_payload(&infer(
             &mut server,
             json!({"scope": format!("file:{spelling}")}),
@@ -529,9 +680,12 @@ fn infer_file_scope_agrees_with_find_spec_for_source() {
         assert_eq!(infer["match_mode"], tool["match_mode"], "{spelling}");
         assert_eq!(entity_ids(&tool["entities"]), ["alpha"], "{spelling}");
     }
+    // a separator on Windows, a character of a name elsewhere
+    let tool = find_spec_for_source(&mut server, "src\\login.rs");
+    assert_eq!(entity_ids(&tool["entities"]).is_empty(), cfg!(not(windows)));
     let tool = find_spec_for_source(&mut server, "src/login.rs");
     let alpha = &tool["entities"][0];
-    assert_eq!(alpha["kind"], "behavior");
+    assert_eq!(alpha["kind"], "requirement");
     assert_eq!(alpha["line"], 1);
     assert_eq!(alpha["fact_id"], "rust:probe::login");
 }

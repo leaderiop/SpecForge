@@ -1,6 +1,6 @@
 use crate::notes::Notes;
 use crate::outcome::{Exit, OutputFormat, Refusal};
-use crate::terminal::{Terminal, out};
+use crate::terminal::{Stream, Terminal};
 use specforge_ops::read::plan::{AgentPlan, PlanOutcome};
 use specforge_ops::read::trace::{
     Ask, Partial, RouteTrace, Trace, TraceChain, TraceLink, TraceOutcome, TraceRequest,
@@ -79,7 +79,9 @@ impl Args {
             Ok(Ask::Plan(plan)) => {
                 let outcome = specforge_ops::read::plan::check(&view, plan);
                 match self.asked_or_json() {
-                    OutputFormat::Human => out!(terminal, "{}", plan_text(&outcome)),
+                    OutputFormat::Human => {
+                        terminal.write_document(Stream::Out, &plan_text(&outcome))
+                    }
                     OutputFormat::Json => terminal.json(&outcome),
                 }
                 return Exit::of_verdict(outcome.ok);
@@ -94,7 +96,9 @@ impl Args {
         // A read's notices are written under every format; the outcome then decides the document's.
         let outcome = Notes::new(terminal, self.asked_or_json()).noticed(traced);
         match self.format_of(&outcome) {
-            OutputFormat::Human => out!(terminal, "{}", trace_text(&outcome, self.partial())),
+            OutputFormat::Human => {
+                terminal.write_document(Stream::Out, &trace_text(&outcome, self.partial()))
+            }
             OutputFormat::Json => terminal.json(&outcome),
         }
         Exit::Passed
@@ -139,17 +143,24 @@ fn plan_text(outcome: &PlanOutcome) -> String {
     if outcome.resolved_entries.is_empty() {
         text.push_str("resolved: none\n");
     } else {
-        text.push_str(&format!(
+        text.push_str(&crate::shown::held(format_args!(
             "resolved: {}\n",
             outcome.resolved_entries.join(", ")
-        ));
+        )));
     }
     if outcome.gaps.is_empty() {
         text.push_str("gaps: none\n");
     } else {
-        text.push_str(&format!("gaps ({}):\n", outcome.gaps.len()));
+        text.push_str(&crate::shown::held(format_args!(
+            "gaps ({}):\n",
+            outcome.gaps.len()
+        )));
         for gap in &outcome.gaps {
-            text.push_str(&format!("  - {}: {}\n", gap.kind.as_str(), gap.context));
+            text.push_str(&crate::shown::held(format_args!(
+                "  - {}: {}\n",
+                gap.kind.as_str(),
+                gap.context
+            )));
         }
     }
     text.push_str(if outcome.ok {
@@ -186,18 +197,18 @@ fn route_text(route: &RouteTrace, partial: Partial) -> String {
 fn chain_text(chain: &TraceChain) -> String {
     let mut out = format!("{} [{}]\n", chain.entity_id, chain.entity_kind);
     let section = |out: &mut String, name: &str, links: &[TraceLink], arrow: fn(&str) -> String| {
-        out.push_str(&format!("  {name}:\n"));
+        out.push_str(&crate::shown::held(format_args!("  {name}:\n")));
         if links.is_empty() {
             out.push_str("    (none)\n");
         }
         for link in links {
-            out.push_str(&format!(
+            out.push_str(&crate::shown::held(format_args!(
                 "    {} {} [{}] (depth {})\n",
                 arrow(&link.edge_label),
                 link.entity_id,
                 link.entity_kind,
                 link.depth
-            ));
+            )));
         }
     };
     section(&mut out, "upstream", &chain.upstream, |l| format!("<-{l}-"));
@@ -207,14 +218,14 @@ fn chain_text(chain: &TraceChain) -> String {
     if !chain.missing.is_empty() {
         out.push_str("  missing:\n");
         for link in &chain.missing {
-            out.push_str(&format!(
+            out.push_str(&crate::shown::held(format_args!(
                 "    MISSING {} -{}-> [{}]{} (depth {})\n",
                 link.from,
                 link.edge_label,
                 link.expected_kind,
                 if link.required { " required" } else { "" },
                 link.depth
-            ));
+            )));
         }
     }
     out
@@ -229,15 +240,15 @@ mod tests {
     fn plan(ok: bool, resolved: &[&str], gaps: Vec<PlanGap>) -> PlanOutcome {
         PlanOutcome {
             ok,
-            resolved_entries: resolved.iter().map(ToString::to_string).collect(),
+            resolved_entries: resolved.iter().map(|id| (*id).into()).collect(),
             gaps,
         }
     }
 
     fn gap(kind: PlanGapKind, context: &str) -> PlanGap {
         PlanGap {
-            source: String::new(),
-            target: String::new(),
+            source: specforge_common::remedy::Data(String::new()),
+            target: specforge_common::remedy::Data(String::new()),
             kind,
             context: context.into(),
         }

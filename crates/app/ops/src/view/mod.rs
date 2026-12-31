@@ -13,8 +13,7 @@
 //! - one a test assembled in memory (`specforge_project::testing::Assembled`).
 //!
 //! The view says what its surface reports for the project. The project's
-//! recorded test report and the coverage computed from it are read at the
-//! root the project was compiled from and never in an ancestor directory;
+//! recorded test report is read at the root the project was compiled from and never in an ancestor directory;
 //! through the containment the view carries ([`ProjectView::bounded_by`], ADR 0183): over MCP
 //! only from inside that root, the call's.
 
@@ -32,7 +31,7 @@ use specforge_common::Diagnostic;
 use specforge_emitter::{GraphProtocolSchema, generate_schema};
 use specforge_graph::Graph;
 use specforge_installed::{Installed, LockState};
-use specforge_project::coverage::{ProjectCoverage, Recorded, ReportError, TestReport};
+use specforge_project::report::{ReportError, TestReport};
 use specforge_project::{CompiledProject, Environment, SharedRuntime};
 use specforge_registry::{Disk, EntitySnapshot, RegistryBuild};
 
@@ -227,19 +226,6 @@ impl<'a> ProjectView<'a> {
         self.read_report(|disk| self.project.test_report(disk))
     }
 
-    /// The coverage rule over the graph's entity snapshot and the recorded
-    /// report, computed once per compile and report content.
-    pub fn coverage(&self) -> Result<Arc<ProjectCoverage>, OpError> {
-        self.recorded().map(|recorded| recorded.coverage)
-    }
-
-    /// The recorded report ([`Self::test_report`]) and the coverage computed
-    /// from it ([`Self::coverage`]), read together: one read of the report
-    /// file for a view that needs both.
-    pub fn recorded(&self) -> Result<Recorded, OpError> {
-        self.read_report(|disk| self.project.recorded(disk))
-    }
-
     /// What this view reads the project's files through (the recorded report, the schema cache, a
     /// typed edit's format configuration), and what a surface lends the call's caller (ADR 0183).
     pub fn containment(&self) -> &'a Containment {
@@ -338,14 +324,6 @@ mod tests {
         );
         let view = ProjectView::of(&compiled);
         assert!(std::ptr::eq(view.entities(), compiled.entities()));
-        let coverage = view.coverage().unwrap();
-        assert!(
-            coverage
-                .verdicts
-                .keys()
-                .eq(view.entities().records().iter().map(|r| &r.id)),
-            "the coverage scores the view's snapshot"
-        );
         assert_eq!(view.entities().kind_of("a"), Some("behavior"));
 
         // A graph assembled without a compile: the view takes one, once.
@@ -353,14 +331,6 @@ mod tests {
         let view = project.view();
         assert!(view.entities().is_empty());
         assert!(std::ptr::eq(view.entities(), view.entities()));
-        let coverage = view.coverage().unwrap();
-        assert!(
-            coverage
-                .verdicts
-                .keys()
-                .eq(view.entities().records().iter().map(|r| &r.id)),
-            "the coverage scores the view's snapshot"
-        );
     }
 
     #[specforge_test(requirement = "FEATURE-028")]
@@ -412,14 +382,12 @@ mod tests {
         let sub_project = Assembled::at(&sub);
         let at_sub = sub_project.view();
         assert!(at_sub.test_report().unwrap().is_none());
-        assert!(at_sub.coverage().unwrap().summary.test_results.is_none());
 
         let root_project = Assembled::at(project);
         let at_root = root_project.view();
         let error = at_root.test_report().unwrap_err();
         assert_eq!(error.code, "E045");
         assert_eq!(error.kind, crate::OpErrorKind::SchemaMismatch);
-        assert!(at_root.coverage().is_err());
 
         let rootless = root_project.rootless_view();
         assert!(rootless.test_report().unwrap().is_none());
@@ -454,15 +422,15 @@ mod tests {
         let project = Assembled::over(RegistryBuild::default());
         let bare = project.rootless_view();
         assert!(bare.reported().is_empty());
-        let warning = [Diagnostic::untyped("W002", Severity::Warning, "unused")];
+        let warning = [Diagnostic::untyped("W061", Severity::Warning, "a cycle")];
         let listed = bare.reporting(&warning);
-        assert_eq!(codes(&listed.reported()), ["W002"]);
+        assert_eq!(codes(&listed.reported()), ["W061"]);
 
         // What the surface adds comes after, whatever the view reports.
         let i017 = [Diagnostic::new(codes::I017, "not auto-promoted")];
         assert_eq!(
             codes(&listed.also_reporting(&i017).reported()),
-            ["W002", "I017"]
+            ["W061", "I017"]
         );
         let mut expected = compiled.diagnostics();
         expected.extend(i017.iter().cloned());

@@ -14,7 +14,9 @@ use specforge_ops::authoring::edit::{self, EditDocument, EditField};
 #[derive(Debug, Arguments)]
 pub struct Args {
     /// The edits, in order: each names its `op` (create, set, unset, append, remove, retitle, link,
-    /// unlink, add_verify, remove_verify or delete) and what it changes
+    /// unlink, add_verify, remove_verify or delete) and what it changes; add_verify and remove_verify
+    /// act on any kind, and on a kind that accepts no verify W158 reports the statements until
+    /// remove_verify removes them
     edits: Edits,
     /// Return the plan (files and diff) without changing any file
     dry_run: bool,

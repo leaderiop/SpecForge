@@ -5,7 +5,9 @@
 //! refused, ADR 0098), and writes
 //! one change: it enables builtins and installs local `.wasm` extensions through the lock plan
 //! `add` uses (ADR 0004 D3-e, ADR 0041, ADR 0065), judged once before any file is written, so it
-//! never writes an entry `specforge check` can't load. The modules, the lock, `specforge.json`,
+//! never writes an entry `specforge check` can't load. After the extensions it names it asks for
+//! the code packs of the project it finds in the directory, then the runner packs of its test
+//! runners, and nothing else (ADR 0349, ADR 0394 D10). The modules, the lock, `specforge.json`,
 //! `.gitignore` and the starter are put back together when any step fails. A registry extension
 //! needs a configured registry, which a project that doesn't exist yet can't have, so it is added
 //! afterwards with `specforge add`.
@@ -15,7 +17,8 @@ use crate::change;
 use crate::extension::{self, Also, LockPlan, Names, Place};
 use crate::{Caller, Containment, OpError, OpErrorKind, Refusal, Writes};
 use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::json;
+use specforge_common::remedy::{Data, starter};
 use specforge_common::shape::Shape;
 use specforge_common::{PROJECT_FILE, ProjectRoot, validate_project_name};
 use specforge_graph::FieldForms;
@@ -132,12 +135,12 @@ impl Outcome {
     /// The document both surfaces print.
     pub fn document(&self) -> InitDocument {
         InitDocument {
-            project_root: self.root.display().to_string(),
-            name: self.name.clone(),
-            version: self.version.clone(),
-            config_file: crate::config::CONFIG_FILE.to_string(),
-            starter_file: self.starter.clone(),
-            extensions_installed: self.extensions.clone(),
+            project_root: specforge_common::remedy::Data(self.root.display().to_string()),
+            name: specforge_common::remedy::Data(self.name.clone()),
+            version: specforge_common::remedy::Data(self.version.clone()),
+            config_file: specforge_common::remedy::Data(crate::config::CONFIG_FILE.to_string()),
+            starter_file: specforge_common::remedy::Data(self.starter.clone()),
+            extensions_installed: self.extensions.clone().into_iter().map(Data).collect(),
         }
     }
 }
@@ -147,20 +150,20 @@ impl Outcome {
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct InitDocument {
     /// The new project's root, absolute and canonical.
-    pub project_root: String,
-    pub name: String,
-    pub version: String,
+    pub project_root: Data<String>,
+    pub name: Data<String>,
+    pub version: Data<String>,
     /// `specforge.json`, relative to `project_root`.
-    pub config_file: String,
+    pub config_file: Data<String>,
     /// The starter ([`STARTER_NAME`] in the spec root), relative to `project_root`.
-    pub starter_file: String,
+    pub starter_file: Data<String>,
     /// The extensions enabled: builtins by name, local installs by the name
     /// they declare.
-    pub extensions_installed: Vec<String>,
+    pub extensions_installed: Vec<Data<String>>,
 }
 
 /// Scaffold the project `req` describes: validated first, its extension specifiers read, claimed and
-/// asked for through `extension::names`, as `add` does (E054, R-RES-003, E040; a registry package is E063 and a git source E064, both
+/// asked for through `extension::names`, as `add` does (E054, R-RES-003, E040, E028 for a retired package; a registry package is E063 and a git source E064, both
 /// before anything is written; the same way twice is enabled
 /// once, another way is `extension_conflict`, naming both), its lock plan judged once, then written as one change: the
 /// installed modules, `specforge.lock`, `specforge.json`, the `.gitignore` entries and the
@@ -206,11 +209,17 @@ pub fn init(req: &Request, runtime: &dyn WasmRuntime) -> Result<Outcome, Refusal
     let version = req.version.to_string();
 
     // The extensions it names, as `add` reads them: a relative local path is read from the
-    // directory init creates. The code packs of the project found there follow them, named as
-    // asked, so the lock plan judges them as it judges the rest (ADR 0349).
+    // directory init creates. The code packs of the project found there follow them, then the
+    // runner packs of its test runners, named as asked, so the lock plan judges them as it judges
+    // the rest (ADR 0349, ADR 0394 D10).
     let about = |error: OpError| error.about(InitField::Extensions);
     let mut asked = req.extensions.to_vec();
-    for pack in detected_packs(req.dir) {
+    // The caller's bound narrowed to the directory: the runner probes and the starter's formatting read through it.
+    let containment = req.caller.containment().narrowed(req.dir);
+    for pack in detected_packs(req.dir)
+        .into_iter()
+        .chain(detected_runners(req.dir, &containment))
+    {
         if !asked.iter().any(|named| named.trim() == pack) {
             asked.push(pack.to_string());
         }
@@ -235,16 +244,7 @@ pub fn init(req: &Request, runtime: &dyn WasmRuntime) -> Result<Outcome, Refusal
     if let Some(spec_root) = req.spec_root {
         document["spec_root"] = json!(spec_root);
     }
-    let mut plan = LockPlan::initializing(&installed, runtime, req.caller, document);
-    // Test obligations (`verify`) on software kinds come from @specforge/testing (ADR 0002), so
-    // enabling software enables it too; the project's test runners get the extensions that
-    // collect their results. The plan reads its companions when it is checked. The rules a
-    // software project states, `invariant`, are governance's (ADR 0280).
-    plan.accompany("@specforge/software", "@specforge/testing");
-    plan.accompany("@specforge/software", "@specforge/governance");
-    for runner in detected_runners(req.dir, &req.caller.containment().narrowed(req.dir)) {
-        plan.accompany("@specforge/testing", runner);
-    }
+    let plan = LockPlan::initializing(&installed, runtime, req.caller, document);
     // A registry package needs a registry, which a project that doesn't exist yet can't have.
     let (checked, answers) = names
         .ask(
@@ -274,7 +274,7 @@ pub fn init(req: &Request, runtime: &dyn WasmRuntime) -> Result<Outcome, Refusal
     // starter's spec ID is one `check` refuses (E014, E013), whatever is enabled (ADR 0189).
     let declared = declarations(&extensions, locals, runtime)?;
     let template = declared.iter().find_map(|declaration| {
-        let text = declaration.handshake.starter_template.clone()?;
+        let text = starter(&declaration.handshake)?;
         Some((declaration.handshake.name.clone(), text))
     });
     let build = specforge_registry::build_registries(declared);
@@ -305,7 +305,7 @@ pub fn init(req: &Request, runtime: &dyn WasmRuntime) -> Result<Outcome, Refusal
     // Each placeholder stands for the inside of a `.spec` string: `{project}` first, so a version that
     // writes `{project}` stays literal (ADR 0226).
     let (origin, text) = match &template {
-        Some((name, text)) => (Some(name.as_str()), text.as_str()),
+        Some((name, text)) => (Some(name.as_str()), text.exact().as_str()),
         None => (None, STRUCTURAL_STARTER),
     };
     let starter = text
@@ -314,12 +314,7 @@ pub fn init(req: &Request, runtime: &dyn WasmRuntime) -> Result<Outcome, Refusal
     // Whatever the extensions contribute, the file is written as the
     // formatter writes it, so `specforge format --check` accepts it, with the
     // configuration init's bound reads (ADR 0169) and the field forms of the build above.
-    let starter = canonical(
-        &starter,
-        req.dir,
-        &req.caller.containment().narrowed(req.dir).disk(),
-        build.field_forms(),
-    );
+    let starter = canonical(&starter, req.dir, &containment.disk(), build.field_forms());
     // What `check` starts with, asked before anything is written (ADR 0226): a template's text is the
     // extension's, so a starter that does not parse is refused about the extensions.
     let parsed = specforge_parser::parse(&starter, &starter_file);
@@ -565,14 +560,16 @@ fn detected_packs(path: &Path) -> Vec<&'static str> {
     packs
 }
 
-/// Runner extensions for the test runners the project at `path` uses.
+/// The runner packs of the test runners the project at `path` uses (ADR 0394 D10): a `Cargo.toml` gets
+/// `@rust/test`; vitest, configured or a dependency, `@javascript/vitest`. A JS project without vitest
+/// gets no runner.
 fn detected_runners(path: &Path, containment: &Containment) -> Vec<&'static str> {
     let mut runners = Vec::new();
     if path.join("Cargo.toml").is_file() {
-        runners.push("@specforge/cargo-test");
+        runners.push("@rust/test");
     }
     if uses_vitest(path, containment) {
-        runners.push("@specforge/vitest");
+        runners.push("@javascript/vitest");
     }
     runners
 }
@@ -594,7 +591,7 @@ fn uses_vitest(path: &Path, containment: &Containment) -> bool {
             .resolve(&path.join("package.json"))
             .ok()
             .and_then(|held| held.read_to_string().ok())
-            .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+            .and_then(|raw| specforge_common::written_json::ordinary(raw.as_bytes()).ok())
             .is_some_and(|pkg| {
                 ["dependencies", "devDependencies"]
                     .iter()
@@ -633,32 +630,19 @@ mod tests {
     #[test]
     fn init_refuses_a_required_builtin_peer_the_embedded_one_does_not_satisfy() {
         use crate::testing::{candidates, serving_builtin};
-        // formal wants software ^2.0; the software this specforge embeds is 1.0.0. (Init also
-        // enables testing and governance beside software.)
+        // @rust/test wants @code/core ^2.0; the @code/core this specforge embeds is 1.0.0.
         let runtime = serving_builtin(
             serving_builtin(
-                serving_builtin(
-                    serving_builtin(
-                        candidates(),
-                        "@specforge/formal",
-                        declaring(
-                            "@specforge/formal",
-                            "1.0.0",
-                            &[("@specforge/software", "^2.0", false)],
-                        ),
-                    ),
-                    "@specforge/software",
-                    declaring("@specforge/software", "1.0.0", &[]),
-                ),
-                "@specforge/testing",
-                declaring("@specforge/testing", "1.0.0", &[]),
+                candidates(),
+                "@rust/test",
+                declaring("@rust/test", "1.0.0", &[("@code/core", "^2.0", false)]),
             ),
-            "@specforge/governance",
-            declaring("@specforge/governance", "1.0.0", &[]),
+            "@code/core",
+            declaring("@code/core", "1.0.0", &[]),
         );
         let target = tempfile::tempdir().unwrap();
         let dir = target.path().join("demo");
-        let extensions = vec!["@specforge/formal".to_string()];
+        let extensions = vec!["@rust/test".to_string()];
 
         let error = init(&request(&dir, &extensions), &runtime).unwrap_err();
 

@@ -69,9 +69,8 @@ fn refusals_after() {
         table.push_str(&row(label, args, &run));
     };
 
+    // C1 and C2 were `stats` on the broken report: stats reads no report now (ADR 0394 D5).
     let broken = rv1(Some("{"));
-    add("C1", &broken, &["stats"]);
-    add("C2", &broken, &["stats", "--format", "json"]);
     add("C3", &broken, &["analyze", "--format", "json"]);
     let project = rv1(None);
     add("C4", &project, &["analyze", "nope"]);
@@ -82,7 +81,7 @@ fn refusals_after() {
         &project,
         &["migrate", "--target-version", "9.9", "--format", "json"],
     );
-    add("C8", &project, &["schema", "--kind", "behavor"]);
+    add("C8", &project, &["schema", "--kind", "requirment"]);
     add("C9", &project, &["export", "--scope", "nope"]);
     let empty = scratch();
     add("C10", &empty, &["init", "--name", "a", "--format", "json"]);
@@ -102,9 +101,9 @@ fn refusals_after() {
 }
 
 const MESSY: &str =
-    "behavior messy \"Messy\" {\ncategory core\ncontract \"The system MUST work\"\n}\n";
+    "requirement messy \"Messy\" {\ntext \"The system MUST work\"\ncategory \"Core\"\ntier v2\n}\n";
 /// A region the formatter cannot parse and keeps as written (W142).
-const REGION: &str = "behavior broken \"Broken\" {\n  @@@ ]]\n}\n";
+const REGION: &str = "requirement broken \"Broken\" {\n  @@@ ]]\n}\n";
 
 #[test]
 fn verdicts() {
@@ -124,19 +123,19 @@ fn verdicts() {
     let bad_header = rv1(None);
     bad_header.write(
         "spec/bad.spec",
-        "// specforge-format: 99.0\nbehavior bad \"Bad\" {\n}\n",
+        "// specforge-format: 99.0\nrequirement bad \"Bad\" {\n}\n",
     );
     let migrate_fails = exit(&bad_header, &["migrate"]);
 
     let old = rv1(None);
     old.write("spec/old.spec",
-        "// specforge-format: 0.1\nbehavior old_one \"Old\" {\n  category core\n  contract \"The system MUST work\"\n}\n",
+        "// specforge-format: 0.1\nrequirement old_one \"Old\" {\n  text \"The system MUST work\"\n  category \"Core\"\n  tier v2\n}\n",
     );
     let migrate_dry_run = exit(&old, &["migrate", "--dry-run"]);
 
     let dangling = rv1(None);
     dangling.write("spec/dangling.spec",
-        "behavior dangling \"D\" {\n  category core\n  contract \"The system MUST work\"\n  ports [missing]\n}\n",
+        "phase 02 \"D\" {\n  milestone v1.0\n  slug \"d\"\n  goal \"D\"\n  requirements [missing]\n  success_criteria [\"One\", \"Two\"]\n}\n",
     );
     let check_fails = exit(&dangling, &["check"]);
 
@@ -183,8 +182,7 @@ fn json_refusals_are_the_error_document() {
     let broken = rv1(Some("{"));
     let project = rv1(None);
     let empty = scratch();
-    let rows: [(&TestProject, &[&str], &str); 5] = [
-        (&broken, &["stats", "--format", "json"], "E045"),
+    let rows: [(&TestProject, &[&str], &str); 4] = [
         (&project, &["trace", "nope", "--format", "json"], "E003"),
         (&broken, &["analyze", "--format", "json"], "E045"),
         (
@@ -208,14 +206,16 @@ fn json_refusals_are_the_error_document() {
     }
 }
 
-/// `stats` and `analyze` measure: a refusal means they could not judge the
-/// project, exit 2; every other command's refusal is exit 1.
+/// `analyze` measures: a refusal means it could not judge the project, exit
+/// 2 (an unusable report, an unknown pass); every other command here refuses
+/// with exit 1. `stats` measures too, but its only refusal is a project it
+/// cannot compile: it reads no test report, so it exits 0 beside a broken one.
 #[specforge_test_macros::test(requirement = "FEATURE-006")]
 fn measuring_commands_exit_two_on_refusal() {
     let broken = rv1(Some("{"));
     let project = rv1(None);
 
-    for args in [&["stats"][..], &["analyze"], &["analyze", "nope"]] {
+    for args in [&["analyze"][..], &["analyze", "nope"]] {
         let dir = if args == ["analyze", "nope"] {
             &project
         } else {
@@ -223,28 +223,24 @@ fn measuring_commands_exit_two_on_refusal() {
         };
         assert_eq!(run_in(dir, args, None).code, 2, "{args:?}");
     }
-    for args in [&["trace", "nope"][..], &["schema", "--kind", "behavor"]] {
+    for args in [&["trace", "nope"][..], &["schema", "--kind", "requirment"]] {
         assert_eq!(run_in(&project, args, None).code, 1, "{args:?}");
     }
     assert_eq!(run_in(&project, &["stats"], None).code, 0);
+    assert_eq!(run_in(&broken, &["stats"], None).code, 0);
 }
 
-/// `review` is a read view: an unreadable report exits 1, as `query --include-coverage` does.
+/// `review` and `query --include-coverage` read no report (ADR 0394 D5): an unreadable one fails neither.
 #[specforge_test_macros::test(requirement = "FEATURE-001")]
 #[specforge_test_macros::test(requirement = "FEATURE-025")]
-fn review_refuses_as_query_does_when_the_report_cannot_be_read() {
+fn review_and_query_read_no_report() {
     let broken = rv1(Some("{"));
 
     let review = run_in(&broken, &["review"], None);
-    assert_eq!(review.code, 1, "{}", review.stderr);
-    assert!(
-        review.stderr.starts_with("error[E045]"),
-        "{}",
-        review.stderr
-    );
+    assert_eq!(review.code, 0, "{}", review.stderr);
 
     let query = run_in(&broken, &["query", "alpha", "--include-coverage"], None);
-    assert_eq!(query.code, 1, "{}", query.stderr);
+    assert_eq!(query.code, 0, "{}", query.stderr);
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-006")]
@@ -286,8 +282,8 @@ fn an_unknown_explain_code_is_a_refusal() {
 
 #[specforge_test_macros::test(requirement = "FEATURE-006")]
 fn collect_from_a_sub_path_finds_its_project() {
-    // A project without a collector: `collect` finds it from a sub-path and
-    // fails for want of a collector (E058), not for want of a project.
+    // `collect` finds the project from a sub-path: its history collector runs
+    // and fails outside a git repository (E028), not for want of a project.
     let project = rv1(None);
     let sub = project.root().join("spec");
 
@@ -298,7 +294,11 @@ fn collect_from_a_sub_path_finds_its_project() {
     );
 
     assert_eq!(run.code, 1, "{}", run.stderr);
-    assert!(run.stderr.contains("E058"), "{}", run.stderr);
+    assert!(
+        run.stderr.contains("E028") && run.stderr.contains("'@gsd/core'"),
+        "{}",
+        run.stderr
+    );
     assert!(!run.stderr.contains("no_project"), "{}", run.stderr);
 }
 

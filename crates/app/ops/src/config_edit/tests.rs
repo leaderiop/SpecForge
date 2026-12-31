@@ -14,6 +14,32 @@ fn a_member_is_replaced_in_place_and_everything_else_stays() {
     assert_eq!(after, FILE.replace("\"level\": 1", "\"level\": 2"));
 }
 
+/// A person opens the file: a value's control and bidirectional characters are written as their JSON escapes, on a line
+/// of its own or in a list, in a name too, and read back as they are (D-35(7)).
+#[test]
+fn a_value_is_written_with_no_raw_control_or_bidirectional_character() {
+    let odd = "a\u{1b}[31m\u{7f}\u{85}\u{202e}\u{2028}\tb\nc";
+    for value in [json!(odd), json!([odd, {odd: odd}])] {
+        for path in [
+            &["settings", "@t/s", "level"][..],
+            &["settings", "@t/s", odd],
+        ] {
+            let after = set(FILE, path, value.clone());
+            let raw = after.replace('\n', "");
+            assert!(
+                !specforge_common::remedy::holds_unprintable(&raw),
+                "{after:?}"
+            );
+            let read: Value = serde_json::from_str(&after).unwrap();
+            assert_eq!(read["settings"]["@t/s"][path[2]], value);
+        }
+    }
+    let text = crate::config::render(&json!({ "name": odd })).unwrap();
+    let text = String::from_utf8(text).unwrap();
+    assert!(text.is_ascii(), "{text:?}");
+    assert_eq!(serde_json::from_str::<Value>(&text).unwrap()["name"], odd);
+}
+
 #[test]
 fn a_member_is_inserted_after_its_last_sibling_with_its_indentation() {
     let after = set(FILE, &["settings", "@t/s", "mode"], json!("fast"));

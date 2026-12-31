@@ -10,17 +10,16 @@
 //! `specforge_test` link; a change that alters what they pin re-blesses the
 //! snapshot in the same commit, where the diff shows it.
 //!
-//! rv1 holds a verified behavior `alpha`, an unverified `beta`, a union
-//! `Color = Red | Green`, and, under `spec/sub/`, a behavior `gamma`, so a
-//! compile of the sub-path has an entity.
+//! rv1 holds milestone `v1.0`, phase `v1.0/01`, requirements `alpha` and `beta`, and, under
+//! `spec/sub/`, the requirement `gamma` the phase lists, so a compile of the sub-path has an entity.
 
 use serde_json::{Value, json};
-use specforge_mcp::testing::{Served, rpc};
+use specforge_mcp::testing::Served;
 use std::path::{Path, PathBuf};
 
 use crate::coverage_corpus::project;
 use crate::support::pairing::{
-    mcp_calls, mcp_on, mcp_responses, normalized, normalized_text, served, without_hashes,
+    mcp_calls, mcp_responses, normalized, normalized_text, served, without_hashes,
 };
 use crate::support::{Cli, TestProject};
 
@@ -74,7 +73,7 @@ fn mcp_texts(served: &mut Served, calls: &[Value]) -> Vec<String> {
 
 /// A schema-shaped document reduced to what does not move whenever an
 /// extension adds a field: its version, the kinds and edge types by name,
-/// how many validation rules it lists. Other documents are kept whole.
+/// the code of each validation rule it lists. Other documents are kept whole.
 fn schema_digest(value: &Value) -> Value {
     let names = |items: &Value, key: &str| -> Value {
         items
@@ -93,7 +92,7 @@ fn schema_digest(value: &Value) -> Value {
             digest.as_object_mut().unwrap().remove("edge_types");
         }
         if let Some(rules) = value.get("validation_rules") {
-            digest["validation_rules"] = json!(rules.as_array().map(Vec::len));
+            digest["validation_rules"] = names(rules, "code");
         }
         return digest;
     }
@@ -149,6 +148,7 @@ fn assert_stats_agree(tmp: &mut Served) {
     let root = root_buf.as_path();
     let cli = cli_json(tmp, &["stats", "--format", "json", "--path", s(root)]);
     let mcp = &mcp_calls(tmp, &[json!({"name": "specforge.stats", "arguments": {}})])[0];
+    assert!(cli["entity_count"].as_u64() > Some(0), "{cli}");
     assert_eq!(cli, *mcp, "{root:?}");
 }
 
@@ -243,62 +243,6 @@ fn cli_and_mcp_trace_are_the_same_chain() {
 }
 
 #[test]
-fn coverage_views_today() {
-    let mut tmp = served(project("fx1"));
-    let root_buf = tmp.root().to_path_buf();
-    let root = root_buf.as_path();
-    let prompt = |name: &str, arguments: Value| {
-        json!({"method": "prompts/get", "params": {
-            "name": format!("specforge://prompts/{name}"), "arguments": arguments}})
-    };
-    let calls = [
-        (
-            "coverage_all",
-            json!({"name": "specforge.coverage", "arguments": {}}),
-        ),
-        (
-            "coverage_status_union",
-            json!({"name": "specforge.coverage", "arguments": {"entity_id": "Status"}}),
-        ),
-        (
-            "coverage_kind_behavior",
-            json!({"name": "specforge.coverage", "arguments": {"kind": "behavior"}}),
-        ),
-        (
-            "coverage_uncovered",
-            json!({"name": "specforge.coverage", "arguments": {"status_filter": "uncovered"}}),
-        ),
-        (
-            "inspect_payload",
-            json!({"name": "specforge.inspect", "arguments": {"entity_id": "Payload"}}),
-        ),
-        (
-            "query_login",
-            json!({"name": "specforge.query",
-                   "arguments": {"entity_id": "login", "include_coverage": true}}),
-        ),
-        ("prompt_review", prompt("review", json!({}))),
-        (
-            "prompt_trace_login",
-            prompt("trace", json!({"entity_id": "login"})),
-        ),
-        (
-            "prompt_trace_plan",
-            prompt(
-                "trace",
-                json!({"plan": {"plan_id": "p", "entries": [
-                    {"entity_id": "login", "action": "implement"},
-                    {"entity_id": "ghost", "action": "implement"}]}}),
-            ),
-        ),
-    ];
-    let requests: Vec<Value> = calls.iter().map(|(_, call)| call.clone()).collect();
-    for ((name, _), result) in calls.iter().zip(mcp_calls(&mut tmp, &requests)) {
-        insta::assert_snapshot!(format!("coverage_fx1_{name}"), normalized(&result, root));
-    }
-}
-
-#[test]
 fn schema_today() {
     let mut tmp = served(rv1());
     let root_buf = tmp.root().to_path_buf();
@@ -312,8 +256,8 @@ fn schema_today() {
 
     snap("cli", &cli_json(&tmp, &["schema", "--path", s(root)]));
     snap(
-        "cli_kind_behavior",
-        &cli_json(&tmp, &["schema", "--path", s(root), "--kind", "behavior"]),
+        "cli_kind_phase",
+        &cli_json(&tmp, &["schema", "--path", s(root), "--kind", "phase"]),
     );
     snap(
         "cli_publish_context",
@@ -331,16 +275,8 @@ fn schema_today() {
     );
     for (name, args) in [
         (
-            "cli_publish_kind_behavior",
-            [
-                "schema",
-                "--path",
-                s(root),
-                "--publish",
-                "--kind",
-                "behavior",
-            ]
-            .as_slice(),
+            "cli_publish_kind_phase",
+            ["schema", "--path", s(root), "--publish", "--kind", "phase"].as_slice(),
         ),
         (
             "cli_format_without_publish",
@@ -367,14 +303,14 @@ fn schema_today() {
         &mut tmp,
         &[
             json!({"name": "specforge.schema", "arguments": {}}),
-            json!({"name": "specforge.schema", "arguments": {"kind": "behavior"}}),
+            json!({"name": "specforge.schema", "arguments": {"kind": "phase"}}),
             json!({"name": "specforge.schema", "arguments": {"include_edges": false}}),
             json!({"name": "specforge.schema", "arguments": {"include_validation_rules": true}}),
             json!({"name": "specforge.schema", "arguments": {"kind": "nosuch"}}),
         ],
     );
     snap("mcp", &mcp[0]);
-    snap("mcp_kind_behavior", &mcp[1]);
+    snap("mcp_kind_phase", &mcp[1]);
     snap("mcp_no_edges", &mcp[2]);
     snap("mcp_validation_rules", &mcp[3]);
     snap("mcp_kind_nosuch", &mcp[4]);
@@ -424,16 +360,16 @@ fn cli_and_mcp_model_render_the_same_text() {
         .collect();
     cases.extend([
         (
-            vec!["--extension", "@specforge/software"],
-            json!({"extension": "@specforge/software"}),
+            vec!["--extension", "@gsd/core"],
+            json!({"extension": "@gsd/core"}),
         ),
         (
-            vec!["--kinds", "behavior,type"],
-            json!({"kinds": ["behavior", "type"]}),
+            vec!["--kinds", "requirement,phase"],
+            json!({"kinds": ["requirement", "phase"]}),
         ),
         (
-            vec!["--format", "mermaid", "--root", "behavior", "--depth", "1"],
-            json!({"format": "mermaid", "root": "behavior", "depth": 1}),
+            vec!["--format", "mermaid", "--root", "phase", "--depth", "1"],
+            json!({"format": "mermaid", "root": "phase", "depth": 1}),
         ),
         (vec!["--group-by", "none"], json!({"group_by": "none"})),
         (
@@ -460,20 +396,20 @@ fn a_model_refuses_what_the_project_does_not_have() {
     let tmp = served(project("fx1"));
     let root = s(tmp.root());
 
-    let run = cli(&tmp, &["model", "--path", root, "--root", "behaviour"]);
+    let run = cli(&tmp, &["model", "--path", root, "--root", "requirment"]);
     assert_eq!(run.code, Some(1), "{}", run.stderr);
     assert_eq!(run.stdout, "");
     assert_eq!(
         run.stderr,
-        "error[unknown_kind]: unknown entity kind 'behaviour'\n  hint: did you mean 'behavior'?\n"
+        "error[unknown_kind]: unknown entity kind 'requirment'\n  hint: did you mean 'requirement'?\n"
     );
 
-    let run = cli(&tmp, &["model", "--path", root, "--extension", "software"]);
+    let run = cli(&tmp, &["model", "--path", root, "--extension", "gsd"]);
     assert_eq!(run.code, Some(1), "{}", run.stderr);
     assert_eq!(run.stdout, "");
     assert_eq!(
         run.stderr,
-        "error[extension_not_found]: extension 'software' is not loaded by this project\n  hint: did you mean '@specforge/software'?\n"
+        "error[extension_not_found]: extension 'gsd' is not loaded by this project\n  hint: did you mean '@gsd/core'?\n"
     );
 
     // A kind the project does not know is reported, and selects nothing.
@@ -484,7 +420,7 @@ fn a_model_refuses_what_the_project_does_not_have() {
             "--path",
             root,
             "--kinds",
-            "behaviour",
+            "requirment",
             "--format",
             "json",
         ],
@@ -494,12 +430,12 @@ fn a_model_refuses_what_the_project_does_not_have() {
     assert!(model["entities"].as_array().unwrap().is_empty());
     assert!(
         run.stderr
-            .contains("info[I020]: unknown entity kind 'behaviour'"),
+            .contains("info[I020]: unknown entity kind 'requirment'"),
         "{}",
         run.stderr
     );
     assert!(
-        run.stderr.contains("did you mean 'behavior'?"),
+        run.stderr.contains("did you mean 'requirement'?"),
         "{}",
         run.stderr
     );
@@ -509,7 +445,7 @@ fn a_model_refuses_what_the_project_does_not_have() {
 #[specforge_test_macros::test(requirement = "FEATURE-064")]
 #[specforge_test_macros::test(requirement = "FEATURE-130")]
 fn cli_and_mcp_outline_render_the_same_text() {
-    // fx1 loads four extensions: direct and transitive dependencies.
+    // fx1 loads three extensions: direct and transitive dependencies.
     let mut tmp = served(project("fx1"));
     let root_buf = tmp.root().to_path_buf();
     let root = root_buf.as_path();
@@ -550,6 +486,7 @@ fn cli_and_mcp_outline_render_the_same_text() {
         &mut tmp,
         &[json!({"name": "specforge.outline_extensions", "arguments": {}})],
     );
+    assert!(defaults[0].contains("@gsd/core"), "{}", defaults[0]);
     let run = cli(&tmp, &["outline", "--path", s(root)]);
     assert_eq!(run.code, Some(0), "{}", run.stderr);
     assert_eq!(run.stdout, defaults[0], "outline with no arguments");
@@ -564,14 +501,11 @@ fn cli_and_mcp_schema_kind_are_one_document() {
     let root = root_buf.as_path();
     let mcp = mcp_calls(
         &mut tmp,
-        &[json!({"name": "specforge.schema", "arguments": {"kind": "behavior"}})],
+        &[json!({"name": "specforge.schema", "arguments": {"kind": "phase"}})],
     );
-    let answered = cli_json(&tmp, &["schema", "--path", s(root), "--kind", "behavior"]);
+    let answered = cli_json(&tmp, &["schema", "--path", s(root), "--kind", "phase"]);
     assert_eq!(answered, mcp[0]);
-    assert_eq!(
-        answered["entity_kinds"][0]["name"], "behavior",
-        "{answered}"
-    );
+    assert_eq!(answered["entity_kinds"][0]["name"], "phase", "{answered}");
     assert!(
         answered["edge_types"]
             .as_array()
@@ -598,17 +532,15 @@ fn rv1_with_a_malformed_report() -> TestProject {
 #[specforge_test_macros::test(requirement = "FEATURE-025")]
 #[specforge_test_macros::test(requirement = "FEATURE-064")]
 #[specforge_test_macros::test(requirement = "FEATURE-130")]
-fn analyze_and_stats_read_the_report_at_the_compiled_root() {
+fn analyze_reads_the_report_at_the_compiled_root() {
     let tmp = served(rv1_with_a_malformed_report());
     let sub: PathBuf = tmp.root().join("spec");
 
     // At the root, and from a sub-path (which is the project it is in),
-    // both refuse the report: exit 2, and under JSON output the error
+    // it refuses the report: exit 2, and under JSON output the error
     // document on stdout and nothing on stderr.
     for args in [
-        vec!["stats", "--path", s(tmp.root()), "--format", "json"],
         vec!["analyze", "--path", s(tmp.root()), "--format", "json"],
-        vec!["stats", "--path", s(&sub), "--format", "json"],
         vec!["analyze", "--path", s(&sub), "--format", "json"],
     ] {
         let run = cli(&tmp, &args);
@@ -642,7 +574,7 @@ fn export_of_a_sub_path_leaves_the_project_cache_alone() {
     let root = root_buf.as_path();
     let first = cli(&tmp, &["export", "--path", s(root), "--format", "graph"]);
     assert_eq!(first.code, Some(0), "{}", first.stderr);
-    assert_eq!(cached_kinds(root), 4);
+    let kinds = cached_kinds(root);
 
     // The sub-path is the project it is in: it versions against, and records
     // in, the project's cache, and writes none of its own.
@@ -650,7 +582,7 @@ fn export_of_a_sub_path_leaves_the_project_cache_alone() {
     let run = cli(&tmp, &["export", "--path", s(&sub), "--format", "graph"]);
     assert_eq!(run.code, Some(0), "{}", run.stderr);
     assert!(!run.stderr.contains("W053"), "{}", run.stderr);
-    assert_eq!(cached_kinds(root), 4);
+    assert_eq!(cached_kinds(root), kinds);
     assert!(
         !sub.join(".specforge").exists(),
         "nothing is cached under the sub-path"
@@ -703,18 +635,6 @@ fn cli_and_mcp_schema_carry_the_same_version() {
     );
 }
 
-/// rv1's report: alpha's one obligation proven, or not.
-fn record_alpha(root: &Path, status: &str) {
-    std::fs::write(
-        root.join("specforge-report.json"),
-        json!({"runner": "fixture", "results": {"alpha": {"tests": [
-            {"name": "alpha_test", "status": status, "verify": "alpha works"}
-        ]}}})
-        .to_string(),
-    )
-    .unwrap();
-}
-
 #[specforge_test_macros::test(requirement = "FEATURE-025")]
 #[specforge_test_macros::test(requirement = "FEATURE-064")]
 #[specforge_test_macros::test(requirement = "FEATURE-130")]
@@ -726,64 +646,31 @@ fn contract_read_views() {
     // project_compiled: the CLI's compiled project and MCP's session each
     // supply a view, and answer.
     let stats = cli_json(&tmp, &["stats", "--format", "json", "--path", s(root)]);
-    assert_eq!(stats["entity_count"], 6, "{stats}");
+    assert_eq!(stats["entity_count"], 5, "{stats}");
 
     // surfaces_agree: the same numbers, chains, schema version and rows.
     assert_stats_agree(&mut tmp);
     assert_traces_agree(&mut tmp);
     let mcp = mcp_calls(
         &mut tmp,
-        &[
-            json!({"name": "specforge.schema", "arguments": {}}),
-            json!({"name": "specforge.coverage", "arguments": {}}),
-        ],
+        &[json!({"name": "specforge.schema", "arguments": {}})],
     );
     assert_eq!(cli_json(&tmp, &["schema", "--path", s(root)]), mcp[0]);
-    assert_eq!(
-        json!(mcp[1]["entities"].as_array().unwrap().len()),
-        stats["testable_count"],
-        "{}",
-        mcp[1]
-    );
-
-    // one_coverage_per_state: within one MCP session the coverage follows
-    // the report's content, read again as soon as it changes.
-    let mut server = mcp_on(root);
-    let mut alpha_status = || {
-        let rows = rpc::tool(
-            &mut server,
-            "specforge.coverage",
-            json!({"entity_id": "alpha"}),
-        );
-        rows["entities"][0]["status"].as_str().unwrap().to_string()
-    };
-    assert_eq!(alpha_status(), "uncovered");
-    record_alpha(root, "failed");
-    assert_eq!(alpha_status(), "partial");
-    assert_eq!(alpha_status(), "partial");
-    record_alpha(root, "passed");
-    assert_eq!(alpha_status(), "covered");
-    assert_eq!(
-        cli_json(&tmp, &["stats", "--format", "json", "--path", s(root)])["proof_pct"],
-        20.0
-    );
+    // The coverage rows and one status per state need a testable kind, which rv1's builtins do not
+    // declare: inspect_views' `the_coverage_rows_are_what_stats_counts_and_a_report_moves_no_status`.
 
     // one_report_rule: a report at the root that cannot be read is an
-    // error on every view of the project, from its root or from a sub-path.
+    // error on analyze, which reads it, from its root or from a sub-path;
+    // the coverage view reads no report (ADR 0394 D5).
     std::fs::write(root.join("specforge-report.json"), "{not json").unwrap();
-    assert_eq!(cli(&tmp, &["stats", "--path", s(root)]).code, Some(2));
-    let refused = mcp_calls(
+    let answered = mcp_calls(
         &mut tmp,
-        &[
-            json!({"name": "specforge.stats", "arguments": {}}),
-            json!({"name": "specforge.coverage", "arguments": {}}),
-        ],
+        &[json!({"name": "specforge.coverage", "arguments": {}})],
     );
-    for result in &refused {
-        assert_eq!(result["isError"]["diagnostic"]["code"], "E045", "{result}");
+    for result in &answered {
+        assert!(result.get("isError").is_none(), "{result}");
     }
     let sub = root.join("spec");
-    assert_eq!(cli(&tmp, &["stats", "--path", s(&sub)]).code, Some(2));
     assert_eq!(
         cli(&tmp, &["analyze", "--path", s(&sub), "--format", "json"]).code,
         Some(2)
@@ -791,8 +678,9 @@ fn contract_read_views() {
     // ...and the schema cache likewise: the sub-path's export is the
     // project's, and keeps the root's cache.
     assert_eq!(cli(&tmp, &["export", "--path", s(root)]).code, Some(0));
+    let kinds = mcp[0]["entity_kinds"].as_array().unwrap().len();
     assert_eq!(cli(&tmp, &["export", "--path", s(&sub)]).code, Some(0));
-    assert_eq!(cached_kinds(root), 4);
+    assert_eq!(cached_kinds(root), kinds);
 }
 
 /// What a CLI run printed, for a snapshot: its exit code and both streams,
@@ -844,7 +732,7 @@ fn query_today() {
     );
     let filtered = cli(
         &tmp,
-        &["query", "login", "--path", s(root), "--kinds", "behaviour"],
+        &["query", "login", "--path", s(root), "--kinds", "requirment"],
     );
     snap(
         "cli_unknown_kind",
@@ -858,7 +746,7 @@ fn query_today() {
 
     let calls = [
         mcp_query(json!({"entity_id": "login"})),
-        mcp_query(json!({"entity_id": "login", "kinds": ["behaviour"]})),
+        mcp_query(json!({"entity_id": "login", "kinds": ["requirment"]})),
         mcp_query(json!({"entity_id": "logn"})),
         mcp_query(json!({"entity_id": "login", "include_coverage": true, "format": "brief"})),
         json!({"method": "resources/read", "params": {"uri": "specforge://graph/login"}}),
@@ -879,7 +767,7 @@ fn query_today() {
 }
 
 /// `specforge.list` and `specforge.search` answer today from MCP-only
-/// handlers: list reports no unknown kind, search reports `Behavior` as
+/// handlers: list reports no unknown kind, search reports `Requirement` as
 /// I020 and ignores a lone `field`.
 #[test]
 fn list_and_search_today() {
@@ -887,9 +775,9 @@ fn list_and_search_today() {
     let root_buf = tmp.root().to_path_buf();
     let root = root_buf.as_path();
     let calls = [
-        json!({"name": "specforge.list", "arguments": {"kind": "behaviour"}}),
-        json!({"name": "specforge.list", "arguments": {"kind": "behavior", "limit": 1, "offset": 1}}),
-        json!({"name": "specforge.search", "arguments": {"query": "log", "kinds": ["Behavior"]}}),
+        json!({"name": "specforge.list", "arguments": {"kind": "requirment"}}),
+        json!({"name": "specforge.list", "arguments": {"kind": "requirement", "limit": 1, "offset": 1}}),
+        json!({"name": "specforge.search", "arguments": {"query": "log", "kinds": ["Requirement"]}}),
         json!({"name": "specforge.search", "arguments": {"query": "log", "field": "title"}}),
         json!({"name": "specforge.search", "arguments": {"query": "log"}}),
     ];
@@ -925,10 +813,10 @@ fn unknown_kind_wordings_today() {
     let root_buf = tmp.root().to_path_buf();
     let root = root_buf.as_path();
     let calls = [
-        json!({"name": "specforge.schema", "arguments": {"kind": "behaviour"}}),
+        json!({"name": "specforge.schema", "arguments": {"kind": "requirment"}}),
         json!({"method": "prompts/get", "params": {
-            "name": "specforge://prompts/infer", "arguments": {"scope": "kind:behaviour"}}}),
-        json!({"name": "specforge.search", "arguments": {"query": "", "kinds": ["behaviour"]}}),
+            "name": "specforge://prompts/infer", "arguments": {"scope": "kind:requirment"}}}),
+        json!({"name": "specforge.search", "arguments": {"query": "", "kinds": ["requirment"]}}),
     ];
     for (name, response) in ["schema", "infer", "search"]
         .iter()
@@ -1056,17 +944,24 @@ fn cli_and_prompt_explore_are_one_document() {
             vec!["login", "--depth", "0"],
             json!({"entity_id": "login", "depth": 0}),
         ),
-        (vec!["--kind", "behavior"], json!({"kind": "behavior"})),
-        (vec!["--kind", "behaviour"], json!({"kind": "behaviour"})),
+        (
+            vec!["--kind", "requirement"],
+            json!({"kind": "requirement"}),
+        ),
+        (vec!["--kind", "requirment"], json!({"kind": "requirment"})),
     ];
     let arguments: Vec<Value> = cases
         .iter()
         .map(|(_, arguments)| arguments.clone())
         .collect();
-    for ((flags, _), prompt) in cases
-        .iter()
-        .zip(prompt_payloads(&mut tmp, "explore", &arguments))
-    {
+    let prompts = prompt_payloads(&mut tmp, "explore", &arguments);
+    let requirements = json!(["login", "logout", "reset_password"]);
+    assert_eq!(
+        prompts[3]["matching_entities"], requirements,
+        "{}",
+        prompts[3]
+    );
+    for ((flags, _), prompt) in cases.iter().zip(prompts) {
         let mut args = vec!["explore"];
         args.extend(flags);
         args.extend(["--path", s(root), "--format", "json"]);
@@ -1110,6 +1005,11 @@ fn cli_and_prompt_review_are_one_document() {
     {
         let mut args = vec!["review"];
         args.extend(flags);
+        assert_eq!(
+            prompt["entity_id"],
+            *flags.first().unwrap_or(&"*"),
+            "{prompt}"
+        );
         args.extend(["--path", s(root), "--format", "json"]);
         assert_eq!(cli_json(&tmp, &args), prompt, "{args:?}");
     }
@@ -1117,11 +1017,11 @@ fn cli_and_prompt_review_are_one_document() {
 
 #[specforge_test_macros::test(requirement = "FEATURE-001")]
 #[specforge_test_macros::test(requirement = "FEATURE-025")]
-fn review_refuses_an_unreadable_report() {
+fn review_reads_no_report_and_refuses_an_unknown_entity() {
+    // The review reads the standings, not the report (ADR 0394 D5).
     let tmp = served(rv1_with_a_malformed_report());
     let run = cli(&tmp, &["review", "--path", s(tmp.root())]);
-    assert_eq!(run.code, Some(1), "{}", run.stderr);
-    assert!(run.stderr.starts_with("error[E045]"), "{}", run.stderr);
+    assert_eq!(run.code, Some(0), "{}", run.stderr);
 
     let clean = served(rv1());
     let ghost = cli(&clean, &["review", "ghost", "--path", s(clean.root())]);
@@ -1137,8 +1037,10 @@ fn cli_and_prompt_infer_guide_are_one_document() {
     let prompts = prompt_payloads(
         &mut tmp,
         "infer",
-        &[json!({}), json!({"scope": "kind:behavior"})],
+        &[json!({}), json!({"scope": "kind:requirement"})],
     );
+    let ids = json!(["login", "logout", "reset_password"]);
+    assert_eq!(prompts[1]["existing_entity_ids"], ids, "{}", prompts[1]);
     assert_eq!(
         cli_json(
             &tmp,
@@ -1154,7 +1056,7 @@ fn cli_and_prompt_infer_guide_are_one_document() {
             &tmp,
             &[
                 "infer-guide",
-                "behavior",
+                "requirement",
                 "--path",
                 s(root),
                 "--format",
@@ -1168,70 +1070,16 @@ fn cli_and_prompt_infer_guide_are_one_document() {
 #[specforge_test_macros::test(requirement = "FEATURE-053")]
 fn infer_guide_refuses_an_undeclared_kind() {
     let tmp = served(project("fx1"));
-    let run = cli(&tmp, &["infer-guide", "behaviour", "--path", s(tmp.root())]);
+    let run = cli(
+        &tmp,
+        &["infer-guide", "requirment", "--path", s(tmp.root())],
+    );
     assert_eq!(run.code, Some(1), "{}", run.stderr);
     assert_eq!(run.stdout, "");
     assert_eq!(
         run.stderr,
-        "error[unknown_kind]: unknown entity kind 'behaviour'\n  hint: did you mean 'behavior'?\n"
+        "error[unknown_kind]: unknown entity kind 'requirment'\n  hint: did you mean 'requirement'?\n"
     );
-}
-
-#[specforge_test_macros::test(requirement = "FEATURE-053")]
-fn builtin_examples_are_well_typed() {
-    let tmp = served(
-        TestProject::new().raw_config(
-            json!({"name": "all", "version": "0.1.0", "spec_root": "spec",
-                   "extensions": ["@specforge/product", "@specforge/software",
-                                  "@specforge/testing", "@specforge/governance",
-                                  "@specforge/formal"]})
-            .to_string(),
-        ),
-    );
-    let root = tmp.root().to_path_buf();
-    let root = root.as_path();
-
-    let overview = cli_json(
-        &tmp,
-        &["infer-guide", "--path", s(root), "--format", "json"],
-    );
-    let kinds: Vec<&str> = overview["kinds"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|kind| kind["kind"].as_str().unwrap())
-        .collect();
-    assert!(kinds.len() >= 20, "{kinds:?}");
-    let examples: Vec<String> = kinds
-        .iter()
-        .map(|kind| {
-            let guide = cli_json(
-                &tmp,
-                &["infer-guide", kind, "--path", s(root), "--format", "json"],
-            );
-            guide["example"].as_str().unwrap().to_string()
-        })
-        .collect();
-    tmp.write("spec/examples.spec", &examples.join("\n\n"));
-
-    let check = cli(&tmp, &["check", "--path", s(root), "--format", "json"]);
-    let report: Value = serde_json::from_str(&check.stdout)
-        .unwrap_or_else(|e| panic!("check is not JSON ({e}): {}{}", check.stdout, check.stderr));
-    let codes: Vec<&str> = report
-        .as_array()
-        .unwrap_or_else(|| panic!("{report}"))
-        .iter()
-        .map(|d| d["code"].as_str().unwrap())
-        .collect();
-    // The placeholders (`ref_id`, `ref_1`) name no entity: E003 and E010.
-    // Nothing else is wrong: no syntax error (E001), no value of the wrong
-    // type (E061).
-    for code in &codes {
-        assert!(
-            matches!(*code, "E003" | "E010") || !code.starts_with('E'),
-            "an example is wrong ({code}): {report}"
-        );
-    }
 }
 
 #[test]
@@ -1244,8 +1092,8 @@ fn explore_review_and_infer_guide_human_output() {
         ("review_fx1_human", vec!["review"]),
         ("infer_guide_fx1_human", vec!["infer-guide"]),
         (
-            "infer_guide_fx1_behavior_human",
-            vec!["infer-guide", "behavior"],
+            "infer_guide_fx1_requirement_human",
+            vec!["infer-guide", "requirement"],
         ),
     ] {
         let mut args = args;

@@ -1,7 +1,7 @@
 {
   "c3": 14,
   "graph_tools": {
-    "collect": 20,
+    "collect": 21,
     "context": 12,
     "edit": 51,
     "explain": 11,
@@ -9,11 +9,11 @@
     "find_implementation": 1,
     "find_references": 1,
     "find_spec_for_source": 4,
-    "query": 53,
+    "query": 54,
     "schema": 11,
     "search": 3,
     "trace": 7,
-    "validate": 50,
+    "validate": 49,
     "verdict_inputs": 5
   },
   "unprompted": {
@@ -60,7 +60,8 @@
       "trace"
     ],
     "gsd-executor": [
-      "find_implementation"
+      "find_implementation",
+      "validate"
     ],
     "gsd-integration-checker": [
       "context",
@@ -70,13 +71,11 @@
       "search"
     ],
     "gsd-nyquist-auditor": [
-      "collect",
       "context",
       "explain",
       "find_implementation",
       "find_references",
       "find_spec_for_source",
-      "query",
       "trace",
       "validate"
     ],

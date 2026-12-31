@@ -32,7 +32,7 @@ fn messages(build: &RegistryBuild, code: &str) -> Vec<String> {
     build
         .diagnostics()
         .filter(|d| d.code == code)
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect()
 }
 

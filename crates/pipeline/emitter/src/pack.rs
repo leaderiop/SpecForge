@@ -15,6 +15,7 @@ use serde::Serialize;
 use serde_json::Value;
 use serde_json::value::RawValue;
 use specforge_common::Sym;
+use specforge_common::remedy::{Data, Reader};
 use specforge_graph::{Computed, Graph};
 use specforge_protocol_types::{ContextTier, JudgedFile};
 use specforge_registry::{FieldRegistry, FieldWriter, RegistryBuild};
@@ -294,7 +295,13 @@ fn cost(
             .collect(),
         pack: PLACEHOLDER.to_string(),
     };
-    Ok(estimate_tokens(&render(graph, plan, &cut, &sealed)?))
+    Ok(estimate_tokens(&render(
+        graph,
+        plan,
+        &cut,
+        &sealed,
+        Reader::Program,
+    )?))
 }
 
 /// The subgraph a pack shows: `nodes` induced, each without the fields a context record gives (ADR 0386 D5). No digest
@@ -328,6 +335,7 @@ pub fn render(
     plan: &PackPlan<'_>,
     cut: &Cut,
     sealed: &Sealed,
+    reader: Reader,
 ) -> Result<String, EmitterError> {
     let mut nodes: BTreeSet<Sym> = served_entities(plan, &cut.served);
     nodes.insert(plan.subject);
@@ -336,10 +344,13 @@ pub fn render(
         schema: plan.schema,
         attach: None,
         fields: plan.registries.fields(),
+        forms: plan.registries.field_forms(),
         coverage: None,
         computed: plan.computed,
         judgements: None,
         checks: None,
+        reader,
+        whole: graph,
     };
     let exported = shape.render(&shown(graph, nodes, plan.registries.fields()), None)?;
     let graph_json =
@@ -353,35 +364,41 @@ pub fn render(
         .map(|((section, served), digest)| SectionJson::of(section, served, digest))
         .collect();
     let document = PackJson {
-        route: &plan.route,
-        subject: plan.subject.as_str(),
-        agent: plan.agent.as_deref(),
-        digest: &sealed.pack,
+        route: Data(&plan.route),
+        subject: Data(plan.subject.as_str()),
+        agent: plan.agent.as_deref().map(Data),
+        digest: Data(&sealed.pack),
         budget: BudgetJson {
             strategy: "declared",
             budget_tokens: cut.budget_tokens,
             estimated_tokens: cut.estimated_tokens,
-            truncated_sections: &cut.truncated_sections,
-            truncated_entities: &cut.truncated_entities,
+            truncated_sections: Data(&cut.truncated_sections),
+            truncated_entities: Data(&cut.truncated_entities),
         },
         sections,
         skipped: plan
             .skipped
             .iter()
-            .map(|(section, kind)| SkippedJson { section, kind })
+            .map(|(section, kind)| SkippedJson {
+                section: Data(section),
+                kind: Data(kind),
+            })
             .collect(),
         graph: &graph_json,
     };
-    serde_json::to_string(&document).map_err(|e| EmitterError::Serialization(e.to_string()))
+    // The graph is the export made for `reader` above, spliced as it is.
+    reader
+        .json(&document)
+        .map_err(|e| EmitterError::Serialization(e.to_string()))
 }
 
 #[derive(Serialize)]
 struct PackJson<'a> {
-    route: &'a str,
-    subject: &'a str,
+    route: Data<&'a str>,
+    subject: Data<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    agent: Option<&'a str>,
-    digest: &'a str,
+    agent: Option<Data<&'a str>>,
+    digest: Data<&'a str>,
     budget: BudgetJson<'a>,
     sections: Vec<SectionJson<'a>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -395,30 +412,37 @@ struct BudgetJson<'a> {
     strategy: &'static str,
     budget_tokens: usize,
     estimated_tokens: usize,
-    truncated_sections: &'a [String],
-    truncated_entities: &'a [String],
+    truncated_sections: Data<&'a [String]>,
+    truncated_entities: Data<&'a [String]>,
 }
 
 #[derive(Serialize)]
 struct SkippedJson<'a> {
-    section: &'a str,
-    kind: &'a str,
+    section: Data<&'a str>,
+    kind: Data<&'a str>,
 }
 
 #[derive(Serialize)]
 struct SectionJson<'a> {
-    name: &'a str,
+    name: Data<&'a str>,
     tier: &'static str,
-    #[serde(skip_serializing_if = "str::is_empty")]
-    selector: &'a str,
+    #[serde(skip_serializing_if = "unselected")]
+    selector: Data<&'a str>,
     kind: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
-    members: Option<Vec<&'a str>>,
+    members: Option<Data<Vec<&'a str>>>,
+    /// The files it read, each a path and a digest: data (D-28(1)).
     #[serde(skip_serializing_if = "Option::is_none")]
-    files: Option<&'a [JudgedFile]>,
+    files: Option<Data<&'a [JudgedFile]>>,
+    /// The route's settings: their values are prose.
     #[serde(skip_serializing_if = "Option::is_none")]
     settings: Option<&'a BTreeMap<String, Value>>,
-    digest: &'a str,
+    digest: Data<&'a str>,
+}
+
+/// Whether a section names no selector (a files or settings section): its `selector` is left out.
+fn unselected(selector: &Data<&str>) -> bool {
+    selector.is_empty()
 }
 
 impl<'a> SectionJson<'a> {
@@ -437,14 +461,14 @@ impl<'a> SectionJson<'a> {
             SectionBody::Settings(values) => settings = Some(values),
         }
         SectionJson {
-            name: &section.name,
+            name: Data(&section.name),
             tier: section.tier.as_str(),
-            selector: &section.selector,
+            selector: Data(&section.selector),
             kind: section.body.kind(),
-            members,
-            files,
+            members: members.map(Data),
+            files: files.map(Data),
             settings,
-            digest,
+            digest: Data(digest),
         }
     }
 }

@@ -4,56 +4,62 @@ expression: "drawn(&manifests, opts)"
 ---
 flowchart TB
 
-    subgraph specforge_product["  @specforge/product v1.0.0  "]
-        specforge_product_card["<b>9 entities · 20 edges · 46 rules</b><br>─────────────────────────<br>feature · journey · deliverable<br>milestone · module · term<br>persona · channel · release<br>─────────────────────────<br><i>40 CLI cmds</i><br><i>shared: tags</i>"]
+    subgraph gsd_core["  @gsd/core v1.1.0  "]
+        gsd_core_card["<b>61 entities · 117 edges · 25 rules</b><br>─────────────────────────<br>project · requirement · milestone<br>phase · workstream · retrospective<br>lesson · methodology · context<br>decision · deferred_idea · phase_spec<br>locked_req · interview · edge<br>spec_prohibition · discussion · research<br>finding · stack_choice · pattern<br>pitfall · dont_hand_roll · open_question<br>source · package_audit · plan<br>task · checkpoint · truth<br>artifact · key_link · prohibition<br>disposition · review · review_concern<br>revision_conflict · user_setup · plan_start<br>summary · deliverable · deviation<br>commit · pause · handoff<br>blocker · quick_batch · verification<br>verify_gap · override · human_item<br>uat_session · uat_test · uat_gap<br>validation · validation_row · wave0_item<br>manual_check · milestone_audit · broken_window<br>refactor_proposal<br>─────────────────────────<br><i>53 CLI cmds</i>"]
     end
-    classDef cls_specforge_product fill:#fff,stroke:#66bb6a,stroke-width:1.5px,color:#333
-    class specforge_product_card cls_specforge_product
+    classDef cls_gsd_core fill:#fff,stroke:#66bb6a,stroke-width:1.5px,color:#333
+    class gsd_core_card cls_gsd_core
 
-    subgraph specforge_software["  @specforge/software v1.0.0  "]
-        specforge_software_card["<b>4 entities · 15 edges · 8 rules</b><br>─────────────────────────<br>behavior · event · type<br>port<br>─────────────────────────<br><i>enhances: module +2 · milestone +1</i>"]
+    subgraph specforge_checks["  @specforge/checks v1.0.0  "]
+        specforge_checks_card["<b>1 entities · 0 edges · 0 rules</b><br>─────────────────────────<br>check_outcome"]
     end
-    classDef cls_specforge_software fill:#fff,stroke:#42a5f5,stroke-width:1.5px,color:#333
-    class specforge_software_card cls_specforge_software
+    classDef cls_specforge_checks fill:#fff,stroke:#42a5f5,stroke-width:1.5px,color:#333
+    class specforge_checks_card cls_specforge_checks
 
-    subgraph specforge_governance["  @specforge/governance v1.0.0  "]
-        specforge_governance_card["<b>4 entities · 11 edges · 1 rules</b><br>─────────────────────────<br>decision · constraint · failure_mode<br>invariant"]
+    subgraph code_core["  @code/core v1.4.0  "]
+        code_core_card["<b>9 entities · 11 edges · 0 rules</b><br>─────────────────────────<br>test · test_run · item<br>package · coverage · api_item<br>static_finding · dependency · vulnerability"]
     end
-    classDef cls_specforge_governance fill:#fff,stroke:#ffca28,stroke-width:1.5px,color:#333
-    class specforge_governance_card cls_specforge_governance
+    classDef cls_code_core fill:#fff,stroke:#ffca28,stroke-width:1.5px,color:#333
+    class code_core_card cls_code_core
 
-    subgraph specforge_formal["  @specforge/formal v1.0.0  "]
-        specforge_formal_card["<b>5 entities · 10 edges · 12 rules</b><br>─────────────────────────<br>property · axiom · protocol<br>refinement · process<br>─────────────────────────<br><i>enhances: behavior +7 · event +3 · invariant +1</i>"]
+    subgraph rust_test["  @rust/test v1.0.0  "]
+        rust_test_card["<b>0 entities · 0 edges · 0 rules</b>"]
     end
-    classDef cls_specforge_formal fill:#fff,stroke:#ab47bc,stroke-width:1.5px,color:#333
-    class specforge_formal_card cls_specforge_formal
+    classDef cls_rust_test fill:#fff,stroke:#ab47bc,stroke-width:1.5px,color:#333
+    class rust_test_card cls_rust_test
 
-    specforge_software -.->|"optional dep"| specforge_product
-    specforge_software -.->|"optional dep"| specforge_governance
-    specforge_governance -.->|"optional dep"| specforge_software
-    specforge_governance -.->|"optional dep"| specforge_product
-    specforge_formal -.->|"optional dep"| specforge_software
-    specforge_formal -.->|"optional dep"| specforge_governance
-    specforge_formal -.->|"optional dep"| specforge_product
-    specforge_software -.->|"enhances module"| specforge_product
-    specforge_software -.->|"enhances milestone"| specforge_product
-    specforge_formal -.->|"enhances behavior"| specforge_software
-    specforge_formal -.->|"enhances event"| specforge_software
-    specforge_formal -.->|"enhances invariant"| specforge_governance
+    subgraph rust_source["  @rust/source v1.0.0  "]
+        rust_source_card["<b>0 entities · 0 edges · 0 rules</b>"]
+    end
+    classDef cls_rust_source fill:#fff,stroke:#ef5350,stroke-width:1.5px,color:#333
+    class rust_source_card cls_rust_source
 
-    style specforge_product fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
-    style specforge_software fill:#e3f2fd,stroke:#1565c0,stroke-width:2px,color:#0d47a1
-    style specforge_governance fill:#fffde7,stroke:#f9a825,stroke-width:2px,color:#e65100
-    style specforge_formal fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px,color:#4a148c
-    linkStyle 0 stroke:#1565c0,stroke-width:2px,stroke-dasharray:5
-    linkStyle 1 stroke:#1565c0,stroke-width:2px,stroke-dasharray:5
-    linkStyle 2 stroke:#f9a825,stroke-width:2px,stroke-dasharray:5
-    linkStyle 3 stroke:#f9a825,stroke-width:2px,stroke-dasharray:5
-    linkStyle 4 stroke:#7b1fa2,stroke-width:2px,stroke-dasharray:5
-    linkStyle 5 stroke:#7b1fa2,stroke-width:2px,stroke-dasharray:5
-    linkStyle 6 stroke:#7b1fa2,stroke-width:2px,stroke-dasharray:5
-    linkStyle 7 stroke:#1565c0,stroke-width:1px,stroke-dasharray:3
-    linkStyle 8 stroke:#1565c0,stroke-width:1px,stroke-dasharray:3
-    linkStyle 9 stroke:#7b1fa2,stroke-width:1px,stroke-dasharray:3
-    linkStyle 10 stroke:#7b1fa2,stroke-width:1px,stroke-dasharray:3
-    linkStyle 11 stroke:#7b1fa2,stroke-width:1px,stroke-dasharray:3
+    subgraph rust_cargo["  @rust/cargo v1.0.0  "]
+        rust_cargo_card["<b>0 entities · 0 edges · 0 rules</b>"]
+    end
+    classDef cls_rust_cargo fill:#fff,stroke:#26a69a,stroke-width:1.5px,color:#333
+    class rust_cargo_card cls_rust_cargo
+
+    gsd_core -->|"depends on"| specforge_checks
+    rust_test -->|"depends on"| code_core
+    rust_test -->|"depends on"| rust_source
+    rust_source -->|"depends on"| code_core
+    rust_source -->|"depends on"| rust_cargo
+    rust_cargo -->|"depends on"| code_core
+    rust_test -->|"depends on"| rust_cargo
+    gsd_core -.->|"optional dep"| code_core
+
+    style gsd_core fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+    style specforge_checks fill:#e3f2fd,stroke:#1565c0,stroke-width:2px,color:#0d47a1
+    style code_core fill:#fffde7,stroke:#f9a825,stroke-width:2px,color:#e65100
+    style rust_test fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px,color:#4a148c
+    style rust_source fill:#fce4ec,stroke:#c62828,stroke-width:2px,color:#b71c1c
+    style rust_cargo fill:#e0f2f1,stroke:#00695c,stroke-width:2px,color:#004d40
+    linkStyle 0 stroke:#2e7d32,stroke-width:2px
+    linkStyle 1 stroke:#7b1fa2,stroke-width:2px
+    linkStyle 2 stroke:#7b1fa2,stroke-width:2px
+    linkStyle 3 stroke:#c62828,stroke-width:2px
+    linkStyle 4 stroke:#c62828,stroke-width:2px
+    linkStyle 5 stroke:#00695c,stroke-width:2px
+    linkStyle 6 stroke:#7b1fa2,stroke-width:2px
+    linkStyle 7 stroke:#2e7d32,stroke-width:2px,stroke-dasharray:5

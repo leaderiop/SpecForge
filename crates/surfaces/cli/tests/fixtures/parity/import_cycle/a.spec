@@ -1,7 +1,7 @@
 use "b"
 
-behavior alpha "Alpha" {
-  category command
-  contract "The system MUST do alpha"
-  verify unit "does alpha"
+requirement ALPHA-01 "Alpha" {
+  text     "The system does alpha"
+  category "Cycle"
+  tier     v2
 }

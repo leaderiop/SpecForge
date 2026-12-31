@@ -1,5 +1,6 @@
+use crate::notes::Notes;
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal, Written};
-use crate::terminal::{Terminal, errln, outln};
+use crate::terminal::{Terminal, outln};
 use specforge_ops::extension::{self, SetRequest, SettingChange};
 use specforge_ops::view::ProjectView;
 use specforge_project::SharedRuntime;
@@ -84,20 +85,6 @@ struct UnsetArgs {
     output: OutputArg,
 }
 
-fn print_diagnostic(terminal: &Terminal, diagnostic: &specforge_common::Diagnostic) {
-    let severity = match diagnostic.severity {
-        specforge_common::Severity::Error => "error",
-        specforge_common::Severity::Warning => "warning",
-        specforge_common::Severity::Info => "info",
-    };
-    errln!(
-        terminal,
-        "{severity}[{}]: {}",
-        diagnostic.code,
-        diagnostic.message
-    );
-}
-
 /// What a `settings set` or `unset` line names: the project, the format, the setting and whether to only preview.
 struct Target<'a> {
     project: &'a crate::project::ProjectArg,
@@ -153,13 +140,18 @@ fn write(
     match format {
         OutputFormat::Json => terminal.json(&Written::of(document, &outcome.wrote, path)),
         OutputFormat::Human => {
-            for diagnostic in &document.diagnostics.0 {
-                print_diagnostic(terminal, diagnostic);
-            }
+            // The document carries them: under human output each is a notice on stderr, escaped.
+            Notes::new(terminal, format).carried(&document.diagnostics.0);
             let verb = if dry_run { "Would write" } else { "Wrote" };
+            // An unset may name a key as specforge.json wrote it (a misspelt one, a committed secret's).
+            let (extension, name) = (crate::shown::line(extension), crate::shown::line(name));
             match (&document.value, document.changed) {
                 (_, false) => outln!(terminal, "{extension} {name}: unchanged"),
-                (Some(value), true) => outln!(terminal, "{verb} {extension} {name} = {value}"),
+                (Some(value), true) => outln!(
+                    terminal,
+                    "{verb} {extension} {name} = {}",
+                    crate::shown::json(value)
+                ),
                 (None, true) => outln!(
                     terminal,
                     "{} {extension} {name}: back to its preset or default",
@@ -190,7 +182,7 @@ impl Args {
                 let json = match a
                     .json
                     .as_deref()
-                    .map(serde_json::from_str::<serde_json::Value>)
+                    .map(|text| specforge_common::written_json::ordinary(text.as_bytes()))
                 {
                     Some(Ok(value)) => Some(value),
                     Some(Err(error)) => {
@@ -270,9 +262,7 @@ impl Args {
         match format {
             OutputFormat::Json => self.output.picked().print_json(terminal, &listing),
             OutputFormat::Human => {
-                for diagnostic in &listing.diagnostics.0 {
-                    print_diagnostic(terminal, diagnostic);
-                }
+                Notes::new(terminal, format).carried(&listing.diagnostics.0);
                 if listing.extensions.is_empty() {
                     outln!(terminal, "No settings.");
                     return exit;
@@ -280,6 +270,7 @@ impl Args {
                 for row in &listing.extensions {
                     outln!(terminal, "{}", row.extension);
                     for setting in &row.settings {
+                        // The row carries a credential's shape masked already: every surface lists the same value.
                         let value = setting
                             .value
                             .as_ref()
@@ -290,8 +281,9 @@ impl Args {
                         };
                         outln!(
                             terminal,
-                            "  {} = {value}  [{}, {from}]",
+                            "  {} = {}  [{}, {from}]",
                             setting.name,
+                            crate::shown::line(&value),
                             setting.field_type
                         );
                         if !setting.gates.is_empty() {

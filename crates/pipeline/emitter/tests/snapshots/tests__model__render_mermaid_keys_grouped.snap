@@ -4,7 +4,7 @@ expression: output
 ---
 erDiagram
 
-    %% @specforge/software
+    %% @test/software
 
     behavior {
         string id PK
@@ -15,7 +15,7 @@ erDiagram
         string id PK
     }
 
-    %% @specforge/product
+    %% @test/product
 
     feature {
         string id PK

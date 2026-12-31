@@ -10,25 +10,84 @@ mod summary;
 pub use annotated::render_diagnostics;
 pub use summary::{Counts, diagnostic_summary};
 
+use crate::remedy::Data;
 use crate::{Diagnostic, DiagnosticData, Severity, SourceSpan};
 use serde::Serialize;
 use specforge_diagnostics::Codebook;
+use std::borrow::Cow;
 
 /// A diagnostic as one heading line, `severity[CODE]: message`, with its
 /// suggestion on a `  = help:` line. This is the form for a diagnostic with
 /// no span, which has no snippet to show ([`render_diagnostics`] writes it
 /// so), and for any command's refusal.
 pub fn render_plain(diagnostic: &Diagnostic) -> String {
+    plain(diagnostic, None)
+}
+
+/// [`render_plain`]'s heading and help, with the location `at` names on a
+/// `  --> file:line:col` line between them: how [`render_diagnostics`] writes
+/// a diagnostic spanned in a file it was not handed, which has no snippet.
+fn plain(diagnostic: &Diagnostic, at: Option<&SourceSpan>) -> String {
     let severity = match diagnostic.severity {
         Severity::Error => "error",
         Severity::Warning => "warning",
         Severity::Info => "info",
     };
-    let mut text = format!("{severity}[{}]: {}", diagnostic.code, diagnostic.message);
-    if let Some(suggestion) = &diagnostic.suggestion {
-        text.push_str(&format!("\n  = help: {suggestion}"));
+    let mut text = format!(
+        "{severity}[{}]: {}",
+        diagnostic.code,
+        continued(&diagnostic.message, MESSAGE_INDENT)
+    );
+    if let Some(span) = at {
+        text.push_str(&format!("\n  --> {}", location(span)));
+    }
+    if let Some(help) = &diagnostic.suggestion {
+        text.push_str(&format!(
+            "\n  = help: {}",
+            continued(help, "  = help: ".len())
+        ));
     }
     text
+}
+
+/// How far a human renderer indents a message's later lines under its heading.
+const MESSAGE_INDENT: usize = 4;
+
+/// `text` (a diagnostic's message or help, already terminal-safe: [`crate::DiagnosticText`]) as a human renderer
+/// prints it ([`render_diagnostics`], [`render_plain`], [`format_diagnostic`]): every line after the first indented
+/// by `indent` spaces, so a line break the text lays out stays one but no line of a message or a help starts at
+/// column 0, and none, whatever it holds, reads as a heading (`error[...]`) or a help line of its own. An empty
+/// line stays empty: it starts nothing.
+pub fn continued(text: &str, indent: usize) -> Cow<'_, str> {
+    if !text.contains('\n') {
+        return Cow::Borrowed(text);
+    }
+    let mut lines = text.split('\n');
+    let mut out = lines.next().unwrap_or_default().to_string();
+    for line in lines {
+        out.push('\n');
+        if !line.is_empty() {
+            out.push_str(&format!("{:indent$}{line}", ""));
+        }
+    }
+    Cow::Owned(out)
+}
+
+/// `file:line:col`, the file's name on one line ([`file_name`]).
+fn location(span: &SourceSpan) -> String {
+    format!(
+        "{}:{}:{}",
+        file_name(span.file.as_str()),
+        span.start_line,
+        span.start_col
+    )
+}
+
+/// A source file's name as a human renderer prints it: on one line, every control character and bidirectional
+/// control escaped ([`crate::remedy::printable`]). A name is project-written (a cloned repository chooses it, and a
+/// Unix name may hold ESC or a line feed), so it can no more colour a terminal or forge a line than a message can.
+fn file_name(name: &str) -> crate::remedy::Escaped {
+    crate::remedy::printable(name)
 }
 
 pub fn format_diagnostic(diag: &Diagnostic) -> String {
@@ -39,7 +98,7 @@ pub fn format_diagnostic(diag: &Diagnostic) -> String {
     };
 
     let location = if let Some(span) = &diag.span {
-        format!("{}:{}:{}", span.file, span.start_line, span.start_col)
+        location(span)
     } else {
         // Use the diagnostic code as a deterministic fallback so that
         // spanless diagnostics are still identifiable and grep-able.
@@ -47,12 +106,13 @@ pub fn format_diagnostic(diag: &Diagnostic) -> String {
     };
 
     let mut output = format!(
-        "{}: {}[{}]: {}",
-        location, severity_label, diag.code, diag.message
+        "{location}: {severity_label}[{}]: {}",
+        diag.code,
+        continued(&diag.message, MESSAGE_INDENT)
     );
 
-    if let Some(suggestion) = &diag.suggestion {
-        output.push_str(&format!("\n  help: {}", suggestion));
+    if let Some(help) = &diag.suggestion {
+        output.push_str(&format!("\n  help: {}", continued(help, "  help: ".len())));
     }
 
     output
@@ -84,19 +144,22 @@ pub fn diagnostics_json<'a>(
             message: &d.message,
             span: d.span.as_ref(),
             suggestion: d.suggestion.as_deref(),
-            file: d.span.as_ref().map(|s| s.file.as_str()),
+            file: d.span.as_ref().map(|s| Data(s.file.as_str())),
             line: d.span.as_ref().map(|s| s.start_line),
             column: d.span.as_ref().map(|s| s.start_col),
             data: d.data.as_deref(),
-            origin: d.origin(),
+            origin: d.origin().map(Data),
         })
         .collect()
 }
 
-/// [`diagnostics_json`] as compact JSON text.
+/// [`diagnostics_json`] as compact JSON text, from the data door ([`crate::remedy::json_document`]): a file name is
+/// exact, a C1 or bidirectional character it holds its `\uXXXX` escape; a message was masked when it was set.
 pub fn serialize_diagnostics(diagnostics: &[Diagnostic], codes: &Codebook) -> String {
-    serde_json::to_string(&diagnostics_json(diagnostics, codes))
-        .expect("diagnostic serialization cannot fail")
+    String::from(
+        crate::remedy::json_document(&diagnostics_json(diagnostics, codes), false)
+            .expect("diagnostic serialization cannot fail"),
+    )
 }
 
 /// Maximum number of diagnostics to emit before truncating.
@@ -133,18 +196,19 @@ pub struct DiagnosticJson<'a> {
     /// The location nested: file, start and end line and column.
     pub span: Option<&'a SourceSpan>,
     pub suggestion: Option<&'a str>,
-    /// The span's start, flat.
-    pub file: Option<&'a str>,
+    /// The span's start, flat. The file is data (D-28(1)), as the span is by its type.
+    pub file: Option<Data<&'a str>>,
     pub line: Option<usize>,
     pub column: Option<usize>,
     /// The diagnostic's typed payload ([`DiagnosticData`]); the key is
-    /// absent when it has none.
+    /// absent when it has none. Typed where it is made (D-29(3)): what a fix acts on (an id, a path, a did-you-mean)
+    /// a model reads exact, a custom rule's error masked.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub data: Option<&'a DiagnosticData>,
     /// The extension that reported the diagnostic (a rule's or a pass's);
     /// the key is absent for the host's own.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub origin: Option<&'a str>,
+    pub origin: Option<Data<&'a str>>,
 }
 
 /// Diagnostics as every surface prints them ([`diagnostics_json`]), owned so

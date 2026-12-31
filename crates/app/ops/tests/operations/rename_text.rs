@@ -8,10 +8,7 @@ const LOGIN: &str = "behavior login \"Login\" {\n  invariants [session_limit]\n}
 
 #[test]
 fn apply_refuses_a_file_changed_since_the_plan() {
-    let p = crate::navigate::compile(
-        crate::navigate::SOFTWARE,
-        &[("limit.spec", LIMIT), ("login.spec", LOGIN)],
-    );
+    let p = crate::vocabulary::compile(&[("limit.spec", LIMIT), ("login.spec", LOGIN)]);
     let root = p.project.environment().spec_root().to_path_buf();
     let plan = rename::plan(&p.navigator(), "session_limit", "session_cap").unwrap();
 
@@ -36,10 +33,7 @@ fn apply_refuses_a_file_changed_since_the_plan() {
 #[test]
 fn a_rename_that_cannot_write_a_file_is_unwritable() {
     use std::os::unix::fs::PermissionsExt;
-    let p = crate::navigate::compile(
-        crate::navigate::SOFTWARE,
-        &[("limit.spec", LIMIT), ("login.spec", LOGIN)],
-    );
+    let p = crate::vocabulary::compile(&[("limit.spec", LIMIT), ("login.spec", LOGIN)]);
     let root = p.project.environment().spec_root().to_path_buf();
     let plan = rename::plan(&p.navigator(), "session_limit", "session_cap").unwrap();
     let locked = root.join("login.spec");
@@ -83,10 +77,7 @@ fn a_rename_that_cannot_write_a_file_is_unwritable() {
 /// The change a rename plans holds the texts its edits make, in the files they touch.
 #[test]
 fn a_rename_plan_holds_the_texts_its_edits_make() {
-    let p = crate::navigate::compile(
-        crate::navigate::SOFTWARE,
-        &[("limit.spec", LIMIT), ("login.spec", LOGIN)],
-    );
+    let p = crate::vocabulary::compile(&[("limit.spec", LIMIT), ("login.spec", LOGIN)]);
     let plan = rename::plan(&p.navigator(), "session_limit", "session_cap").unwrap();
     let after = plan.change().after();
     assert_eq!(

@@ -51,7 +51,7 @@ pub fn root(
 /// in the requested format. Its notices are what versioning the schema
 /// reported (I016, W053; ADR 0111), then I020 for each kind of
 /// `ModelOptions::kinds` the project does not know (ADR 0015 Q3); the filter
-/// still drops it.
+/// still drops it. Its JSON is written for `options.reader`.
 ///
 /// Err:
 /// - `extension_not_found` (`ExtensionNotFound`) when `options.extension`
@@ -110,13 +110,21 @@ fn loaded(declarations: &[ExtensionDeclaration], name: &str) -> Result<(), OpErr
         format!("extension '{name}' is not loaded by this project"),
     )
     .with_suggestion(suggestion)
-    .with_data(serde_json::json!({ "extension": name })))
+    // The extension, by its name: data a later call names (D-29(3)).
+    .with_data(&std::collections::BTreeMap::from([(
+        "extension",
+        specforge_common::remedy::Data(name),
+    )])))
 }
 
 /// The architecture of the view's extensions (dependencies, enhancements,
-/// contributions), as `options` asks.
-pub fn outline(view: &ProjectView, options: &OutlineOptions) -> String {
-    specforge_emitter::outline::export(view.registries().declarations(), options)
+/// contributions), as `options` asks, its JSON written for `reader`.
+pub fn outline(
+    view: &ProjectView,
+    options: &OutlineOptions,
+    reader: specforge_common::remedy::Reader,
+) -> String {
+    specforge_emitter::outline::export(view.registries().declarations(), options, reader)
 }
 
 /// A choice whose name says what it selects.

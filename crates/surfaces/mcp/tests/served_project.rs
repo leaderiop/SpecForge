@@ -176,11 +176,23 @@ fn initialize_naming_another_project_replaces_the_one_a_stateless_request_served
 /// config and spec root go with its session.
 #[test]
 fn shutdown_serves_nothing_of_the_project() {
-    let dir = project(&["@specforge/software"], "behavior login \"Login\" {\n}\n");
+    let dir = project(
+        &["@specforge/checks", "@gsd/core"],
+        "requirement login \"Login\" {\n  text \"Users MUST log in\"\n  category \"c\"\n  tier v2\n}\n",
+    );
     let mut server = McpServer::new();
     initialize(&mut server, dir.path());
     assert_eq!(server.state().config().name.as_deref(), Some("served"));
     assert!(server.state().spec_root().is_some());
+    assert!(server.state().graph().node("login").is_some());
+    assert!(
+        server
+            .state()
+            .registries()
+            .declaration("@gsd/core")
+            .is_some()
+    );
+    assert!(!server.state().registries().rules().is_empty());
 
     call(&mut server, "shutdown", json!({}));
 

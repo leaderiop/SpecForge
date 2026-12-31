@@ -1,7 +1,7 @@
 //! `user_story_validate --story <text>`: whether a phase goal is a canonical user story ("As a [role], I want to
 //! [capability], so that [outcome]."), the check `/gsd-mvp-phase`, the verifier and the MVP UAT framing run.
 //!
-//! A port of gsd-tools' `user-story validate` (gsd-core v1.19.0, MIT, `LICENSE-GSD`): the story is trimmed,
+//! A port of gsd-tools' `user-story validate` (gsd-core v1.24.0, MIT, `LICENSE-GSD`): the story is trimmed,
 //! the per-clause guards give their targeted errors first (case-insensitive, as upstream's), and only when they all
 //! pass does the canonical pattern run, which is case-sensitive, needs non-whitespace at the start of each slot and
 //! one line (JavaScript's `.` stops at `\n`, `\r`, U+2028 and U+2029). The answer is flat (`role`, `capability`,

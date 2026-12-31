@@ -2,9 +2,9 @@ requirement FEATURE-114 "nextest Test Facts" {
   category "Feature"
   tier     v2
   text     """
-    A Rust project's tests became facts only through @specforge/cargo-test's
-    per-binary reports, written by a macro the tests had to use: a project
-    testing with plain #[test] and nextest had no runner pack, and an
+    A Rust project's tests became facts only through the former cargo-test
+    collector's per-binary reports, written by a macro the tests had to use:
+    a project testing with plain #[test] and nextest had no runner pack, and an
     ignored test, which nextest does not report, vanished.
 
     @rust/test runs cargo-nextest under a profile the config file the host

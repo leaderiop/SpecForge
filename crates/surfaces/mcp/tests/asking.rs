@@ -30,10 +30,15 @@ fn collect_refuses_an_unapproved_command_with_the_operations_own_message() {
 #[specforge_test(requirement = "FEATURE-070")]
 fn collect_without_a_report_tells_the_agent_to_run_the_tests() {
     let mut served = TestProject::new()
-        .enabling(&["@specforge/software", "@specforge/cargo-test"])
-        .file("app.spec", "behavior login \"Log in\" {\n}\n")
+        .enabling(&["@code/core", "@rust/cargo", "@rust/source", "@rust/test"])
+        .file("Cargo.toml", "")
         .serve_components();
-    let reply = call_tool(&mut served, "specforge.collect", json!({}));
+    // Named, not detected: a detected collector with no report is skipped.
+    let reply = call_tool(
+        &mut served,
+        "specforge.collect",
+        json!({"runner": "rust-test"}),
+    );
     let error = crate::tool_errors::mcp_error(&reply);
     assert_eq!(error["diagnostic"]["code"], "E045", "{error}");
     let message = error["diagnostic"]["message"].as_str().unwrap();

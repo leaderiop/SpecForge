@@ -48,8 +48,15 @@ pub const CAP: u64 = cap!();
 /// once its routes stated enrich allowances and the plan check read the decisions its plan answers to, and 5,723,296 B
 /// once a context record held only the cap its read stated and the plan check read the decisions a task names as
 /// settling its door, and 5,727,088 B once a phase was named by its title alone, a numbered title was `gsd/W109`
-/// and a pass entity carried its title, and 5,728,449 B once every line a person reads named a phase by its title.
-pub const ALLOWANCES: &[(&str, u64)] = &[("gsd/core/wasm/gsd_core.wasm", 5_800_000)];
+/// and a pass entity carried its title, and 5,728,449 B once every line a person reads named a phase by its title,
+/// and 6,073,195 B once gsd-core 1.24.0 was re-ported into its assets and it declared the starter `init` writes,
+/// which took the allowance to 6,100,000 B, and 6,083,257 B once the review of that re-port fixed what its steps run
+/// and read, marked a decision smart discuss took alone and let each TDD gate of an executor name its own model, and
+/// 6,083,449 B once the stall watch gave the plan checker's true reason to wait for its return, and 6,087,362 B once
+/// serde_json 1.0.157 closed RUSTSEC-2026-0649 and RUSTSEC-2026-0650 in every lock, and 6,087,733 B once a kind could
+/// declare that no agent infers its entities and the 27 workflow-record kinds did (protocol 2.3.0, ADR 0397 D8), and
+/// 6,088,089 B once serde, serde_core and serde_derive moved from the yanked 1.0.229 to 1.0.230 in every lock.
+pub const ALLOWANCES: &[(&str, u64)] = &[("gsd/core/wasm/gsd_core.wasm", 6_100_000)];
 
 /// The most bytes the committed blob at `path` may hold: its allowance, else [`CAP`].
 pub fn cap_of(path: &str) -> u64 {

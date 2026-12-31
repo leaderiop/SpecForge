@@ -150,32 +150,37 @@ fn files_written_outside_the_root_is_absolute_and_canonical() {
     );
 }
 
+/// The report a collect wrote is named from the project root. `@rust/test` answers facts only, so its collect
+/// writes the report when the report still holds that runner's tests: the facts-only answer clears them.
 #[specforge_test(requirement = "FEATURE-070")]
 fn collect_report_is_named_from_the_project_root() {
-    let project = TestProject::new().raw_config(
-        r#"{"name":"col","spec_root":"spec","extensions":["@specforge/software","@specforge/governance","@specforge/testing","@specforge/cargo-test"]}"#,
-    );
-    let root = project.root();
-    fs::create_dir_all(root.join("spec")).unwrap();
-    fs::create_dir_all(root.join("target/specforge")).unwrap();
-    fs::write(
-        root.join("spec/a.spec"),
-        "behavior alpha \"Alpha\" {\n  verify unit \"works\"\n}\n",
-    )
-    .unwrap();
-    fs::write(root.join("Cargo.toml"), "").unwrap();
-    fs::write(
-        root.join("target/specforge/demo.json"),
-        json!({"entries": [
-            {"entity_id": "alpha", "test_name": "works", "verify": "works", "status": "passed"},
-        ]})
-        .to_string(),
-    )
-    .unwrap();
+    let project = TestProject::new()
+        .raw_config(
+            r#"{"name":"col","spec_root":"spec","extensions":["@code/core","@rust/cargo","@rust/source","@rust/test"]}"#,
+        )
+        .file("spec/main.spec", "")
+        .file("Cargo.toml", "")
+        .file(
+            ".specforge/reports/rust-test.xml",
+            r#"<testsuites><testsuite name="demo" tests="1"><testcase name="tests::works" classname="demo"/></testsuite></testsuites>"#,
+        )
+        .file(
+            "specforge-report.json",
+            json!({"results": {"alpha": {"tests": [{"name": "works", "status": "passed", "runner": "rust-test"}]}}})
+                .to_string(),
+        );
 
     let document = Cli::on(&project).document(&["collect", "--no-run"]).json;
 
     assert_eq!(document["report"], "specforge-report.json", "{document}");
+    let written: Value =
+        serde_json::from_slice(&fs::read(project.root().join("specforge-report.json")).unwrap())
+            .unwrap();
+    assert_eq!(
+        written["results"],
+        json!({}),
+        "rust-test's old tests are cleared: {written}"
+    );
 }
 
 #[specforge_test(requirement = "FEATURE-122")]
@@ -206,23 +211,17 @@ fn migrate_names_files_and_backups_from_the_project_root() {
 /// name is the shell's, and a file outside the project is the user's to name.
 #[test]
 fn analyze_reads_a_relative_test_results_from_the_working_directory() {
-    let project = TestProject::new()
-        .raw_config(r#"{"extensions": ["@specforge/formal", "@specforge/testing"]}"#)
-        .file(
-            "main.spec",
-            "invariant held \"Held\" {\n  guarantee \"g\"\n  risk low\n  verify property \"holds\"\n}\n",
-        );
+    let project = crate::coverage_gate::seeded();
     let elsewhere = tempfile::TempDir::new().unwrap();
     fs::write(
         elsewhere.path().join("r.json"),
-        r#"{"runner":"manual","results":{}}"#,
+        r#"{"runner":"manual","results":{"wodget":{"tests":[{"name":"x","status":"passed"}]}}}"#,
     )
     .unwrap();
     let root = project.root().to_str().unwrap().to_string();
 
     let found = Cli::on(&project).in_dir(elsewhere.path()).bare(&[
         "analyze",
-        "coverage",
         "--path",
         &root,
         "--format",
@@ -231,8 +230,10 @@ fn analyze_reads_a_relative_test_results_from_the_working_directory() {
         "r.json",
     ]);
     let document = found.json();
+    // The relative file was read: its record for `wodget` is a stray record near `widget`.
     assert_eq!(
-        document["passes"][0]["summary"]["test_results"]["runner"], "manual",
+        document["stray_records"],
+        json!([{"entity_id": "wodget", "near": "widget"}]),
         "{document}"
     );
 
@@ -241,7 +242,6 @@ fn analyze_reads_a_relative_test_results_from_the_working_directory() {
         .in_dir(project.root())
         .bare(&[
             "analyze",
-            "coverage",
             "--path",
             &root,
             "--format",

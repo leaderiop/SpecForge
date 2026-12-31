@@ -197,10 +197,10 @@ fn watch_debug_build_verifies_without_the_flag() {
 
 #[test]
 fn watch_rebuild_reports_what_check_reports() {
-    let project = TestProject::new().raw_config(r#"{"name":"w","version":"0.1.0","extensions":["@specforge/software","@specforge/testing"]}"#);
+    let project = TestProject::new().enabling(&specforge_ops::testing::specs::GSD);
     project.write(
         "main.spec",
-        "behavior login \"L\" {\n  category command\n  contract \"c\"\n  verify unit \"v\"\n}\n",
+        "requirement LOGIN-01 \"L\" {\n  text \"c\"\n  category \"c\"\n  tier v2\n}\n",
     );
 
     let (rx, child) = spawn_watch(&project);
@@ -209,8 +209,8 @@ fn watch_rebuild_reports_what_check_reports() {
         "watch never reported ready"
     );
     std::thread::sleep(Duration::from_millis(300));
-    // Drop the required contract: software's rule reports E006.
-    let broken = "behavior login \"L\" {\n  category command\n  verify unit \"v\"\n}\n";
+    // Drop the required text: the host reports E006 on LOGIN-01.
+    let broken = "requirement LOGIN-01 \"L\" {\n  category \"c\"\n  tier v2\n}\n";
     project.write("main.spec", broken);
 
     let rebuilt = wait_for_line(&rx, "\"event\":\"rebuilt\"", Duration::from_secs(60));
@@ -232,8 +232,8 @@ fn watch_rebuild_reports_what_check_reports() {
         })
         .count();
     assert!(
-        check_errors >= 1,
-        "check sees the missing contract: {check}"
+        check.to_string().contains("LOGIN-01") && check_errors >= 1,
+        "check sees the missing text: {check}"
     );
 
     let event: serde_json::Value = serde_json::from_str(&rebuilt.expect("no rebuild")).unwrap();
@@ -518,7 +518,7 @@ fn docref_project(spec: &str) -> TestProject {
     fs::create_dir_all(root.join("ext")).unwrap();
     fs::write(
         root.join("specforge.json"),
-        r#"{"name":"p","version":"0.1.0","spec_root":"spec","extensions":["@specforge/software","@specforge/checks","@sdk/docref=ext/docref.wasm"]}"#,
+        r#"{"name":"p","version":"0.1.0","spec_root":"spec","extensions":["@specforge/checks","@sdk/docref=ext/docref.wasm"]}"#,
     )
     .unwrap();
     fs::copy(

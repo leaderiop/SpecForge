@@ -61,7 +61,7 @@
     "",
     "Examples:"
   ],
-  "bytes": 47929,
+  "bytes": 47966,
   "end": [
     "- question: \"How thorough should planning be?\"",
     "- header: \"Depth\"",
@@ -172,7 +172,6 @@
     "  \"audit.enabled\": false,",
     "  \"claude_orchestration.enabled\": false,",
     "  \"claude_orchestration.execution_backend\": \"auto\",",
-    "  \"claude_orchestration.min_agent_sdk_version\": \"0.3.149\",",
     "  \"context_window\": 200000,",
     "  \"effort.default\": \"high\",",
     "  \"executor.stall_detect_interval_minutes\": 5,",
@@ -184,19 +183,20 @@
     "  \"external_job.submit_timeout_ms\": 30000,",
     "  \"fast_mode.enabled\": false,",
     "  \"features.global_learnings\": false,",
-    "  \"features.thinking_partner\": false,"
+    "  \"features.thinking_partner\": false,",
+    "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 1127,
+  "lines": 1128,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/undo.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:f5e5bcdc53d2fcb85bc8c7a36f1d2e00474df1ba53c4c4cd186d84e458dba7fe",
+    "digest": "sha256:4d660baa3aa4a3cbd5b835b0730b45b5aab2c3b08919b919ef2e7748493ec1cc",
     "prompt": "@gsd/core@VERSION:undo"
   },
-  "sha256": "f5e5bcdc53d2fcb85bc8c7a36f1d2e00474df1ba53c4c4cd186d84e458dba7fe"
+  "sha256": "4d660baa3aa4a3cbd5b835b0730b45b5aab2c3b08919b919ef2e7748493ec1cc"
 }

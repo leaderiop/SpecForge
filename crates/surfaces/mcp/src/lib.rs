@@ -36,6 +36,7 @@ use events::{EventSink, McpEvent};
 use protocol::router::route;
 use protocol::{JsonRpcResponse, parse_request_value};
 use serde_json::Value;
+use specforge_common::written_json::Json;
 use state::McpState;
 
 pub struct McpServer {
@@ -94,20 +95,20 @@ impl McpServer {
     /// JSON, invalid UTF-8 included (RFC 8259 section 8.1), are a -32700
     /// Parse error.
     fn handle_bytes(&mut self, input: &[u8]) -> Option<String> {
-        let message: Value = match serde_json::from_slice(input) {
+        let message = match specforge_common::written_json::ordinary(input) {
             Ok(message) => message,
             Err(_) => {
                 let response =
                     JsonRpcResponse::error(None, protocol::error_codes::PARSE_ERROR, "Parse error");
                 self.report_protocol_error(&response, None);
-                return Some(serialize_response(&response));
+                return Some(wire_json(&response));
             }
         };
         match message {
             Value::Array(batch) => self.handle_batch(batch),
             single => self
                 .handle_request(single)
-                .map(|response| serialize_response(&response)),
+                .map(|response| wire_json(&response)),
         }
     }
 
@@ -130,7 +131,7 @@ impl McpServer {
             let response =
                 JsonRpcResponse::error(None, protocol::error_codes::INVALID_REQUEST, message);
             self.report_protocol_error(&response, None);
-            return Some(serialize_response(&response));
+            return Some(wire_json(&response));
         }
 
         let responses: Vec<JsonRpcResponse> = batch
@@ -140,9 +141,7 @@ impl McpServer {
         if responses.is_empty() {
             return None;
         }
-        Some(
-            serde_json::to_string(&responses).expect("JSON-RPC response serialization cannot fail"),
-        )
+        Some(wire_json(&responses))
     }
 
     /// One request or notification; notifications get no response.
@@ -286,6 +285,126 @@ fn real_ports() -> specforge_effects::Ports {
     }
 }
 
-fn serialize_response(response: &JsonRpcResponse) -> String {
-    serde_json::to_string(response).expect("JSON-RPC response serialization cannot fail")
+/// `message` as one line of JSON from the data door (`remedy::json_document`, ADR 0230, D-26): exact (a path, a file's
+/// text and a structured result are what the client acts on; a message it shows was masked where it was built), each C1
+/// and bidirectional character a string holds (a file name, a title) out as its `\uXXXX` escape, which serde_json alone
+/// leaves raw, so none reaches the client's pipe; the line parses to the same message.
+pub(crate) fn wire_json<T: serde::Serialize + ?Sized>(message: &T) -> String {
+    String::from(
+        specforge_common::remedy::json_document(message, false)
+            .expect("JSON-RPC message serialization cannot fail"),
+    )
+}
+
+/// `value` as the JSON text a reply hands a client (a tool's `content[].text`, a resource's or a prompt message's
+/// text): the data door's, as [`wire_json`]'s line is, so the text the client decodes from the line holds each C1 and
+/// bidirectional character as its `\uXXXX` escape too, and still parses to `value`.
+pub(crate) fn json_text<T: serde::Serialize + ?Sized>(value: &T) -> String {
+    String::from(
+        specforge_common::remedy::json_document(value, false).expect("a reply's value serializes"),
+    )
+}
+
+/// What `view`'s compiled project holds that a later call names, which an extension's answer is read by (D-29(4)).
+pub(crate) fn held<'a>(
+    view: &specforge_ops::view::ProjectView<'a>,
+) -> specforge_common::remedy::Held<'a> {
+    specforge_common::remedy::Held::new(
+        view.graph()
+            .nodes()
+            .into_iter()
+            .map(|n| n.id.raw.as_str())
+            .collect(),
+        view.project().source_keys(),
+    )
+}
+
+/// `value` as [`for_model`] writes it, each number of an extension's JSON in it as the extension wrote it (D-33(2)): a
+/// structured result.
+pub(crate) fn json_for_model<T: serde::Serialize + ?Sized>(value: &T) -> Json {
+    Json::written(
+        &specforge_common::remedy::Reader::Model
+            .json(value)
+            .expect("a reply serializes"),
+    )
+}
+
+/// `value` as a reply hands it a model (D-28(1), typed at the source): each member as its type says it is made, a
+/// [`specforge_common::remedy::Data`] member (an id, a path, a span, an edit and the text it writes) exact, every other
+/// string prose through the display door ([`specforge_common::remedy::for_model`]); a map's key as a string value is
+/// (prose unless marked data, D-30(2)). No list of member names decides.
+pub(crate) fn for_model<T: serde::Serialize + ?Sized>(value: &T) -> Value {
+    specforge_common::remedy::for_model(value).expect("a reply serializes")
+}
+
+/// A text a reply hands a model (a tool's text block, a resource's or a prompt message's text), by what made it
+/// (D-28(1)).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ModelText {
+    /// A document made for a model where its values were made: an export or a pack written for
+    /// [`specforge_common::remedy::Reader::Model`], or a typed value written by [`for_model`]. Its prose is masked and
+    /// its data exact already; it is written by the data door ([`specforge_common::remedy::exact_json`]), its C1 and
+    /// bidirectional characters escaped.
+    Made(String),
+    /// Text no type describes: prose the host wrote (an instruction, a message). Written by the reader every such text
+    /// has, an extension's too ([`specforge_common::remedy::Held::text`]): a JSON text from its value, each of its
+    /// strings and keys through the display door; any other text through the display door with its lines.
+    Prose(String),
+}
+
+impl ModelText {
+    /// A typed `value` made for a model now: [`ModelText::Made`] of its JSON for a model, its members in the order
+    /// its type writes them ([`specforge_common::remedy::Reader::json`]).
+    pub(crate) fn of<T: serde::Serialize + ?Sized>(value: &T) -> Self {
+        ModelText::Made(
+            specforge_common::remedy::Reader::Model
+                .json(value)
+                .expect("a reply serializes"),
+        )
+    }
+
+    /// The text as the reply writes it.
+    pub(crate) fn written(&self) -> String {
+        match self {
+            ModelText::Made(text) => String::from(specforge_common::remedy::exact_json(text)),
+            ModelText::Prose(text) => specforge_common::remedy::Held::default().text(text),
+        }
+    }
+
+    /// The text as it was made, before it is written.
+    pub fn text(&self) -> &str {
+        match self {
+            ModelText::Made(text) | ModelText::Prose(text) => text,
+        }
+    }
+}
+
+/// The first place in `arguments` (a call's, at any depth) whose text holds the mask a reply writes for a credential
+/// (`credential_shape::MASK`, `‹masked›`), a string value or an object's key, named by its path from the arguments
+/// (`edits[0].text`, `value.‹masked›`): a write of it would put the mask in a file (D-27(1), D-28(2)). Text that only
+/// resembles a mask (`****`, `**bold****text**`) is no mask.
+pub(crate) fn masked_argument(arguments: &Value) -> Option<String> {
+    fn find(value: &Value, at: &str) -> Option<String> {
+        let mask = specforge_common::credential_shape::MASK;
+        match value {
+            Value::String(text) => text.contains(mask).then(|| at.to_string()),
+            Value::Array(items) => items
+                .iter()
+                .enumerate()
+                .find_map(|(n, item)| find(item, &format!("{at}[{n}]"))),
+            Value::Object(map) => map.iter().find_map(|(key, item)| {
+                let named = if at.is_empty() {
+                    key.clone()
+                } else {
+                    format!("{at}.{key}")
+                };
+                if key.contains(mask) {
+                    return Some(named);
+                }
+                find(item, &named)
+            }),
+            _ => None,
+        }
+    }
+    find(arguments, "")
 }

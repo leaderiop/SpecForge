@@ -4,6 +4,33 @@
 use super::writes::side;
 use super::{committed, git};
 
+/// Refused before anything is staged or a hook runs; what makes no commit of the person's goes on.
+#[cfg(unix)]
+#[test]
+fn a_refused_commit_leaves_the_index_and_runs_no_hook() {
+    let (project, repo, _) = committed();
+    super::hooks::hook(
+        &repo,
+        "pre-commit",
+        "touch \"$(git rev-parse --git-dir)/ran\"",
+    );
+    repo.config("[commit]\n\tgpgsign = true");
+    repo.write("a.txt", "mine\n");
+    for args in [
+        &["commit", "-a", "-m", "x"][..],
+        &["commit", "-m", "x", "--", "a.txt"],
+    ] {
+        let refused = git(&project, args).exits(1);
+        assert_eq!(refused.json()["code"], "signing_unsupported", "{args:?}");
+        let staged = git(&project, &["diff", "--staged", "--pick", ".files[].path"]);
+        assert_eq!(staged.exits(0).stdout, "", "{args:?}");
+    }
+    assert!(!repo.git_dir().join("ran").exists());
+    // as git, which signs no stash
+    git(&project, &["stash", "push"]).exits(0);
+    git(&project, &["stash", "pop"]).exits(0);
+}
+
 #[test]
 fn a_repository_that_signs_every_commit_refuses() {
     // git reads a boolean as its config does: a non-zero integer is true

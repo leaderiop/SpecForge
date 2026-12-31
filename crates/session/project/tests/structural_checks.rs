@@ -25,7 +25,7 @@ fn reported(runtime: InProcessRuntime, dir: &TestProject, codes: &[&str]) -> Vec
     diagnostics
         .into_iter()
         .filter(|d| codes.contains(&d.code.as_str()))
-        .map(|d| [d.code.clone(), d.message.clone()])
+        .map(|d| [d.code.clone(), d.message.to_string()])
         .collect()
 }
 

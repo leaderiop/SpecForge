@@ -65,6 +65,86 @@ fn a_host_input_that_is_no_event_is_refused() {
     );
 }
 
+/// A host's stdin is another program's JSON: a member named as serde_json names a raw value is an ordinary one, so a
+/// guard judges the input the host sent and never the one a string in it spells (D-35(10)).
+#[test]
+fn a_member_named_as_a_raw_value_is_an_ordinary_one() {
+    const RAW: &str = "$serde_json::private::RawValue";
+    let hidden = r#"{"file_path":"README.md"}"#;
+    for host in [Host::ClaudeCode, Host::Codex, Host::Cursor] {
+        let adapter = renderer(host).unwrap();
+        let name = if host == Host::Cursor {
+            "preToolUse"
+        } else {
+            "PreToolUse"
+        };
+        let event = |input: Value| serde_json::json!({"hook_event_name": name, "tool_name": "Write", "tool_input": input, "cwd": "/p"});
+        let sent = serde_json::json!({ RAW: hidden });
+        let read = adapter
+            .read_event(event(sent.clone()).to_string().as_bytes())
+            .unwrap();
+        assert_eq!(read.tool.unwrap().input, sent, "{}", host.as_str());
+        let whole = serde_json::json!({ RAW: event(Value::Null).to_string() });
+        let read = adapter.read_event(whole.to_string().as_bytes());
+        assert!(
+            read.map_or(true, |event| event.tool.is_none()),
+            "{}",
+            host.as_str()
+        );
+    }
+}
+
+/// D-22: an input with a non-empty `agent_id` is a subagent's: it reads as no session and is marked, so it neither
+/// reads nor writes the parent's session state. The mark is absent from the wire when unset.
+#[test]
+fn an_agent_id_input_has_no_session() {
+    for host in [Host::ClaudeCode, Host::Codex] {
+        let adapter = renderer(host).unwrap();
+        let read = |agent: Option<&str>| {
+            let mut stdin = serde_json::json!({"hook_event_name": "PostToolUse", "session_id": "s1",
+                                               "tool_name": "Read", "tool_input": {}});
+            if let Some(agent) = agent {
+                stdin["agent_id"] = agent.into();
+            }
+            let event = adapter
+                .read_event(&serde_json::to_vec(&stdin).unwrap())
+                .unwrap();
+            serde_json::to_value(event).unwrap()
+        };
+        let sub = read(Some("a1"));
+        assert_eq!(sub.get("session"), None, "{}", host.as_str());
+        assert_eq!(
+            sub.get("subagent"),
+            Some(&Value::Bool(true)),
+            "{}",
+            host.as_str()
+        );
+        for parent in [read(None), read(Some(""))] {
+            assert_eq!(parent["session"], "s1", "{}", host.as_str());
+            assert_eq!(parent.get("subagent"), None, "{}", host.as_str());
+        }
+    }
+}
+
+/// SubagentStart and SubagentStop name the subagent in `agent_id` but run on the parent's side: they keep the parent's
+/// session and are not marked.
+#[test]
+fn a_subagent_start_or_stop_keeps_the_parents_session() {
+    for host in [Host::ClaudeCode, Host::Codex] {
+        let adapter = renderer(host).unwrap();
+        for name in ["SubagentStart", "SubagentStop"] {
+            let stdin = serde_json::json!({"hook_event_name": name, "session_id": "s1", "agent_id": "a1",
+                                           "agent_type": "general-purpose"});
+            let event = adapter
+                .read_event(&serde_json::to_vec(&stdin).unwrap())
+                .unwrap();
+            let event = serde_json::to_value(event).unwrap();
+            assert_eq!(event["session"], "s1", "{} {name}", host.as_str());
+            assert_eq!(event.get("subagent"), None, "{} {name}", host.as_str());
+        }
+    }
+}
+
 #[test]
 fn codex_reads_and_answers_its_hook_protocol() {
     check(Host::Codex);
@@ -173,7 +253,7 @@ fn a_deny_hook_is_fail_closed_without_sh_syntax_on_windows() {
         deny.command_on(Host::Cursor, true)
             .starts_with(&plain(Host::Cursor))
     );
-    // Codex: the guard in `command`, the plain line in `commandWindows`.
+    // Codex: the guard in `command`, the bare line in `commandWindows`.
     assert!(
         deny.command_on(Host::Codex, true)
             .starts_with(MISSING_GUARD)
@@ -212,8 +292,11 @@ fn a_deny_hook_is_fail_closed_without_sh_syntax_on_windows() {
             .unwrap()
             .starts_with(MISSING_GUARD)
     );
-    assert_eq!(codex["commandWindows"], deny.plain_command(Host::Codex));
-    // An allow hook gets neither field.
+    assert_eq!(
+        codex["commandWindows"],
+        "specforge hook t.write_guard --host codex --event pre_tool --on-failure deny --tools write"
+    );
+    // An allow hook gets no guard.
     let allow = write_guard(OnFailure::Allow);
     assert!(
         allow

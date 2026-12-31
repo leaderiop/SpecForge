@@ -4,7 +4,9 @@
 
 use crate::registries::registries;
 use specforge_common::{SourceSpan, Sym};
-use specforge_extension_sdk::prelude::{FieldType, Vocabulary};
+use specforge_extension_sdk::prelude::{
+    ContributionsBuilder, ExtensionMeta, FieldType, Vocabulary,
+};
 use specforge_graph::{Graph, Node};
 use specforge_lsp::completion::items;
 use specforge_lsp::{CompletionSite, Document};
@@ -16,17 +18,61 @@ use specforge_project::testing::Assembled;
 use specforge_project::testing::TestProject;
 use specforge_registry::RegistryBuild;
 use specforge_test_macros::test as spec;
+use specforge_wasm::testing::InProcessRuntime;
 use std::sync::Arc;
 use tower_lsp::lsp_types::{
     CompletionItem, CompletionItemKind, CompletionTextEdit, Documentation, MarkupKind, Position,
 };
 
-/// A project of `files` with `@specforge/software`, compiled with its
-/// extension loaded (and the directory that holds it).
+/// The extension [`compiled`] loads.
+pub const KINDS: &str = "@test/kinds";
+
+/// [`KINDS`] 1.0.0, served in process, declaring what the completion texts write: `behavior` (a description and an
+/// inference guide; `contract`, `category` of `command` or `query`, the reference lists `invariants` and `types`, a
+/// `requires` block), `type` (`extends`, a reference to a type) and `invariant` (`guarantee`).
+fn kinds() -> InProcessRuntime {
+    InProcessRuntime::new().with(|| {
+        let mut c = ContributionsBuilder::new(ExtensionMeta::new(KINDS, "1.0.0"));
+        c.kind("behavior", |k| {
+            k.description("One operation's contract")
+                .inference_guide("Look for public functions.");
+            k.field("contract", |f| {
+                f.field_type(FieldType::String);
+            });
+            k.field("category", |f| {
+                f.vocabulary(&Vocabulary::new(&["command", "query"]));
+            });
+            k.field("invariants", |f| {
+                f.field_type(FieldType::ReferenceList)
+                    .target_kind("invariant");
+            });
+            k.field("types", |f| {
+                f.field_type(FieldType::ReferenceList).target_kind("type");
+            });
+            k.field("requires", |f| {
+                f.field_type(FieldType::Block);
+            });
+        });
+        c.kind("type", |k| {
+            k.field("extends", |f| {
+                f.field_type(FieldType::Reference).target_kind("type");
+            });
+        });
+        c.kind("invariant", |k| {
+            k.field("guarantee", |f| {
+                f.field_type(FieldType::String);
+            });
+        });
+        c
+    })
+}
+
+/// A project of `files` loading [`KINDS`], compiled (and the directory that holds it).
 pub fn compiled(files: &[(&str, &str)]) -> (TestProject, CompiledProject) {
     let dir = TestProject::new()
         .config(|c| c["name"] = "completion".into())
-        .enabling(&["@specforge/software", "@specforge/governance"])
+        .serving(kinds())
+        .enabling(&[KINDS])
         .files(files);
     let project = dir.loaded();
     (dir, project)
@@ -117,7 +163,7 @@ fn registered_kinds_at_top_level() {
         assert!(names.contains(&kind.as_str()), "{kind} in {names:?}");
     }
     let behavior = found.iter().find(|i| i.label == "behavior").unwrap();
-    assert_eq!(behavior.detail.as_deref(), Some("@specforge/software"));
+    assert_eq!(behavior.detail.as_deref(), Some(KINDS));
 }
 
 #[spec(requirement = "FEATURE-049")]
@@ -163,7 +209,11 @@ fn a_bracket_in_a_string_opens_no_reference_list() {
         site, "Fields { kind: \"behavior\", prefix: \"\" }",
         "the string's `[` opens nothing"
     );
-    assert!(labels(&found).contains(&"refs"), "{:?}", labels(&found));
+    assert!(
+        labels(&found).contains(&"invariants"),
+        "{:?}",
+        labels(&found)
+    );
 }
 
 #[spec(requirement = "FEATURE-026")]
@@ -336,27 +386,18 @@ fn an_enum_value_suggests_its_declared_values() {
 #[spec(requirement = "FEATURE-026")]
 #[spec(requirement = "FEATURE-049")]
 fn a_builtin_vocabulary_completes_its_values() {
-    let text = "feature f \"F\" {\n  status \n}\n";
+    let text = "requirement R-01 \"R\" {\n  tier \n}\n";
+    let builtins = ["@gsd/core", "@specforge/checks"];
     let dir = TestProject::new()
         .config(|c| c["name"] = "vocab".into())
-        .enabling(&["@specforge/product"])
+        .enabling(&builtins)
         .file("test.spec", text);
     let runtime = specforge_component::ComponentRuntime::new();
-    specforge_component::builtins::load_builtins_for(&runtime, &["@specforge/product".to_string()])
+    specforge_component::builtins::load_builtins_for(&runtime, &builtins.map(String::from))
         .unwrap();
     let project = dir.compile_in(Arc::new(runtime));
-    let found = complete(text, 1, 9, &ProjectView::of(&project)).1;
-    assert_eq!(
-        labels(&found),
-        [
-            "proposed",
-            "accepted",
-            "in_progress",
-            "done",
-            "deferred",
-            "deprecated"
-        ]
-    );
+    let found = complete(text, 1, 7, &ProjectView::of(&project)).1;
+    assert_eq!(labels(&found), ["v1", "v2", "out_of_scope"]);
     assert!(all_of_kind(&found, CompletionItemKind::ENUM_MEMBER));
 }
 
@@ -428,18 +469,49 @@ fn a_kind_keyword_is_documented_by_its_guide() {
         panic!("behavior has no markdown documentation: {behavior:?}");
     };
     assert_eq!(markup.kind, MarkupKind::Markdown);
-    assert!(
-        markup
-            .value
-            .starts_with("A testable unit of system functionality with a defined contract"),
-        "{}",
-        markup.value
+    assert_eq!(
+        markup.value,
+        "One operation's contract\n\n**Inferring it from code**\n\nLook for public functions."
     );
-    assert!(markup.value.contains("**Inferring it from code**"));
-    assert!(markup.value.contains("Look for public functions"));
 
     let use_keyword = found.iter().find(|i| i.label == "use").unwrap();
     assert!(use_keyword.documentation.is_none());
+}
+
+/// A collector's kind is documented by no inference guide: its facts are never typed in a spec file, so the keyword
+/// says nothing of inferring them, whatever guide its extension declares.
+#[spec(requirement = "FEATURE-049")]
+fn a_collected_kind_keyword_is_documented_by_no_guide() {
+    let facts = InProcessRuntime::new().with(|| {
+        let mut c = ContributionsBuilder::new(ExtensionMeta::new("@test/facts", "1.0.0"));
+        c.kind("gauge", |k| {
+            k.description("A gauge fact")
+                .inference_guide("Look for gauges.")
+                .collected(&["g"]);
+        });
+        c.kind("dial", |k| {
+            k.description("A dial").inference_guide("Look for dials.");
+        });
+        c
+    });
+    let dir = TestProject::new()
+        .config(|c| c["name"] = "facts".into())
+        .serving(facts)
+        .enabling(&["@test/facts"]);
+    let project = dir.loaded();
+    let view = ProjectView::of(&project);
+    let (_, found) = complete("", 0, 0, &view);
+
+    let documented = |label: &str| {
+        found
+            .iter()
+            .find(|i| i.label == label)
+            .unwrap_or_else(|| panic!("no {label}: {found:?}"))
+            .documentation
+            .is_some()
+    };
+    assert!(documented("dial"));
+    assert!(!documented("gauge"));
 }
 
 #[spec(requirement = "FEATURE-026")]

@@ -16,8 +16,8 @@ use crate::schema_version::{NotAdmitted, VersionedSchema};
 use crate::view::{ProjectView, Select};
 use crate::{Caller, Noticed, OpError, OpErrorKind, Refusal};
 use specforge_common::ProjectPath;
+use specforge_common::remedy::Reader;
 use specforge_emitter::{EmitFormat, EmitOptions, EmitterError, SchemaVersion, emit};
-use specforge_project::coverage::ProjectCoverage;
 use std::path::{Path, PathBuf};
 
 /// An export format.
@@ -63,7 +63,7 @@ pub(crate) const GRAPH: Choice<Format> = Choice {
 pub(crate) const CONTEXT: Choice<Format> = Choice {
     name: "context",
     aliases: &[],
-    help: "every entity's fields, annotations, methods and verify, its headline on top, without file and line, for an agent",
+    help: "every entity's fields, annotations and methods (and the verify statements it holds, whatever its kind), its headline on top, without file and line, for an agent",
     value: Format::Context,
 };
 pub(crate) const BRIEF: Choice<Format> = Choice {
@@ -81,7 +81,7 @@ const DOT: Choice<Format> = Choice {
 const MARKDOWN: Choice<Format> = Choice {
     name: "markdown",
     aliases: &[],
-    help: "a document a reviewer reads: each entity's statements, fields, links and obligations",
+    help: "a document a reviewer reads: each entity's statements, fields and links (and the verify statements it holds, whatever its kind)",
     value: Format::Markdown,
 };
 
@@ -159,12 +159,15 @@ pub struct Request<'a> {
     /// format; never applied (the export carries the schema's own version).
     pub schema_version: Option<&'a str>,
     /// Give every exported node its entity's coverage status
-    /// (`coverage_status`, `ProjectCoverage::statuses`). `None`, the default: no node carries one.
+    /// (`coverage_status`, `EntitySnapshot::statuses`). `false`, the default: no node carries one.
     /// Query's `include_coverage` sets it; `specforge export` never does.
-    pub coverage: Option<&'a ProjectCoverage>,
+    pub coverage: bool,
     /// Give every exported node its checked values' outcomes as `checks` (graph and context); plain values otherwise
     /// (`--with-checks`, ADR 0336).
     pub with_checks: bool,
+    /// Who reads the export (D-28(1)): a program (a file, a pipe, the CLI) every value as written; a model (MCP) its
+    /// prose masked and its data exact, DOT's ids generated and its labels masked, markdown as prose.
+    pub reader: Reader,
 }
 
 impl Request<'_> {
@@ -325,7 +328,7 @@ fn export_versioned(
         })?;
     }
     let selected = selection.selected(None);
-    let statuses = request.coverage.map(ProjectCoverage::statuses);
+    let statuses = request.coverage.then(|| view.entities().statuses());
     let judgements = view.project().judgements().listed();
     let checks = request
         .with_checks
@@ -341,6 +344,7 @@ fn export_versioned(
         computed: Some(view.computed()),
         judgements: Some(&judgements),
         checks: checks.as_ref(),
+        reader: request.reader,
     };
     let document = emit(view.graph(), &options).map_err(failure)?;
     Ok(Noticed::new(document, selection.into_notices()))

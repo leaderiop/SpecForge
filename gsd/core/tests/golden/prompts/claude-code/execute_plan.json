@@ -61,7 +61,7 @@
     "```",
     ""
   ],
-  "bytes": 42227,
+  "bytes": 42932,
   "end": [
     "SUMMARY_COUNT=$(specforge gsd progress-report --phase \"$PHASE_ID\" --pick '.phases[0].summaries')",
     "```",
@@ -172,7 +172,6 @@
     "  \"audit.enabled\": false,",
     "  \"claude_orchestration.enabled\": false,",
     "  \"claude_orchestration.execution_backend\": \"auto\",",
-    "  \"claude_orchestration.min_agent_sdk_version\": \"0.3.149\",",
     "  \"context_window\": 200000,",
     "  \"effort.default\": \"high\",",
     "  \"executor.stall_detect_interval_minutes\": 5,",
@@ -184,18 +183,19 @@
     "  \"external_job.submit_timeout_ms\": 30000,",
     "  \"fast_mode.enabled\": false,",
     "  \"features.global_learnings\": false,",
-    "  \"features.thinking_partner\": false,"
+    "  \"features.thinking_partner\": false,",
+    "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 687,
+  "lines": 701,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "gsd-core/workflows/execute-plan.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:9bad704e6214f5593915b7791cede550aab052fb5c26cc506779fe5951d34530",
+    "digest": "sha256:6159ae9d0da8ef126c74ca8e9e7aa9d83badb285f8c9c1704db073bd352ec60b",
     "prompt": "@gsd/core@VERSION:execute_plan",
     "steps": [
       {
@@ -258,5 +258,5 @@
     ],
     "subject": "v1.0/02/02-01"
   },
-  "sha256": "9bad704e6214f5593915b7791cede550aab052fb5c26cc506779fe5951d34530"
+  "sha256": "6159ae9d0da8ef126c74ca8e9e7aa9d83badb285f8c9c1704db073bd352ec60b"
 }

@@ -18,6 +18,6 @@
   "ext_short": "gsd",
   "description": "Import a GSD project: its .planning/ folder, read once, into one edit plan that writes spec/gsd/",
   "keywords": [
-    "tracks:gsd-core@1.19.0"
+    "tracks:gsd-core@1.24.0"
   ]
 }

@@ -13,11 +13,11 @@ Or run **SpecForge: Show Graph** from the Command Palette.
 
 ## What you will see
 
-The graph starts with one group per entity kind (behaviors, features, types, and so on), each with its count:
+The graph starts with one group per entity kind (requirements, milestones, phases, and so on), each with its count:
 
 - **Click** a group to expand its entities, and again to collapse it
 - **Filter chips** at the top hide or show a kind
-- **Edges** are labeled with the field that made them (`features`, `types`, `produces`, ...)
+- **Edges** are labeled with the field that made them (`milestone`, `requirements`, ...)
 
 ### Node interactions
 

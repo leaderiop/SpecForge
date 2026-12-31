@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 commands/gsd/complete-milestone.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 commands/gsd/complete-milestone.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 
 <arguments>$ARGUMENTS</arguments>
 
@@ -91,7 +91,7 @@ Output: Milestone closed (its stats computed), project evolved, git tagged.
 
    - Stage: spec
    - Commit: `chore: archive v{{version}} milestone`
-   - Tag: `git tag -a v{{version}} -m "[milestone summary]"`
+   - Tag: `specforge git tag v{{version}} -m "[milestone summary]"`
    - Ask about pushing tag
 
 8. **Offer next steps:**

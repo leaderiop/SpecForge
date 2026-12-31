@@ -59,8 +59,12 @@ pub(super) fn settle_runs(
         else {
             continue;
         };
-        // The declared command, its placeholders still in it: the host fills them with its own paths.
-        if let Err(denial) = grant.permits_command(Operation::Collect, &collector.run) {
+        // The declared command, its placeholders still in it: the host fills them with the paths of its files.
+        let Some(files) = &collector.files else {
+            continue;
+        };
+        if let Err(denial) = grant.permits_command(Operation::Collect, collector.run.exact(), files)
+        {
             return Err(match denial.why {
                 Denied::NotApproved | Denied::Root => {
                     e059(argv, &collector.extension, &consent.store(), None)
@@ -114,7 +118,7 @@ fn unapproved(
 fn e059(argv: &[String], extension: &str, kept: &str, store: Option<&str>) -> OpError {
     let mut message = format!(
         "running `{}` needs approval for this project",
-        argv.join(" ")
+        specforge_effects::scope::argv_line(argv)
     );
     if let Some(store) = store {
         message.push_str(&format!(" ({store})"));
@@ -123,7 +127,7 @@ fn e059(argv: &[String], extension: &str, kept: &str, store: Option<&str>) -> Op
     fail(
         OpErrorKind::PermissionDenied,
         codes::E059,
-        printable(&message).into_owned(),
+        printable(&message).to_string(),
     )
     .with_suggestion(format!(
         "approve it with `{}` (kept in {kept}), once with `specforge collect` in a terminal, \

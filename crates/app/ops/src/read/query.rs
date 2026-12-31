@@ -8,6 +8,7 @@
 
 use serde::Serialize;
 use serde_json::{Map, Value, json};
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_graph::Node;
 
@@ -53,6 +54,9 @@ pub struct QueryRequest<'a> {
     /// Give every exported entity its coverage status (`coverage_status`,
     /// a [`crate::read::coverage::STATUS`] name).
     pub include_coverage: bool,
+    /// Who reads the document (D-28(1)): a program, every value as written; a model, its prose masked and its ids,
+    /// kinds, files and edges exact.
+    pub reader: specforge_common::remedy::Reader,
 }
 
 /// The query `request` over the view: the export of the entity's subgraph
@@ -62,9 +66,7 @@ pub struct QueryRequest<'a> {
 /// by the export. Its notices are what versioning the schema reported
 /// (ADR 0111), then I020 for each kind of the filter the project does not
 /// know (the export's). An entity the graph lacks is
-/// [`crate::view::not_found`] (E003, did-you-mean), refused before the
-/// recorded report is read; a recorded report that cannot be read, when
-/// coverage is asked for, is its E045 failure.
+/// [`crate::view::not_found`] (E003, did-you-mean). It reads no test report.
 pub fn query(
     view: &ProjectView,
     request: &QueryRequest,
@@ -80,11 +82,6 @@ pub fn query(
             .about(QueryField::Format));
     }
     view.entity(request.entity_id, QueryField::EntityId)?;
-    let coverage = request
-        .include_coverage
-        .then(|| view.coverage())
-        .transpose()
-        .map_err(Refusal::from)?;
     let exported = export::export(
         view,
         &export::Request {
@@ -93,7 +90,8 @@ pub fn query(
             depth: Some(request.depth.unwrap_or(DEFAULT_DEPTH)),
             kinds: request.kinds.clone(),
             schema: Schema::Default,
-            coverage: coverage.as_deref(),
+            coverage: request.include_coverage,
+            reader: request.reader,
             ..export::Request::default()
         },
     )
@@ -246,15 +244,15 @@ pub struct EntityHits {
 /// in a field's text the field and the text around it ([`SNIPPET_WIDTH`] characters each side).
 #[derive(Debug, Serialize, Shape)]
 pub struct EntityHit {
-    pub entity_id: String,
-    pub kind: String,
+    pub entity_id: Data<String>,
+    pub kind: Data<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
-    pub file_path: String,
+    pub file_path: Data<String>,
     pub line: usize,
     pub score: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub match_field: Option<String>,
+    pub match_field: Option<Data<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub match_snippet: Option<String>,
 }
@@ -264,13 +262,13 @@ impl EntityHit {
     fn of(found: &EntityMatch, match_snippet: Option<String>) -> Self {
         let node = found.node;
         EntityHit {
-            entity_id: node.id.raw.to_string(),
-            kind: node.kind.raw.to_string(),
+            entity_id: specforge_common::remedy::Data(node.id.raw.to_string()),
+            kind: specforge_common::remedy::Data(node.kind.raw.to_string()),
             title: node.title.as_ref().map(ToString::to_string),
-            file_path: node.source_span.file.to_string(),
+            file_path: specforge_common::remedy::Data(node.source_span.file.to_string()),
             line: node.source_span.start_line,
             score: found.score,
-            match_field: found.on.field_name().map(ToString::to_string),
+            match_field: found.on.field_name().map(ToString::to_string).map(Data),
             match_snippet,
         }
     }

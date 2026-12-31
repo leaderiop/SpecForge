@@ -66,8 +66,9 @@ fn check(root: &Path, scan: &[String]) -> Result<Vec<String>, String> {
         &project_root,
         Some(Arc::new(ComponentRuntime::with_user_cache())),
     );
-    let entities = project.entities().coverage_entities();
-    let kinds: BTreeMap<&str, &str> = entities
+    let kinds: BTreeMap<&str, &str> = project
+        .entities()
+        .records()
         .iter()
         .map(|e| (e.id.as_str(), e.kind.as_str()))
         .collect();

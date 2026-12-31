@@ -19,7 +19,7 @@ type Reply = specforge_ops::analysis::collect::CollectDocument;
 /// `specforge.collect`'s arguments.
 #[derive(Debug, Arguments)]
 pub struct Args {
-    /// Collector name (e.g. cargo-test); detected from project files if omitted
+    /// Collector name (e.g. rust-test); detected from project files if omitted
     runner: Option<String>,
     /// Run the test command first; it must have been approved with `specforge collect` in a terminal (otherwise the existing report is parsed)
     run: bool,
@@ -113,6 +113,9 @@ impl CoreTool for Tool {
             project.caller(),
         )
         .map_err(|error| Box::new(McpError::from(error)))?;
-        Ok(outcome.with_applied(applied).document().into())
+        Ok(outcome
+            .with_applied(applied, args.dry_run)
+            .document()
+            .into())
     }
 }

@@ -20,7 +20,7 @@ pub struct Args {
     /// Project version
     #[arg(default = specforge_ops::authoring::init::DEFAULT_VERSION.to_string())]
     version: String,
-    /// Builtin extensions to enable (e.g. @specforge/software) and local .wasm files to install
+    /// Builtin extensions to enable (e.g. @gsd/core, @code/core, @rust/test) and local .wasm files to install
     extensions: Vec<String>,
 }
 

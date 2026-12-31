@@ -20,6 +20,7 @@ fn printed(route: &str, max_tokens: Option<usize>) -> String {
         subject: CONTEXT_PLAN,
         max_tokens,
         format: Format::Context,
+        reader: Default::default(),
     };
     context(&ProjectView::of(&compiled), &request)
         .unwrap_or_else(|refusal| panic!("context refused: {:?}", refusal.error))

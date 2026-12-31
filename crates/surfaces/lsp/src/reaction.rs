@@ -92,7 +92,8 @@ impl<E: Editor> Reaction<E> {
     }
 
     /// Publish the settings diagnostics of `specforge.json` `uri`: the open buffer's, else the file's. The one
-    /// publisher of them ([`crate::config_document::is_finding`]).
+    /// publisher of them ([`crate::config_document::is_finding`]), recorded as the file's config part and sent
+    /// with its compile part ([`crate::LspState::publish_config`]), so neither replaces the other (D-26(4)).
     fn publish_config(&mut self, uri: &Url) {
         let (diagnostics, version) = {
             let state = self.state.blocking_read();
@@ -105,7 +106,28 @@ impl<E: Editor> Reaction<E> {
         if !diagnostics.is_empty() {
             self.shown.insert(uri.clone());
         }
-        self.editor.publish(uri.clone(), diagnostics, version);
+        let send = self
+            .state
+            .blocking_write()
+            .publish_config(uri, diagnostics, version);
+        self.editor
+            .publish(send.uri, send.diagnostics, send.version);
+    }
+
+    /// Ask an editor that takes watchers from the server to watch exactly `watchers`; any other is asked nothing, and
+    /// nothing is refused.
+    fn watch(&mut self, watchers: &[FileSystemWatcher]) -> Result<(), String> {
+        if !self.state.blocking_read().client().watched_files {
+            return Ok(());
+        }
+        self.editor.watch(watchers)
+    }
+
+    /// Show a step of the indexing to an editor that shows progress.
+    fn progress(&mut self, step: WorkDone) {
+        if self.state.blocking_read().client().work_done {
+            self.editor.progress(step);
+        }
     }
 
     /// The workspace opens (`initialized`) at `root`, or with no root: the project `root` is in
@@ -116,10 +138,10 @@ impl<E: Editor> Reaction<E> {
     /// many extensions, kinds and files were loaded.
     pub fn open(&mut self, root: Option<PathBuf>) {
         let defaults = crate::watchers::default_watchers();
-        if self.editor.watch(&defaults).is_ok() {
+        if self.watch(&defaults).is_ok() {
             self.following = Following::new(defaults);
         }
-        self.editor.progress(WorkDone::Begin {
+        self.progress(WorkDone::Begin {
             title: "specforge: indexing workspace".into(),
         });
         let Some(root) = root else {
@@ -127,7 +149,7 @@ impl<E: Editor> Reaction<E> {
                 MessageType::INFO,
                 "specforge-lsp initialized (no root_uri)".into(),
             );
-            self.editor.progress(WorkDone::End { message: None });
+            self.progress(WorkDone::End { message: None });
             return;
         };
         // A folder inside a project opens that project, as the CLI and MCP find it, spelled as
@@ -139,7 +161,7 @@ impl<E: Editor> Reaction<E> {
                     MessageType::WARNING,
                     format!("specforge-lsp: no project opened: {e}"),
                 );
-                self.editor.progress(WorkDone::End { message: None });
+                self.progress(WorkDone::End { message: None });
                 return;
             }
         };
@@ -170,11 +192,15 @@ impl<E: Editor> Reaction<E> {
                 ),
             );
         }
+        // A line a person reads: specforge.json's spec root with a credential it holds masked on the raw text, then
+        // on one line, every control character escaped (D-19; the watchers keep it as written: a path the editor
+        // acts on).
+        let spec_root = specforge_common::remedy::printable(&spec_root);
         self.editor.log(
             MessageType::INFO,
             format!("specforge-lsp: indexed {file_count} .spec files from {spec_root}"),
         );
-        self.editor.progress(WorkDone::End {
+        self.progress(WorkDone::End {
             message: Some(format!("{file_count} files")),
         });
     }
@@ -288,7 +314,11 @@ impl<E: Editor> Reaction<E> {
             self.editor.log(MessageType::WARNING, told.clone());
         }
         self.publish(&applied);
-        debug_assert!(applied.divergences.is_empty(), "{:?}", applied.divergences);
+        debug_assert!(
+            applied.divergences.is_empty(),
+            "{} divergences",
+            applied.divergences.len()
+        );
         Some(applied)
     }
 
@@ -361,13 +391,13 @@ impl<E: Editor> Follower for Rewatch<'_, E> {
     }
 
     fn watch(&mut self, wanted: &Vec<FileSystemWatcher>) -> Result<(), String> {
-        self.0.editor.watch(wanted)
+        self.0.watch(wanted)
     }
 
     /// An editor that refuses keeps the static watchers, and is told why.
     fn refused(&mut self, reason: String, _was: Vec<FileSystemWatcher>) -> Vec<FileSystemWatcher> {
         let defaults = crate::watchers::default_watchers();
-        let _ = self.0.editor.watch(&defaults);
+        let _ = self.0.watch(&defaults);
         self.0.editor.log(
             MessageType::WARNING,
             format!(

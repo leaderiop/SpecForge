@@ -7,7 +7,9 @@
 //! It also holds the policy that decides each effect: [`grant`] (declared, gated, under the [`ceiling`] and approved),
 //! [`consent`] (the machine's approvals) and [`scope`] (what each kind of scope means).
 
+mod capabilities;
 pub mod ceiling;
+pub mod collected;
 pub mod consent;
 pub mod contained;
 mod digest;
@@ -18,6 +20,7 @@ pub mod grant;
 mod granted;
 pub mod http;
 pub mod journal;
+pub mod leftover;
 pub mod mode;
 pub mod process;
 mod provenance;
@@ -26,7 +29,9 @@ pub mod scope;
 pub mod testing;
 mod time;
 
+pub use capabilities::{Refusal, capability_problems, sound_capabilities};
 pub use ceiling::{EffectsCeiling, FsCeiling, GitCeiling, HttpCeiling, Narrow, Narrowed, Removed};
+pub use collected::CollectorRun;
 pub use consent::{
     Approval, Approvals, ApprovedAt, CapabilityApproval, Consent, ConsentError, KeyedBy,
     MachineRoot, NoConsent, ProjectKey, Revoke, RootApproval, SharedConsent,
@@ -39,7 +44,7 @@ pub use fs::{
 pub use gate::{Port, gate};
 pub use git::{Git, SharedGit};
 pub use grant::{Denial, Denied, Grant, Granted, Need, OutsideRoot, Uses};
-pub use http::{Http, HttpOutcome, Redirects, ResolveOutcome, SharedHttp, TlsOutcome};
+pub use http::{Cause, Http, HttpOutcome, Redirects, ResolveOutcome, SharedHttp, TlsOutcome};
 pub use journal::{Answer, EffectJournal, EffectRecord, LentRecord, RecordDigest};
 pub use mode::{Asker, Effects, EffectsMode, Served};
 pub use process::{Ceiling, Output, Process, ProcessClass, ProcessOutcome, SharedProcess, Shown};

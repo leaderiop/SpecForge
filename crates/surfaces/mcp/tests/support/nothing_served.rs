@@ -52,12 +52,12 @@ pub const NOTHING_SERVED_PROBES: &[(Entry, &str, &str)] = &[
     (
         Entry::Tool,
         "specforge.add_extension",
-        r#"{"specifiers":["@specforge/software"],"dry_run":true}"#,
+        r#"{"specifiers":["@code/core"],"dry_run":true}"#,
     ),
     (
         Entry::Tool,
         "specforge.remove_extension",
-        r#"{"name":"@specforge/software","dry_run":true}"#,
+        r#"{"name":"@code/core","dry_run":true}"#,
     ),
     (Entry::Tool, "specforge.migrate", r#"{"dry_run":true}"#),
     (Entry::Tool, "specforge.extensions", "{}"),
@@ -66,7 +66,7 @@ pub const NOTHING_SERVED_PROBES: &[(Entry, &str, &str)] = &[
     (
         Entry::Tool,
         "specforge.settings_set",
-        r#"{"extension":"@specforge/software","name":"x","unset":true,"dry_run":true}"#,
+        r#"{"extension":"@specforge/checks","name":"families.files","unset":true,"dry_run":true}"#,
     ),
     (
         Entry::Tool,

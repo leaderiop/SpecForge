@@ -22,22 +22,9 @@ fn macro_injects_guard_that_records_to_registry() {
         1,
         "expected 1 entry from macro-annotated function"
     );
-    assert_eq!(entries[0].entity_kind, "behavior");
-    assert_eq!(entries[0].entity_id, "create_user");
+    assert_eq!(entries[0].entity_kind, "requirement");
+    assert_eq!(entries[0].entity_id, "USER-01");
     assert_eq!(entries[0].status, TestStatus::Passed);
-}
-
-#[test]
-fn macro_supports_invariant_kind() {
-    let _lock = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-    registry::drain();
-
-    annotated_invariant_test();
-
-    let entries = registry::drain();
-    assert_eq!(entries.len(), 1);
-    assert_eq!(entries[0].entity_kind, "invariant");
-    assert_eq!(entries[0].entity_id, "unique_ids");
 }
 
 #[test]
@@ -55,6 +42,19 @@ fn macro_accepts_custom_entity_kind() {
 }
 
 #[test]
+fn a_keyword_entity_kind_is_accepted() {
+    let _lock = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    registry::drain();
+
+    annotated_keyword_kind();
+
+    let entries = registry::drain();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].entity_kind, "struct");
+    assert_eq!(entries[0].entity_id, "TestGuard");
+}
+
+#[test]
 fn multiple_attributes_produce_multiple_guards() {
     let _lock = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     registry::drain();
@@ -67,9 +67,31 @@ fn multiple_attributes_produce_multiple_guards() {
         2,
         "expected 2 entries from double-annotated function"
     );
-    let kinds: Vec<&str> = entries.iter().map(|e| e.entity_kind.as_str()).collect();
-    assert!(kinds.contains(&"behavior"));
-    assert!(kinds.contains(&"invariant"));
+    assert!(entries.iter().all(|e| e.entity_kind == "requirement"));
+    let mut ids: Vec<&str> = entries.iter().map(|e| e.entity_id.as_str()).collect();
+    ids.sort_unstable();
+    assert_eq!(ids, ["USER-01", "USER-02"]);
+}
+
+#[test]
+fn stacked_attributes_of_different_kinds_each_record_a_guard() {
+    let _lock = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    registry::drain();
+
+    annotated_mixed_kinds();
+
+    let mut recorded: Vec<(String, String)> = registry::drain()
+        .into_iter()
+        .map(|e| (e.entity_kind, e.entity_id))
+        .collect();
+    recorded.sort_unstable();
+    assert_eq!(
+        recorded,
+        [
+            ("requirement".to_string(), "USER-01".to_string()),
+            ("struct".to_string(), "TestGuard".to_string()),
+        ]
+    );
 }
 
 #[test]
@@ -87,37 +109,29 @@ fn panicking_annotated_function_records_fail() {
     assert_eq!(entries[0].status, TestStatus::Failed);
 }
 
-#[test]
-fn a_test_registered_twice_fails_its_second_run() {
-    use specforge_test::__private::assert_registered_once;
-    assert_registered_once("m", "twice", "e", Some("v"));
-    let second = std::panic::catch_unwind(|| assert_registered_once("m", "twice", "e", Some("v")));
-    let message = second.expect_err("the second registration must fail");
-    let message = message
-        .downcast_ref::<String>()
-        .cloned()
-        .unwrap_or_default();
-    assert!(message.contains("remove its #[test]"), "{message}");
-    // A different obligation of the same test is a separate registration.
-    assert_registered_once("m", "twice", "e", Some("other"));
-}
-
 // Helper functions with the macro attribute, called directly: `__guard_only`
 // records the guard without registering them as tests.
-#[specforge_test_macros::test(behavior = "create_user", __guard_only)]
+#[specforge_test_macros::test(requirement = "USER-01", __guard_only)]
 fn annotated_passing_test() {}
 
-#[specforge_test_macros::test(invariant = "unique_ids", __guard_only)]
-fn annotated_invariant_test() {}
-
+// A custom kind word passes through the macro unchanged.
 #[specforge_test_macros::test(constraint = "naming_convention", __guard_only)]
 fn annotated_custom_kind_test() {}
 
-#[specforge_test_macros::test(behavior = "create_user", __guard_only)]
-#[specforge_test_macros::test(invariant = "unique_ids", __guard_only)]
+// Entity kinds that are Rust keywords are accepted as written.
+#[specforge_test_macros::test(struct = "TestGuard", __guard_only)]
+fn annotated_keyword_kind() {}
+
+#[specforge_test_macros::test(requirement = "USER-01", __guard_only)]
+#[specforge_test_macros::test(requirement = "USER-02", __guard_only)]
 fn annotated_multi_entity() {}
 
-#[specforge_test_macros::test(behavior = "delete_user", __guard_only)]
+// A requirement stacked over a keyword kind: each attribute adds its guard.
+#[specforge_test_macros::test(requirement = "USER-01", __guard_only)]
+#[specforge_test_macros::test(struct = "TestGuard", __guard_only)]
+fn annotated_mixed_kinds() {}
+
+#[specforge_test_macros::test(requirement = "USER-03", __guard_only)]
 fn annotated_panicking() {
     panic!("simulated failure");
 }

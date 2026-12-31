@@ -3,18 +3,20 @@
 //! help. Rendering only: the facts come from the read view, so the hover
 //! and MCP `specforge.inspect` cannot disagree (ADR 0015, "Inspect").
 
+use specforge_common::coverage::Status;
+use specforge_common::remedy::Values;
 use specforge_common::{Codebook, Diagnostic, SourceSpan};
-use specforge_ops::OpError;
 use specforge_ops::read::coverage::STATUS;
 use specforge_ops::read::inspect::{EntityCoverage, EntityFacts, obligations_table, quote};
 use specforge_ops::read::trace::RouteTrace;
 use specforge_parser::{FieldValue, ListItem, TypeMember, Written};
-use specforge_project::coverage::Status;
 use specforge_project::values::{CheckStatus, ValueRow};
 use specforge_protocol_types::OwnerState;
 use specforge_registry::{CheckCall, FieldRegistry, ResolvedCheck};
 use std::collections::BTreeMap;
 use tower_lsp::lsp_types::{Position, Range};
+
+use crate::display::{code, fenced, link_target, prose, text};
 
 /// The rule between the sections of a hover.
 pub const SECTION: &str = "\n\n---\n\n";
@@ -50,21 +52,30 @@ pub fn diagnostics(shown: &[&Diagnostic], codes: &Codebook) -> Option<String> {
             Some(entry) => {
                 let docs = entry
                     .docs
-                    .map(|href| format!("\n\n[Documentation]({href})"))
+                    .map(|href| format!("\n\n[Documentation]({})", link_target(&href)))
                     .unwrap_or_default();
                 format!(
                     "**{}** · {}\n\n{}\n\n{}{docs}",
-                    entry.code, entry.title, diag.message, entry.explanation
+                    text(&entry.code),
+                    text(entry.title),
+                    text(diag.message.as_str()),
+                    prose(entry.explanation)
                 )
             }
             // An extension's own uncatalogued code, or one it may not use
             // (W150): no code book entry describes it.
             None => match diag.origin() {
                 Some(extension) => format!(
-                    "**{}** · reported by '{extension}'\n\n{}",
-                    diag.code, diag.message
+                    "**{}** · reported by '{}'\n\n{}",
+                    text(&diag.code),
+                    text(extension),
+                    text(diag.message.as_str())
                 ),
-                None => format!("**{}**\n\n{}", diag.code, diag.message),
+                None => format!(
+                    "**{}**\n\n{}",
+                    text(&diag.code),
+                    text(diag.message.as_str())
+                ),
             },
         })
         .collect();
@@ -75,8 +86,8 @@ pub fn diagnostics(shown: &[&Diagnostic], codes: &Codebook) -> Option<String> {
 /// - its kind, ID and title; its kind's description, declaring extension
 ///   and badges (`testable` is the standing inspect reports); the
 ///   statement its extension declares headline, quoted whole;
-/// - **Coverage**: its coverage, or why it does not count, or that the
-///   recorded report cannot be read. While the project rebuilds it is the
+/// - **Coverage**: its coverage status and why it does not count. While the
+///   project rebuilds it is the
 ///   last complete compile's. None for an entity of a
 ///   kind that is not testable and that declares no obligations;
 /// - **Refers to**: its references, grouped by field;
@@ -92,7 +103,7 @@ pub fn diagnostics(shown: &[&Diagnostic], codes: &Codebook) -> Option<String> {
 ///   `shown` for the cursor, each code linked to its docs page.
 pub fn entity(
     facts: &EntityFacts,
-    coverage: &Result<EntityCoverage, OpError>,
+    coverage: &EntityCoverage,
     thread: Option<&RouteTrace>,
     shown: &[&Diagnostic],
     codes: &Codebook,
@@ -102,19 +113,26 @@ pub fn entity(
     let title = node
         .title
         .as_deref()
-        .map(|t| format!(" — {t}"))
+        .map(|t| format!(" — {}", text(t)))
         .unwrap_or_default();
 
     // Section 1: Header + description + extension badges. The header
     // carries no editor markup: the icon a kind declares (a SymbolKind name)
     // reaches editors through document and workspace symbols, and a client
     // adds its own icon (ADR 0015, I4).
-    let mut header_section = format!("**{}** `{}`{}", node.kind.raw, node.id.raw, title);
+    // Every text it quotes is held in its markup (`crate::display`): an id in a code span, a name or a title as
+    // markdown text, a guest's description and the headline as prose.
+    let mut header_section = format!(
+        "**{}** {}{}",
+        text(node.kind.raw.as_str()),
+        code(node.id.raw.as_str()),
+        title
+    );
     if let Some(entry) = facts.kind {
         if let Some(ref desc) = entry.declared.description {
-            header_section.push_str(&format!("\n\n{}", desc));
+            header_section.push_str(&format!("\n\n{}", prose(desc)));
         }
-        let mut ext_line = format!("*{}*", entry.source_extension);
+        let mut ext_line = format!("*{}*", text(&entry.source_extension));
         if facts.standing.testable {
             ext_line.push_str(" · `testable`");
         }
@@ -127,7 +145,7 @@ pub fn entity(
         header_section.push_str(&format!("\n{}", ext_line));
     }
     if let Some(headline) = &facts.headline {
-        header_section.push_str(&format!("\n\n{}", quote(&headline.text)));
+        header_section.push_str(&format!("\n\n{}", quote(&prose(&headline.text))));
     }
 
     let mut sections: Vec<String> = vec![header_section];
@@ -147,7 +165,8 @@ pub fn entity(
         }
         let mut section = format!("**Refers to** *({})*", outgoing.len());
         for (field, targets) in &by_field {
-            section.push_str(&format!("\n- `{}` → {}", field, targets.join(", ")));
+            let targets: Vec<String> = targets.iter().map(|t| text(t)).collect();
+            section.push_str(&format!("\n- {} → {}", code(field), targets.join(", ")));
         }
         sections.push(section);
     }
@@ -165,10 +184,11 @@ pub fn entity(
         }
         let mut section = format!("**Referenced by** *({})*", incoming.len());
         for ((kind, field), sources) in &by_kind_field {
+            let sources: Vec<String> = sources.iter().map(|s| text(s)).collect();
             section.push_str(&format!(
-                "\n- {} via `{}`: {}",
-                kind,
-                field,
+                "\n- {} via {}: {}",
+                text(kind),
+                code(field),
                 sources.join(", ")
             ));
         }
@@ -184,20 +204,22 @@ pub fn entity(
         .map(|entry| {
             let key = entry.key.as_str();
             let annotations = facts.members.annotations.get(key).into_iter().flatten();
-            let noted: String = annotations.map(|a| format!(" {}", a.spelled())).collect();
+            let noted: String = annotations
+                .map(|a| format!(" {}", text(&a.spelled())))
+                .collect();
             let value = format_field_value(&entry.value);
             // An integer or a number read from another word (`2-1`, `007`, `1.50`, `1.5e3`) shows the word beside
             // its value (ADRs 0283, 0361).
             let value = match (&entry.value, entry.value_span.as_ref().and_then(written)) {
                 (FieldValue::Integer(n), Some(word)) if word != n.to_string() => {
-                    format!("{value} (written {word})")
+                    format!("{value} (written {})", text(&word))
                 }
                 (FieldValue::Number(d), Some(word)) if word != d.to_string() => {
-                    format!("{value} (written {word})")
+                    format!("{value} (written {})", text(&word))
                 }
                 _ => value,
             };
-            format!("- `{key}` = {value}{noted}")
+            format!("- {} = {value}{noted}", code(key))
         })
         .collect();
     // A computed field is no entry of the node: its value joins the fields, marked (ADR 0287).
@@ -212,7 +234,7 @@ pub fn entity(
                 serde_json::Value::String(text) => text.clone(),
                 other => other.to_string(),
             };
-            fields.push(format!("- `{path}` = {value} *(computed)*"));
+            fields.push(format!("- {} = {} *(computed)*", code(path), text(&value)));
         }
     }
     if !fields.is_empty() {
@@ -225,7 +247,7 @@ pub fn entity(
             .members
             .methods
             .iter()
-            .map(|m| format!("- `{}`", m.signature()))
+            .map(|m| format!("- {}", code(&m.signature())))
             .collect();
         sections.push(format!("**Methods**\n{}", lines.join("\n")));
     }
@@ -242,8 +264,13 @@ pub fn entity(
     ));
 
     // Section 5d: its thread along its kind's route, as `--partial` prints it
-    sections
-        .extend(thread.map(|t| format!("**Thread** · `{}`\n\n```text\n{}\n```", t.route, t.text)));
+    sections.extend(thread.map(|t| {
+        format!(
+            "**Thread** · {}\n\n{}",
+            code(&t.route),
+            fenced("text", &t.text)
+        )
+    }));
 
     // Section 6: the diagnostics about it the cursor's do not already show
     let listed: Vec<String> = facts
@@ -254,11 +281,11 @@ pub fn entity(
             let docs = codes
                 .describes(&diagnostic.code, diagnostic.origin())
                 .and_then(|entry| entry.docs);
-            let code = match docs {
-                Some(href) => format!("[**{}**]({href})", diagnostic.code),
-                None => format!("**{}**", diagnostic.code),
+            let named = match docs {
+                Some(href) => format!("[**{}**]({})", text(&diagnostic.code), link_target(&href)),
+                None => format!("**{}**", text(&diagnostic.code)),
             };
-            format!("- {code} {}", diagnostic.message)
+            format!("- {named} {}", text(diagnostic.message.as_str()))
         })
         .collect();
     if !listed.is_empty() {
@@ -273,19 +300,9 @@ pub fn entity(
 }
 
 /// The Coverage line after `**Coverage** · `: the status `specforge.inspect`
-/// reports (ADR 0216), why an entity that does not count does not, then its
-/// proof when it counts or declares obligations; the report's error, for
-/// every entity, when the recorded report cannot be read.
-fn coverage_line(facts: &EntityFacts, coverage: &Result<EntityCoverage, OpError>) -> String {
-    let coverage = match coverage {
-        Ok(coverage) => coverage,
-        Err(error) => {
-            return format!(
-                "the recorded test report cannot be read ({}): {error}",
-                error.code
-            );
-        }
-    };
+/// reports (ADR 0216) and why an entity that does not count does not; no
+/// proof figure (ADR 0394 D5).
+fn coverage_line(facts: &EntityFacts, coverage: &EntityCoverage) -> String {
     let mut line = format!("`{}`", STATUS.name_of(coverage.status));
     match coverage.status {
         Status::Exempt if facts.standing.obligated() => {
@@ -294,22 +311,6 @@ fn coverage_line(facts: &EntityFacts, coverage: &Result<EntityCoverage, OpError>
         Status::Exempt => line.push_str(" · its kind need not declare obligations"),
         Status::NotTestable => line.push_str(" · its kind is not testable, so it does not count"),
         Status::Covered | Status::Partial | Status::Uncovered => {}
-    }
-    let verdict = &coverage.verdict;
-    if coverage.status.counts() || verdict.obligations > 0 {
-        line.push_str(&format!(
-            " · {}/{} obligations proven",
-            verdict.proven, verdict.obligations
-        ));
-        if coverage.recorded {
-            let plural = if verdict.tests == 1 { "" } else { "s" };
-            line.push_str(&format!(" · {} test{plural}", verdict.tests));
-            if verdict.failing > 0 {
-                line.push_str(&format!(" · {} failing", verdict.failing));
-            }
-        } else {
-            line.push_str(" · no test report recorded");
-        }
     }
     line
 }
@@ -327,19 +328,19 @@ pub fn hover_field_info(
     let type_str = form.label();
 
     // First line: field name + type, with the target kind, or the kinds of its union, on same line
-    let targets: Vec<&str> = declared
+    let targets: Vec<String> = declared
         .target_kind
         .iter()
         .chain(&declared.target_kinds)
-        .map(String::as_str)
+        .map(|t| text(t))
         .collect();
     let first_line = if targets.is_empty() {
-        format!("**`{}`** : {}", field_name, type_str)
+        format!("**{}** : {}", code(field_name), text(&type_str))
     } else {
         format!(
-            "**`{}`** : {} → **{}**",
-            field_name,
-            type_str,
+            "**{}** : {} → **{}**",
+            code(field_name),
+            text(&type_str),
             targets.join(" | ")
         )
     };
@@ -347,19 +348,19 @@ pub fn hover_field_info(
     let mut parts = vec![first_line];
 
     if let Some(ref desc) = declared.description {
-        parts.push(desc.clone());
+        parts.push(prose(desc));
     }
-    if let Some(ref default) = declared.default_value {
-        parts.push(format!("Absent, it counts as `{default}`."));
+    if let Some(default) = declared.declared_default() {
+        parts.push(format!("Absent, it counts as {}.", code(default.exact())));
     }
 
     // Edge and required on same line
     match (&declared.edge, declared.required) {
         (Some(edge_name), true) => {
-            parts.push(format!("Edge `{}` · *required*", edge_name));
+            parts.push(format!("Edge {} · *required*", code(edge_name)));
         }
         (Some(edge_name), false) => {
-            parts.push(format!("Edge `{}`", edge_name));
+            parts.push(format!("Edge {}", code(edge_name)));
         }
         (None, true) => {
             parts.push("*required*".to_string());
@@ -367,7 +368,7 @@ pub fn hover_field_info(
         (None, false) => {}
     }
 
-    parts.push(format!("*{}*", entry.source_extension()));
+    parts.push(format!("*{}*", text(entry.source_extension())));
 
     Some(parts.join("  \n"))
 }
@@ -380,13 +381,13 @@ pub fn checks_line(checks: &[ResolvedCheck], gate: Option<OwnerState>) -> Option
             .args
             .iter()
             .map(|(name, value)| match value.as_str() {
-                Some(text) => format!("{name} {text}"),
-                None => format!("{name} {value}"),
+                Some(written) => text(&format!("{name} {written}")),
+                None => text(&format!("{name} {value}")),
             })
             .collect();
         match args.as_slice() {
-            [] => call.checker.clone(),
-            _ => format!("{} ({})", call.checker, args.join(", ")),
+            [] => text(&call.checker),
+            _ => format!("{} ({})", text(&call.checker), args.join(", ")),
         }
     };
     let names: Vec<String> = checks
@@ -441,7 +442,7 @@ fn declared_path(written: &str) -> String {
 }
 
 fn check_line(row: &ValueRow, mode: &str, now: u64) -> String {
-    let mut line = format!("`{}`", row.checker.checker);
+    let mut line = code(&row.checker.checker);
     match row.status {
         CheckStatus::NotRun => {
             line.push_str(&format!(" · not run ({mode})"));
@@ -455,9 +456,11 @@ fn check_line(row: &ValueRow, mode: &str, now: u64) -> String {
             line.push_str(" · closed: its owner is complete");
             return line;
         }
-        CheckStatus::Failed => line.push_str(&format!(" · failed ({})", row.codes.join(", "))),
+        CheckStatus::Failed => {
+            line.push_str(&format!(" · failed ({})", text(&row.codes.join(", "))))
+        }
         CheckStatus::Passed if !row.codes.is_empty() => {
-            line.push_str(&format!(" · {}", row.codes.join(", ")));
+            line.push_str(&format!(" · {}", text(&row.codes.join(", "))));
         }
         CheckStatus::Passed => line.push_str(" · passed"),
     }
@@ -506,13 +509,13 @@ fn format_field_value(fv: &FieldValue) -> String {
             } else {
                 s.clone()
             };
-            format!("\"{}\"", truncated)
+            format!("\"{}\"", text(&truncated))
         }
-        FieldValue::Identifier(s) => format!("`{}`", s),
-        FieldValue::TypeUnion(types) => join_members(types),
+        FieldValue::Identifier(s) => code(s),
+        FieldValue::TypeUnion(types) => text(&join_members(types)),
         FieldValue::Expression(exprs) => {
             if exprs.len() == 1 {
-                format!("expr {{ {} }}", exprs[0])
+                format!("expr {{ {} }}", text(&exprs[0].to_string()))
             } else {
                 format!("expr {{ {} bounds }}", exprs.len())
             }
@@ -520,13 +523,13 @@ fn format_field_value(fv: &FieldValue) -> String {
         FieldValue::Integer(n) => n.to_string(),
         FieldValue::Number(d) => d.to_string(),
         FieldValue::Boolean(b) => b.to_string(),
-        FieldValue::Date(d) => d.clone(),
+        FieldValue::Date(d) => text(d),
         FieldValue::List(items) => {
             // Every item as written: a quoted one in quotes. A list of only
             // quoted strings shows its first five.
             let shown = |item: &ListItem| match item.written {
-                Written::Quoted => format!("\"{}\"", item.text),
-                _ => item.text.clone(),
+                Written::Quoted => format!("\"{}\"", text(&item.text)),
+                _ => text(&item.text),
             };
             let all_quoted = items.iter().all(|item| item.written == Written::Quoted);
             if all_quoted && items.len() > 5 {
@@ -539,7 +542,7 @@ fn format_field_value(fv: &FieldValue) -> String {
                 )
             }
         }
-        FieldValue::VariantList(variants) => format!("[{}]", join_members(variants)),
+        FieldValue::VariantList(variants) => format!("[{}]", text(&join_members(variants))),
         FieldValue::Block(map) => {
             let count = map.entries().len();
             format!("{{…}} ({} fields)", count)

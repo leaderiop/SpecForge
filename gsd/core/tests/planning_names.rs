@@ -1,5 +1,6 @@
 //! Own text names no GSD file (ADR 0332 D8): no own span of an asset, and no agent's recording section, names one
-//! outside an upstream quote. Kept spans are upstream's text.
+//! outside an upstream quote. Kept spans are upstream's text, and so is a span that waits for its re-port (`resync`):
+//! the previous tracked release's text, read again when the re-port rewrites it.
 
 #[path = "common/asset_code.rs"]
 mod asset_code;
@@ -23,11 +24,12 @@ fn no_own_span_names_a_gsd_file() {
     let mut hits = Vec::new();
     for asset in port_map::assets() {
         let body = port_map::asset_body(&asset).join("\n");
+        // a span's group says whether it waits for its re-port
         let own: Vec<std::ops::Range<usize>> = port_map::map(&asset)
             .into_iter()
             .filter_map(|span| match span {
-                Span::Own { asset, .. } => Some(asset),
-                Span::Kept { .. } => None,
+                Span::Own { asset, group, .. } if group != "resync" => Some(asset),
+                Span::Own { .. } | Span::Kept { .. } => None,
             })
             .collect();
         hits.extend(planning_names::hits(&asset, &body, |n| {

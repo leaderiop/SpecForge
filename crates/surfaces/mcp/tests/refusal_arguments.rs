@@ -9,14 +9,28 @@ use specforge_test::prelude::*;
 /// argument it is about (`None`: the refusal names none).
 type Refusal = (&'static str, Value, &'static str, Option<&'static str>);
 
-/// A server over a project with the software extensions, one behavior, a type
-/// and a file that is no extension.
+/// `@gsd/core` with its required peer.
+const GSD: &[&str] = &["@specforge/checks", "@gsd/core"];
+
+/// A v2 requirement `id`: it needs no phase.
+fn requirement(id: &str, title: &str) -> String {
+    format!(
+        "requirement {id} \"{title}\" {{\n  text \"Users MUST {title}\"\n  category \"auth\"\n  tier v2\n}}\n"
+    )
+}
+
+/// A server over a project with `@gsd/core`, the requirements `login` and
+/// `account`, and a file that is no extension.
 fn served() -> Served {
     TestProject::new()
-        .enabling(&["@specforge/software"])
+        .enabling(GSD)
         .file(
             "app.spec",
-            "behavior login \"Log in\" {\n  contract \"Given credentials, returns a token\"\n}\n\ntype account \"Account\" {\n}\n",
+            format!(
+                "{}\n{}",
+                requirement("login", "log in"),
+                requirement("account", "hold an account")
+            ),
         )
         .file("notwasm.txt", "not wasm")
         .serve_components()
@@ -138,12 +152,6 @@ fn named_today() -> Vec<Refusal> {
 fn unnamed_today() -> Vec<Refusal> {
     vec![
         (
-            "specforge.analyze",
-            json!({"min": 150}),
-            "invalid_input",
-            Some("min"),
-        ),
-        (
             "specforge.export",
             json!({"depth": 2}),
             "invalid_input",
@@ -219,6 +227,15 @@ fn every_invalid_input_refusal_names_its_argument() {
     }
 }
 
+/// The proof-coverage gate is gone, not ignored: `min` is refused as any argument the tool lacks.
+#[test]
+fn an_analyze_min_is_an_unknown_argument() {
+    let error = refused("specforge.analyze", &json!({"min": 50}));
+    assert_eq!(error["code"], "invalid_input", "{error}");
+    assert_eq!(error["argument"], "min", "{error}");
+    assert_eq!(error["message"], "unknown argument 'min'", "{error}");
+}
+
 #[specforge_test(requirement = "FEATURE-064")]
 #[specforge_test(requirement = "FEATURE-071")]
 fn extension_refusals_name_their_argument() {
@@ -238,7 +255,7 @@ fn extension_refusals_name_their_argument() {
         Some("specifiers"),
         Some("E028"),
     );
-    let mixed = add(json!(["@specforge/software", git]));
+    let mixed = add(json!(["@code/core", git]));
     assert_refused(&mixed, "invalid_input", Some("specifiers"), Some("E064"));
     let message = crate::tool_errors::mcp_error(&mixed)["message"].to_string();
     assert!(
@@ -404,9 +421,9 @@ fn mutation_refusals_name_their_argument() {
         Some("new_name"),
         None,
     );
+    // `@rust/test` with its real peers: a collector the runner is checked against.
     let mut collecting = TestProject::new()
-        .enabling(&["@specforge/software", "@specforge/cargo-test"])
-        .file("app.spec", "behavior login \"Log in\" {\n}\n")
+        .enabling(&["@code/core", "@rust/cargo", "@rust/source", "@rust/test"])
         .serve_components();
     let reply = call_tool(
         &mut collecting,
@@ -431,15 +448,20 @@ fn a_rename_to_a_reserved_word_is_refused_naming_new_name() {
 
 #[specforge_test(requirement = "FEATURE-068")]
 fn a_rename_onto_a_name_written_for_no_entity_is_a_conflict_naming_new_name() {
-    let text = "type Session \"Session\" {\n  token string\n}\n\ntype ApiKey \"Api Key\" {\n  value Token\n}\n";
+    // Phase 01 lists `token` on line 6, a requirement no entity is.
+    let text = format!(
+        "milestone v1.0 \"One\" {{\n}}\n\nphase 01 \"Keys\" {{\n  milestone v1.0\n  requirements [token]\n  \
+         slug \"keys\"\n  goal \"Keys work\"\n  success_criteria [\"Keys start\", \"Keys stop\"]\n}}\n\n{}",
+        requirement("session", "hold a session")
+    );
     let mut server = TestProject::new()
-        .enabling(&["@specforge/software"])
-        .file("a.spec", text)
+        .enabling(GSD)
+        .file("a.spec", &text)
         .serve_components();
     let reply = call_tool(
         &mut server,
         "specforge.rename",
-        json!({"entity_id": "Session", "new_name": "Token"}),
+        json!({"entity_id": "session", "new_name": "token"}),
     );
     assert_refused(&reply, "conflict", Some("new_name"), None);
     let message = crate::tool_errors::mcp_error(&reply)["message"].to_string();
@@ -463,24 +485,13 @@ fn a_refusal_of_the_project_names_no_argument() {
         Some("E063"),
     );
 
-    // An unusable recorded report is a refusal of the project, and a prompt's
-    // refusal no argument fixes is -32603 with the operation's message.
+    // An unusable recorded report is a refusal of the project (analyze
+    // reads it; the read views read the standings, ADR 0394 D5).
     let mut server = TestProject::new()
-        .enabling(&["@specforge/software"])
-        .file("app.spec", "behavior login \"Log in\" {\n}\n")
+        .enabling(GSD)
+        .file("app.spec", requirement("login", "log in"))
         .file("specforge-report.json", "{\"not\":\"a report\"}")
         .serve_components();
-    let reply = call_tool(&mut server, "specforge.coverage", json!({}));
+    let reply = call_tool(&mut server, "specforge.analyze", json!({}));
     assert_refused(&reply, "schema_mismatch", None, Some("E045"));
-    let reply = get_prompt(&mut server, "specforge://prompts/review", json!({}));
-    assert_rpc_refused(&reply, -32603, "schema_mismatch", None);
-    assert_eq!(
-        reply["error"]["data"]["diagnostic"]["code"], "E045",
-        "{reply}"
-    );
-    assert_eq!(
-        reply["error"]["message"], reply["error"]["data"]["message"],
-        "{reply}"
-    );
-    assert_ne!(reply["error"]["message"], "Internal error", "{reply}");
 }

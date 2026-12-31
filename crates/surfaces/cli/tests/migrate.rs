@@ -143,8 +143,8 @@ fn migrate_unknown_target_version_produces_error() {
     );
 }
 
-// A target version that doesn't parse is the same E019, not another
-// owner's code (it used to print E015, @specforge/product's milestone cycle).
+// A target version that doesn't parse is the same E019 as one out of range:
+// the host's own code for a target version, and no extension's.
 #[test]
 fn migrate_unparseable_target_version_reports_e019() {
     let tmp = project();
@@ -1464,23 +1464,23 @@ fn a_format_only_migration_passes_silently() {
     let root = tmp.root();
     fs::write(
         root.join("specforge.json"),
-        r#"{"name":"test","version":"0.1.0","extensions":["@specforge/software"]}"#,
+        r#"{"name":"test","version":"0.1.0","extensions":["@specforge/checks","@gsd/core"]}"#,
     )
     .unwrap();
+    let roadmap = specforge_ops::testing::specs::ROADMAP;
     write_spec(
         root,
         "test.spec",
-        "// specforge-format: 0.1\nbehavior foo \"Foo\" {\n  contract \"stuff\"\n  invariants [bar]\n}\n\ninvariant bar \"Bar\" {\n  guarantee \"holds\"\n}\n",
+        &format!("// specforge-format: 0.1\n{roadmap}"),
     );
     let output = Cli::on(&tmp).command(&["migrate"]).output().unwrap();
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(0), "{stderr}");
     assert_eq!(stderr.trim(), "1 migrated, 0 skipped, 0 failed");
+    let migrated = fs::read_to_string(root.join("spec/test.spec")).unwrap();
     assert!(
-        fs::read_to_string(root.join("spec/test.spec"))
-            .unwrap()
-            .starts_with("// specforge-format: 1.0\n"),
-        "the file was migrated"
+        migrated.starts_with("// specforge-format: 1.0\n") && migrated.contains("phase 02 "),
+        "the file was migrated: {migrated}"
     );
 }
 

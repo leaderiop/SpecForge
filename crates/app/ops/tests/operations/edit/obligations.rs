@@ -122,8 +122,9 @@ fn a_prefix_is_a_kind_only_when_it_is_one_of_the_verify_kinds() {
 
 #[specforge_test_macros::test(requirement = "FEATURE-131")]
 fn an_obligation_written_in_either_reading_is_the_one_named() {
-    let c = compile(
-        &["@specforge/software", "@specforge/testing"],
+    let c = crate::vocabulary::compile_on(
+        crate::vocabulary::testing(),
+        crate::vocabulary::TESTING,
         &[(
             "a.spec",
             "type user \"User\" {\n  verify \"unit: whole\"\n  verify Given \"kinded\"\n}\n",

@@ -22,7 +22,7 @@ impl Sha256 {
             Ok(Sha256(text.to_string()))
         } else {
             Err(format!(
-                "{text:?} is not a SHA-256 (64 lowercase hex characters)"
+                "\"{text}\" is not a SHA-256 (64 lowercase hex characters)"
             ))
         }
     }

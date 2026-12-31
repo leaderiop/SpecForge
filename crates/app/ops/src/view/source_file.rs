@@ -69,8 +69,19 @@ impl ProjectView<'_> {
 
     /// The key of a file a typed edit may create or change: a compiled source, or a new file discovery would keep.
     /// `not_a_source` (kind `InvalidInput`) otherwise, and for a name equal to a compiled source ignoring case, naming
-    /// that source: two files differing only in case cannot be checked out together on every OS.
+    /// that source: two files differing only in case cannot be checked out together on every OS. A name holding a
+    /// control or bidirectional character is `not_a_source` too: no writer creates a file under it (D-32(7)).
     pub fn source_place(&self, named: &str) -> Result<String, OpError> {
+        if specforge_common::remedy::holds_unprintable(named) {
+            return Err(OpError::new(
+                OpErrorKind::InvalidInput,
+                NOT_A_SOURCE,
+                format!(
+                    "'{named}' holds a control or bidirectional character: a source's name holds none"
+                ),
+            )
+            .with_file(named));
+        }
         let key = key_of(self.env().sources(), named).ok_or_else(|| outside(named))?;
         if self.project().source_keys().contains(key.as_str()) {
             return Ok(key);
@@ -164,7 +175,6 @@ mod tests {
         for named in [
             "src/a.rs",
             "./src//a.rs",
-            "src\\a.rs",
             "src/./a.rs",
             "src/../src/a.rs",
             absolute.as_str(),
@@ -172,6 +182,13 @@ mod tests {
         ] {
             assert_eq!(keyed(&project, named).unwrap(), "src/a.rs", "{named}");
         }
+        // a separator on Windows, a character of a name elsewhere
+        let by_name = if cfg!(windows) {
+            "src/a.rs"
+        } else {
+            "src\\a.rs"
+        };
+        assert_eq!(keyed(&project, "src\\a.rs").unwrap(), by_name);
         let view = project.view();
         for named in [
             ".",
@@ -194,7 +211,6 @@ mod tests {
         for named in [
             "../x",
             "/x",
-            "\\x",
             "C:\\x",
             "c:/x",
             elsewhere.as_str(),

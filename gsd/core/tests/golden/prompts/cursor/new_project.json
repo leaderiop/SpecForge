@@ -24,7 +24,7 @@
     "- the `milestone` and `phase` entities — phase structure",
     "- the computed project state — project memory",
     "",
-    "**After this command:** Run `/gsd-plan-phase 1` to start execution.",
+    "**After this command:** Run `/gsd-discuss-phase 1` to clarify the approach (or `/gsd-plan-phase 1` to plan directly); then `/gsd-execute-phase 1` to execute.",
     "</objective>",
     "",
     "<execution_context>",
@@ -61,7 +61,7 @@
     "```bash",
     ""
   ],
-  "bytes": 76940,
+  "bytes": 78796,
   "end": [
     "TIER=\"{v1, v2 or out_of_scope}\"",
     "IFS= read -rd '' REASON <<'TEXT' || true; REASON=${REASON%$'\\n'}",
@@ -186,16 +186,16 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 1870,
+  "lines": 1902,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/new-project.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:e9d24491c3f2b150b1edf5f86c6db881f87a000e1f59c4951efa453997f58f96",
+    "digest": "sha256:1a52b429630cf3001d7208d1126301e28e5107576827ca7bd7bc1c65449b3e8d",
     "prompt": "@gsd/core@VERSION:new_project",
     "steps": [
       {
@@ -227,5 +227,5 @@
       }
     ]
   },
-  "sha256": "e9d24491c3f2b150b1edf5f86c6db881f87a000e1f59c4951efa453997f58f96"
+  "sha256": "1a52b429630cf3001d7208d1126301e28e5107576827ca7bd7bc1c65449b3e8d"
 }

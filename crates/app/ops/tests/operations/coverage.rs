@@ -1,12 +1,12 @@
 use serde_json::json;
+use specforge_common::coverage::Status;
 use specforge_extension_sdk::prelude::FieldType;
 use specforge_ops::read::coverage::{CoverageQuery, CoverageRow, coverage};
-use specforge_project::coverage::Status;
 use specforge_test::prelude::*;
 
 use crate::view_support::{Assembled, Viewed, answered, registries, registries_with, row};
 
-/// login (proven), logout (one unproven obligation), a union, an abstract
+/// login (a passing test), logout (no test), a union, an abstract
 /// behavior, a governance constraint that declares nothing and one that
 /// declares an obligation, and a feature (not testable).
 fn project() -> Assembled {
@@ -64,10 +64,7 @@ fn the_view_lists_what_counts_toward_coverage() {
     // The union, the abstract behavior and the constraint that declares
     // nothing owe nothing; the feature's kind is not testable.
     assert_eq!(ids(&outcome.rows), ["login", "logout", "uptime"]);
-    assert_eq!(outcome.rows.len(), outcome.summary.testable_total);
     assert!(outcome.rows.iter().all(|r| r.status.counts()));
-    let proven = outcome.rows.iter().filter(|r| r.status == Status::Covered);
-    assert_eq!(proven.count(), outcome.summary.testable_proven);
 
     // Narrowed by kind and by status.
     let behaviors = CoverageQuery {
@@ -76,12 +73,13 @@ fn the_view_lists_what_counts_toward_coverage() {
     };
     let rows = answered(coverage(&project.view(), &behaviors)).rows;
     assert_eq!(ids(&rows), ["login", "logout"]);
-    let uncovered = CoverageQuery {
-        status: Some(Status::Uncovered),
+    // A status filter reaches rows the default listing leaves out: what owes nothing.
+    let exempt = CoverageQuery {
+        status: Some(Status::Exempt),
         ..Default::default()
     };
-    let rows = answered(coverage(&project.view(), &uncovered)).rows;
-    assert_eq!(ids(&rows), ["logout", "uptime"]);
+    let rows = answered(coverage(&project.view(), &exempt)).rows;
+    assert_eq!(ids(&rows), ["Status", "base", "latency"]);
 }
 
 #[specforge_test(requirement = "FEATURE-025")]
@@ -92,28 +90,32 @@ fn coverage_rows_and_stats_read_one_standing() {
     let view = project.view();
     let outcome = answered(coverage(&view, &CoverageQuery::default()));
     let entities = view.entities();
-    // Every listed row is its entity's standing, and only those that count
-    // are listed.
+    // Only the entities whose standing counts are listed, each with the one obligation its spec declares.
     for row in &outcome.rows {
-        let standing = entities.standing(&row.entity_id).unwrap();
-        assert_eq!(
-            row.status,
-            standing.status(&row.verdict),
+        assert!(
+            entities.standing(&row.entity_id).unwrap().counts(),
             "{}",
             row.entity_id
         );
-        assert!(standing.counts(), "{}", row.entity_id);
+        assert_eq!(row.obligations, 1, "{}", row.entity_id);
     }
     let counted = entities.iter().filter(|(_, s)| s.counts()).count();
     assert_eq!(outcome.rows.len(), counted);
-    assert_eq!(outcome.rows.len(), outcome.summary.testable_total);
-    // A row named by id is its standing too, counted or not.
-    for (record, standing) in entities.iter() {
-        let row = row(&view, &record.id);
-        assert_eq!(row.status, standing.status(&row.verdict));
+    // A row named by id has the status its spec gives it, counted or not: no test result moves it (ADR 0394 D5).
+    let expected = [
+        ("login", Status::Uncovered),
+        ("logout", Status::Uncovered),
+        ("uptime", Status::Uncovered),
+        ("Status", Status::Exempt),
+        ("base", Status::Exempt),
+        ("latency", Status::Exempt),
+        ("signin", Status::NotTestable),
+    ];
+    for (id, status) in expected {
+        assert_eq!(row(&view, id).status, status, "{id}");
     }
     // Stats count the same entities.
-    let stats = specforge_ops::read::stats::stats(&view).unwrap();
+    let stats = specforge_ops::read::stats::stats(&view);
     assert_eq!(stats.testable_count, counted);
 }
 
@@ -139,46 +141,6 @@ fn an_exempt_entity_is_reachable_by_id() {
 #[specforge_test(requirement = "FEATURE-025")]
 #[specforge_test(requirement = "FEATURE-064")]
 #[specforge_test(requirement = "FEATURE-130")]
-fn unverified_is_counted_and_not_proven() {
-    let project = project();
-    let view = project.view();
-    let coverage = view.coverage().unwrap();
-    let ids: Vec<&str> = view
-        .entities()
-        .records()
-        .iter()
-        .map(|record| record.id.as_str())
-        .collect();
-    let unverified: Vec<&str> = ids
-        .iter()
-        .copied()
-        .filter(|id| coverage.is_unverified(id))
-        .collect();
-    // login is proven; the feature is not testable (though its test
-    // passes); the union, the abstract behavior and the bare constraint
-    // owe nothing.
-    assert_eq!(unverified, ["logout", "uptime"]);
-}
-
-#[specforge_test(requirement = "FEATURE-025")]
-#[specforge_test(requirement = "FEATURE-064")]
-#[specforge_test(requirement = "FEATURE-130")]
-fn the_view_scores_against_the_report_as_it_is_now() {
-    let project = project();
-    let before = project.view().coverage().unwrap();
-    assert!(std::sync::Arc::ptr_eq(
-        &before,
-        &project.view().coverage().unwrap()
-    ));
-    project.record_passing(&[("login", "logs in"), ("logout", "logs out")]);
-    let after = project.view().coverage().unwrap();
-    assert!(!after.is_unverified("logout"));
-    assert!(before.is_unverified("logout"));
-}
-
-#[specforge_test(requirement = "FEATURE-025")]
-#[specforge_test(requirement = "FEATURE-064")]
-#[specforge_test(requirement = "FEATURE-130")]
 fn a_coverage_row_is_one_document() {
     let project = project();
     let view = project.view();
@@ -189,13 +151,9 @@ fn a_coverage_row_is_one_document() {
         serde_json::json!({
             "entity_id": "login",
             "kind": "behavior",
-            "status": "covered",
+            "status": "uncovered",
             "declared": true,
-            "linked": true,
-            "evidence_collected": true,
             "obligations": 1,
-            "proven": 1,
-            "unproven": [],
         })
     );
 
@@ -203,7 +161,7 @@ fn a_coverage_row_is_one_document() {
     assert_eq!(base["status"], "exempt");
     assert_eq!(base["declared"], false);
     assert_eq!(base["obligations"], 0);
-    assert_eq!(base.as_object().unwrap().len(), 9);
+    assert_eq!(base.as_object().unwrap().len(), 5);
 }
 
 /// `two`, a behavior of obligations "a" and "b", with `tests` (verify text, status) recorded for it.
@@ -228,44 +186,19 @@ fn two(project: &Assembled) -> serde_json::Value {
 
 #[specforge_test(requirement = "FEATURE-025")]
 #[specforge_test(requirement = "FEATURE-064")]
-fn an_unproven_obligation_leaves_the_row_partial() {
-    let project = two_with(&[("a", "passed")]);
-    let row = two(&project);
-    assert_eq!(
-        (&row["status"], &row["obligations"], &row["proven"]),
-        (&json!("partial"), &json!(2), &json!(1))
-    );
-    assert_eq!(row["unproven"], json!(["b"]));
-    let partial = CoverageQuery {
-        status: Some(Status::Partial),
-        ..Default::default()
-    };
-    assert_eq!(
-        ids(&answered(coverage(&project.view(), &partial)).rows),
-        ["two"]
-    );
-    let both = two_with(&[("a", "passed"), ("b", "passed")]);
-    assert_eq!(two(&both)["status"], "covered");
-    assert_eq!(two(&both)["unproven"], json!([]));
-}
-
-#[specforge_test(requirement = "FEATURE-025")]
-#[specforge_test(requirement = "FEATURE-064")]
-fn a_failing_test_keeps_the_row_from_covered() {
-    // Both obligations proven, and a third test fails (A014).
-    let row = two(&two_with(&[
-        ("a", "passed"),
-        ("b", "passed"),
-        ("a", "failed"),
-    ]));
-    assert_eq!(
-        (&row["status"], &row["proven"]),
-        (&json!("partial"), &json!(2))
-    );
-    // A failing test proves nothing, even when it names an obligation.
-    let row = two(&two_with(&[("a", "failed")]));
-    assert_eq!(
-        (&row["status"], &row["unproven"]),
-        (&json!("partial"), &json!(["a", "b"]))
-    );
+fn a_recorded_report_changes_no_row() {
+    // The host proves nothing from recorded tests (ADR 0394 D5): passing,
+    // partial or failing, the row is its standing's.
+    for tests in [
+        &[("a", "passed"), ("b", "passed")][..],
+        &[("a", "passed")],
+        &[("a", "failed")],
+    ] {
+        let row = two(&two_with(tests));
+        assert_eq!(
+            (&row["status"], &row["obligations"]),
+            (&json!("uncovered"), &json!(2)),
+            "{tests:?}"
+        );
+    }
 }

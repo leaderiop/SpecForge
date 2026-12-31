@@ -1,1 +1,1 @@
-{"name":"nav","extensions":["@specforge/software","@specforge/governance"]}
+{"name":"nav","extensions":["@specforge/checks","@gsd/core"]}

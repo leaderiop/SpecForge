@@ -4,10 +4,23 @@ use crate::{Diagnostic, Severity, remedy};
 use std::collections::HashMap;
 use std::ops::Range;
 
-type Span = (String, Range<usize>);
+type Span = (FileId, Range<usize>);
+
+/// A source file as ariadne knows it: looked up by its name as written, shown by its name on one line
+/// ([`super::file_name`]), so a name holding ESC or a line feed neither colours the header nor forges a line.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct FileId(String);
+
+impl std::fmt::Display for FileId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", super::file_name(&self.0))
+    }
+}
 
 /// Render `diagnostics` with source context: one ariadne report per
-/// diagnostic, a blank line between them, no trailing whitespace. With
+/// diagnostic, a blank line between them, no trailing whitespace. A
+/// diagnostic with no span, or spanned in a file `sources` does not hold, is
+/// written spanless: its heading, the location it names, its help. With
 /// `color` each severity heading is coloured (red for an error, yellow for
 /// a warning, blue for an info); without it the text carries no ANSI
 /// escape. Only the caller knows whether it writes to a terminal.
@@ -18,11 +31,12 @@ pub fn render_diagnostics<S: AsRef<str>>(
 ) -> String {
     let mut buf = Vec::new();
 
-    let mut cache = ariadne::sources(
-        sources
-            .iter()
-            .map(|(k, v)| (k.clone(), remedy::printable_lines(v.as_ref()).into_owned())),
-    );
+    let mut cache = ariadne::sources(sources.iter().map(|(k, v)| {
+        (
+            FileId(k.clone()),
+            String::from(remedy::printable_lines(v.as_ref())),
+        )
+    }));
 
     for diag in diagnostics {
         let kind = match diag.severity {
@@ -35,21 +49,23 @@ pub fn render_diagnostics<S: AsRef<str>>(
             Severity::Info => ariadne::ReportKind::Advice,
         };
 
-        // A diagnostic with no span has no snippet to show: it is written as
-        // its heading and help, never anchored at some unrelated file.
-        let Some(span) = &diag.span else {
+        // A diagnostic with no span, or spanned in a file it was not handed,
+        // has no snippet to show: it is written as its heading, the location
+        // its span names and its help, never anchored at some unrelated file,
+        // and ariadne is never asked for a file it cannot fetch.
+        let Some((span, original)) = diag.span.as_ref().and_then(|span| {
+            sources
+                .get(span.file.as_str())
+                .map(|text| (span, text.as_ref()))
+        }) else {
             if !buf.is_empty() {
                 buf.push(b'\n');
             }
-            buf.extend_from_slice(super::render_plain(diag).as_bytes());
+            buf.extend_from_slice(super::plain(diag, diag.span.as_ref()).as_bytes());
             buf.push(b'\n');
             continue;
         };
         // Columns are the original's; the cache holds the escaped text, so the range moves with it.
-        let original = sources
-            .get(span.file.as_str())
-            .map(|s| s.as_ref())
-            .unwrap_or("");
         let byte_range = line_col_to_byte_range(
             original,
             span.start_line,
@@ -59,21 +75,20 @@ pub fn render_diagnostics<S: AsRef<str>>(
         );
         let offset = remedy::printable_lines_at(original, byte_range.start)
             ..remedy::printable_lines_at(original, byte_range.end);
-        let file = span.file.to_string();
-
-        let span: Span = (file.clone(), offset.clone());
+        let span: Span = (FileId(span.file.to_string()), offset.clone());
 
         // The message goes in the heading only: repeated as the label, a
         // long one runs through the snippet and wraps the box apart. The
         // label's text is empty rather than absent because ariadne draws
         // no underline or range for a label without a message.
+        // ariadne indents a help's later lines under `Help:` itself; the heading's message is indented here.
         let mut builder = ariadne::Report::<Span>::build(kind, span.clone())
             .with_code(diag.code.clone())
-            .with_message(diag.message.clone())
+            .with_message(super::continued(&diag.message, super::MESSAGE_INDENT))
             .with_label(ariadne::Label::new(span).with_message(""));
 
-        if let Some(suggestion) = &diag.suggestion {
-            builder = builder.with_help(suggestion.clone());
+        if let Some(help) = &diag.suggestion {
+            builder = builder.with_help(help.as_str());
         }
 
         // Colour only on request: ANSI escapes corrupt piped/agent-facing
@@ -234,6 +249,28 @@ mod tests {
         );
     }
 
+    // A span in a file the renderer was not handed has no snippet to show: it is
+    // written spanless, with the location it names, and ariadne is never asked
+    // to fetch the file (its failure would go to stderr).
+    #[test]
+    fn a_diagnostic_spanned_in_a_file_it_does_not_hold_renders_spanless_with_its_location() {
+        let sources: HashMap<String, String> = HashMap::new();
+        let diag = Diagnostic::untyped("W166", Severity::Warning, "m".to_string())
+            .with_span(crate::SourceSpan {
+                file: "specforge.json".into(),
+                start_line: 8,
+                start_col: 5,
+                end_line: 8,
+                end_col: 14,
+            })
+            .with_suggestion("h");
+        let out = render_diagnostics(&[diag], &sources, false);
+        assert_eq!(
+            out,
+            "warning[W166]: m\n  --> specforge.json:8:5\n  = help: h\n"
+        );
+    }
+
     // C14-13: rendering a span whose lines exceed EOF must not panic.
     #[test]
     fn render_past_eof_span_does_not_panic() {
@@ -249,6 +286,141 @@ mod tests {
             });
         let out = render_diagnostics(&[diag], &sources, false);
         assert!(out.contains("beyond eof"));
+    }
+
+    // Project-written text a message or a help quotes (a decoded settings key, an `extensions` entry) is escaped where
+    // the message is built, a line break too, so it forges no line; the renderers write what is left of a message
+    // and a help like a snippet's text, in the snippet form and in the spanless one alike.
+    #[test]
+    fn a_message_and_its_help_are_printable() {
+        let key = "@acme/\u{1b}[31mRED\u{202e}x\nerror[E001]: forged";
+        let quoted = crate::remedy::printable(key);
+        let diag = Diagnostic::untyped(
+            "W166",
+            Severity::Warning,
+            format!("settings for '{quoted}'"),
+        )
+        .with_suggestion(format!("add \"{quoted}\"\nor remove it"));
+        // E072's builder quotes an `extensions` entry that is no package name.
+        let entry = crate::package::invalid(
+            &specforge_package::PackageName::parse(key)
+                .unwrap_err()
+                .to_string(),
+        );
+        let spanned = diag.clone().with_span(crate::SourceSpan {
+            file: "specforge.json".into(),
+            start_line: 1,
+            start_col: 1,
+            end_line: 1,
+            end_col: 2,
+        });
+        let sources = HashMap::from([("specforge.json".to_string(), "{}\n".to_string())]);
+        for out in [
+            render_diagnostics(&[spanned], &sources, false),
+            render_diagnostics(std::slice::from_ref(&diag), &sources, false),
+            super::super::render_plain(&diag),
+            super::super::format_diagnostic(&diag),
+        ] {
+            assert!(
+                !out.contains('\u{1b}') && !out.contains('\u{202e}'),
+                "{out:?}"
+            );
+            assert!(
+                out.contains(r"settings for '@acme/\u{1b}[31mRED\u{202e}x\nerror[E001]: forged'"),
+                "{out}"
+            );
+            assert!(
+                out.contains(r#"add "@acme/\u{1b}[31mRED\u{202e}x\nerror[E001]: forged""#),
+                "{out}"
+            );
+            // The quoted line break stays escaped: no line of its own; a line the help lays out itself stays one.
+            assert!(!out.lines().any(|l| l.starts_with("error[")), "{out}");
+            assert!(!out.contains("\\nor remove it"), "{out}");
+        }
+        for out in [
+            super::super::render_plain(&entry),
+            super::super::format_diagnostic(&entry),
+        ] {
+            assert!(out.contains(r"\nerror[E001]: forged"), "{out}");
+            assert_eq!(
+                out.lines().filter(|l| l.contains("error[")).count(),
+                1,
+                "{out}"
+            );
+        }
+    }
+
+    // A message or a help may lay out its own lines, and a line feed in either may come from text a builder did not
+    // quote on one line: every human renderer prints a line after the first indented under its diagnostic, so no
+    // line of a message or a help starts at column 0, and none forges an `error[...]` line.
+    #[test]
+    fn a_message_s_and_a_help_s_later_lines_are_indented_under_the_diagnostic() {
+        let diag = Diagnostic::untyped(
+            "W166",
+            Severity::Warning,
+            "first\nerror[E001]: forged by the message",
+        )
+        .with_suggestion("help\nerror[E002]: forged by the help\n\n= help: run it");
+        let spanned = diag.clone().with_span(crate::SourceSpan {
+            file: "a.spec".into(),
+            start_line: 1,
+            start_col: 1,
+            end_line: 1,
+            end_col: 2,
+        });
+        let sources = HashMap::from([("a.spec".to_string(), "abc\n".to_string())]);
+        for out in [
+            render_diagnostics(&[spanned], &sources, false),
+            render_diagnostics(std::slice::from_ref(&diag), &sources, false),
+            super::super::render_plain(&diag),
+            super::super::format_diagnostic(&diag),
+        ] {
+            let at_zero: Vec<&str> = out
+                .lines()
+                .filter(|l| l.starts_with("error[") || l.starts_with('='))
+                .collect();
+            assert!(at_zero.is_empty(), "{at_zero:?} in\n{out}");
+            for forged in [
+                "error[E001]: forged by the message",
+                "error[E002]: forged by the help",
+            ] {
+                let line = out.lines().find(|l| l.contains(forged)).expect(forged);
+                assert!(line.starts_with(' '), "{line:?} in\n{out}");
+            }
+        }
+    }
+
+    // A file's name is project-written (a cloned repository chooses it; Unix lets it hold ESC and a line feed): the
+    // ariadne header, the spanless location line and `format_diagnostic`'s location each print it on one line.
+    #[test]
+    fn a_file_name_is_printed_on_one_line() {
+        let name = "spec/a\u{1b}[31mRED\nerror[E001]: forged.spec";
+        let at = |file: &str| crate::SourceSpan {
+            file: file.into(),
+            start_line: 1,
+            start_col: 1,
+            end_line: 1,
+            end_col: 4,
+        };
+        let diag =
+            Diagnostic::untyped("W001", Severity::Warning, "m".to_string()).with_span(at(name));
+        let held = HashMap::from([(name.to_string(), "abc\n".to_string())]);
+        let none: HashMap<String, String> = HashMap::new();
+        for out in [
+            render_diagnostics(std::slice::from_ref(&diag), &held, false),
+            render_diagnostics(std::slice::from_ref(&diag), &none, false),
+            super::super::format_diagnostic(&diag),
+        ] {
+            assert!(!out.contains('\u{1b}'), "{out:?}");
+            assert!(
+                out.contains(r"spec/a\u{1b}[31mRED\nerror[E001]: forged.spec:1:1"),
+                "{out}"
+            );
+            assert!(!out.lines().any(|l| l.starts_with("error[")), "{out}");
+        }
+        // The snippet is still the file's: the name is looked up as written.
+        let shown = render_diagnostics(&[diag], &held, false);
+        assert!(shown.contains("abc"), "{shown}");
     }
 
     #[test]

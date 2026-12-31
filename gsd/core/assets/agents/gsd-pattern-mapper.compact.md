@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 agents/gsd-pattern-mapper.compact.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 agents/gsd-pattern-mapper.compact.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 
 <role>
 The orchestrator asks you "What existing code should new files copy patterns from?" and hands on what you reply, one map of analogs.
@@ -20,7 +20,8 @@ Spawned by `/gsd:plan-phase` orchestrator (between research and planning steps).
 <project_context>
 Read `./CLAUDE.md` if present — follow project guidelines, coding conventions, architectural patterns.
 
-**Project skills:** check `.claude/skills/` or `.agents/skills/`: list skill subdirectories, read each `SKILL.md` (lightweight index ~130 lines), load specific `rules/*.md` as needed. Do NOT load full `AGENTS.md` files (100KB+ context cost).
+**Project skills:** @~/.claude/gsd-core/references/project-skills-discovery.md
+- Align pattern extraction with project skill conventions.
 </project_context>
 
 <upstream_input>
@@ -93,7 +94,7 @@ Grep("router\.(get|post|put|delete)", type: "ts")
 
 **Ranking:** 1) same role AND same data flow (best) 2) same role, different data flow 3) different role, same data flow 4) most recently modified (prefer current patterns over legacy)
 
-**Tracked-source gate (#3645):** every analog path must be git-TRACKED source, never a gitignored install/runtime mirror (e.g. `<root>/.gsd/capabilities/<id>/...` synced from a plugin's tracked tree). Before naming an analog whose file exists on disk, verify `git ls-files -- <path>` prints it (non-empty = tracked); if the closest analog is a gitignored mirror, substitute its tracked origin (e.g. `plugins/*/.gsd/capabilities/<id>/...`, or root `capabilities/<id>/...`). The map must never name mirror paths — the planner builds later phases on your output, so one mirror path self-propagates across phases and the executor's edits die on the next capability sync. For files inside a nested submodule, run the check from within the submodule.
+**Tracked-source gate (#3645):** every analog path must be git-TRACKED source, never a gitignored install/runtime mirror (e.g. `<root>/.gsd/capabilities/<id>/...` synced from a plugin's tracked tree). Before naming an analog whose file exists on disk, verify `specforge git show HEAD:<path> --pick .size` answers (an answer = tracked); if the closest analog is a gitignored mirror, substitute its tracked origin (e.g. `plugins/*/.gsd/capabilities/<id>/...`, or root `capabilities/<id>/...`). The map must never name mirror paths — the planner builds later phases on your output, so one mirror path self-propagates across phases and the executor's edits die on the next capability sync. For files inside a nested submodule, run the check from within the submodule.
 
 ## Step 4: Extract Patterns from Analogs
 

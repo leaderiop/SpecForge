@@ -1,12 +1,17 @@
-//! The F7 audit, kept as a test: no hook of `@gsd/core` traps on a deeply nested or oversized input. Every hook
-//! declares the default `allow` failure policy, so a trap lets the call through; each must answer or stay silent.
-//! `@gsd/security` declares no host hooks. The guest is the same wasm on every host, so each hook is probed on one
-//! host that renders it (Claude Code, or Cursor for `read_guard`), with events its tool filter passes.
+//! The F7 audit, kept as a test: no hook of `@gsd/core` traps on a deeply nested or oversized input. Every hook but
+//! `secret_read_guard` declares the default `allow` failure policy, so a trap lets the call through; the secret guard
+//! declares `on_failure: deny` (`[guard-always-fail-closed]`), so a trap there denies a call it never read. Each must
+//! answer or stay silent. `@gsd/security` declares no host hooks. The guest is the same wasm on every host, so each
+//! hook is probed on one host that renders it (Claude Code, or Cursor for `read_guard`), with events its tool filter
+//! passes.
 
 use serde_json::json;
 
 use super::harness::{Project, taskboard};
-use super::hooks_support::{Home, install_in, run_hook, tool_event, tool_name};
+use super::hooks_support::{
+    Home, install_in, installed_command, run_hook, run_installed, run_installed_within, tool_event,
+    tool_name,
+};
 
 const MIB: usize = 1024 * 1024;
 
@@ -46,7 +51,8 @@ fn inputs() -> Vec<(&'static str, String)> {
         ("127 closed spans, 1 MB", closed),
         ("too complex: bodies + 3.2", bash32),
         ("too complex: bodies + tag", tag),
-        ("too complex: 1 MiB of ;", dense),
+        // read whole under the token budget: the read after it is named
+        ("1 MiB of ; then a read", dense),
         ("1 MiB command", format!("echo {}", "a".repeat(MIB - 5))),
         ("1 MiB spaces + injection", body),
         ("1 MiB userinfo line", userinfo),
@@ -187,7 +193,7 @@ fn no_guard_traps_on_a_hostile_input() {
                 let named = if name.starts_with("$(") {
                     "deeper than 128 levels"
                 } else if name.starts_with("too complex") {
-                    "more than 262144 tokens"
+                    "more than 524288 tokens"
                 } else {
                     ""
                 };
@@ -337,6 +343,72 @@ fn the_injection_family_does_not_trap_on_the_largest_payload_a_hook_accepts() {
                 "{name} {event}: {}",
                 run.stdout
             );
+        }
+    }
+}
+
+/// The work the secret guard spends on a line of many short commands stays under, in wasm instructions: 60 % of
+/// [`WORK`](super::harness::WORK), so it answers with room to spare on the costliest such line.
+const MANY_COMMANDS_WORK: u64 = 6_000_000_000;
+
+/// Lines of many short commands, each near the 1 MiB a line may hold, whose writes and runs the guard reads command by
+/// command: a script written once and run 80 000 times, 60 000 names `git add` gives before runs of one of them, 30 000
+/// appends to one script, 25 000 scripts each written and run, a `ZDOTDIR` startup file before 200 000 bare `zsh`, and
+/// 200 000 bare `zsh` alone.
+fn many_commands() -> Vec<(&'static str, String)> {
+    let names: Vec<String> = (0..60_000).map(|i| format!("f{i}")).collect();
+    let writes: String = (0..25_000)
+        .map(|i| format!("echo 'echo a' > s{i}.sh; sh s{i}.sh; "))
+        .collect();
+    vec![
+        (
+            "a script run 80 000 times",
+            format!(
+                "printf '#{}' > s.sh; {}",
+                "a".repeat(250_000),
+                "sh s.sh; ".repeat(80_000)
+            ),
+        ),
+        (
+            "60 000 names, then runs",
+            format!("git add {}; {}", names.join(" "), "sh f1; ".repeat(80_000)),
+        ),
+        (
+            "30 000 appends, then a run",
+            "echo 'echo aaaaaaaa' >> s.sh; ".repeat(30_000) + "sh s.sh",
+        ),
+        ("25 000 scripts written and run", writes),
+        (
+            "a ZDOTDIR, then 200 000 zsh",
+            format!(
+                "export ZDOTDIR=a; echo x > a/.zshrc; {}",
+                "zsh; ".repeat(200_000)
+            ),
+        ),
+        ("200 000 zsh", "zsh; ".repeat(200_000)),
+    ]
+}
+
+/// The secret guard reads each line of many short commands whole within [`MANY_COMMANDS_WORK`]: no trap (E028), and the
+/// answer it gives under [`WORK`](super::harness::WORK), not a denial it never judged.
+#[test]
+fn the_secret_guard_reads_a_line_of_many_commands_within_its_work() {
+    let p = taskboard();
+    let home = Home::new();
+    install_in(&p, "claude-code", &home);
+    let command = installed_command(&p, "claude-code", "gsd.secret_read_guard");
+    for (name, line) in many_commands() {
+        let (_, events) = events(&p, "secret_read_guard", &line);
+        for (event, payload) in events {
+            let run = run_installed_within(&p, &command, &payload, &home, MANY_COMMANDS_WORK);
+            assert!(
+                !run.stderr.contains("E028"),
+                "{name} {event}: more than {MANY_COMMANDS_WORK} instructions: {}",
+                run.all()
+            );
+            assert_eq!(run.code, 0, "{name} {event}: {}", run.all());
+            let whole = run_installed(&p, &command, &payload, &home);
+            assert_eq!(run.stdout, whole.stdout, "{name} {event}");
         }
     }
 }

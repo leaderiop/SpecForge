@@ -9,9 +9,9 @@ use tower_lsp::lsp_types::{FormattingOptions, Url};
 use crate::contracts::apply_edits;
 use crate::served::Served;
 
-const TAGGED: &str =
-    "behavior bb \"B\" {\n  contract \"The system MUST x\"\n  category \"auth\"\n}\n";
-const SOFTWARE: &str = r#"{"extensions": ["@specforge/software"]}"#;
+/// A requirement whose enum `tier` is written quoted: the project's forms write it bare.
+const TAGGED: &str = "requirement AUTH-01 \"B\" {\n  text     \"The system MUST x\"\n  category \"Auth\"\n  tier     \"v1\"\n}\n";
+const GSD: &str = r#"{"extensions": ["@specforge/checks", "@gsd/core"]}"#;
 const NONE: &str = r#"{"extensions": []}"#;
 
 fn project(files: &[(&str, &str)]) -> TempDir {
@@ -47,22 +47,22 @@ fn formatted(served: &Served, uri: &Url, text: &str) -> String {
 fn a_nested_projects_document_is_written_in_its_own_projects_forms() {
     let dir = project(&[
         ("specforge.json", NONE),
-        ("inner/specforge.json", SOFTWARE),
+        ("inner/specforge.json", GSD),
         ("inner/spec/a.spec", TAGGED),
     ]);
     let served = Served::at(dir).open(&["inner/spec/a.spec"]);
     let uri = served.uri("inner/spec/a.spec");
     let text = formatted(&served, &uri, TAGGED);
-    assert!(text.contains("\n  category auth\n"), "{text}");
+    assert!(text.contains("\n  tier     v1\n"), "{text}");
 }
 
 #[specforge_test(requirement = "FEATURE-061")]
 fn a_document_formatted_before_its_project_opens_is_written_in_its_projects_forms() {
-    let dir = project(&[("specforge.json", SOFTWARE), ("spec/a.spec", TAGGED)]);
+    let dir = project(&[("specforge.json", GSD), ("spec/a.spec", TAGGED)]);
     let served = Served::at(dir).restore(&[("spec/a.spec", TAGGED)]);
     let uri = served.uri("spec/a.spec");
     let text = formatted(&served, &uri, TAGGED);
-    assert!(text.contains("\n  category auth\n"), "{text}");
+    assert!(text.contains("\n  tier     v1\n"), "{text}");
 }
 
 #[specforge_test(requirement = "FEATURE-061")]
@@ -72,7 +72,7 @@ fn a_document_outside_any_project_is_written_with_no_forms() {
         specforge_common::ProjectRoot::enclosing(outside.path()).is_none(),
         "a specforge.json at or above the temp root"
     );
-    let dir = project(&[("specforge.json", SOFTWARE), ("spec/a.spec", TAGGED)]);
+    let dir = project(&[("specforge.json", GSD), ("spec/a.spec", TAGGED)]);
     let mut served = Served::at(dir).open(&["spec/a.spec"]);
     let uri = Url::from_file_path(outside.path().join("loose.spec")).unwrap();
     served.open_document(&uri, TAGGED);
@@ -84,7 +84,7 @@ fn a_document_of_another_project_is_written_in_that_projects_forms() {
     let dir = project(&[
         ("specforge.json", NONE),
         ("spec/ob.spec", TAGGED),
-        ("inner/specforge.json", SOFTWARE),
+        ("inner/specforge.json", GSD),
     ]);
     let mut served = Served::at(dir).open_in("inner", &[]);
     let uri = served.uri("spec/ob.spec");

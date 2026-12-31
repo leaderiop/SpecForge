@@ -1,67 +1,11 @@
-//! The relations the docs state follow the builtin declarations (ADR 0150): the quick reference
-//! generates them, and an entity page lists only fields its kind registers.
+//! The relations the docs state follow the surviving builtins' declarations (ADR 0150): the quick reference
+//! generates them from the pinned declarations, and refuses to generate from none.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use specforge_component::committed::key_of;
 use specforge_repo_root::repo_root;
 
-const EXTENSIONS: [&str; 4] = ["product", "software", "governance", "formal"];
-
-/// The items of `@specforge/<ext>`'s pinned describe answer `file`, under the blob's key (ADR 0328 D4). Every
-/// pinned declaration holds every category's file, so a missing one (a renamed key) panics instead of reading as no
-/// declaration.
-fn items(ext: &str, file: &str) -> Vec<serde_json::Value> {
-    let path = repo_root()
-        .join("crates/runtime/component/tests/declarations")
-        .join(key_of(&format!("@specforge/{ext}")))
-        .join(file);
-    let raw = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let doc: serde_json::Value = serde_json::from_str(&raw).expect("valid describe JSON");
-    doc["items"].as_array().cloned().unwrap_or_default()
-}
-
-/// Every field name each builtin kind registers (its own fields and the enhancements') from the
-/// pinned wire declarations, plus the shared fields every kind has.
-fn registered_fields() -> BTreeMap<String, BTreeSet<String>> {
-    let names = |fields: &serde_json::Value| -> Vec<String> {
-        fields
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|f| f["name"].as_str().map(str::to_string))
-            .collect()
-    };
-    let mut kinds: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    let mut shared = BTreeSet::new();
-    for ext in EXTENSIONS {
-        for item in items(ext, "describe_entities.json") {
-            let kind = item["keyword"].as_str().expect("kind keyword").to_string();
-            kinds
-                .entry(kind)
-                .or_default()
-                .extend(names(&item["fields"]));
-        }
-        for item in items(ext, "describe_enhancements.json") {
-            let kind = item["target_kind"]
-                .as_str()
-                .expect("enhanced kind")
-                .to_string();
-            kinds
-                .entry(kind)
-                .or_default()
-                .extend(names(&item["fields"]));
-        }
-        shared.extend(names(&serde_json::Value::Array(items(
-            ext,
-            "describe_shared_fields.json",
-        ))));
-    }
-    for fields in kinds.values_mut() {
-        fields.extend(shared.iter().cloned());
-    }
-    kinds
-}
+use crate::support::pinned::{Pinned, kind_name, surviving};
 
 const BEGIN: &str = "<!-- relations:begin (generated: SPECFORGE_BLESS=1 cargo nextest run -p specforge-cli -E 'test(the_quick_reference_relations_are_generated)'; never edit by hand) -->";
 const END: &str = "<!-- relations:end -->";
@@ -84,6 +28,8 @@ struct Kind {
     extension: String,
     keyword: String,
     description: String,
+    /// Written by a collector from what it observed, never typed in a `.spec` file.
+    collected: bool,
     fields: BTreeMap<String, Field>,
 }
 
@@ -119,19 +65,23 @@ fn field(value: &serde_json::Value, enhanced_by: Option<&str>) -> Field {
     }
 }
 
-/// Every builtin kind (by extension, then keyword) with its own, shared and enhancement fields.
-fn kinds() -> Vec<Kind> {
+/// Every kind of `set` (by builtin, then keyword) with its own, shared and enhancement fields.
+fn kinds(set: &[Pinned]) -> Vec<Kind> {
     let mut kinds: Vec<Kind> = Vec::new();
     let mut shared = Vec::new();
-    for ext in EXTENSIONS {
-        let name = format!("@specforge/{ext}");
-        shared.extend(items(ext, "describe_shared_fields.json"));
-        let mut own: Vec<Kind> = items(ext, "describe_entities.json")
+    for builtin in set {
+        shared.extend(builtin.items("describe_shared_fields.json"));
+        let mut own: Vec<Kind> = builtin
+            .items("describe_entities.json")
             .iter()
             .map(|item| Kind {
-                extension: name.clone(),
-                keyword: item["keyword"].as_str().expect("keyword").to_string(),
-                description: item["description"].as_str().unwrap_or_default().to_string(),
+                extension: builtin.name.to_string(),
+                keyword: kind_name(item).to_string(),
+                description: qualified_codes(
+                    item["description"].as_str().unwrap_or_default(),
+                    builtin.name,
+                ),
+                collected: item["writer"] == "collector",
                 fields: item["fields"]
                     .as_array()
                     .into_iter()
@@ -143,16 +93,15 @@ fn kinds() -> Vec<Kind> {
         own.sort_by(|a, b| a.keyword.cmp(&b.keyword));
         kinds.extend(own);
     }
-    for ext in EXTENSIONS {
-        let name = format!("@specforge/{ext}");
-        for item in items(ext, "describe_enhancements.json") {
+    for builtin in set {
+        for item in builtin.items("describe_enhancements.json") {
             let target = item["target_kind"].as_str().expect("enhanced kind");
             let kind = kinds
                 .iter_mut()
                 .find(|k| k.keyword == target)
                 .expect("an enhancement of a builtin kind");
             for f in item["fields"].as_array().into_iter().flatten() {
-                let enhanced = (kind.extension != name).then_some(name.as_str());
+                let enhanced = (kind.extension != builtin.name).then_some(builtin.name);
                 kind.fields
                     .insert(f["name"].as_str().unwrap().to_string(), field(f, enhanced));
             }
@@ -168,6 +117,35 @@ fn kinds() -> Vec<Kind> {
     kinds
 }
 
+/// `text` with each code the core catalog does not know written as the host prints it for `builtin` (`code/W104`,
+/// ADR 0286): a builtin's description cites its own local codes bare.
+fn qualified_codes(text: &str, builtin: &str) -> String {
+    let b = text.as_bytes();
+    let word = |i: usize| {
+        b.get(i)
+            .is_some_and(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'/'))
+    };
+    let mut out = String::new();
+    let mut last = 0;
+    for i in 0..b.len() {
+        let Some(code) = text.get(i..i + 4) else {
+            continue;
+        };
+        let shaped =
+            matches!(b[i], b'E' | b'W' | b'I') && code[1..].bytes().all(|d| d.is_ascii_digit());
+        if shaped
+            && !(i > 0 && word(i - 1))
+            && !word(i + 4)
+            && specforge_diagnostics::lookup(code).is_none()
+        {
+            out += &text[last..i];
+            out += &specforge_diagnostics::qualify(builtin, code);
+            last = i + 4;
+        }
+    }
+    out + &text[last..]
+}
+
 fn listed(field: &Field) -> String {
     match &field.note {
         Some(note) => format!("`{}` ({note})", field.name),
@@ -175,10 +153,20 @@ fn listed(field: &Field) -> String {
     }
 }
 
-/// The generated block of `docs/quick-reference.md`: every kind's fields and relations, then the
-/// table of owning fields (ADR 0150).
-fn render() -> String {
-    let kinds = kinds();
+/// The generated block of `docs/quick-reference.md` for `set`: every kind's fields and relations, then the table of
+/// owning fields (ADR 0150). The problems when the read is vacuous: an empty set or no kind read.
+fn render(set: &[Pinned]) -> Result<String, Vec<String>> {
+    let kinds = kinds(set);
+    let mut problems = Vec::new();
+    if set.is_empty() {
+        problems.push("no builtin to read".to_string());
+    }
+    if kinds.is_empty() {
+        problems.push("no kind read".to_string());
+    }
+    if !problems.is_empty() {
+        return Err(problems);
+    }
     let mut out = String::new();
     let mut table = String::new();
     let mut written: BTreeSet<&str> = BTreeSet::new();
@@ -231,8 +219,13 @@ fn render() -> String {
                 }
             }
         }
+        let collected = if kind.collected {
+            " (collector-written)"
+        } else {
+            ""
+        };
         out += &format!(
-            "### {}\n> {} — {}\n\n",
+            "### {}\n> {} — {}{collected}\n\n",
             kind.keyword, kind.extension, kind.description
         );
         for (label, list) in [("Required", plain(true)), ("Optional", plain(false))] {
@@ -269,9 +262,9 @@ fn render() -> String {
             }
         }
     }
-    let unwritten: BTreeSet<String> = EXTENSIONS
+    let unwritten: BTreeSet<String> = set
         .iter()
-        .flat_map(|ext| items(ext, "describe_edges.json"))
+        .flat_map(|builtin| builtin.items("describe_edges.json"))
         .filter_map(|e| e["label"].as_str().map(str::to_string))
         .filter(|label| !written.contains(label.as_str()))
         .collect();
@@ -286,7 +279,7 @@ fn render() -> String {
             .collect::<Vec<_>>()
             .join(", ")
     );
-    out
+    Ok(out)
 }
 
 #[test]
@@ -298,7 +291,8 @@ fn the_quick_reference_relations_are_generated() {
         text.find(END).expect("the end marker"),
     );
     let body = begin + text[begin..].find('\n').unwrap() + 1;
-    let expected = render();
+    let expected =
+        render(&surviving()).unwrap_or_else(|problems| panic!("{}", problems.join("\n")));
     if specforge_repo_root::bless() {
         let rewritten = format!("{}{BEGIN}\n{expected}{}", &text[..begin], &text[end..]);
         std::fs::write(&path, rewritten).unwrap();
@@ -310,36 +304,34 @@ fn the_quick_reference_relations_are_generated() {
     );
 }
 
+/// The hand-written lead-in above the generated block names the builtins that declare kinds in the order the block
+/// lists them (the `BUILTINS` order).
 #[test]
-fn entity_pages_list_only_declared_reference_fields() {
-    let registered = registered_fields();
-    let mut problems = Vec::new();
-    for entry in std::fs::read_dir(repo_root().join("docs/entities")).expect("docs/entities") {
-        let path = entry.unwrap().path();
-        let Some(page) = path.file_stem().and_then(|s| s.to_str()) else {
-            continue;
-        };
-        let kind = page.replace('-', "_");
-        let Some(fields) = registered.get(&kind) else {
-            continue;
-        };
-        let text = std::fs::read_to_string(&path).unwrap();
-        for (index, line) in text.lines().enumerate() {
-            let cells: Vec<&str> = line.split('|').map(str::trim).collect();
-            let [_, field, ty, ..] = cells.as_slice() else {
-                continue;
-            };
-            let name = field.trim_matches('`');
-            if field.starts_with('`')
-                && (ty.starts_with("reference") || ty.starts_with("EntityId"))
-                && !fields.contains(name)
-            {
-                problems.push(format!(
-                    "docs/entities/{page}.md:{}: `{name}` is no field of `{kind}`",
-                    index + 1
-                ));
-            }
-        }
-    }
-    assert!(problems.is_empty(), "{}", problems.join("\n"));
+fn the_quick_reference_lead_in_names_the_builtins_in_the_block_order() {
+    let text = std::fs::read_to_string(repo_root().join("docs/quick-reference.md")).unwrap();
+    let begin = text.find("<!-- relations:begin").expect("the begin marker");
+    let lead_in = &text[text[..begin]
+        .rfind("\n---\n")
+        .expect("the rule above the lead-in")..begin];
+    let mut block: Vec<String> = kinds(&surviving())
+        .into_iter()
+        .map(|k| k.extension)
+        .collect();
+    block.dedup();
+    let mut named = block.clone();
+    named.sort_by_key(|name| {
+        lead_in
+            .find(&format!("`{name}`"))
+            .unwrap_or_else(|| panic!("the lead-in does not name `{name}`"))
+    });
+    assert_eq!(
+        named, block,
+        "the lead-in names the builtins out of the block's order"
+    );
+}
+
+#[test]
+fn the_quick_reference_relations_fail_on_an_empty_declaration_set() {
+    let problems = render(&[]).expect_err("an empty declaration set generates nothing");
+    assert!(!problems.is_empty());
 }

@@ -1,8 +1,8 @@
 # Contributions
 
 **Status: built so far: the collector `gsd-git` (r38), the 15 hooks and the install goldens (r44, K20c), the 15 core agents, the command `record_verdict` and the prompt `spec_phase` (r40), the writing commands and the command-backed slash commands (five in r41, seven by r43), the 16 lifecycle prompts with the command `reference` (r42), and the remaining 27 prompts with the read-only command `smart_entry` (r43): every command `@gsd/core` owns is served.** What `@gsd/*` contributes beyond kinds and rules: commands, agents, prompts, skills and hooks
-(K8, K9). Generated from gsd-core 1.19.0's `commands/gsd/` and `agents/`; the parity suite's roster check
-re-runs the comparison on every tracked version.
+(K8, K9). Generated from gsd-core's `commands/gsd/` and `agents/`, and checked against v1.24.0: the parity suite's
+roster check re-runs the comparison on every tracked version.
 
 Every `@gsd/*` extension declares `ext_short: "gsd"`, so all of them route under `gsd`; a clash between them is E039.
 A slash command `/gsd-<name>` (`$gsd-<name>` in Codex) is rendered for Claude Code, Codex and Cursor and binds to one
@@ -49,7 +49,7 @@ ambiguous one, naming each candidate).
 
 ## Round and mechanism of each command
 
-Every `/gsd-*` command of v1.19.0 has one owner and one round (`tests/roster.rs` checks the 72 rows against the vendored `commands.json`). The 22 commands of the capability extensions are owned and named; each is served when its extension ships.
+Every `/gsd-*` command of v1.24.0 has one owner and one round (`tests/roster.rs` checks the 72 rows against the vendored `commands.json`). The 22 commands of the capability extensions are owned and named; each is served when its extension ships.
 
 | Command | Round | Mechanism |
 |---|---|---|
@@ -186,7 +186,9 @@ The assets are upstream's text; where the spec has no counterpart a line was def
 - The ledger scope in `ship` (`ship.md`, the broken-window step) is the milestone's (`"$MILESTONE" --depth 2`: every phase of it), not upstream's project-wide file: the graph links a window to its phase, not to the project. The `windows_enforce` gate (E512) still refuses on an open window anywhere in the project.
 - Cursor: upstream's section A (the Claude-only blocks) is dropped, and `~/.claude` paths read `~/.cursor`. Codex maps
   an agent's effort to `high` as upstream does (`gsd/kit/tests/golden/host/` holds the probe and both conversions, made with
-  upstream's converters).
+  upstream's converters). Both keep a `.claude`-prefixed name that is not the config dir (Claude Code's own
+  `~/.claude.json` and `~/.claude-plugin`, a `~/.claude-work`) byte for byte, by #5715's config-dir boundary, where
+  v1.18.0's Codex converter renamed it.
 - The twin has no commit, broken-window, human-item, methodology or lesson data, so the query tests do not reach them.
 - The goldens (`tests/golden/prompts/`) are hashes plus the first 80 lines, the 60 lines after the preamble, the last 40 and
   the counts, not the whole text.
@@ -204,8 +206,9 @@ Found by REVIEW-r43 and kept, each on purpose or as a kernel limit (K20):
     goes to `/gsd-progress --next`;
   - the current milestone is "the one in progress, else the last by id string" (`reports.rs`): v1.9 sorts after
     v1.10, a declared v1.1 wins over a not-started v1.0, and a shipped last milestone re-reports `complete`.
-- The reviewer settings `review.models.*`, `review.timeouts.*`, `review.effort.*` and `review.max_prompt_tokens*` are
-  declared and inert: `review` runs each CLI from its own `--help` (no lane manifest, no runner).
+- The reviewer settings `review.models.*`, `review.timeouts.*` and `review.effort.*` are declared and inert: `review`
+  runs each CLI from its own `--help` (no lane manifest, no runner). The cap settings `review.max_prompt_tokens*` and
+  `review.context_window_tokens.*` are read by `review_lane_cap`.
 - `phase --promote` finds a backlog phase (`999.x`) in any milestone and moves it under the target one (its id follows
   its milestone, so does a `999.x` child); upstream's backlog is roadmap-wide. Whether a `commit` entity's `plan`
   reference follows is not checked.
@@ -272,6 +275,8 @@ are the ids with `-`: `specforge gsd complete-plan`.
 | `worktree_contains <target>` (`specforge gsd worktree-contains`; the prefix test of `worktree-path-safety.md` step 0b) | nothing: it is read-only, and answers `{path, top, inside}`, the path read lexically as `automated_guard` reads a target: `<top>-evil` and `<top>/..` are outside |
 | `gate_command <build\|test> [--scope post_merge\|regression] [--xcode-project <dir>] [--xcode-list <json>] [--simulators <json>] [--files <lines>]` (`specforge gsd gate-command build`; grows gsd-tools' `resolve-package-manager`, #5346) | nothing: it is read-only and runs nothing. It answers `{target, scope, source, argv, note}`, and the `note` on stderr too, so a block that picks the words still shows it: the argv the build or test gate runs with `specforge run -- "${ARGV[@]}"`, never re-parsed: the `workflow.<target>_command` setting as `bash -c <setting>`, else Xcode (the block hands in the text of `xcodebuild -list -json` and `xcrun simctl list devices available -j`: a command runs no process), a Makefile rule, a Justfile, `Cargo.toml`, `go.mod`, python and `package.json` in upstream's order per target. The package arm is the project's manager (`package.json`'s `packageManager`, else `pnpm-lock.yaml`, `yarn.lock`, `bun.lock`, `bun.lockb`, else npm; `test` is `<pm> test`, bun's `bun run test`). It reads the files through declared reads (ADR 0293), at the project root only; a manifest that is there and did not read (a link out of the project or to nothing, a directory, a file over the host's 64 KiB text cap; upstream reads 1 MiB) answers `source: unread`, the `note` and exit 1 where its runner decides. Nothing to run is an empty `argv` and the `note`; a word that is empty or holds a line break is refused `invalid_input` |
 | `user_story_validate --story <text>` (`specforge gsd user-story-validate`; gsd-tools' `user-story validate`) | nothing: it is read-only, and answers whether the text is the canonical `As a <role>, I want to <capability>, so that <outcome>.` on one line, with upstream's per-clause errors, for `/gsd-mvp-phase`, the verifier and the MVP UAT framing. Divergence: the slots are flat fields `role`, `capability`, `outcome` (upstream nests them in `slots`), so a prompt picks `.role` |
+| `review_lane_cap --lane <slug> --prompt-bytes <n>` (`specforge gsd review-lane-cap`; gsd-tools' `review-lane invoke` cap check, `resolveLaneCap` and `refuseIfOverCap`, #4559) | nothing: it is read-only, and answers `{lane, estimated_tokens, cap, cap_source, cap_key, context_window_tokens, refused, stub, refusal}`: the lane's cap from `review.max_prompt_tokens_per_reviewer.<lane>` (`-1` unset, `0` no cap), `review.max_prompt_tokens`, else 65% of `review.context_window_tokens.<lane>` or of the lane's declared window (claude 200000, codex 272000, qwen 131072, kimi-code 262144; `0` no cap; CodeRabbit, fed no prompt, never capped), against the estimate, a quarter of the prompt's bytes rounded up. A prompt strictly over the cap is refused, never trimmed: `stub` is the text the lane's review file holds and `refusal` the row `record_review` takes in `refused`. Divergence `[cap-counts-bytes]`: the size is bytes, as a command cannot read the review's temp file; upstream divides UTF-16 length, which bytes never undercount |
+| `version_at_least --version <text> --min <x.y.z>` (`specforge gsd version-at-least`; the `grep -Eo` / `sort -V` gate of upstream's `ultraplan-phase.md`) | nothing: it is read-only, and answers `{found, minimum, at_least}`: `found` is the first `x.y.z` of the text (`null` when it names none), compared with the minimum part by part as numbers, so an equal version is at least the minimum. A minimum that is not `x.y.z` is refused by name. `/gsd-ultraplan-phase` gates on `claude --version` with it |
 | `verification_debt [--milestone M] [--phase P]` (`specforge gsd verification-debt`; gsd-tools' `audit-uat` and `phase uat-passed`) | nothing: it is read-only, and counts the UAT tests still open by the uat_test kind's rule (pending or no result, blocked, an issue with an unresolved or no gap, a skip without a `Deferred follow-up` reason), for `/gsd-progress`'s debt lines and `/gsd-verify-work`'s gates: `{milestone, current, archived: [{milestone, open}], archived_total, blockers}`. Divergence: one answer of counts and ids, not upstream's audit report (`summary.total_items`, `parse_gap_files`) or its exit-code verdict; an archived milestone is a shipped one |
 | `re_verify <phase\|plan> [--stale-only]` (`specforge gsd re-verify`, MCP `specforge.gsd.re_verify`; the step of `execute_phase` before the verifier) | nothing: it is read-only, and lists the verifier's verdicts (`gsd/E501` on a truth, an artifact, a key link; `gsd/W525` on a prohibition) of the subject's plans (a phase's by its `phase` edge): `{subject, items: [{entity, kind, rule, state, outcome?, at?, changed: [{input, selector}], files: [{path, digest}], cited_tests}], fresh, not_fresh}` (fresh and not fresh by state, whatever the outcome), each changed input with the selector the rule reads it with (`cited` and `cited_tests` as themselves). `--stale-only` keeps the verdicts that are not fresh (stale, missing, unrecorded, unreadable); a fresh one, passing or failing, would be judged the same again. An entity that owes no verdict yet (its plan not complete) lists nothing. SpecForge's own: upstream re-verifies a whole phase |
 | `thread_plan <phase>` (`specforge gsd thread-plan`, MCP `specforge.gsd.thread_plan`; the step of `plan_phase` between the planner and the plan checker) | nothing: it is read-only, and answers the phase's agent plan, the `AgentPlan` `specforge trace --plan` reads: `{plan_id, entries: [{entity_id, action}]}`, the plans whose `phase` edge targets the phase by their computed `strict_wave` then their id, each (`execute`) followed by its tasks (`implement`) by id. The order holds `depends_on` and `task.plan` by construction, so a gap `trace --plan` finds comes from a coupling peer that runs later or a reordered list; the order of the tasks inside a plan is not checked (a task has no `depends_on`). A quick plan is in no phase's thread; a phase whose `depends_on` has a cycle has no strict wave and is refused naming `gsd/E102`, and a plan without a strict wave in a phase with no cycle (a graph computed without the plan flow) is refused naming `specforge check`. SpecForge's own: upstream's plan-phase never checks the order against a graph |
@@ -298,8 +303,8 @@ rule's `judge` names one of these agents (K7), and its rendered file lists the r
 | @gsd/codebase | `gsd-codebase-mapper`, `gsd-doc-verifier`, `gsd-doc-writer`, `gsd-intel-updater` | 4 |
 | @gsd/ops | `gsd-code-fixer`, `gsd-code-reviewer`, `gsd-debug-session-manager`, `gsd-debugger`, `gsd-mempalace-curator`, `gsd-user-profiler` | 6 |
 | @gsd/security | `gsd-security-auditor` | 1 |
-| @gsd/ui | `gsd-dom-verifier`, `gsd-ui-auditor`, `gsd-ui-checker`, `gsd-ui-researcher` | 4 |
-| **total** | | **35** |
+| @gsd/ui | `gsd-behavior-verifier`, `gsd-dom-verifier`, `gsd-ui-auditor`, `gsd-ui-checker`, `gsd-ui-researcher` | 5 |
+| **total** | | **36** |
 
 ### Which agent judges which rule
 
@@ -333,7 +338,7 @@ GSD's `hooks/` become 15 typed hook contributions (K9, r44). `specforge install 
 | hooks/lib/injection-patterns.js (the matcher) | `injection_scanner`'s and `prompt_guard`'s matcher (`src/js_regex.rs`) is linear in the text: each pattern runs as a compiled program with a visited set (G2), so no text runs them past the hook budget. Upstream's V8 regex backtracks and is quadratic on `MD-LINK-USERINFO`: `](http://` + `a:` x 2 000 / 8 000 / 32 000 takes 5 / 76 / 1 139 ms in node 25 (16x per 4x), and the hook has no size cap. Here 32 000 take 1 ms natively, and a 1 MiB line about 0.5 s in the guest, process start included (divergence: linear here) |
 | gsd-agent-isolation-guard | none: dropped in the roster, because `@gsd/core` runs its executors sequentially in the checkout and the guard would always allow (r44 post-fix N7; ACCEPTANCE's divergences) |
 | gsd-worktree-path-guard | `worktree_path_guard` (`pre_tool`): path based; refuses a path whose git toplevel is not the worktree's, so also through a symlink into the main checkout, and a relative path that climbs into it (stricter than upstream, which allows every relative path; see ACCEPTANCE's divergences) |
-| gsd-workflow-guard | `workflow_marker` (`user_prompt`: a `/gsd-...` prompt sets the marker, which lasts the session) and `workflow_guard` (`pre_tool`, `hooks.workflow_guard`; it also refuses `git add -f` on an `agent-*` branch) |
+| gsd-workflow-guard | `workflow_marker` (`user_prompt`: a `/gsd-...` prompt sets the marker, which lasts the session) and `workflow_guard` (`pre_tool`, `hooks.workflow_guard`; it also refuses `git add -f` on an `agent-*` branch, and is silent on a hook input with no session, such as a subagent's, as upstream skips subagents) |
 | gsd-context-monitor | `context_monitor` (`post_tool`) and `context_compacted` (`pre_compact`): warnings at the `hooks.context_*` thresholds, metrics kept in session state |
 | gsd-statusline | `statusline`, from the graph and the session state (`statusline.show_git` adds the branch) |
 | gsd-validate-commit | `validate_commit` (`pre_commit`, `hooks.community`): `^([a-z][a-z0-9-]*)(\(.+\))?:\s.+`, the types plus `hooks.commit_types`, subject at most 72 characters |
@@ -386,14 +391,14 @@ No host is run, so Codex and Cursor stay drafts. The table cross-checks the inst
 - The workflow marker lasts the session: one `/gsd-*` prompt mutes the workflow guard until the session ends, and a
   skill the model invokes sets none. `sessions/<id>.json` files are never pruned.
 - A session patch with no session shows the user a `systemMessage` ("the state patch names a session, and this run has
-  none").
+  none"); a subagent's hook input carries no session, and its patch is dropped with no notice.
 - Hooks of the injection family judge a file as in the spec root only when it is a `.spec` file (the kernel calls
   every path "in the spec root" when `spec_root` is `.`).
 - `write_guard` continues when an existing file's bytes are unreadable; upstream fails closed. `secret_read_guard`
   reads the raw `command`, not shell words, and denies a command nested past 128 `$( )` spans (in double quotes or in
   a heredoc tag) as `command-too-nested`: upstream's reader recurses without a cap, and a stack overflow lands in its
   fail-open catch (`ON_CRASH = HOOK_ON_CRASH.ALLOW`, `hooks/gsd-secret-read-guard.js:138-140`). It also denies a
-  command whose scan reads more than 262144 tokens across its nested scripts, heredoc bodies and readings as
+  command whose scan reads more than 524288 tokens across its nested scripts, heredoc bodies and readings as
   `command-too-complex`; upstream has no such bound, so a large command runs into its hook's timeout. It reads the
   `$( )` and backtick bodies inside a parameter expansion (`echo ${x:-$(cat .env)}` is denied), which upstream's
   lexer skips by jumping from `${` to the next `}` (`hooks/gsd-secret-read-guard.js:695-701`).

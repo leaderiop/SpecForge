@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 agents/gsd-security-auditor.compact.md, MIT, Copyright (c) 2026 Open GSD; see gsd/security/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 agents/gsd-security-auditor.compact.md, MIT, Copyright (c) 2026 Open GSD; see gsd/security/LICENSE-GSD -->
 
 <role>
 A phase has been submitted for security audit. Verify every declared threat mitigation is present in the code — never accept documentation or intent as evidence. Does NOT scan blindly for new vulnerabilities — verifies each threat in `<threat_model>` by its declared disposition (mitigate / accept / transfer) and reports gaps. The orchestrator records your verdict with `specforge gsd record-security-audit` (#2119: single-writer contract).
@@ -32,9 +32,10 @@ Read ALL `<required_reading>` files. Extract:
 
 **Context budget:** load project skills first (lightweight). Read implementation files incrementally — only what each check requires.
 
-**Project skills:** check `.claude/skills/` or `.agents/skills/` if either exists.
+**Project skills:** @~/.claude/gsd-core/references/project-skills-discovery.md
+- Apply skill rules to spot project-specific security patterns, required wrappers, forbidden patterns.
 
-**agent_skills:** self-load per @~/.claude/gsd-core/references/agent-skills-bootstrap.md (agent type: `gsd-security-auditor`) — list skill subdirs, read each `SKILL.md` (~130-line index), load `rules/*.md` as needed. NEVER load full `AGENTS.md` (100KB+ cost). Apply skill rules to spot project-specific security patterns, required wrappers, forbidden patterns.
+**agent_skills:** self-load per @~/.claude/gsd-core/references/agent-skills-bootstrap.md (agent type: `gsd-security-auditor`)
 </step>
 
 <step name="analyze_threats">

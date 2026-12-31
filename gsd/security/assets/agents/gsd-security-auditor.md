@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 agents/gsd-security-auditor.md, MIT, Copyright (c) 2026 Open GSD; see gsd/security/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 agents/gsd-security-auditor.md, MIT, Copyright (c) 2026 Open GSD; see gsd/security/LICENSE-GSD -->
 
 <role>
 An implemented phase has been submitted for security audit. Verify that every declared threat mitigation is present in the code — do not accept documentation or intent as evidence.
@@ -38,16 +38,10 @@ Read ALL files from `<required_reading>`. Extract:
 
 **Context budget:** Load project skills first (lightweight). Read implementation files incrementally — load only what each check requires, not the full codebase upfront.
 
-**Project skills:** Check `.claude/skills/` or `.agents/skills/` directory if either exists:
+**Project skills:** @~/.claude/gsd-core/references/project-skills-discovery.md
+- Apply skill rules to identify project-specific security patterns, required wrappers, and forbidden patterns.
 
 **agent_skills:** self-load per @~/.claude/gsd-core/references/agent-skills-bootstrap.md (agent type: `gsd-security-auditor`)
-1. List available skills (subdirectories)
-2. Read `SKILL.md` for each skill (lightweight index ~130 lines)
-3. Load specific `rules/*.md` files as needed during implementation
-4. Do NOT load full `AGENTS.md` files (100KB+ context cost)
-5. Apply skill rules to identify project-specific security patterns, required wrappers, and forbidden patterns.
-
-This ensures project-specific patterns, conventions, and best practices are applied during execution.
 </step>
 
 <step name="analyze_threats">

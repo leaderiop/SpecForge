@@ -13,8 +13,8 @@
 //! A caller narrows the run with a filter: the host appends `-t <TEXT>`, and vitest matches the text against test
 //! names, not SpecForge ids (ADR 0389 D9).
 //!
-//! The legacy `@specforge/vitest` stays a separate pack with the collector `vitest`, reading vitest's JSON report for
-//! entity results (owner decision D4); this pack's collector is `javascript-vitest`, so the two never clash.
+//! The collector `javascript-vitest` reads only that JUnit report: each case becomes one `@code/core` test fact, and
+//! nothing else vitest prints is read.
 
 use specforge_code_facts::{relative, test_facts, TestCase, TestId};
 use specforge_code_junit::{cases, Case};

@@ -38,6 +38,8 @@
     "# the commands below are specforge commands: there is no launcher to define",
     "CURRENT_BRANCH=$(specforge git head --pick .branch)",
     "TARGET=\"main\"; [ -n \"$TARGET\" ] || TARGET=\"\"; [ -n \"$TARGET\" ] || TARGET=$(specforge git remotes --pick '.remotes[name=origin].head' 2>/dev/null) || true; [ -n \"$TARGET\" ] || for b in main master; do [ \"$(specforge git rev \"$b\" --pick '.revs[0].exists')\" = true ] && TARGET=$b && break; done",
+    "# #5972: `gh --base` takes the bare branch name; git operations keep the full ref in $TARGET.",
+    "PR_BASE=$(specforge git rev \"$TARGET\" --pick '.revs[0].remote_branch'); [ -n \"$PR_BASE\" ] || PR_BASE=$TARGET",
     "```",
     "",
     "Check preconditions:",
@@ -57,18 +59,16 @@
     "# checkout. An uncommitted edit to a tracked file would be destroyed by that, and",
     "# git cherry-pick refuses to run against a dirty tree anyway — so fail here, where",
     "# the message is legible, rather than midway through the cherry-pick loop.",
-    "DIRTY=$(for k in changed renamed unmerged; do specforge git status --pick \".entries[kind=$k].path\"; done)",
-    "if [ -n \"$DIRTY\" ]; then",
-    "  echo \"Working tree has uncommitted changes — commit or stash them first:\" >&2"
+    "DIRTY=$(for k in changed renamed unmerged; do specforge git status --pick \".entries[kind=$k].path\"; done)"
   ],
-  "bytes": 30554,
+  "bytes": 30776,
   "end": [
     "Planning paths in diff: {FORBIDDEN} — must be 0",
     "Planning deletions: {PLANNING_DELETIONS} (must be 0 — #3679)",
     "",
     "Next steps:",
     "  git push origin {PR_BRANCH}",
-    "  gh pr create --base {TARGET} --head {PR_BRANCH}",
+    "  gh pr create --base '{PR_BASE}' --head '{PR_BRANCH}'",
     "",
     "Or use $gsd-ship to create the PR automatically.",
     "```",
@@ -186,17 +186,17 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 613,
+  "lines": 616,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/pr-branch.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:a2ff2c00f399fae8e49051443c7d22e0e47431444f9e8ead99f66d6add439e22",
+    "digest": "sha256:b59672213f9ea9a356147f30f08f83d1daee5b10f4a74fae89ecb8f8485e31f8",
     "prompt": "@gsd/core@VERSION:pr_branch"
   },
-  "sha256": "a2ff2c00f399fae8e49051443c7d22e0e47431444f9e8ead99f66d6add439e22"
+  "sha256": "b59672213f9ea9a356147f30f08f83d1daee5b10f4a74fae89ecb8f8485e31f8"
 }

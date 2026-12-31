@@ -455,7 +455,7 @@ fn a_malformed_read_is_reported_and_served_empty() {
         .diagnostics()
         .iter()
         .filter(|d| d.code == "W021" && d.message.contains("read"))
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect();
     assert_eq!(messages.len(), 10, "{messages:#?}");
     let text_max = messages.iter().filter(|m| m.contains("text_max"));

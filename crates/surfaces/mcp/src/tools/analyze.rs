@@ -14,18 +14,16 @@ type Reply = specforge_ops::analysis::analyze::AnalyzeDocument;
 /// `specforge.analyze`'s arguments.
 #[derive(Debug, Arguments)]
 pub struct Args {
-    /// Analysis pass to run: all, coverage, contracts, or a pass an extension declares (`<extension>:<pass>`)
+    /// Analysis pass to run: all, contracts, or a pass an extension declares (`<extension>:<pass>`)
     #[arg(default = specforge_ops::analysis::analyze::EVERY_PASS.to_string())]
     pass: String,
     /// Promote warnings to errors
     strict: bool,
-    /// Path to a specforge-report.json for proof-level verdicts
+    /// Path to a specforge-report.json for the extension passes and the stray-record check
     test_results: Option<String>,
-    /// Proof-coverage minimum, in percent (0 to 100): below it the run fails (E048); it needs test results and the coverage pass
-    min: Option<f64>,
 }
 
-/// `specforge.analyze` — run the analysis passes (coverage, contracts) plus
+/// `specforge.analyze` — run the built-in analysis pass (contracts) plus
 /// extension-owned compiler passes over the call's project and return
 /// structured findings. Extension passes execute in the runtime the
 /// project's environment was loaded in (ADR 0015, "The runtime travels with
@@ -38,7 +36,6 @@ impl ArgumentOf<AnalyzeField> for Tool {
     fn argument(field: AnalyzeField) -> Option<&'static str> {
         match field {
             AnalyzeField::Pass => Some("pass"),
-            AnalyzeField::Min => Some("min"),
             AnalyzeField::Report => Some("test_results"),
         }
     }
@@ -46,7 +43,7 @@ impl ArgumentOf<AnalyzeField> for Tool {
 
 impl CoreTool for Tool {
     const NAME: &'static str = "specforge.analyze";
-    const DESCRIPTION: &'static str = "Run analysis passes (coverage: proof obligations and discharge funnel; contracts: clause symmetry) over the compiled project";
+    const DESCRIPTION: &'static str = "Run analysis passes (contracts: clause symmetry; extension passes as <extension>:<pass>) over the compiled project";
     const EFFECT: Effect = Effect::Reads {
         group: ToolGroup::Core,
     };
@@ -73,7 +70,6 @@ impl CoreTool for Tool {
                 },
                 None => ReportSource::Recorded,
             },
-            min: args.min,
             prove: None,
         };
         let outcome = analyze(&view, &options).map_err(Self::refused)?;

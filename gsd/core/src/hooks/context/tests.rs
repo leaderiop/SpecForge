@@ -1,4 +1,4 @@
-//! Ported from gsd-core v1.19.0 tests/perf-317-context-monitor-fs.test.cjs and tests/context-monitor-host-contract.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 tests/perf-317-context-monitor-fs.test.cjs and tests/context-monitor-host-contract.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! Upstream drives the node hook through bridge files in the temp directory. Here the metrics, the debounce and the
 //! compaction watermark are the session's state, so a case is ported when it decides on those (a sequence of calls
@@ -514,8 +514,17 @@ fn threshold_cases() -> Vec<String> {
     ported
 }
 
+use crate::hooks::pending;
+
 #[test]
 fn context_monitor_accounts_for_every_upstream_case() {
+    let path = "tests/perf-317-context-monitor-fs.test.cjs";
+    if pending::is_pending(path) {
+        pending::assert_still_pending(path, || {
+            accounting::account(MONITOR_SUITE, &ported(), MONITOR_SKIPPED)
+        });
+        return;
+    }
     accounting::account(MONITOR_SUITE, &ported(), MONITOR_SKIPPED);
 }
 

@@ -34,87 +34,17 @@ Regenerate this page after editing the catalog table:
 SPECFORGE_BLESS=1 cargo test -p specforge-diagnostics explain_docs_sync
 ```
 
-## A001
-
-```
-A001: Testable entity without obligations
-
-`specforge analyze coverage` found a testable entity (one whose kind an
-extension declares testable) that declares no `verify` obligations, so nothing
-states what a test must prove about it. Add `verify unit "..."` (or another
-obligation kind) statements. What W004 exempts (union types, abstract entities,
-governance kinds) is not reported.
-
-Owner: @specforge/testing
-Level: set by the analyze pass
-```
-
-## A002
-
-```
-A002: Invariant without obligations
-
-An invariant declares no `verify` obligations. It is an error when the
-invariant's `risk` is `high`, a warning otherwise. Add a `verify property` or
-`verify unit` statement stating how the guarantee is checked.
-
-Owner: @specforge/testing
-Level: set by the analyze pass
-```
-
 ## A010
 
 ```
 A010: Entity without contract obligations
 
 `specforge analyze contracts` found an entity whose kind registers contract
-reference fields (`requires`, `ensures`, `maintains`, ...) that declares none of
-them, so no invariant constrains it. Add the references, or ignore this
-info-level finding for entities that need none.
+reference fields (those pointing at a kind an extension marks `contract_target`)
+that declares none of them, so no contract constrains it. Add the references, or
+ignore this info-level finding for entities that need none.
 
 Owner: core
-Level: set by the analyze pass
-```
-
-## A014
-
-```
-A014: Failing tests
-
-The recorded test results (`specforge-report.json`, written by `specforge
-collect`) include failing tests for this entity, so what it promises is not
-proven. Fix the code or the test and run `specforge collect` again.
-
-Owner: @specforge/testing
-Level: set by the analyze pass
-```
-
-## A015
-
-```
-A015: Unproven obligations
-
-With recorded test results, some of an entity's `verify` obligations are named
-by no passing test. A test proves an obligation by naming its exact text:
-`verify = "..."` in `#[specforge_test(...)]`, or in a vitest test's
-`meta.specforge`. Link a test to each listed obligation, or write the missing
-tests.
-
-Owner: @specforge/testing
-Level: set by the analyze pass
-```
-
-## A016
-
-```
-A016: Test names an undeclared obligation
-
-A recorded test names a `verify` obligation that its entity does not declare,
-usually a typo or an obligation reworded in the spec. The test proves nothing
-until its text matches the spec's statement exactly; fix whichever side is
-wrong.
-
-Owner: @specforge/testing
 Level: set by the analyze pass
 ```
 
@@ -178,8 +108,11 @@ A name written as a type (a member's type or a member of its union, a port
 method's parameter or return type: any field an extension derives from type
 syntax) is no primitive and names no entity of the field's target kind. A union
 body's variants and a list's items may be an enum's words and are not checked.
-Declare the type, or name a declared type or a primitive (see
-`docs/entities/type.md`).
+Declare the type, or name a declared type of the field's target kind (`specforge
+schema --kind <kind>` prints each field's) or a primitive: `string`, `number`,
+`integer`, `float`, `boolean`, `timestamp`, `date`, `any`, `object`, `void`,
+`never` (an impossible error channel), a Rust scalar such as `i64` or `f64`, or
+a container such as `Vec`, `Option` or `HashMap`.
 
 Owner: core
 Level: error
@@ -196,31 +129,6 @@ registry, or an item of a typed block or block list is missing a member marked
 Add the missing field or member.
 
 Owner: core
-Level: error
-```
-
-## E007
-
-```
-E007: Module dependency cycle
-
-The `depends_on` edges between `module` entities form a cycle. Break the cycle
-by removing or inverting one of the dependencies.
-
-Owner: @specforge/product
-Level: error
-```
-
-## E010
-
-```
-E010: Invalid milestone behavior range
-
-A `milestone` entity's `behaviors` range field is malformed (the reported reason
-explains what's wrong, e.g. bad syntax or start after end). Correct the range to
-a valid form.
-
-Owner: @specforge/software
 Level: error
 ```
 
@@ -247,18 +155,6 @@ An entity ID is outside the 2-60 character identifier contract. Pick a
 descriptive identifier within that length.
 
 Owner: core
-Level: error
-```
-
-## E015
-
-```
-E015: Milestone dependency cycle
-
-The `depends_on` edges between `milestone` entities form a cycle. Break the
-cycle by removing or inverting one of the dependencies.
-
-Owner: @specforge/product
 Level: error
 ```
 
@@ -375,7 +271,9 @@ file entries) and refuse a change that would leave a peer it touches unsatisfied
 `init` first enable the builtins what they add requires. `specforge remove`
 refuses to uninstall an extension others still require. Install or upgrade the
 named peer, install a version of the dependent that accepts the builtin this
-specforge embeds, or make one peer of a cycle optional.
+specforge embeds, or make one peer of a cycle optional; a missing peer that v1.8
+retired (ADR 0394) is named as retired, with what to enable instead, and no
+offer to install it.
 
 Owner: core
 Level: error
@@ -393,21 +291,30 @@ specforge host port, say, which no specforge provides: the message names it), or
 `specforge.lock` can't be read so nothing is known to be installed (a `.wasm`
 file entry of `specforge.json` also when the file declares another name than the
 entry writes, the name of a builtin, or an extension another entry already
-loads); its handshake or one of its describe categories failed or does not
-parse, so its declaration cannot be read (`specforge add` and `specforge
-publish` refuse such a binary); or a call the host makes on the loaded extension
-failed. The host calls thirteen exports: the handshake and describe, a command,
-an MCP tool, an MCP resource, a compiler pass, a collector, a custom validator,
-the migration hook, an MCP prompt, the renderer of an agent's or skill's body, a
-hook and a value checker. Each call fails when the export traps (a limit of its
-sandbox included: its time, its fuel or its memory, the trap naming which), when
-the extension does not route it, or when it answers output that is not the
-protocol type the operation owes (a collector's test whose status is not
-`passed`, `failed` or `skipped`, say); the message names the operation, the
-export and the extension (`command cmd__x() of '@acme/x' trapped: ...`). What
-the failure costs is the operation's: a check pass's is the compile's error, an
-analyze pass's a finding of that pass. Report the failure to the extension's
-author, and confirm the extension is installed and up to date.
+loads); its handshake or one of its describe categories failed, does not parse
+or holds a name (an id, a kind, a path, an export, a version) with a control or
+bidirectional character in it, so its declaration cannot be read (`specforge
+add` and `specforge publish` refuse such a binary); or a call the host makes on
+the loaded extension failed. The host calls thirteen exports: the handshake and
+describe, a command, an MCP tool, an MCP resource, a compiler pass, a collector,
+a custom validator, the migration hook, an MCP prompt, the renderer of an
+agent's or skill's body, a hook and a value checker. Each call fails when the
+export traps (a limit of its sandbox included: its time, its fuel or its memory,
+the trap naming which), when the extension does not route it, or when it answers
+output that is not the protocol type the operation owes (a collector's test
+whose status is not `passed`, `failed` or `skipped`, say); the message names the
+operation, the export and the extension (`command cmd__x() of '@acme/x' trapped:
+...`). What the failure costs is the operation's: a check pass's is the
+compile's error, an analyze pass's a finding of that pass. Report the failure to
+the extension's author, and confirm the extension is installed and up to date.
+An extension the project names that v1.8 retired (ADR 0394), one of the seven
+starter extensions, is E028 too, and so is a `.wasm` file entry whose component
+declares one: it was retired in v1.8, and its help names the one specforge.json
+edit of that entry and what replaces it, with the peers `check` then names, or
+that nothing does; `add` and `init` refuse such a name, typed or declared by a
+local binary, the settings command a `set` under it (an `unset` removes what
+W166 names), and `update` a lock entry under it, before any registry is asked,
+with the same message.
 
 Owner: core
 Level: error
@@ -419,33 +326,21 @@ Level: error
 E030: Invalid extension declaration
 
 An extension's declaration (its handshake and describe answers) can't be used as
-declared: its name or version is empty, its `ext_short` isn't lowercase kebab
-case (`[a-z][a-z0-9-]*`; it names the extension's CLI subcommand and MCP tool
-prefix), or a `codes` entry is malformed: a code that is not `E`, `W` or `I` and
-three digits (a `/` included: the host adds the namespace), a code catalogued
-twice, an empty title or explanation, a `docs` that is not an absolute `http(s)`
-URL, or a `reported_while` that is neither `complete` nor `pending` (ADR 0363);
-a first-party extension declares no `codes`, its codes are in this catalog. The
-registry build reports it on every load, and `specforge publish` refuses such a
-binary before any network call. Fix the declaration in the extension's source
-(with the SDK: `#[extension(name, version, short)]` and the builders) and
-rebuild it.
+declared: its name or version is empty, its `ext_short`, or the short name its
+name gives once something is routed under it, isn't lowercase kebab case
+(`[a-z][a-z0-9-]*`; it names the extension's CLI subcommand and MCP tool prefix,
+and none of the extension's commands, prompts, slash commands and hooks is
+routed under another), or a `codes` entry is malformed: a code that is not `E`,
+`W` or `I` and three digits (a `/` included: the host adds the namespace), a
+code catalogued twice, an empty title or explanation, a `docs` that is not an
+absolute `http(s)` URL, or a `reported_while` that is neither `complete` nor
+`pending` (ADR 0363); a first-party extension declares no `codes`, its codes are
+in this catalog. The registry build reports it on every load, and `specforge
+publish` refuses such a binary before any network call. Fix the declaration in
+the extension's source (with the SDK: `#[extension(name, version, short)]` and
+the builders) and rebuild it.
 
 Owner: core
-Level: error
-```
-
-## E031
-
-```
-E031: Refinement drops ensures condition
-
-A behavior that `refines` an `abstract` behavior drops one or more of the
-abstract behavior's `ensures` conditions. A refinement may only strengthen its
-abstraction's postconditions, never weaken them — restore or strengthen the
-missing `ensures` condition(s) in the concrete behavior.
-
-Owner: @specforge/formal
 Level: error
 ```
 
@@ -483,23 +378,6 @@ works. Fix specforge.lock, or delete it and install the extensions again with
 `specforge add`.
 
 Owner: core
-Level: error
-```
-
-## E034
-
-```
-E034: Unmitigated event cycle
-
-`specforge analyze`'s `event_graph_analyze` pass found a cycle in the event flow
-graph (a behavior `produces` an event another behavior `consumes`, and so on
-back to the first) through two or more behaviors, and no behavior or event in it
-declares `sync`. The message gives one cycle path. Declare a `sync` constraint
-(a timeout, barrier or delivery bound) on one of its members, or break the
-cycle. The analysis is structural: a declared `sync` counts as the mitigation,
-what it says is not checked.
-
-Owner: @specforge/formal
 Level: error
 ```
 
@@ -552,30 +430,6 @@ Owner: core
 Level: error
 ```
 
-## E041
-
-```
-E041: Refinement chain cycle
-
-The `refines` layering graph between behaviors contains a cycle. Break the cycle
-by removing or redirecting one of the `refines` edges.
-
-Owner: @specforge/formal
-Level: error
-```
-
-## E042
-
-```
-E042: Process composition cycle
-
-A `process` entity composes, transitively, with itself through its composition
-edges. Remove or redirect one of the composition steps to break the cycle.
-
-Owner: @specforge/formal
-Level: error
-```
-
 ## E045
 
 ```
@@ -610,37 +464,10 @@ E046: Declared bounds are contradictory
 
 `specforge analyze --prove`'s SMT solver found the declared bounds mutually
 unsatisfiable; the cited bounds form the conflicting core. Bounds are the fields
-an extension declares with the `bound` proof role (a governance constraint's
-`metric`, a formal axiom's `expression`). Relax or correct one of the listed
-bounds.
+an extension declares with the `bound` proof role. Relax or correct one of the
+listed bounds.
 
 Owner: core
-Level: error
-```
-
-## E048
-
-```
-E048: Proof coverage below the minimum
-
-`specforge analyze coverage --min N` found that fewer than N% of testable
-entities are proven, where an entity is proven when a passing test names each of
-its `verify` obligations or a formal claim discharges it. Prove more
-obligations, or lower the threshold. The run exits 1.
-
-Owner: core
-Level: error
-```
-
-## E052
-
-```
-E052: Deliverable dependency cycle
-
-The `depends_on` edges between `deliverable` entities form a cycle. Break the
-cycle by removing or inverting one of the dependencies.
-
-Owner: @specforge/product
 Level: error
 ```
 
@@ -815,7 +642,7 @@ network call. Add a `registries` array, for example `"registries": [{"alias":
 `"scope_filter": "@acme"` serves only that scope, and the entry marked
 `default_registry` serves the rest. For `login`, `--registry <alias>` must name
 one of the entries, or one must be the default. Builtin extensions (`specforge
-add @specforge/product`) and local `.wasm` files need no registry.
+add @gsd/core`) and local `.wasm` files need no registry.
 
 Owner: core
 Level: error
@@ -874,24 +701,6 @@ adds the protocol's `/v1`), or has a `scope_filter` that isn't a scope (`@acme`:
 `@` and one name part; the message names the scope to write). No registry is
 asked while an entry can't be read, so a package whose scope that entry serves
 never goes to another registry. Fix the reported entry.
-
-Owner: core
-Level: error
-```
-
-## E068
-
-```
-E068: Coverage gate without a coverage figure
-
-`specforge analyze --min N` (and `specforge.analyze`'s `min`) gates on proof
-coverage, which the `coverage` pass of `@specforge/testing` computes. Either
-that pass will not run (the extension isn't enabled, or the run selects a
-different pass), and the analysis is refused before any pass runs; or it ran and
-gave no figure this specforge reads (it failed, or `@specforge/testing` is a
-different version), and the run is unjudged. Enable it with `specforge add
-@specforge/testing`, run the `coverage` (or `all`) pass, and keep the extension
-at the version this specforge ships. The run exits 2.
 
 Owner: core
 Level: error
@@ -1100,9 +909,9 @@ refused even when its ids do not resolve), or every id it lists is one other
 kind's entity and that kind owns a single-kind reference field into this one
 (`journeys [..]` on a feature). By its values alone a self-relation's or a
 union's other side is not recognised, and a kind that accepts any field is not
-checked. The graph still carries the field's untyped edge, and `check` fails.
-Remove the field and write the owning field on each entity it listed; the
-suggestion names both.
+checked. It links nothing: the relation's edges come from its owning field (ADR
+0093). `check` fails. Remove the field and write the owning field on each entity
+it listed; the suggestion names both.
 
 Owner: core
 Level: error
@@ -1560,7 +1369,10 @@ declared or not at all), a member the port does not take (`http`: `hosts`,
 no host pattern, scheme, HTTP method or op, a root named `spec`, `project` or
 `temp` (built in; `temp` is the verbs' scratch root, ADR 0339) or not a word, or
 a root whose path is empty or is no directory once resolved from the project
-root. The member or item is ignored and the rest is kept; the diagnostic points
+root. A root outside the project, the spec root (`spec_root`) among them, whose
+name or path holds text that reads as a credential is not used either: its
+approval would show it masked, so what a person approves would not be what is
+read. The member or item is ignored and the rest is kept; the diagnostic points
 at its key. Either key that is not an object is E069. `effects` only narrows
 what extensions declare: an absent port is not narrowed, `"off"` removes it, an
 object keeps only what it lists.
@@ -1773,6 +1585,27 @@ Owner: core
 Level: error
 ```
 
+## E125
+
+```
+E125: A write's value holds the mask
+
+An MCP tool that writes (an edit, a rename, a format, a setting, an extension's
+writing command) was called with an argument whose text, a value's or an object
+key's, holds `‹masked›`, the mask the display door writes for a credential
+(ADR 0230). A reply hands a model its prose masked and its ids, paths, URIs,
+spans and edits exact, so a value copied from a title, a field's value or a
+message may hold the mask where the project holds a key; written, the mask would
+replace the key. Text that only holds asterisks (`****`, markdown's bold) is no
+mask. The call is refused before it runs and writes nothing; the message names
+the argument, as a path into the call's arguments (`edits[0].text`,
+`value.‹masked›` for a key). Send the value as the project holds it, or
+leave that part unchanged.
+
+Owner: core
+Level: error
+```
+
 ## I002
 
 ```
@@ -1780,8 +1613,8 @@ I002: Structural-only mode
 
 Emitted when no extensions are installed, or when every installed extension
 failed to load, so the compiler falls back to structural-only validation.
-Install an extension (for example `specforge add @specforge/software`) to enable
-kind-specific checks.
+Install an extension to enable kind-specific checks: for example `specforge add
+@gsd/core`, and a code pack (`@code/core` with `@rust/*` or `@javascript/*`).
 
 Owner: core
 Level: info
@@ -1848,97 +1681,6 @@ Owner: core
 Level: info
 ```
 
-## I008
-
-```
-I008: Coverage item proven by tests
-
-`specforge analyze`'s `coverage_tracking` pass found a coverage item (an entity
-that counts toward coverage: its kind is testable and it owes or declares
-obligations) whose every `verify` obligation a passing recorded test names,
-under @specforge/testing's coverage rule. The message names those tests. An item
-proven only by an entailed claim is not reported. Nothing to do.
-
-Owner: @specforge/formal
-Level: info
-```
-
-## I009
-
-```
-I009: No unmitigated event cycle
-
-`specforge analyze`'s `event_graph_analyze` pass found no unmitigated cycle in
-the event flow graph: no cycle through two or more behaviors (E034) and no
-behavior re-producing an event it consumes (W032), unless a member declares
-`sync`. Reported once, when behaviors produce or consume events. The analysis is
-structural; cycles that depend on runtime conditions are not analyzed. Nothing
-to do.
-
-Owner: @specforge/formal
-Level: info
-```
-
-## I010
-
-```
-I010: Unreferenced term
-
-A `term` has no edges and names nothing: no entity links to it, and it names no
-term in `see_also` and no `module` (a name it writes that does not exist is E003
-alone). Link the term from a relevant entity, or remove it if it's unused.
-
-Owner: @specforge/product
-Level: info
-```
-
-## I011
-
-```
-I011: Ensures without requires
-
-`specforge analyze`'s `condition_check` pass found a `behavior` that declares an
-`ensures` clause but no `requires` clause, so it guarantees its postconditions
-for every input. Add a `requires` clause naming what callers must establish
-first, or leave it out if the behavior accepts every input.
-
-Owner: @specforge/formal
-Level: info
-```
-
-## I014
-
-```
-I014: Specification depth
-
-`specforge analyze`'s `coverage_tracking` pass reports a `behavior`'s
-specification depth, a ladder in which each level holds the one below it:
-`prose` (no edges), `entity_graph` (edges, no requires or ensures), `conditions`
-(level 2: requires or ensures), `invariants` (level 3: also names invariants in
-`maintains` or `invariants`) and `proofs` (level 4: also proven under
-@specforge/testing's coverage rule). A behavior at level 2 or deeper is reported
-with the step to the next level. When more than five behaviors sit at `prose` or
-`entity_graph`, one more I014 suggests adding requires/ensures to the critical
-ones.
-
-Owner: @specforge/formal
-Level: info
-```
-
-## I015
-
-```
-I015: Formal analysis available
-
-Behaviors in the project declare `requires` or `ensures`, which the formal
-passes of `specforge analyze` (condition_check, layering_verify,
-event_graph_analyze, coverage_tracking) check. Reported once per compile by
-@specforge/formal's `analysis_available` pass. Run `specforge analyze`.
-
-Owner: @specforge/formal
-Level: info
-```
-
 ## I016
 
 ```
@@ -1995,313 +1737,6 @@ is close (a kind equal but for case first: kind names are case-sensitive
 keywords). Fix the spelling, or enable the extension that defines the kind.
 
 Owner: core
-Level: info
-```
-
-## I046
-
-```
-I046: Unreferenced persona
-
-A `persona` entity has no incoming edges, meaning no `journey` references it.
-Reference the persona from a journey, or remove it if it's no longer needed.
-
-Owner: @specforge/product
-Level: info
-```
-
-## I047
-
-```
-I047: Unreferenced channel
-
-A `channel` entity has no incoming edges, meaning no `journey` references it.
-Reference the channel from a journey, or remove it if it's no longer needed.
-
-Owner: @specforge/product
-Level: info
-```
-
-## I048
-
-```
-I048: Feature without acceptance criteria
-
-A `feature` has no `acceptance` field, or an empty one. Add acceptance criteria
-describing when the feature is done; they can be added progressively.
-
-Owner: @specforge/product
-Level: info
-```
-
-## I050
-
-```
-I050: Journey with empty flow
-
-A `journey` declares `flow []`: it has no steps. Add the steps the user goes
-through. (A journey with no `flow` field at all is the core's E006, since `flow`
-is required.)
-
-Owner: @specforge/product
-Level: info
-```
-
-## I054
-
-```
-I054: Journey without persona
-
-A `journey` has no `persona` field, so it names no user role. Set `persona` to
-the persona who takes the journey.
-
-Owner: @specforge/product
-Level: info
-```
-
-## I055
-
-```
-I055: Journey without channels
-
-A `journey` names no channel: no `channels` field or an empty list (a channel it
-names that does not exist is E003 alone). List the channels the journey happens
-through in `channels`.
-
-Owner: @specforge/product
-Level: info
-```
-
-## I057
-
-```
-I057: Blocked milestone without dependencies
-
-A `milestone` has `status: blocked` but no `depends_on` entries, so nothing in
-the plan says what it waits for; the status may be stale. Add the milestones it
-depends on to `depends_on`, or update the status.
-
-Owner: @specforge/product
-Level: info
-```
-
-## I059
-
-```
-I059: Deferred feature missing reason
-
-A `feature` has `status: deferred` but no `reason` field explaining why. Add a
-`reason` field describing why the feature was deferred.
-
-Owner: @specforge/product
-Level: info
-```
-
-## I060
-
-```
-I060: Blocked milestone missing blockers
-
-A `milestone` has `status: blocked` but no `blockers` field listing what's
-blocking it. Add a `blockers` field describing what is blocking progress.
-
-Owner: @specforge/product
-Level: info
-```
-
-## I061
-
-```
-I061: Deliverable version not semver
-
-A `deliverable`'s `version` isn't a Semantic Versioning 2.0.0 version (for
-example `v1.0`, `1.0` or `latest`). Use `MAJOR.MINOR.PATCH`, optionally with a
-pre-release tag (`1.0.0-alpha.1`) or build metadata (`1.0.0+build.42`).
-
-Owner: @specforge/product
-Level: info
-```
-
-## I063
-
-```
-I063: Done feature depends on an unfinished feature
-
-A `feature` has `status: done` but a feature its `depends_on` names is not done.
-Reported once per such dependency, by the `lifecycle` pass of
-@specforge/product. Finish the dependency (or mark it done), or set the feature
-back to `in_progress`.
-
-Owner: @specforge/product
-Level: info
-```
-
-## I064
-
-```
-I064: Milestone due before its dependency
-
-A `milestone`'s `target_date` is earlier than that of a milestone its
-`depends_on` names: it cannot realistically complete before what it waits on.
-Reported once per such pair; a milestone or dependency without a `YYYY-MM-DD`
-date is not compared. Move the date, or drop the dependency.
-
-Owner: @specforge/product
-Level: info
-```
-
-## I065
-
-```
-I065: Shipped deliverable tracks an incomplete milestone
-
-A `deliverable` has `status: shipped` but a milestone its `milestones` names is
-not `completed`. Reported once per such milestone, by the `lifecycle` pass of
-@specforge/product. Complete the milestone, or set the deliverable back to
-`in_progress`.
-
-Owner: @specforge/product
-Level: info
-```
-
-## I066
-
-```
-I066: Deprecated deliverable missing reason
-
-A `deliverable` has `status: deprecated` but no `reason` field explaining why.
-Add a `reason` field documenting why it was deprecated.
-
-Owner: @specforge/product
-Level: info
-```
-
-## I067
-
-```
-I067: Module without features
-
-A `module` names no feature: no `features` field or an empty list (a feature it
-names that does not exist is E003 alone). A module that implements no features
-is likely incomplete. List the features it implements in `features`.
-
-Owner: @specforge/product
-Level: info
-```
-
-## I068
-
-```
-I068: Tag not lowercase-hyphenated
-
-An entity of a product kind has a `tags` entry that isn't lowercase-hyphenated:
-2 to 50 characters of a-z, 0-9 and `-`, not starting or ending with `-` (for
-example `Core`, `my_tag`, `a` or a tag with spaces). Empty entries are ignored.
-Rewrite the tag, e.g. `My Tag` as `my-tag`.
-
-Owner: @specforge/product
-Level: info
-```
-
-## I069
-
-```
-I069: Deprecated persona missing reason
-
-A `persona` has `status: deprecated` but no `reason` field explaining why. Add a
-`reason` field documenting why it was deprecated.
-
-Owner: @specforge/product
-Level: info
-```
-
-## I070
-
-```
-I070: Deprecated channel missing reason
-
-A `channel` has `status: deprecated` but no `reason` field explaining why. Add a
-`reason` field documenting why it was deprecated.
-
-Owner: @specforge/product
-Level: info
-```
-
-## I071
-
-```
-I071: Done feature the recorded tests do not prove
-
-A `feature` has `status: done` but the project's recorded test report
-(`specforge collect`) does not prove it: no behavior implements it (names it in
-`features`), or not every implementing behavior is proven (an obligation no
-passing test names, or a failing test). A feature's status is a claim and its
-evidence is derived (ADR 0039). Reported by the `delivery_evidence` pass under
-`specforge analyze`, only when a report is recorded. Link tests to the unproven
-obligations, or name the feature in the behaviors that deliver it.
-
-Owner: @specforge/product
-Level: info
-```
-
-## I080
-
-```
-I080: Entity without owner
-
-A `feature`, `milestone`, `deliverable` or `release` has no `owner` field. Set
-`owner` to the person or team responsible.
-
-Owner: @specforge/product
-Level: info
-```
-
-## I081
-
-```
-I081: Feature without effort estimate
-
-A `feature` has no `effort` field. Set `effort` to one of xs, s, m, l, xl.
-
-Owner: @specforge/product
-Level: info
-```
-
-## I082
-
-```
-I082: Release without deliverables
-
-A `release` names no deliverable: no `deliverables` field or an empty list (a
-deliverable it names that does not exist is E003 alone). List the deliverables
-it ships in `deliverables`.
-
-Owner: @specforge/product
-Level: info
-```
-
-## I083
-
-```
-I083: Release without milestones
-
-A `release` names no milestone: no `milestones` field or an empty list (a
-milestone it names that does not exist is E003 alone). List the milestones it
-completes in `milestones`.
-
-Owner: @specforge/product
-Level: info
-```
-
-## I089
-
-```
-I089: Recalled release without reason
-
-A `release` has `status: recalled` but no `reason` field, or an empty one. Add a
-`reason` explaining why the release was recalled.
-
-Owner: @specforge/product
 Level: info
 ```
 
@@ -3068,136 +2503,6 @@ Owner: core
 Level: error
 ```
 
-## W001
-
-```
-W001: Behavior implements no feature
-
-A `behavior` names no feature in `features` (no field, or an empty list), so it
-implements nothing declared. A feature it names that does not exist is E003
-alone, never W001 too. List the features it implements in `features`, or remove
-the behavior if it's unused.
-
-Owner: @specforge/software
-Level: warning
-```
-
-## W002
-
-```
-W002: Unreferenced type
-
-A `type` entity has no incoming references from any `behavior`, `port`, or other
-`type`. Reference the type where it's used, or remove it if it's dead.
-
-Owner: @specforge/software
-Level: warning
-```
-
-## W003
-
-```
-W003: Unenforced invariant
-
-An `invariant` that nothing references: no behavior enforces it (`invariants`),
-no decision or constraint protects it, no failure mode threatens it and no axiom
-or property relies on it. Reference it where it is kept, or remove it if it no
-longer applies. `specforge analyze coverage` counts these invariants but does
-not report them again.
-
-Owner: @specforge/governance
-Level: warning
-```
-
-## W004
-
-```
-W004: Untested testable entity
-
-A testable entity (`behavior`, `invariant`, `event`, `type`, or `port`) declares
-no `verify` obligations, so nothing states what a test must prove about it. Add
-`verify unit "..."` (or another obligation kind) statements. Union types and
-entities marked `abstract true` (through a flag their kind declares) are exempt;
-a struct member named `verify` is a field, not an obligation.
-
-Owner: @specforge/testing
-Level: warning
-```
-
-## W005
-
-```
-W005: Unreferenced port
-
-A `port` entity is not referenced by any `behavior`. Reference the port from a
-behavior that uses it, or remove it if it's unused.
-
-Owner: @specforge/software
-Level: warning
-```
-
-## W006
-
-```
-W006: Behavior missing category
-
-A `behavior` entity has no `category` field, which agents rely on for task
-routing. Add a `category` field to the behavior.
-
-Owner: @specforge/software
-Level: warning
-```
-
-## W007
-
-```
-W007: Event never produced
-
-An `event` entity is not produced by any `behavior`. Add a `produces` reference
-from the behavior that emits it, or remove the event if it's unused.
-
-Owner: @specforge/software
-Level: warning
-```
-
-## W008
-
-```
-W008: Unimplemented feature
-
-A `feature` entity has no incoming edge from any `behavior`, meaning nothing
-implements it. Add a behavior that implements the feature, or remove it if it's
-not planned.
-
-Owner: @specforge/software
-Level: warning
-```
-
-## W009
-
-```
-W009: Disallowed verify kind
-
-An entity uses a `verify` kind (for example `unit`, `contract`, `integration`)
-that isn't in the allowed set for its entity kind. Use one of the verify kinds
-listed as allowed in the diagnostic.
-
-Owner: @specforge/testing
-Level: warning
-```
-
-## W010
-
-```
-W010: Unknown field annotation
-
-A `type` field carries an annotation that isn't recognized by the compiler.
-Remove the annotation or correct its spelling.
-
-Owner: @specforge/software
-Level: warning
-```
-
 ## W012
 
 ```
@@ -3215,9 +2520,10 @@ Level: warning
 ```
 W017: Testable kind lacks verify support
 
-An extension registers an entity kind as `testable` but does not set
-`supportsVerify: true`, so verify statements can't be declared on it. Set
-`supportsVerify: true` in the extension manifest.
+An extension declares an entity kind `testable` but does not declare it
+`supports_verify`, so verify statements can't be written on its entities.
+Declare the kind with `supports_verify` (the SDK's
+`KindBuilder::supports_verify`).
 
 Owner: core
 Level: warning
@@ -3265,8 +2571,9 @@ W020: Unrecognized field
 
 An entity sets a field that isn't declared for its kind by any installed
 extension, or a typed block or block list item sets a key its field declares no
-member for. Remove it, fix a typo in its name, or install the extension that
-declares it.
+member for. Its value links nothing: a name or ID it lists references no entity,
+so a ref named only there is W012 (ADR 0093). Remove it, fix a typo in its name,
+or install the extension that declares it.
 
 Owner: core
 Level: warning
@@ -3367,7 +2674,19 @@ neither or both of `field` and `glob`, a `field` that is not `kind.field` or
 that no loaded extension declares, a `root` on a glob or that is no root's name,
 a glob that is empty, absolute, climbs with `..`, or has more than four `**`
 segments, and a `text_max` that is zero, over 4 MiB or set without `text` (ADR
-0390).
+0390). A capability that is not sound grants nothing (ADR 0335 D2), and one of
+the reasons is what it declares itself: text that reads as a credential in its
+name, its command, its filter, its environment, its config file, its hosts, its
+roots or its secret header, or in its collector's name or report. An approval
+shows such text masked, so what a person approves would not be what runs; the
+message names the member. Read the value from an environment variable the
+capability names in `env` instead. A declaration needs no key: a program reads
+one from where it keeps its own, since the host withholds a secret from every
+program it starts, and an http capability sends one with `secret_header`. A
+collector is refused, and the capability it names with it, when its name holds a
+character other than a letter, a digit, `.`, `_` or `-`, or its `report` one
+other than those and `/` (`*` and `?` in a glob): both are in paths a command is
+given, where another character could be code.
 
 Owner: core
 Level: warning
@@ -3386,224 +2705,6 @@ names nothing either; a rename and a delete keep bindings in step with the
 entities they name (ADR 0233). Correct the binding's name, or remove it.
 
 Owner: core
-Level: warning
-```
-
-## W029
-
-```
-W029: Event never consumed
-
-An `event` entity is produced by one or more behaviors but has no consumer,
-meaning nothing reacts to it. Add a behavior that consumes the event, or remove
-the unused production.
-
-Owner: @specforge/formal
-Level: warning
-```
-
-## W030
-
-```
-W030: Abstract behavior unrefined
-
-A `behavior` marked `abstract true` has no concrete refinement — no behavior
-declares `refines` against it, and no `refinement` entity names it as the
-abstract entity. Add a concrete behavior with `refines`, or a `refinement`
-entity naming this behavior as the `abstract_entity`.
-
-Owner: @specforge/formal
-Level: warning
-```
-
-## W031
-
-```
-W031: Refinement chain too deep
-
-A behavior sits in a refinement chain deeper than the maximum allowed depth of 4
-layers. Split the refinement chain, or collapse intermediate abstraction layers.
-
-Owner: @specforge/formal
-Level: warning
-```
-
-## W032
-
-```
-W032: Unmitigated retry cycle
-
-`specforge analyze`'s `event_graph_analyze` pass found a `behavior` that
-consumes an event and produces the same event again, and neither the behavior
-nor the event declares `sync`, so nothing bounds the retries. Declare a `sync`
-constraint (a timeout or backoff) on the event or the behavior.
-
-Owner: @specforge/formal
-Level: warning
-```
-
-## W033
-
-```
-W033: Asymmetric port connectivity
-
-`specforge analyze`'s `event_graph_analyze` pass found a `port` that two or more
-behaviors use (`ports`) where the most-referenced of them has more than three
-times the incoming edges of the least-referenced, a behavior nothing references
-counting as one. This is a structural hint that one consumer dominates the
-port's access, not a fairness check. Review how the behaviors share the port.
-
-Owner: @specforge/formal
-Level: warning
-```
-
-## W034
-
-```
-W034: Unbounded event channel
-
-`specforge analyze`'s `event_graph_analyze` pass found an `event` that a
-behavior produces and that declares no `sync` constraint, so nothing bounds how
-many of its messages can accumulate. Declare `sync` on the event: a timeout, a
-buffer limit or its delivery semantics.
-
-Owner: @specforge/formal
-Level: warning
-```
-
-## W035
-
-```
-W035: Undischarged coverage items
-
-One or more coverage items are not proven under @specforge/testing's coverage
-rule. An item is an entity that counts toward coverage, as `specforge stats` and
-`specforge analyze coverage` count it: some obligation has no passing recorded
-test that names it and no entailed formal claim discharges it, or it declares
-none. Link a test to each obligation by its text and run `specforge collect`;
-`specforge analyze coverage` then lists each item that declares no obligation
-(A001) and, once results are recorded, each unproven obligation (A015).
-
-Owner: @specforge/formal
-Level: warning
-```
-
-## W039
-
-```
-W039: Repeated precondition
-
-`specforge analyze`'s `condition_check` pass found a `behavior` whose `requires`
-names the same condition more than once. The repeat states nothing its first
-occurrence does not, so it is redundant. Remove it. Conditions are names and
-prose, so a precondition implied by a different one is not detected.
-
-Owner: @specforge/formal
-Level: warning
-```
-
-## W040
-
-```
-W040: Invariant without expression
-
-`specforge analyze`'s `condition_check` pass found an `invariant` whose
-`guarantee` has no `expression`: the guarantee is prose only, so `specforge
-analyze --prove` has no claim to check. Add an `expression` stating the
-guarantee as a machine-checkable claim, or keep it prose and prove it with
-tests.
-
-Owner: @specforge/formal
-Level: warning
-```
-
-## W041
-
-```
-W041: Unreferenced feature
-
-A `feature` entity has no incoming edges, meaning no `journey`, `milestone`, or
-`module` references it. Link it from at least one referencing entity, or remove
-it if it is no longer needed.
-
-Owner: @specforge/product
-Level: warning
-```
-
-## W042
-
-```
-W042: Unreferenced journey
-
-A `journey` entity has no incoming edges, meaning no `deliverable` references
-it. Reference the journey from a deliverable's `journeys` field, or remove it if
-it is unused.
-
-Owner: @specforge/product
-Level: warning
-```
-
-## W043
-
-```
-W043: Deliverable without journeys
-
-A `deliverable` names no journey: no `journeys` field or an empty list (a
-journey it names that does not exist is E003 alone). Nothing says which user
-journeys it supports. List the journeys it serves in `journeys`.
-
-Owner: @specforge/product
-Level: warning
-```
-
-## W044
-
-```
-W044: Unreferenced module
-
-A `module` entity has no incoming edges, meaning no `deliverable` or `milestone`
-references it. Reference the module from a deliverable or milestone, or remove
-it if it is unused.
-
-Owner: @specforge/product
-Level: warning
-```
-
-## W045
-
-```
-W045: Feature dependency cycle
-
-Two or more `feature` entities form a cycle through their `depends_on` edges.
-Break the cycle by removing or restructuring one of the `depends_on` references.
-
-Owner: @specforge/product
-Level: warning
-```
-
-## W046
-
-```
-W046: Deliverable without modules
-
-A `deliverable` names no module: no `modules` field or an empty list (a module
-it names that does not exist is E003 alone), so it has no structural
-decomposition. List the modules it ships in `modules`.
-
-Owner: @specforge/product
-Level: warning
-```
-
-## W049
-
-```
-W049: Milestone without features
-
-A `milestone` entity has no `features` field, so it may be empty. Modules listed
-in `modules` don't count: the check reads only `features`. List the features the
-milestone delivers, or remove the milestone.
-
-Owner: @specforge/product
 Level: warning
 ```
 
@@ -3640,18 +2741,6 @@ Owner: core
 Level: warning
 ```
 
-## W057
-
-```
-W057: Missing milestone exit criteria
-
-A `milestone` entity has `status: completed` but no `exit_criteria` field. Add
-an `exit_criteria` field describing how completion was verified.
-
-Owner: @specforge/product
-Level: warning
-```
-
 ## W060
 
 ```
@@ -3683,43 +2772,6 @@ Owner: core
 Level: warning
 ```
 
-## W092
-
-```
-W092: Release dependency cycle
-
-Two or more `release` entities form a cycle through their `depends_on` edges.
-Break the cycle by removing or restructuring one of the dependency references.
-
-Owner: @specforge/product
-Level: warning
-```
-
-## W093
-
-```
-W093: Invalid release version format
-
-A `release` entity's `version` field does not match semver format (e.g.
-`1.0.0`). Set `version` to a valid semver string.
-
-Owner: @specforge/product
-Level: warning
-```
-
-## W096
-
-```
-W096: Behavior requires without ensures
-
-A `behavior` entity declares a `requires` clause (an obligation on callers) but
-no `ensures` clause (a guarantee in return). Add an `ensures` clause describing
-what the behavior guarantees when its `requires` is satisfied.
-
-Owner: @specforge/formal
-Level: warning
-```
-
 ## W097
 
 ```
@@ -3748,19 +2800,6 @@ proved by them. Install z3 (https://github.com/Z3Prover/z3) and make sure `z3
 --version` runs.
 
 Owner: core
-Level: warning
-```
-
-## W110
-
-```
-W110: Refines non-abstract behavior
-
-A behavior's `refines` field names a target behavior that is not marked
-`abstract true`. Add `abstract true` to the target behavior, or point `refines`
-at a behavior that is actually abstract.
-
-Owner: @specforge/formal
 Level: warning
 ```
 
@@ -3836,166 +2875,6 @@ Owner: core
 Level: warning
 ```
 
-## W123
-
-```
-W123: Unreferenced property
-
-A `property` that no behavior names in `satisfies`, so nothing claims to keep
-it. The rule applies where a loaded extension declares behaviors
-(`@specforge/software`). Name the property in the `satisfies` of the behaviors
-that keep it, or remove it.
-
-Owner: @specforge/formal
-Level: warning
-```
-
-## W124
-
-```
-W124: Empty property description
-
-A `property` entity writes a `description` that is empty or only whitespace,
-which makes the temporal assertion opaque to readers and agents. Write the
-description, or remove the field. A property that writes no description is not
-reported.
-
-Owner: @specforge/formal
-Level: warning
-```
-
-## W126
-
-```
-W126: Unreferenced axiom
-
-An `axiom` entity is not referenced by any other entity, so it may be unused.
-Reference the axiom from a relevant entity, or remove it if it is no longer
-needed.
-
-Owner: @specforge/formal
-Level: warning
-```
-
-## W127
-
-```
-W127: Empty axiom description
-
-An `axiom` entity writes a `description` that is empty or only whitespace, which
-leaves the assumption unexplained. Write the description, or remove the field.
-An axiom that writes no description is not reported.
-
-Owner: @specforge/formal
-Level: warning
-```
-
-## W128
-
-```
-W128: Unreferenced protocol
-
-A `protocol` that no event names in `follows_protocol`, so nothing follows it.
-The rule applies where a loaded extension declares events
-(`@specforge/software`). Name the protocol in the `follows_protocol` of the
-events that follow it, or remove it.
-
-Owner: @specforge/formal
-Level: warning
-```
-
-## W129
-
-```
-W129: Empty protocol description
-
-A `protocol` entity writes a `description` that is empty or only whitespace,
-which makes the synchronization contract opaque. Write the description, or
-remove the field. A protocol that writes no description is not reported.
-
-Owner: @specforge/formal
-Level: warning
-```
-
-## W131
-
-```
-W131: Unreferenced refinement
-
-A `refinement` entity is not referenced by any other entity, so it may be
-unused. Reference the refinement from the entity it refines, or remove it if it
-is no longer needed.
-
-Owner: @specforge/formal
-Level: warning
-```
-
-## W132
-
-```
-W132: Empty refinement description
-
-A `refinement` entity writes a `description` that is empty or only whitespace,
-which makes the abstract-to-concrete mapping opaque. Write the description, or
-remove the field. A refinement that writes no description is not reported.
-
-Owner: @specforge/formal
-Level: warning
-```
-
-## W133
-
-```
-W133: Refinement without invariant deltas
-
-A `refinement` entity declares no `invariant_deltas` (the field is absent or an
-empty list), so it records no change between its abstract and concrete
-behaviors. List the invariants the refinement adds or relaxes in
-`invariant_deltas`.
-
-Owner: @specforge/formal
-Level: warning
-```
-
-## W134
-
-```
-W134: Unreferenced process
-
-A `process` entity is not referenced by any other entity, so it may be unused.
-Reference the process from a relevant entity, or remove it if it is no longer
-needed.
-
-Owner: @specforge/formal
-Level: warning
-```
-
-## W135
-
-```
-W135: Empty process description
-
-A `process` entity writes a `description` that is empty or only whitespace,
-which makes the communicating process opaque. Write the description, or remove
-the field. A process that writes no description is not reported.
-
-Owner: @specforge/formal
-Level: warning
-```
-
-## W136
-
-```
-W136: Empty process alphabet
-
-A `process` entity writes an empty `alphabet` (`[]`), so it declares no events
-it can engage in. List the events in its alphabet. An absent `alphabet` is E006,
-since the field is required.
-
-Owner: @specforge/formal
-Level: warning
-```
-
 ## W137
 
 ```
@@ -4033,13 +2912,12 @@ Level: warning
 W139: Formal claim not entailed by declared bounds
 
 `specforge analyze --prove` found that a declared claim (a field an extension
-gives the `claim` proof role, such as a formal property's or invariant's
-`expression`) isn't guaranteed by the declared bounds: the SMT solver found a
-counterexample that satisfies every bound while violating the claim. The claim
-isn't wrong; the bounds just don't guarantee it yet, and its `verify property`
-obligation stays unproven. Strengthen the declared bounds or weaken the claim.
-Use `--strict` to fail the run on it. This code was E047 until it was renumbered
-to match its severity.
+gives the `claim` proof role) isn't guaranteed by the declared bounds: the SMT
+solver found a counterexample that satisfies every bound while violating the
+claim. The claim isn't wrong; the bounds just don't guarantee it yet, and the
+extension passes `analyze` hands its proved claims to do not count it as proved.
+Strengthen the declared bounds or weaken the claim. Use `--strict` to fail the
+run on it. This code was E047 until it was renumbered to match its severity.
 
 Owner: core
 Level: warning
@@ -4208,21 +3086,6 @@ Owner: core
 Level: warning
 ```
 
-## W154
-
-```
-W154: Completed milestone delivers an unfinished feature
-
-A `milestone` has `status: completed` but a feature its `features` names is
-neither `done` nor `deprecated`, so the milestone's completion claims what its
-features do not. Reported once per such feature, by the `lifecycle` pass of
-@specforge/product. Mark the feature done if it was delivered; otherwise move it
-out of the milestone or set the milestone back to `in_progress`.
-
-Owner: @specforge/product
-Level: warning
-```
-
 ## W155
 
 ```
@@ -4265,8 +3128,9 @@ An entity declares `verify` statements, but its kind accepts none: no extension
 made the kind testable (`supports_verify`). `verify` is reserved syntax; what an
 obligation means comes from an extension, so a kind takes statements only once
 one enables them (ADR 0002, ADR 0094). The statements are not fields, so this is
-not W020. Enable an extension that makes the kind testable (for software kinds,
-`specforge add @specforge/testing`), or remove the statements.
+not W020. Remove the statements: under `@gsd/core` a test names the requirement
+it proves, and a runner pack (`@rust/test`, `@javascript/vitest`) records the
+run.
 
 Owner: core
 Level: warning
@@ -4383,8 +3247,10 @@ W166: Settings for an extension that is not enabled
 `settings` in `specforge.json` holds an object for an extension that no entry of
 `extensions` enables (ADR 0288), so nothing reads it, as W118 says of a
 provider. Add the extension to `extensions` (`specforge add <name>`), or remove
-its settings. An enabled extension that failed to load keeps its settings
-unchecked and reports its own failure (E028, E070).
+its settings (`specforge settings unset`; an emptied object holds none, and is
+no W166); for an extension v1.8 retired (ADR 0394) the help says so and names
+what to enable instead of offering to add it. An enabled extension that failed
+to load keeps its settings unchecked and reports its own failure (E028, E070).
 
 Owner: core
 Level: warning
@@ -4897,38 +3763,129 @@ Owner: core
 Level: warning
 ```
 
+## W204
+
+```
+W204: specforge.json member that nothing reads
+
+An object of `specforge.json` that the published schema closes
+(`schema/specforge.schema.json`, `additionalProperties: false`: the file itself,
+`inference`, `checks`, `facts`, a `providers` or `registries` entry, a check
+object under `checks.fields`) holds a member it does not declare, so nothing
+reads it. It is ignored and the project loads; one W204 is reported per member,
+at its key, with the declared member it is closest to. A kind's inference hint
+is written under `inference.kinds` (`inference.kinds.decision`), never as
+`inference.decision`. The members of `effects` are not this: one the ceiling
+does not declare is E109. Remove the member, or write the one the help names.
+
+Owner: core
+Level: warning
+```
+
 ## Retired codes
 
 These codes are no longer emitted, and are never reused for another meaning.
 
 | Code | Replaced by |
 |------|-------------|
+| A001 | (nothing) |
+| A002 | (nothing) |
+| A014 | (nothing) |
+| A015 | (nothing) |
+| A016 | (nothing) |
+| E007 | (nothing) |
+| E010 | (nothing) |
+| E015 | (nothing) |
 | E017 | (nothing) |
 | E018 | (nothing) |
 | E020 | (nothing) |
 | E023 | (nothing) |
 | E029 | (nothing) |
+| E031 | (nothing) |
+| E034 | (nothing) |
 | E035 | (nothing) |
 | E037 | (nothing) |
 | E038 | (nothing) |
+| E041 | (nothing) |
+| E042 | (nothing) |
 | E047 | [W139](#w139) |
+| E048 | (nothing) |
 | E051 | [E079](#e079) |
+| E052 | (nothing) |
 | E053 | (nothing) |
 | E060 | (nothing) |
+| E068 | (nothing) |
 | I006 | (nothing) |
+| I008 | (nothing) |
+| I009 | (nothing) |
+| I010 | (nothing) |
+| I011 | (nothing) |
+| I014 | (nothing) |
+| I015 | (nothing) |
+| I046 | (nothing) |
+| I047 | (nothing) |
+| I048 | (nothing) |
+| I050 | (nothing) |
+| I054 | (nothing) |
+| I055 | (nothing) |
+| I057 | (nothing) |
+| I059 | (nothing) |
+| I060 | (nothing) |
+| I061 | (nothing) |
 | I062 | (nothing) |
 | I053 | [E061](#e061) |
+| I063 | (nothing) |
+| I064 | (nothing) |
+| I065 | (nothing) |
+| I066 | (nothing) |
+| I067 | (nothing) |
+| I068 | (nothing) |
+| I069 | (nothing) |
+| I070 | (nothing) |
+| I071 | (nothing) |
+| I080 | (nothing) |
+| I081 | (nothing) |
+| I082 | (nothing) |
+| I083 | (nothing) |
 | I086 | [E061](#e061) |
 | I087 | [E061](#e061) |
+| I089 | (nothing) |
+| W001 | (nothing) |
+| W002 | (nothing) |
+| W003 | (nothing) |
+| W004 | (nothing) |
+| W005 | (nothing) |
+| W006 | (nothing) |
+| W007 | (nothing) |
+| W008 | (nothing) |
+| W009 | (nothing) |
+| W010 | (nothing) |
 | W011 | (nothing) |
 | W023 | [E039](#e039) |
 | W024 | (nothing) |
 | W025 | (nothing) |
 | W026 | (nothing) |
 | W028 | (nothing) |
+| W029 | (nothing) |
+| W030 | (nothing) |
+| W031 | (nothing) |
+| W032 | (nothing) |
+| W033 | (nothing) |
+| W034 | (nothing) |
+| W035 | (nothing) |
+| W039 | (nothing) |
+| W040 | (nothing) |
+| W041 | (nothing) |
+| W042 | (nothing) |
+| W043 | (nothing) |
+| W044 | (nothing) |
+| W045 | (nothing) |
+| W046 | (nothing) |
+| W049 | (nothing) |
 | W050 | [E061](#e061) |
 | W051 | [E061](#e061) |
 | W052 | [E061](#e061) |
+| W057 | (nothing) |
 | W062 | [E073](#e073) |
 | W063 | (nothing) |
 | W077 | [E061](#e061) |
@@ -4938,8 +3895,12 @@ These codes are no longer emitted, and are never reused for another meaning.
 | W083 | [E061](#e061) |
 | W084 | [E061](#e061) |
 | W085 | [E061](#e061) |
+| W092 | (nothing) |
+| W093 | (nothing) |
 | W095 | [E061](#e061) |
+| W096 | (nothing) |
 | W099 | (nothing) |
+| W110 | (nothing) |
 | W111 | (nothing) |
 | W114 | (nothing) |
 | W116 | (nothing) |
@@ -4948,7 +3909,20 @@ These codes are no longer emitted, and are never reused for another meaning.
 | W120 | (nothing) |
 | W121 | [E061](#e061) |
 | W122 | (nothing) |
+| W123 | (nothing) |
+| W124 | (nothing) |
 | W125 | [E061](#e061) |
+| W126 | (nothing) |
+| W127 | (nothing) |
+| W128 | (nothing) |
+| W129 | (nothing) |
+| W131 | (nothing) |
+| W132 | (nothing) |
+| W133 | (nothing) |
+| W134 | (nothing) |
+| W135 | (nothing) |
+| W136 | (nothing) |
 | W144 | (nothing) |
 | W146 | (nothing) |
 | W149 | [E033](#e033) |
+| W154 | (nothing) |

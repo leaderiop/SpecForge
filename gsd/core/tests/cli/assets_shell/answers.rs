@@ -173,8 +173,8 @@ fn the_uat_debt_follows_the_uat_test_kinds_rule() {
 }
 
 /// A lane's plan coverage is `specforge gsd plan-coverage`, over the phase's own plans, not a shell
-/// loop over a manifest file. The manifest and the plan copies list the same plans: the phase's, where the
-/// `--depth 2` query also reached the next phase's 02-01 (upstream globs the phase's own `*-PLAN.md`).
+/// loop over a manifest file. The manifest lists the phase's own plans, where the `--depth 2` query also reached the
+/// next phase's 02-01 (upstream globs the phase's own `*-PLAN.md`), and no plan is copied for a lane to trim (#4559).
 #[test]
 fn the_plan_coverage_is_specforges() {
     let sh = shell();
@@ -227,14 +227,14 @@ fn the_plan_coverage_is_specforges() {
         &setup,
         &[],
         &format!(
-            "{}\n{}\nprintf '[%s]%s' \"$PLAN_COUNT\" \"$PLAN_ID_BULLETS\"; for f in \"$RUN_DIR\"/gsd-review-plan-*; do echo \"${{f##*/}}\"; done",
-            block(&text, "for PLAN_REF in $(specforge", "done"),
+            "{}\nprintf '[%s]%s' \"$PLAN_COUNT\" \"$PLAN_ID_BULLETS\"",
             block(&text, "PLAN_COUNT=0", "done"),
         ),
     );
-    assert_eq!(
-        out, "[2]- 01-01\n- 01-02\ngsd-review-plan-01-01.md\ngsd-review-plan-01-02.md\n",
-        "{err}"
+    assert_eq!(out, "[2]- 01-01\n- 01-02\n", "{err}");
+    assert!(
+        !text.contains("gsd-review-plan-"),
+        "the review still copies a plan per lane"
     );
 }
 
@@ -730,4 +730,46 @@ fn the_debt_step_reads_the_verification_debt_answer() {
     );
     assert_eq!(out, "[]", "{err}");
     assert!(err.contains("could not be read"), "{err}");
+}
+
+/// v1.22 #6294: an audit that read no UAT session and no verification is not an all-clear. `/gsd-audit-uat` counts
+/// what it read, the milestone's `uat_session` and `verification` entities (upstream's `summary.files_scanned`, the
+/// UAT and VERIFICATION files): with none it says "Nothing Scanned" and stops; a clean audit names the count.
+#[test]
+fn audit_uat_says_nothing_scanned_for_an_empty_audit() {
+    let sh = shell();
+    let path = "gsd-core/workflows/audit-uat.md";
+    let count = |p: &Project| {
+        let (out, err) = run(
+            &sh,
+            p,
+            path,
+            "MILESTONE=v1.0",
+            &["UAT_SESSIONS=$(", "VERIFICATIONS=$(", "FILES_SCANNED=$(("],
+            "echo \"[$FILES_SCANNED]\"",
+        );
+        assert!(err.is_empty(), "{err}");
+        out
+    };
+    // the roadmap twin holds phases and no UAT session or verification; taskboard's phase 01 holds one of each
+    assert_eq!(count(&crate::harness::project("roadmap")), "[0]\n");
+    assert_eq!(count(&taskboard()), "[2]\n");
+    let text = asset(path);
+    let empty = text
+        .find("If `FILES_SCANNED` is 0")
+        .expect("the empty-audit branch");
+    let clear = text.find("## All Clear").expect("the all-clear branch");
+    assert!(
+        empty < clear,
+        "the all-clear is reached before the empty audit is ruled out"
+    );
+    let branch = &text[empty..clear];
+    assert!(
+        branch.contains("## Nothing Scanned") && branch.contains("Stop here."),
+        "{branch}"
+    );
+    assert!(
+        text.contains("({FILES_SCANNED} files scanned)"),
+        "a clean audit does not name the count"
+    );
 }

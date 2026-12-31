@@ -424,7 +424,7 @@ pub enum FieldValue {
 /// One `verdict <rule> <outcome> { … }` statement of an entity's body (ADR 0290), as written: the rule's text (a
 /// word or a path, as the grammar's `rule`), the outcome, and the members of its block, unread. Reading them is the
 /// graph's (`specforge_graph::verdict`).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct VerdictMember {
     pub rule: String,
     /// Where the rule is written.

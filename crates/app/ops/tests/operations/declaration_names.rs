@@ -1,6 +1,7 @@
 //! Where a declaration's name is written: where the parse read it (ADR 0187).
 
-use crate::navigate::{SOFTWARE, at, compile};
+use crate::navigate::at;
+use crate::vocabulary::compile;
 use specforge_ops::authoring::rename;
 use specforge_ops::read::navigate::{Precision, outline};
 use specforge_test::prelude::*;
@@ -10,7 +11,7 @@ const LOGIN: &str = "behavior login \"Login\" {\n  invariants [session_limit]\n}
 
 #[specforge_test(requirement = "FEATURE-046")]
 fn the_definition_of_a_name_written_below_its_kind_selects_the_name() {
-    let p = compile(SOFTWARE, &[("limit.spec", BELOW), ("login.spec", LOGIN)]);
+    let p = compile(&[("limit.spec", BELOW), ("login.spec", LOGIN)]);
     let nav = p.navigator();
     let definition = nav.definition("session_limit").unwrap();
     assert_eq!(at(&definition.name), "limit.spec 2:3-2:16");
@@ -23,7 +24,7 @@ fn the_definition_of_a_name_written_below_its_kind_selects_the_name() {
 
 #[specforge_test(requirement = "FEATURE-068")]
 fn a_rename_of_a_name_written_below_its_kind_edits_the_declaration() {
-    let p = compile(SOFTWARE, &[("limit.spec", BELOW), ("login.spec", LOGIN)]);
+    let p = compile(&[("limit.spec", BELOW), ("login.spec", LOGIN)]);
     let plan = rename::plan(&p.navigator(), "session_limit", "session_cap").unwrap();
     let mut spans: Vec<String> = plan.edits().iter().map(|e| at(&e.span)).collect();
     spans.sort();
@@ -32,7 +33,7 @@ fn a_rename_of_a_name_written_below_its_kind_edits_the_declaration() {
 
 #[test]
 fn a_spec_blocks_definition_is_its_block() {
-    let p = compile(SOFTWARE, &[("guide.spec", "spec \"Guide\" {\n}\n")]);
+    let p = compile(&[("guide.spec", "spec \"Guide\" {\n}\n")]);
     let nav = p.navigator();
     let definition = nav.definition("Guide").unwrap();
     assert_eq!(definition.name, definition.block);
@@ -45,7 +46,7 @@ fn a_spec_blocks_definition_is_its_block() {
 fn an_outline_method_name_is_where_the_parse_read_it() {
     let port =
         "port store \"Store\" {\n  direction inbound\n  method\n    save(x: string) -> bool\n}\n";
-    let p = compile(SOFTWARE, &[("store.spec", port)]);
+    let p = compile(&[("store.spec", port)]);
     let outline = outline(&p.navigator(), "store.spec").unwrap();
     assert_eq!(at(&outline[0].children[0].name_span), "store.spec 4:5-4:9");
 }

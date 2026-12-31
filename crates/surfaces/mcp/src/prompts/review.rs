@@ -1,5 +1,5 @@
-//! `specforge://prompts/review`: the coverage gaps of an entity's
-//! neighbourhood, or of the whole graph. It renders the review
+//! `specforge://prompts/review`: the entities that count and that nothing
+//! proves, around an entity or in the whole graph. It renders the review
 //! (`specforge_ops::read::review`).
 
 use specforge_ops::read::review::{ReviewDocument, ReviewRequest, review};
@@ -24,7 +24,8 @@ impl ArgumentOf<EntityField> for Prompt {
 
 impl CorePrompt for Prompt {
     const NAME: &'static str = "specforge://prompts/review";
-    const DESCRIPTION: &'static str = "Analyze coverage gaps for an entity or the whole graph";
+    const DESCRIPTION: &'static str =
+        "Entities that count and that nothing proves, around an entity or in the whole graph";
     const SPEC: &'static str = "McpReviewPromptResult";
     type Args = Args;
     type Payload = ReviewDocument;
@@ -57,9 +58,10 @@ fn render(view: ProjectView<'_>, args: Args) -> Result<Prompted<ReviewDocument>,
 
     let scope = args.entity_id.as_deref().unwrap_or("the entire graph");
     let instruction = format!(
-        "Analyze the following coverage report for {scope}. \
-         Identify the highest-priority gaps to address. \
-         Focus on entities marked 'uncovered' and unconnected entities that may indicate missing relationships."
+        "Review the entities that count and that nothing proves for {scope}. \
+         Identify the highest-priority ones to address. \
+         Focus on entities the review lists as not proven (marked 'uncovered') \
+         and unconnected entities that may indicate missing relationships."
     );
     Ok(Prompted {
         instruction,

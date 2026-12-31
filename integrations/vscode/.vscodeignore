@@ -6,6 +6,7 @@ out/test/**
 node_modules/**
 .gitignore
 tsconfig.json
+tsconfig.webview.json
 esbuild.mjs
 **/*.ts
 **/*.map

@@ -81,7 +81,7 @@ impl TryFrom<String> for RecordDigest {
 
     fn try_from(text: String) -> Result<Self, String> {
         Self::parse(&text)
-            .ok_or_else(|| format!("{text:?} is not sha256: and 64 lowercase hex characters"))
+            .ok_or_else(|| format!("\"{text}\" is not sha256: and 64 lowercase hex characters"))
     }
 }
 
@@ -291,7 +291,7 @@ impl fmt::Display for RecordedRequest {
             RecordedRequest::Process {
                 argv: RecordedArgv::Shown(argv),
                 ..
-            } => f.write_str(&argv.join(" ")),
+            } => f.write_str(&crate::scope::argv_line(argv)),
             RecordedRequest::Process {
                 argv: RecordedArgv::Typed(argv),
                 ..
@@ -614,7 +614,7 @@ impl EffectJournal {
                 }
             }
         }
-        let bytes = serde_json::to_vec_pretty(&record).map_err(std::io::Error::other)?;
+        let bytes = specforge_common::remedy::json_file(&record, true);
         specforge_common::fresh::replace_private(&path, &bytes)?;
         Ok(Some((path, record)))
     }

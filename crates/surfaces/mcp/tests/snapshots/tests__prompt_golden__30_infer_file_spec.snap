@@ -12,15 +12,11 @@ expression: "shape(&reply, dir.path())"
     "kinds": [
       {
         "inference_guide": "[guide]",
-        "kind": "feature"
+        "kind": "project"
       },
       {
         "inference_guide": "[guide]",
-        "kind": "journey"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "deliverable"
+        "kind": "requirement"
       },
       {
         "inference_guide": "[guide]",
@@ -28,39 +24,19 @@ expression: "shape(&reply, dir.path())"
       },
       {
         "inference_guide": "[guide]",
-        "kind": "module"
+        "kind": "phase"
       },
       {
         "inference_guide": "[guide]",
-        "kind": "term"
+        "kind": "workstream"
       },
       {
         "inference_guide": "[guide]",
-        "kind": "persona"
+        "kind": "methodology"
       },
       {
         "inference_guide": "[guide]",
-        "kind": "channel"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "release"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "behavior"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "event"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "type"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "port"
+        "kind": "context"
       },
       {
         "inference_guide": "[guide]",
@@ -68,15 +44,107 @@ expression: "shape(&reply, dir.path())"
       },
       {
         "inference_guide": "[guide]",
-        "kind": "constraint"
+        "kind": "deferred_idea"
       },
       {
         "inference_guide": "[guide]",
-        "kind": "failure_mode"
+        "kind": "phase_spec"
       },
       {
         "inference_guide": "[guide]",
-        "kind": "invariant"
+        "kind": "locked_req"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "edge"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "spec_prohibition"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "research"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "finding"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "stack_choice"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "pattern"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "pitfall"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "dont_hand_roll"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "open_question"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "source"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "plan"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "task"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "checkpoint"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "truth"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "artifact"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "key_link"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "prohibition"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "user_setup"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "validation"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "validation_row"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "wave0_item"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "manual_check"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "broken_window"
       }
     ],
     "match_mode": "none",

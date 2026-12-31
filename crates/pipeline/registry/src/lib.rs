@@ -23,9 +23,9 @@ pub use disk::{Asked, Disk, DiskLookup, FileStamp, MemoryDisk, PlainDisk, Ranged
 pub use registries::{
     CheckCall, CheckRegistry, ContextRecord, ContextRegistry, ContextRoute, ContextSection,
     DeclaredSetting, EdgeRegistry, EdgeRegistryEntry, EdgeWriter, ExtensionSettings, FieldProblem,
-    FieldRegistry, FieldRegistryEntry, KindRegistry, KindRegistryEntry, Parent, QualifiedChecker,
-    ResolvedCheck, Route, RouteAnnotation, RouteRegistry, RouteStep, SettingsRegistry, Skipped,
-    SkippedSection, UnknownFieldType,
+    FieldRegistry, FieldRegistryEntry, KindRegistry, KindRegistryEntry, NotInferred, Parent,
+    QualifiedChecker, ResolvedCheck, Route, RouteAnnotation, RouteRegistry, RouteStep,
+    SettingsRegistry, Skipped, SkippedSection, UnknownFieldType,
 };
 
 // --- Extension vocabulary (shared with the SDK through the protocol types) ---
@@ -38,9 +38,9 @@ pub use specforge_protocol_types::PeerDependency;
 
 // --- The surfaces registry ---
 pub use surface::{
-    CommandArgType, CommandRoute, CommandRoutes, Contributed, Judge, PromptRoute, ShadowedRoute,
-    claim_host_names, refuse_host_contributions, refuse_malformed_tool_schemas, refuse_prompts,
-    refuse_slash_commands, register_surface_contributions, slash_name,
+    CommandArgType, CommandRoute, CommandRoutes, Contributed, Judge, PromptRoute, Refused,
+    ShadowedRoute, claim_host_names, refuse_host_contributions, refuse_malformed_tool_schemas,
+    refuse_prompts, refuse_slash_commands, register_surface_contributions, slash_name,
 };
 
 // --- What the checks after the graph build read about an entity (ADR 0019) ---

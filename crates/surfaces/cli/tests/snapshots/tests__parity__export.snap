@@ -5,13 +5,15 @@ expression: snapshot
 {
   "both": {
     "check": {
-      "diagnostics": [],
+      "diagnostics": [
+        "Info I204"
+      ],
       "ok": true
     },
     "config": {
       "extensions": [
-        "@specforge/software",
-        "@specforge/governance"
+        "@specforge/checks",
+        "@gsd/core"
       ],
       "name": "demo",
       "registries": [
@@ -29,13 +31,20 @@ expression: snapshot
       "format_version": "2.0",
       "nodes": [
         {
+          "computed": [
+            "proof",
+            "status"
+          ],
           "fields": {
-            "category": "core",
-            "contract": "The system MUST work"
+            "category": "Core",
+            "proof": "not_run",
+            "status": "pending",
+            "text": "The system works",
+            "tier": "v2"
           },
           "file": "spec/main.spec",
           "id": "alpha",
-          "kind": "behavior",
+          "kind": "requirement",
           "line": 1,
           "title": "Alpha"
         }
@@ -48,12 +57,12 @@ expression: snapshot
   "cli": {
     "files": {
       ".specforge/schema-cache.json": "[SCHEMA]",
-      "spec/main.spec": "behavior alpha \"Alpha\" {\n  category core\n  contract \"The system MUST work\"\n}\n"
+      "spec/main.spec": "requirement alpha \"Alpha\" {\n  text     \"The system works\"\n  category \"Core\"\n  tier     v2\n}\n"
     }
   },
   "mcp": {
     "files": {
-      "spec/main.spec": "behavior alpha \"Alpha\" {\n  category core\n  contract \"The system MUST work\"\n}\n"
+      "spec/main.spec": "requirement alpha \"Alpha\" {\n  text     \"The system works\"\n  category \"Core\"\n  tier     v2\n}\n"
     }
   }
 }

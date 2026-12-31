@@ -17,8 +17,7 @@ use specforge_protocol_types::FieldWriter;
 
 /// The type names that are no entity: what an unknown type name is checked against (E004, ADR 0282 D1), and what the
 /// registry sends validators as `context.primitives`. `number`, `integer`, `boolean`, `timestamp` and `date` are the
-/// portable primitives docs/entities/type.md documents; `never` marks an impossible error channel
-/// (docs/entities/port.md).
+/// portable primitives; `never` marks an impossible error channel. E004's explain text names them.
 pub const PRIMITIVE_TYPES: &[&str] = &[
     "string",
     "void",

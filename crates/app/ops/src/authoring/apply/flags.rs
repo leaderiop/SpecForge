@@ -306,7 +306,7 @@ fn human_only(number: usize, plan: bool, what: String) -> OpError {
     )
     .with_suggestion("write it in your editor");
     if plan {
-        error.with_data(serde_json::json!({"op": number}))
+        error.with_data(&serde_json::json!({"op": number}))
     } else {
         error
     }
@@ -768,7 +768,7 @@ fn refuse(
 ) -> OpError {
     let error = OpError::new(kind, code, message);
     if plan {
-        error.with_data(serde_json::json!({"op": number}))
+        error.with_data(&serde_json::json!({"op": number}))
     } else {
         error
     }

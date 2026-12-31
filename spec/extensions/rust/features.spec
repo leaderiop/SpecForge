@@ -7,10 +7,10 @@ requirement FEATURE-116 "Rust Test Collection" {
     coverage could count obligations but never proof.
 
     Tests name the entity they prove with the #[specforge_test] attribute,
-    which records each result to a per-binary report. @specforge/cargo-test
-    declares the command `specforge collect` runs (cargo test) and maps
-    those reports to entities (ADR 0002); the explicit attribute takes
-    precedence over naming conventions.
+    which records each result to a per-binary report. The former cargo-test
+    collector (retired, ADR 0394) declared the command `specforge collect`
+    ran (cargo test) and mapped those reports to entities (ADR 0002); the
+    explicit attribute takes precedence over naming conventions.
   """
 }
 
@@ -25,7 +25,8 @@ requirement FEATURE-115 "Rust Proc Macro Annotation" {
     The #[specforge_test(behavior = "entity_id", verify = "...")] proc
     macro attribute registers the test and wraps its body with a
     Drop-based guard that records pass/fail. Results are written to
-    target/specforge/ for `specforge collect` (@specforge/cargo-test).
+    target/specforge/; the former cargo-test collector read them, and no
+    shipped collector does since ADR 0394 (D8).
     Composable with #[tokio::test], #[rstest], etc., which keep
     registering their tests.
   """

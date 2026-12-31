@@ -14,11 +14,11 @@ fn init_plan<'a>(installed: &'a Installed, runtime: &'a InProcessRuntime) -> Loc
     )
 }
 
-fn product_runtime() -> InProcessRuntime {
+fn code_core_runtime() -> InProcessRuntime {
     serving_builtin(
         testing::candidates(),
-        "@specforge/product",
-        declaring("@specforge/product", "1.0.0", &[]),
+        "@code/core",
+        declaring("@code/core", "1.4.0", &[]),
     )
 }
 
@@ -28,12 +28,12 @@ fn each_specifier_is_asked_under_its_position() {
     let greet = dir.path().join("greet.wasm");
     write_greet(&greet);
     let strings = [
-        "@specforge/product".to_string(),
+        "@code/core".to_string(),
         greet.display().to_string(),
-        "@specforge/product@latest".to_string(),
+        "@code/core@latest".to_string(),
     ];
     let names = Names::read(&strings, place(dir.path(), &UNBOUNDED)).unwrap();
-    let (runtime, installed) = (product_runtime(), Installed::at(dir.path()));
+    let (runtime, installed) = (code_core_runtime(), Installed::at(dir.path()));
 
     let (checked, answers) = names
         .ask(
@@ -48,7 +48,7 @@ fn each_specifier_is_asked_under_its_position() {
         answers,
         [
             Answer::Builtin {
-                name: "@specforge/product",
+                name: "@code/core",
                 asked: Asked::Changes
             },
             Answer::Installed {
@@ -57,12 +57,12 @@ fn each_specifier_is_asked_under_its_position() {
                 declaration: Some(Box::new(crate::testing::greet().declaration()))
             },
             Answer::Duplicate {
-                name: "@specforge/product".to_string(),
-                first: "@specforge/product".to_string()
+                name: "@code/core".to_string(),
+                first: "@code/core".to_string()
             },
         ]
     );
-    assert_eq!(checked.entries(), ["@specforge/product", "@sdk/greet"]);
+    assert_eq!(checked.entries(), ["@code/core", "@sdk/greet"]);
     let done = checked.finish().unwrap();
     assert!(done.peers_enabled(Ask(0)).is_empty());
     assert!(done.peers_enabled(Ask(1)).is_empty());
@@ -76,10 +76,10 @@ fn each_specifier_is_asked_under_its_position() {
 fn a_plan_refusal_is_named_by_the_specifier_it_is_charged_to() {
     let dir = tempfile::tempdir().unwrap();
     let needs = dir.path().join("needs.wasm");
-    std::fs::write(&needs, testing::NEEDS_SOFTWARE_9).unwrap();
+    std::fs::write(&needs, testing::NEEDS_CODE_CORE_9).unwrap();
     let shown = needs.display().to_string();
     let (runtime, installed) = (testing::probes(), Installed::at(dir.path()));
-    let refusal = "extension '@probe/needs-software' requires peer dependency '@specforge/software' ^9.0 but version 1.0.0 is installed";
+    let refusal = "extension '@probe/needs-code-core' requires peer dependency '@code/core' ^9.0 but version 1.0.0 is installed";
 
     let refused = |strings: &[String]| {
         let names = Names::read(strings, place(dir.path(), &UNBOUNDED)).unwrap();
@@ -94,7 +94,7 @@ fn a_plan_refusal_is_named_by_the_specifier_it_is_charged_to() {
             .unwrap()
     };
 
-    let several = refused(&[shown.clone(), "@specforge/software".to_string()]);
+    let several = refused(&[shown.clone(), "@code/core".to_string()]);
     assert_eq!(several.code, "E027", "{several:?}");
     assert_eq!(several.message, format!("adding '{shown}': {refusal}"));
     let alone = refused(&[shown]);
@@ -104,9 +104,9 @@ fn a_plan_refusal_is_named_by_the_specifier_it_is_charged_to() {
 #[test]
 fn a_package_a_plan_cannot_fetch_is_refused_named() {
     let dir = tempfile::tempdir().unwrap();
-    let strings = ["@specforge/product".to_string(), "@acme/x".to_string()];
+    let strings = ["@code/core".to_string(), "@acme/x".to_string()];
     let names = Names::read(&strings, place(dir.path(), &UNBOUNDED)).unwrap();
-    let (runtime, installed) = (product_runtime(), Installed::at(dir.path()));
+    let (runtime, installed) = (code_core_runtime(), Installed::at(dir.path()));
 
     let error = names
         .ask(
@@ -132,7 +132,7 @@ fn a_lock_the_change_cannot_write_refuses_before_any_file_is_read() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("specforge.lock"), "not a lock {{{").unwrap();
     let missing = dir.path().join("missing.wasm").display().to_string();
-    let (runtime, installed) = (product_runtime(), Installed::at(dir.path()));
+    let (runtime, installed) = (code_core_runtime(), Installed::at(dir.path()));
     let asked = |strings: &[String]| {
         let names = Names::read(strings, place(dir.path(), &UNBOUNDED)).unwrap();
         names
@@ -146,9 +146,9 @@ fn a_lock_the_change_cannot_write_refuses_before_any_file_is_read() {
     };
 
     // Not E040 for the missing file, and not named by a specifier: the lock refuses first.
-    let error = asked(&["@specforge/product".to_string(), missing]).unwrap_err();
+    let error = asked(&["@code/core".to_string(), missing]).unwrap_err();
     assert_eq!(error.code, "E033", "{error:?}");
     assert!(!error.message.starts_with("adding '"), "{error:?}");
     // A change that installs nothing accepts the lock (ADR 0041 B4).
-    assert!(asked(&["@specforge/product".to_string()]).is_ok());
+    assert!(asked(&["@code/core".to_string()]).is_ok());
 }

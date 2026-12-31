@@ -2,14 +2,16 @@ import * as vscode from "vscode";
 import { GraphNode, entityAt, restartClient, sessionGraph } from "./lsp-client";
 import { GraphWebviewPanel } from "./graph-webview";
 import { cliOutput, inTask } from "./binary";
+import { shown } from "./display";
 
 function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-/** One entity as JSON: the graph node the language server answers. */
+/** One entity as JSON: the graph node the language server answers, its data only (its display members left out). */
 function entityJson(node: GraphNode): string {
-  return JSON.stringify(node, null, 2);
+  const { display: _display, ...data } = node;
+  return JSON.stringify(data, null, 2);
 }
 
 /** The entity the cursor names; else one picked from the session's entities. */
@@ -20,7 +22,7 @@ async function entityOrPick(
   if (named) return named;
   const nodes = (await sessionGraph()).graph.nodes;
   const picked = await vscode.window.showQuickPick(
-    nodes.map((node) => ({ label: node.id, description: node.kind, node })),
+    nodes.map((node) => ({ label: shown(node.display.id), description: shown(node.display.kind), node })),
     { placeHolder: "The cursor names no entity: pick one", matchOnDescription: true }
   );
   return picked?.node;
@@ -34,27 +36,34 @@ export function registerCommands(
       const extensions = await vscode.window.showQuickPick(
         [
           {
-            label: "@specforge/software",
-            description: "behavior, event, type, port",
-            picked: true,
-          },
-          {
-            label: "@specforge/product",
-            description:
-              "feature, journey, deliverable, milestone, module, term, persona, channel, release",
-          },
-          {
-            label: "@specforge/governance",
-            description: "invariant, decision, constraint, failure_mode",
-          },
-          {
-            label: "@specforge/formal",
-            description: "property, axiom, protocol, refinement, process",
-          },
-          {
             label: "@gsd/core",
+            picked: true,
             description:
               "artifact, blocker, broken_window, checkpoint, commit, context, decision, deferred_idea, deliverable, deviation, discussion, disposition, dont_hand_roll, edge, finding, handoff, human_item, interview, key_link, lesson, locked_req, manual_check, methodology, milestone, milestone_audit, open_question, override, package_audit, pattern, pause, phase, phase_spec, pitfall, plan, plan_start, prohibition, project, quick_batch, refactor_proposal, requirement, research, retrospective, review, review_concern, revision_conflict, source, spec_prohibition, stack_choice, summary, task, truth, uat_gap, uat_session, uat_test, user_setup, validation, validation_row, verification, verify_gap, wave0_item, workstream",
+          },
+          {
+            label: "@code/core",
+            description: "the code facts: tests, test runs, items, packages, coverage",
+          },
+          {
+            label: "@rust/cargo",
+            description: "Rust packages, read from every Cargo.toml",
+          },
+          {
+            label: "@rust/source",
+            description: "Rust items, read from each cargo target's modules",
+          },
+          {
+            label: "@rust/test",
+            description: "Rust tests and their runs, from cargo-nextest",
+          },
+          {
+            label: "@javascript/source",
+            description: "JavaScript and TypeScript items, read from the source",
+          },
+          {
+            label: "@javascript/vitest",
+            description: "JavaScript tests and their runs, from vitest",
           },
         ],
         {
@@ -129,7 +138,7 @@ export function registerCommands(
         });
         await vscode.window.showTextDocument(doc);
       } catch {
-        vscode.window.showErrorMessage(`Could not explain code "${code}".`);
+        vscode.window.showErrorMessage(shown(`Could not explain code "${code}".`));
       }
     }),
 
@@ -162,10 +171,6 @@ export function registerCommands(
       }
     }),
 
-    vscode.commands.registerCommand("specforge.coverage", () => {
-      inTask(["analyze", "coverage"]);
-    }),
-
     vscode.commands.registerCommand("specforge.outline", async () => {
       try {
         const output = await cliOutput([
@@ -185,11 +190,13 @@ export function registerCommands(
     vscode.commands.registerCommand("specforge.addExtension", async () => {
       const ext = await vscode.window.showQuickPick(
         [
-          "@specforge/software",
-          "@specforge/product",
-          "@specforge/governance",
-          "@specforge/formal",
           "@gsd/core",
+          "@code/core",
+          "@rust/cargo",
+          "@rust/source",
+          "@rust/test",
+          "@javascript/source",
+          "@javascript/vitest",
         ],
         { placeHolder: "Select extension to add" }
       );
@@ -199,7 +206,7 @@ export function registerCommands(
 
     vscode.commands.registerCommand("specforge.removeExtension", async () => {
       const ext = await vscode.window.showInputBox({
-        placeHolder: "@specforge/software",
+        placeHolder: "@gsd/core",
         prompt: "Extension to remove",
       });
       if (!ext) return;
@@ -237,17 +244,19 @@ export function registerCommands(
       // a cloned specforge.json must not aim the write outside the workspace
       if (!uri.path.startsWith(workspaceFolder.uri.path.replace(/\/$/, "") + "/")) {
         vscode.window.showErrorMessage(
-          `spec_root "${specRoot}" leaves the workspace folder.`
+          "spec_root in specforge.json leaves the workspace folder."
         );
         return;
       }
       try {
         await vscode.workspace.fs.stat(uri);
-        vscode.window.showErrorMessage(`${name}.spec already exists.`);
+        vscode.window.showErrorMessage(shown(`${name}.spec already exists.`));
         return;
       } catch (e) {
         if (!(e instanceof vscode.FileSystemError && e.code === "FileNotFound")) {
-          vscode.window.showErrorMessage(`Cannot check ${name}.spec: ${e}`);
+          // The error's text names the URI, which holds the spec root: only its code is shown.
+          const code = e instanceof vscode.FileSystemError ? e.code : "an unexpected error";
+          vscode.window.showErrorMessage(shown(`Cannot check ${name}.spec: ${code}`));
           return;
         }
       }
@@ -268,7 +277,7 @@ export function registerCommands(
         });
         await vscode.window.showTextDocument(doc);
       } catch (err) {
-        vscode.window.showErrorMessage(errorText(err));
+        vscode.window.showErrorMessage(shown(errorText(err)));
       }
     }),
 
@@ -285,7 +294,7 @@ export function registerCommands(
         });
         await vscode.window.showTextDocument(doc);
       } catch (err) {
-        vscode.window.showErrorMessage(`Could not trace: ${errorText(err)}`);
+        vscode.window.showErrorMessage(shown(`Could not trace: ${errorText(err)}`));
       }
     }),
 
@@ -299,9 +308,9 @@ export function registerCommands(
           return;
         }
         await vscode.env.clipboard.writeText(entityJson(node));
-        vscode.window.showInformationMessage(`Copied ${node.id} JSON to clipboard.`);
+        vscode.window.showInformationMessage(shown(`Copied ${node.display.id} JSON to clipboard.`));
       } catch (err) {
-        vscode.window.showErrorMessage(errorText(err));
+        vscode.window.showErrorMessage(shown(errorText(err)));
       }
     }),
 
@@ -332,7 +341,7 @@ export function registerCommands(
       try {
         if (!id && editor) id = (await entityAt(editor))?.id;
       } catch (err) {
-        vscode.window.showErrorMessage(errorText(err));
+        vscode.window.showErrorMessage(shown(errorText(err)));
         return;
       }
 

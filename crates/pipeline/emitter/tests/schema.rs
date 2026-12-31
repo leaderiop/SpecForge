@@ -1,5 +1,5 @@
 use crate::support::emit_json;
-use specforge_common::{SourceSpan, Sym};
+use specforge_common::{SourceSpan, Sym, coverage::Status};
 use specforge_emitter::{
     EmitFormat, EmitOptions, EmitterError, GraphProtocolSchema, SchemaEdgeType, SchemaEntityKind,
     SchemaExtensionInfo, SchemaField, SchemaVersion, generate_schema, publish,
@@ -124,7 +124,7 @@ fn declaration(
 fn software_and_product() -> RegistryBuild {
     build_registries(vec![
         declaration(
-            "@specforge/software",
+            "@test/software",
             vec![kind_decl(
                 "behavior",
                 true,
@@ -136,7 +136,7 @@ fn software_and_product() -> RegistryBuild {
             vec![edge_decl("implements", Some("behavior"), Some("feature"))],
         ),
         declaration(
-            "@specforge/product",
+            "@test/product",
             vec![kind_decl("feature", false, vec![])],
             vec![],
         ),
@@ -147,40 +147,40 @@ fn sample_schema() -> GraphProtocolSchema {
     GraphProtocolSchema {
         schema_version: SchemaVersion::new(1, 2, 3),
         extensions: vec![SchemaExtensionInfo {
-            name: "@specforge/software".to_string(),
-            version: "1.0.0".to_string(),
+            name: "@test/software".into(),
+            version: "1.0.0".into(),
         }],
         entity_kinds: vec![
             SchemaEntityKind {
-                name: "behavior".to_string(),
-                source_extension: "@specforge/software".to_string(),
+                name: "behavior".into(),
+                source_extension: "@test/software".into(),
                 testable: true,
                 dot_color: None,
                 fields: vec![SchemaField {
-                    name: "contract".to_string(),
+                    name: "contract".into(),
                     field_type: FieldType::String,
                     required: false,
                     enum_values: None,
                     edge: None,
                     target_kind: None,
                     description: None,
-                    source_extension: "@specforge/software".to_string(),
+                    source_extension: "@test/software".into(),
                     ..Default::default()
                 }],
             },
             SchemaEntityKind {
-                name: "feature".to_string(),
-                source_extension: "@specforge/product".to_string(),
+                name: "feature".into(),
+                source_extension: "@test/product".into(),
                 testable: false,
                 dot_color: None,
                 fields: vec![],
             },
         ],
         edge_types: vec![SchemaEdgeType {
-            label: "implements".to_string(),
-            source_extension: "@specforge/software".to_string(),
-            source_kinds: Some(vec!["behavior".to_string()]),
-            target_kinds: Some(vec!["feature".to_string()]),
+            label: "implements".into(),
+            source_extension: "@test/software".into(),
+            source_kinds: Some(vec!["behavior".into()]),
+            target_kinds: Some(vec!["feature".into()]),
         }],
     }
 }
@@ -269,11 +269,11 @@ fn generate_schema_includes_kinds_edges_fields() {
     assert_eq!(schema.edge_types[0].label, "implements");
     assert_eq!(
         schema.edge_types[0].source_kinds,
-        Some(vec!["behavior".to_string()])
+        Some(vec!["behavior".into()])
     );
     assert_eq!(
         schema.edge_types[0].target_kinds,
-        Some(vec!["feature".to_string()])
+        Some(vec!["feature".into()])
     );
 
     // The schema's extensions are the build's.
@@ -285,10 +285,7 @@ fn generate_schema_includes_kinds_edges_fields() {
         .collect();
     assert_eq!(
         loaded,
-        [
-            ("@specforge/software", "1.0.0"),
-            ("@specforge/product", "1.0.0")
-        ]
+        [("@test/software", "1.0.0"), ("@test/product", "1.0.0")]
     );
     assert_eq!(listed, loaded);
 }
@@ -309,7 +306,7 @@ fn generate_schema_empty_registries() {
 #[specforge_test(requirement = "FEATURE-120")]
 fn generate_schema_field_type_mapping() {
     let build = build_registries(vec![declaration(
-        "@specforge/software",
+        "@test/software",
         vec![kind_decl(
             "behavior",
             true,
@@ -340,7 +337,7 @@ fn generate_schema_field_type_mapping() {
     assert_eq!(find_field("status").field_type, FieldType::Enum);
     assert_eq!(
         find_field("status").enum_values,
-        Some(vec!["draft".to_string(), "done".to_string()])
+        Some(vec!["draft".into(), "done".into()])
     );
 }
 
@@ -348,7 +345,7 @@ fn generate_schema_field_type_mapping() {
 #[specforge_test(requirement = "FEATURE-120")]
 fn generate_schema_deterministic_sort() {
     let build = build_registries(vec![declaration(
-        "@specforge/software",
+        "@test/software",
         vec![
             kind_decl("type", false, vec![]),
             kind_decl("behavior", true, vec![]),
@@ -513,14 +510,14 @@ fn publish_json_schema_kinds_in_enum() {
 fn publish_json_schema_edge_labels_in_enum() {
     let mut schema = sample_schema();
     schema.entity_kinds[0].fields.push(SchemaField {
-        name: "features".to_string(),
+        name: "features".into(),
         field_type: FieldType::ReferenceList,
         required: false,
         enum_values: None,
-        edge: Some("implements".to_string()),
-        target_kind: Some("feature".to_string()),
+        edge: Some("implements".into()),
+        target_kind: Some("feature".into()),
         description: None,
-        source_extension: "@specforge/software".to_string(),
+        source_extension: "@test/software".into(),
         ..Default::default()
     });
     let parsed = publish(&schema, EmitFormat::Json).unwrap();
@@ -674,7 +671,7 @@ fn a_graph_export_with_a_schema_keeps_the_edges() {
 #[specforge_test(requirement = "FEATURE-120")]
 fn generate_schema_edge_no_source_target() {
     let build = build_registries(vec![declaration(
-        "@specforge/software",
+        "@test/software",
         vec![],
         vec![edge_decl("custom_rel", None, None)],
     )]);
@@ -731,21 +728,21 @@ fn schema_reflects_current_state() {
     let dir = specforge_project::testing::TestProject::new()
         .config(|c| c["spec_root"] = "spec".into())
         .file("spec/main.spec", "")
-        .enabling(&["@specforge/software"]);
+        .enabling(&["@specforge/checks"]);
     let before = names(&serve(&dir)["entity_kinds"], "name");
-    assert!(before.contains(&"behavior".to_string()), "{before:?}");
-    assert!(!before.contains(&"feature".to_string()), "{before:?}");
+    assert!(before.contains(&"check_outcome".to_string()), "{before:?}");
+    assert!(!before.contains(&"item".to_string()), "{before:?}");
 
-    // The project now also uses the product extension, which declares
-    // `feature`: the next serve reports it.
-    let dir = dir.enabling(&["@specforge/software", "@specforge/product"]);
+    // The project now also uses @code/core, which declares `item`: the
+    // next serve reports it.
+    let dir = dir.enabling(&["@specforge/checks", "@code/core"]);
     let after = serve(&dir);
     let kinds = names(&after["entity_kinds"], "name");
-    assert!(kinds.contains(&"feature".to_string()), "{kinds:?}");
-    assert!(kinds.contains(&"behavior".to_string()), "{kinds:?}");
+    assert!(kinds.contains(&"item".to_string()), "{kinds:?}");
+    assert!(kinds.contains(&"check_outcome".to_string()), "{kinds:?}");
     let extensions = names(&after["extensions"], "name");
     assert!(
-        extensions.contains(&"@specforge/product".to_string()),
+        extensions.contains(&"@code/core".to_string()),
         "{extensions:?}"
     );
 }
@@ -783,7 +780,7 @@ fn published_schema_describes_all_kinds() {
     let kinds = published_kinds(&json_schema);
     for ek in &schema.entity_kinds {
         assert!(
-            kinds.contains(&ek.name),
+            kinds.contains(ek.name.as_str()),
             "entity kind '{}' not in published JSON Schema",
             ek.name
         );
@@ -805,7 +802,7 @@ fn published_schema_describes_all_edge_types() {
     assert_eq!(label_enum.len(), schema.edge_types.len());
     for et in &schema.edge_types {
         assert!(
-            label_enum.contains(&serde_json::Value::String(et.label.clone())),
+            label_enum.contains(&serde_json::Value::String(et.label.to_string())),
             "edge type '{}' not in published JSON Schema",
             et.label
         );
@@ -830,7 +827,7 @@ fn generate_schema_contract() {
             schema
                 .entity_kinds
                 .iter()
-                .any(|k| k.name == entry.kind_name)
+                .any(|k| *k.name == entry.kind_name)
         );
     }
 
@@ -875,7 +872,7 @@ fn publish_schema_contract() {
     );
     // ensures: all_kinds_described
     let kinds = published_kinds(&parsed);
-    assert!(schema.entity_kinds.iter().all(|k| kinds.contains(&k.name)));
+    assert!(schema.entity_kinds.iter().all(|k| kinds.contains(&*k.name)));
     // ensures: third_party_usable
     assert!(parsed["properties"].is_object());
     assert!(parsed["required"].is_array());
@@ -1159,7 +1156,7 @@ fn a_field_type_is_named_in_the_schema_as_declared() {
     assert_eq!(field("urgent").field_type, FieldType::Bool);
     assert_eq!(
         field("priority").enum_values,
-        Some(vec!["low".to_string(), "high".to_string()])
+        Some(vec!["low".into(), "high".into()])
     );
     let written = serde_json::to_string(&schema).unwrap();
     assert!(written.contains(r#""field_type":"bool""#), "{written}");
@@ -1216,7 +1213,7 @@ fn the_schema_carries_a_declared_default_value() {
 #[specforge_test(requirement = "FEATURE-120")]
 fn an_open_edge_type_takes_the_kinds_of_the_fields_writing_it() {
     let build = build_registries(vec![declaration(
-        "@specforge/software",
+        "@test/software",
         vec![
             kind_decl(
                 "a",
@@ -1268,7 +1265,7 @@ fn an_open_edge_type_takes_the_kinds_of_the_fields_writing_it() {
     assert_eq!(
         w021,
         [
-            "extension '@specforge/software': field 'w' on kind 'b' writes edge type 'owns', whose declared source_kind is 'a' — its edges are not of that type"
+            "extension '@test/software': field 'w' on kind 'b' writes edge type 'owns', whose declared source_kind is 'a' — its edges are not of that type"
         ]
     );
 }
@@ -1308,9 +1305,9 @@ fn an_undeclared_edge_two_kinds_write_names_every_writer() {
         .expect("the implicit edge type is registered");
     assert_eq!(
         links.source_kinds,
-        Some(vec!["alpha".to_string(), "beta".to_string()])
+        Some(vec!["alpha".into(), "beta".into()])
     );
-    assert_eq!(links.target_kinds, Some(vec!["gamma".to_string()]));
+    assert_eq!(links.target_kinds, Some(vec!["gamma".into()]));
 }
 
 // ===========================================================================
@@ -1354,7 +1351,7 @@ fn the_published_schema_is_the_export_documents_narrowed() {
     for kind in &schema.entity_kinds {
         for field in &kind.fields {
             assert_eq!(
-                published["$defs"][format!("fields_{}", kind.name)]["properties"][&field.name],
+                published["$defs"][format!("fields_{}", kind.name)]["properties"][&*field.name],
                 field.form().json_schema(&mut defs),
                 "{}.{}",
                 kind.name,
@@ -1440,7 +1437,7 @@ fn every_published_format_admits_a_nodes_coverage_status() {
     let schema = sample_schema();
     let mut graph = Graph::new();
     graph.add_node(node("alpha", "behavior", Some("Alpha")));
-    let verdicts = BTreeMap::from([("alpha".to_string(), specforge_coverage::Status::Covered)]);
+    let verdicts = BTreeMap::from([("alpha".to_string(), Status::Covered)]);
     for format in [EmitFormat::Json, EmitFormat::Context, EmitFormat::Brief] {
         let text = specforge_emitter::emit(
             &graph,

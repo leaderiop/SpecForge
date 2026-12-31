@@ -35,11 +35,11 @@ fn protocol_version_constant() {
 fn handshake_response_round_trip() {
     let resp = HandshakeResponse {
         protocol_version: "1.0".to_string(),
-        name: "@specforge/software".to_string(),
+        name: "@test/declarer".to_string(),
         version: "1.0.0".to_string(),
         providers: true,
         peer_dependencies: vec![PeerDependency {
-            name: "@specforge/governance".to_string(),
+            name: "@test/peer".to_string(),
             version: ">=1.0.0".to_string(),
             optional: false,
         }],
@@ -104,7 +104,7 @@ fn handshake_with_all_fields() -> serde_json::Value {
 
 #[test]
 fn peer_dependency_optional_defaults_false() {
-    let json = r#"{"name": "@specforge/formal", "version": "^1.0"}"#;
+    let json = r#"{"name": "@test/peer", "version": "^1.0"}"#;
     let dep: PeerDependency = serde_json::from_str(json).unwrap();
     assert!(!dep.optional);
 }
@@ -199,6 +199,7 @@ fn entity_kind_descriptor_full_round_trip() {
         declares_types: false,
         lifecycle_field: None,
         append_only: false,
+        never_inferred: true,
         scoped_by: None,
         semantic_token: Some("function".to_string()),
         lsp_icon: Some("Method".to_string()),
@@ -232,6 +233,9 @@ fn entity_kind_descriptor_minimal_defaults() {
     assert!(entity.verify_kinds.is_empty());
     assert!(entity.keyword.is_none());
     assert!(entity.incremental.is_none());
+    assert!(!entity.never_inferred);
+    let default = serde_json::to_value(EntityKindDescriptor::default()).unwrap();
+    assert!(default.get("never_inferred").is_none(), "{default}");
 }
 
 // ── Step 5: FieldDescriptor ──

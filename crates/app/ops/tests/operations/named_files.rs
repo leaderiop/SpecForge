@@ -2,7 +2,8 @@
 //! `file`, the fixes' `file_path`.
 
 use crate::edit::{TASKS, create, one};
-use crate::navigate::{LIMIT, compile};
+use crate::navigate::LIMIT;
+use crate::vocabulary::{VOCABULARY, compile, served_at};
 use specforge_ops::authoring::edit::{self, Edit, EditPlan};
 use specforge_ops::authoring::fix::{self, FixField, FixQuery};
 use specforge_ops::view::ProjectView;
@@ -13,26 +14,16 @@ fn plan_in_spec_dir(files: &[(&str, &str)], edits: &[Edit]) -> EditPlan {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
         dir.path().join("specforge.json"),
-        serde_json::json!({"name": "n", "spec_root": "spec", "extensions": ["@specforge/software", "@specforge/governance"]})
-            .to_string(),
+        serde_json::json!({"name": "n", "spec_root": "spec", "extensions": VOCABULARY}).to_string(),
     )
     .unwrap();
     std::fs::create_dir(dir.path().join("spec")).unwrap();
     for (name, text) in files {
         std::fs::write(dir.path().join("spec").join(name), text).unwrap();
     }
-    let project = compile_at(
-        dir.path(),
-        Some(specforge_project::testing::component_runtime()),
-    );
+    let project = compile_at(dir.path(), Some(served_at(dir.path())));
     edit::plan(&ProjectView::of(&project), edits).unwrap()
 }
-
-const TESTING: &[&str] = &[
-    "@specforge/software",
-    "@specforge/governance",
-    "@specforge/testing",
-];
 
 #[specforge_test_macros::test(requirement = "FEATURE-131")]
 fn a_create_in_a_spelling_of_an_existing_file_adds_to_it() {
@@ -81,7 +72,7 @@ const LOGOUT: &str =
 
 #[specforge_test_macros::test(requirement = "FEATURE-069")]
 fn the_fixes_read_a_spelling_of_a_source_as_that_source() {
-    let p = compile(TESTING, &[("limit.spec", LIMIT), ("login.spec", LOGOUT)]);
+    let p = compile(&[("limit.spec", LIMIT), ("login.spec", LOGOUT)]);
     let titles = |file: &str| -> Vec<String> {
         let query = FixQuery {
             file: Some(file),
@@ -102,7 +93,7 @@ fn the_fixes_read_a_spelling_of_a_source_as_that_source() {
 
 #[specforge_test_macros::test(requirement = "FEATURE-069")]
 fn the_fixes_refuse_a_file_that_is_no_source() {
-    let p = compile(TESTING, &[("limit.spec", LIMIT)]);
+    let p = compile(&[("limit.spec", LIMIT)]);
     let refusal = |file: &str| {
         let query = FixQuery {
             file: Some(file),
@@ -132,17 +123,13 @@ fn spec_dir_project() -> (tempfile::TempDir, specforge_project::CompiledProject)
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
         dir.path().join("specforge.json"),
-        serde_json::json!({"name": "n", "spec_root": "spec", "extensions": ["@specforge/software", "@specforge/governance"]})
-            .to_string(),
+        serde_json::json!({"name": "n", "spec_root": "spec", "extensions": VOCABULARY}).to_string(),
     )
     .unwrap();
     std::fs::create_dir_all(dir.path().join("spec/sub")).unwrap();
     std::fs::write(dir.path().join("spec/a.spec"), A).unwrap();
     std::fs::write(dir.path().join("spec/sub/b.spec"), B).unwrap();
-    let project = compile_at(
-        dir.path(),
-        Some(specforge_project::testing::component_runtime()),
-    );
+    let project = compile_at(dir.path(), Some(served_at(dir.path())));
     (dir, project)
 }
 
@@ -247,6 +234,26 @@ fn a_new_file_differing_from_a_source_only_in_case_is_not_a_source() {
     assert_eq!(view.source_place("spec/new.spec").unwrap(), "spec/new.spec");
 }
 
+/// A new file's name holding a control or bidirectional character is no source (D-32(7)): no writer creates
+/// `spec/\u{202e}…\u{1b}[2J.spec` on disk.
+#[specforge_test_macros::test(requirement = "FEATURE-064")]
+fn a_new_file_whose_name_holds_a_control_is_not_a_source() {
+    let (_dir, project) = spec_dir_project();
+    let view = ProjectView::of(&project);
+    for named in [
+        "spec/\u{202e}x.spec",
+        "spec/x\u{1b}[2J.spec",
+        "spec/a\u{7}/x.spec",
+    ] {
+        let error = view.source_place(named).unwrap_err();
+        assert_eq!(
+            kind_and_code(&error),
+            (specforge_ops::OpErrorKind::InvalidInput, "not_a_source"),
+            "{named:?}"
+        );
+    }
+}
+
 #[specforge_test_macros::test(requirement = "FEATURE-064")]
 fn a_refusal_of_a_named_file_names_it() {
     let (_dir, project) = spec_dir_project();
@@ -299,14 +306,11 @@ fn outside_project(link: bool) -> (tempfile::TempDir, specforge_project::Compile
     let spec_root = if link { "../link" } else { "../shared" };
     std::fs::write(
         t.join("proj/specforge.json"),
-        serde_json::json!({"name": "n", "spec_root": spec_root, "extensions": ["@specforge/software", "@specforge/governance"]})
+        serde_json::json!({"name": "n", "spec_root": spec_root, "extensions": VOCABULARY})
             .to_string(),
     )
     .unwrap();
-    let project = compile_at(
-        &t.join("proj"),
-        Some(specforge_project::testing::component_runtime()),
-    );
+    let project = compile_at(&t.join("proj"), Some(served_at(&t.join("proj"))));
     (dir, project)
 }
 

@@ -82,6 +82,21 @@ fn kebab_case(id: &str) -> bool {
         })
 }
 
+/// Whether `text` holds only what an MCP server's or tool's name may, and `wild`.
+fn mcp_name(text: &str, wild: &str) -> bool {
+    !text.is_empty()
+        && text
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "_-.".contains(c) || wild.contains(c))
+}
+
+/// The first character of a hook's path glob that is no letter, digit, glob character or `-_./@=+,~`: the shells a
+/// host may run the hook with (sh, PowerShell, cmd.exe) read none of those as code, and `?` matches any other.
+fn no_path_character(glob: &str) -> Option<char> {
+    glob.chars()
+        .find(|c| !c.is_alphanumeric() && !"-_./*?{}@=+,~".contains(*c))
+}
+
 fn warn(kind: &str, id: &str, extension: &str, reason: &str) -> Diagnostic {
     Diagnostic::new(
         codes::W021,
@@ -127,18 +142,27 @@ impl Ctx<'_> {
                 self.engine_class(tool)?;
                 continue;
             }
-            let mcp = tool
-                .strip_prefix("mcp:")
-                .and_then(|rest| rest.split_once('/'))
-                .filter(|(server, glob)| !server.is_empty() && !glob.is_empty());
-            if mcp.is_some_and(|(server, _)| server == "specforge") {
-                return Err(format!(
-                    "its tool class '{tool}' names SpecForge's own server: name its tools as specforge:<tool>, \
-                     specforge:<group> or specforge:<short>.<command>"
-                ));
+            if CLASSES.contains(&tool.as_str()) {
+                continue;
             }
-            if !CLASSES.contains(&tool.as_str()) && mcp.is_none() {
+            let Some(mcp) = tool.strip_prefix("mcp:") else {
                 return Err(format!("its tool class '{tool}' is not one a host maps"));
+            };
+            match mcp.split_once('/') {
+                Some(("specforge", _)) => {
+                    return Err(format!(
+                        "its tool class '{tool}' names SpecForge's own server: name its tools as specforge:<tool>, \
+                         specforge:<group> or specforge:<short>.<command>"
+                    ));
+                }
+                // A host reads it in a list, a matcher and a shell line: it holds what an MCP name may, no more.
+                Some((server, name)) if mcp_name(server, "") && mcp_name(name, "*") => {}
+                _ => {
+                    return Err(format!(
+                        "its tool class '{tool}' is not mcp:<server>/<tool>, each of ASCII letters, digits, `_`, `-` \
+                         and `.`, with `*` in the tool for any run of them"
+                    ));
+                }
             }
         }
         Ok(())
@@ -265,6 +289,15 @@ impl Ctx<'_> {
                 hook.event.as_str()
             ));
         }
+        if let Some((path, held)) = hook
+            .paths
+            .iter()
+            .find_map(|path| Some((path, no_path_character(path)?)))
+        {
+            return Err(format!(
+                "its path '{path}' holds '{held}', which a host's shell may read as code (`?` matches any one character)"
+            ));
+        }
         if hook.event == specforge_protocol_types::HookEvent::FileChanged {
             if hook.paths.is_empty() {
                 return Err("a file_changed hook names the files it watches in paths".into());
@@ -379,12 +412,45 @@ fn ctx<'a>(
     }
 }
 
-/// Drop each agent, skill and hook of `declarations` the registry refuses, with the W021 that says why.
+/// What the registry refused of an extension that loaded: one contribution to a host, or its short name.
+#[derive(Debug, Clone)]
+pub struct Refused {
+    pub extension: String,
+    /// The contribution's id; none for the short name.
+    pub id: Option<String>,
+    pub why: Diagnostic,
+}
+
+impl Refused {
+    /// The code, what was refused, and what to do about it.
+    pub(crate) fn said(&self) -> String {
+        let why = &self.why;
+        match &why.suggestion {
+            Some(fix) => format!("{}: {} ({fix})", why.code, why.message),
+            None => format!("{}: {}", why.code, why.message),
+        }
+    }
+}
+
+/// Drop each agent, skill and hook of `declarations` the registry refuses, with the W021 that says why; and what was
+/// dropped, told from a W021 about one that is kept.
 pub fn refuse_host_contributions(
     declarations: &mut [ExtensionDeclaration],
     settings: &SettingsRegistry,
-) -> Vec<Diagnostic> {
+) -> (Vec<Diagnostic>, Vec<Refused>) {
     let mut diagnostics = Vec::new();
+    let mut refused = Vec::new();
+    let mut keep = |verdict, kind, id: &str, extension: &str, diagnostics: &mut Vec<Diagnostic>| {
+        let kept = keep(verdict, kind, id, extension, diagnostics);
+        if !kept && let Some(why) = diagnostics.last() {
+            refused.push(Refused {
+                extension: extension.to_string(),
+                id: Some(id.to_string()),
+                why: why.clone(),
+            });
+        }
+        kept
+    };
     let commands = commands(declarations);
     for declaration in declarations.iter_mut() {
         let name = declaration.name().to_string();
@@ -432,7 +498,7 @@ pub fn refuse_host_contributions(
         });
         declaration.surfaces = surfaces;
     }
-    diagnostics
+    (diagnostics, refused)
 }
 
 fn keep(

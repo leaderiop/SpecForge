@@ -1,4 +1,4 @@
-//! The 15 `@gsd/core` agents: id, description, host-neutral tool classes and colour, as gsd-core v1.19.0 declares
+//! The 15 `@gsd/core` agents: id, description, host-neutral tool classes and colour, as gsd-core v1.24.0 declares
 //! them (`agents/gsd-<name>.md` frontmatter), and the embedded bodies.
 
 use gsd_kit::agent::{CHECKER, EXECUTOR, PLANNER, RESEARCHER, Role, VERIFIER};
@@ -178,6 +178,7 @@ pub const AGENTS: &[Agent] = &[
             "mcp:ref/*",
             "mcp:jina/*",
             "mcp:perplexity/*",
+            "mcp:serply/*",
         ],
         reads: &[],
         grants: &[],
@@ -237,6 +238,7 @@ pub const AGENTS: &[Agent] = &[
             "mcp:ref/*",
             "mcp:jina/*",
             "mcp:perplexity/*",
+            "mcp:serply/*",
         ],
         reads: &[],
         grants: &[],
@@ -263,7 +265,7 @@ pub const AGENTS: &[Agent] = &[
         id: "gsd-roadmapper",
         role: &PLANNER,
         description: "Creates project roadmaps with phase breakdown, requirement mapping, success criteria derivation, and coverage validation. Spawned by /gsd:new-project orchestrator.",
-        tools: &["read", "write", "shell", "search", "skill"],
+        tools: &["read", "edit", "write", "shell", "search", "skill"],
         reads: &[],
         grants: &[],
         color: "purple",

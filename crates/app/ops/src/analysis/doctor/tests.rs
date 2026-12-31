@@ -6,7 +6,7 @@ use specforge_test_macros::test as specforge_test;
 
 fn diag(code: &str, message: &str, suggestion: Option<&str>) -> Diagnostic {
     let mut diagnostic = Diagnostic::untyped(code, Severity::Error, message);
-    diagnostic.suggestion = suggestion.map(String::from);
+    diagnostic.suggestion = suggestion.map(Into::into);
     diagnostic
 }
 
@@ -101,7 +101,7 @@ fn a_non_shadowing_conflict_is_listed_but_not_shadowed() {
             declaring_edge("@acme/a", "uses"),
             declaring_edge("@acme/b", "uses"),
         ])
-        .reporting(vec![diag("W001", "unrelated", None)]);
+        .reporting(vec![diag("W061", "unrelated", None)]);
 
     let report = diagnose(&fixture.view(), &ScriptedSolver::ready());
 
@@ -119,7 +119,8 @@ fn a_non_shadowing_conflict_is_listed_but_not_shadowed() {
         conflicts[0].remediation
     );
     // A source diagnostic that is not E013 is no finding.
-    assert!(report.findings.iter().all(|f| f.code != "W001"));
+    assert_eq!(fixture.view().reported()[0].code, "W061");
+    assert!(report.findings.iter().all(|f| f.code != "W061"));
 }
 
 /// An entry the load could not load, as the environment records it.
@@ -153,7 +154,7 @@ fn doctor_lists_the_extensions_the_listing_lists() {
     use specforge_installed::LoadProblem;
     let fixture = Assembled::new()
         .enabled(vec![
-            crate::testing::unloaded("@specforge/product"),
+            crate::testing::unloaded("@gsd/core"),
             specforge_project::EnabledExtension {
                 entry: "greet.wasm".into(),
                 name: "@sdk/greet".into(),
@@ -174,7 +175,7 @@ fn doctor_lists_the_extensions_the_listing_lists() {
             ),
         ])
         .declarations(vec![
-            Assembled::declaration("@specforge/product", "1.0.0"),
+            Assembled::declaration("@gsd/core", "1.0.0"),
             Assembled::declaration("@sdk/greet", "0.1.0"),
             Assembled::declaration("@acme/stray", "3.0.0"),
         ])
@@ -222,17 +223,12 @@ fn doctor_lists_the_extensions_the_listing_lists() {
                 "unknown",
                 Status::NotConfigured
             ),
+            ("@gsd/core", Some("1.0.0"), "builtin", Status::Loaded),
             ("@m/m", Some("1.0.0"), "registry", Status::NotConfigured),
             (
                 "@sdk/greet",
                 Some("0.1.0"),
                 "file:greet.wasm",
-                Status::Loaded
-            ),
-            (
-                "@specforge/product",
-                Some("1.0.0"),
-                "builtin",
                 Status::Loaded
             ),
             ("@test/probe", None, "file:nope.wasm", Status::NotLoaded),

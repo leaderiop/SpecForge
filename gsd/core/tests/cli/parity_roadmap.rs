@@ -1,12 +1,16 @@
-//! The taskboard's SpecForge twin against what gsd-tools 1.19.0 says about its `.planning/` (parity suite, "scenario"):
+//! The taskboard's SpecForge twin against what gsd-tools says about its `.planning/` (parity suite, "scenario";
+//! `gsd/parity/goldens/taskboard`, recorded on gsd-core 1.24.0):
 //! the phases `roadmap analyze` lists, the requirements `REQUIREMENTS.md` defines and the mapping `ROADMAP.md` makes.
-//! A mismatch prints the GSD field and the SpecForge value.
+//! Every field `roadmap analyze` answers is compared or named with the reason the twin does not carry it. A mismatch
+//! prints the GSD field and the SpecForge value.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde_json::Value;
 
+use super::accounted::accounted;
+use super::parity_ledger::{TwinPhase, answer};
 use crate::harness::taskboard;
 
 fn parity(path: &str) -> String {
@@ -17,15 +21,27 @@ fn parity(path: &str) -> String {
 }
 
 /// GSD's `2`, `02.1` as the twin writes them: the integer part on two digits.
-fn padded(number: &str) -> String {
+pub(super) fn padded(number: &str) -> String {
     match number.split_once('.') {
         Some((whole, part)) => format!("{whole:0>2}.{part}"),
         None => format!("{number:0>2}"),
     }
 }
 
+/// `02.1` as `roadmap_record` keys it: each segment's leading zeros folded (`2.1`; roadmap.cts `foldPhaseId`).
+fn folded(number: &str) -> String {
+    number
+        .split('.')
+        .map(|s| {
+            let t = s.trim_start_matches('0');
+            if t.is_empty() { "0" } else { t }
+        })
+        .collect::<Vec<_>>()
+        .join(".")
+}
+
 /// `Phase 2` -> `["02"]`; `Nothing (first phase)` -> `[]`.
-fn depends(text: &str) -> Vec<String> {
+pub(super) fn depends(text: &str) -> Vec<String> {
     text.strip_prefix("Phase ")
         .map(|rest| {
             rest.split(',')
@@ -195,6 +211,165 @@ fn taskboard_roadmap_matches_gsd_tools() {
             format!("{:?}", mapping.get(&number).cloned().unwrap_or_default()),
             format!("{:?}", strings(&fields["requirements"])),
         );
+    }
+
+    // `roadmap_record`: whether every ROADMAP.md record of a phase (its checklist entry, its table cell) reads complete,
+    // keyed by the number with each segment's leading zeros folded (`2`, `2.1`). The twin's record of a phase is its
+    // computed status: `complete` or not.
+    let record = golden["roadmap_record"]
+        .as_object()
+        .expect("roadmap_record");
+    let mut unrecorded = Vec::new();
+    for gsd in gsd_phases {
+        let number = padded(gsd["number"].as_str().expect("a number"));
+        let complete = twin
+            .get(&number)
+            .is_some_and(|n| n["fields"]["status"] == "complete");
+        match record.get(&folded(&number)) {
+            Some(done) if *done != Value::Bool(complete) => mismatches.push(format!(
+                "phase {number} roadmap_record: GSD {done} != SpecForge {complete}"
+            )),
+            Some(_) => {}
+            None => unrecorded.push(number),
+        }
+    }
+    // gsd-tools keeps no record of a phase with neither a checklist entry nor a table row ("absent = no record",
+    // roadmap.cts #5221): the fixture's ROADMAP.md names the inserted 02.1 in its Phase Details only. The twin has no
+    // checklist to leave a phase out of, so this is the one phase its status answers and gsd-tools does not.
+    assert_eq!(unrecorded, ["02.1"], "the phases roadmap_record leaves out");
+    if record.len() + unrecorded.len() != gsd_phases.len() {
+        mismatches.push(format!(
+            "roadmap_record names a phase roadmap analyze does not list: {record:?}"
+        ));
+    }
+
+    // Every other field of each phase, and the totals, as the ledger twin answers them (`parity_ledger`): the counts
+    // from `plans_complete`, the context and research beside the phase, gsd-tools' `toDiskStatus` over the computed
+    // status, and the checkbox as the computed `complete`.
+    accounted(
+        "roadmap analyze",
+        &golden,
+        &[
+            "milestones",
+            "phases",
+            "phase_count",
+            "completed_phases",
+            "total_plans",
+            "total_summaries",
+            "progress_percent",
+            "current_phase",
+            "next_phase",
+            "roadmap_record",
+        ],
+        &[
+            (
+                "progress_scope",
+                "how much of ROADMAP.md gsd-tools could read; the twin answers from the whole graph",
+            ),
+            (
+                "scope",
+                "how much of ROADMAP.md gsd-tools could read; the twin answers from the whole graph",
+            ),
+            (
+                "checkbox_conflict",
+                "a ROADMAP.md checkbox that disagrees with a phase directory; a twin phase has one computed status \
+                 and no checkbox",
+            ),
+            (
+                "missing_phase_details",
+                "a checklist phase with no Phase Details section; a twin phase is one entity",
+            ),
+        ],
+    );
+    let mut twin_phases = Vec::new();
+    for gsd in gsd_phases {
+        let number = padded(gsd["number"].as_str().expect("a number"));
+        accounted(
+            &format!("roadmap analyze phase {number}"),
+            gsd,
+            &[
+                "number",
+                "name",
+                "goal",
+                "mode",
+                "depends_on",
+                "plan_count",
+                "summary_count",
+                "has_context",
+                "has_research",
+                "disk_status",
+                "roadmap_complete",
+            ],
+            &[
+                (
+                    "context_read_error",
+                    "an error reading NN-CONTEXT.md; the twin reads no file",
+                ),
+                (
+                    "context_scope",
+                    "how much of NN-CONTEXT.md gsd-tools could read; the twin reads no file",
+                ),
+            ],
+        );
+        let phase = TwinPhase::of(&p, &format!("v1.0/{number}"));
+        let (summaries, plans) = phase.counts();
+        let mut compare = |what: &str, gsd_value: &Value, twin_value: Value| {
+            if *gsd_value != twin_value {
+                mismatches.push(format!(
+                    "phase {number} {what}: GSD {gsd_value} != SpecForge {twin_value}"
+                ));
+            }
+        };
+        compare("mode", &gsd["mode"], phase.fields["mode"].clone());
+        compare("plan_count", &gsd["plan_count"], plans.into());
+        compare("summary_count", &gsd["summary_count"], summaries.into());
+        compare("has_context", &gsd["has_context"], phase.has_context.into());
+        compare(
+            "has_research",
+            &gsd["has_research"],
+            phase.has_research.into(),
+        );
+        compare(
+            "disk_status",
+            &gsd["disk_status"],
+            phase.disk_status().into(),
+        );
+        compare(
+            "roadmap_complete",
+            &gsd["roadmap_complete"],
+            (phase.status() == "complete").into(),
+        );
+        twin_phases.push((gsd["number"].clone(), phase));
+    }
+    // gsd-tools' current phase is the first planned, partial or executed one, its next the first not started one.
+    let first = |of: &[&str]| {
+        twin_phases
+            .iter()
+            .find(|(_, t)| of.contains(&t.disk_status()))
+            .map_or(Value::Null, |(number, _)| number.clone())
+    };
+    let milestone = p.fields_of("v1.0")["progress"].clone();
+    for (what, twin_value) in [
+        ("current_phase", first(&["planned", "partial", "executed"])),
+        (
+            "next_phase",
+            first(&["empty", "no_directory", "discussed", "researched"]),
+        ),
+        ("phase_count", milestone["phases"].clone()),
+        ("completed_phases", milestone["phases_complete"].clone()),
+        ("total_plans", milestone["plans"].clone()),
+        ("total_summaries", milestone["plans_complete"].clone()),
+        (
+            "progress_percent",
+            answer(&p, "progress-report")["percent"].clone(),
+        ),
+    ] {
+        if golden[what] != twin_value {
+            mismatches.push(format!(
+                "{what}: GSD {} != SpecForge {twin_value}",
+                golden[what]
+            ));
+        }
     }
 
     for (id, tier) in defined_requirements() {

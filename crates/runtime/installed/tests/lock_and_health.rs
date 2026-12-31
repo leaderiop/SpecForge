@@ -21,7 +21,7 @@ fn lock_file_roundtrip() {
         lockfile_version: 1,
         entries: vec![
             LockFileEntry {
-                name: specforge_package::PackageName::parse("@specforge/software").unwrap(),
+                name: specforge_package::PackageName::parse("@acme/a").unwrap(),
                 version: "1.0.0".parse().unwrap(),
                 source: specforge_installed::LockSource::Registry,
                 wasm_hash: specforge_installed::hex_sha256(b"abc123"),
@@ -29,7 +29,7 @@ fn lock_file_roundtrip() {
                 peer_dependencies: Vec::new(),
             },
             LockFileEntry {
-                name: specforge_package::PackageName::parse("@specforge/governance").unwrap(),
+                name: specforge_package::PackageName::parse("@acme/b").unwrap(),
                 version: "2.0.0".parse().unwrap(),
                 source: specforge_installed::LockSource::parse("local:./ext").unwrap(),
                 wasm_hash: specforge_installed::hex_sha256(b"def456"),

@@ -263,7 +263,7 @@ fn the_graph_inputs_name_each_absent_target_kinds_owner() {
         .diagnostics()
         .iter()
         .filter(|d| d.code == code)
-        .map(|d| d.suggestion.clone().unwrap_or_default())
+        .map(|d| d.suggestion.clone().map(String::from).unwrap_or_default())
         .collect()
     };
     assert_eq!(

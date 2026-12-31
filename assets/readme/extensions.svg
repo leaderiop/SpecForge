@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 300" width="880" height="300" role="img" aria-labelledby="t d">
   <title id="t">Hard skills are extensions</title>
-  <desc id="d">The SpecForge core parses, links and checks, and knows no domain. Extensions plug into it, each a vocabulary plus the rules that judge it: software, product, governance, formal, test runners, and your own, for example pharma quality, medical devices or safety.</desc>
+  <desc id="d">The SpecForge core parses, links and checks, and knows no domain. Extensions plug into it, each a vocabulary plus the rules that judge it: the GSD framework, code facts, the Rust packs, the JavaScript packs, value checks, and your own, for example pharma quality, medical devices or safety.</desc>
   <style>
     svg { --bg:#ffffff; --panel:#f6f8fa; --line:#d0d7de; --text:#1f2328; --muted:#59636e;
           --forge:#d94f00; --forgeSoft:#fff1e5;
@@ -38,41 +38,41 @@
   <g class="drop k1">
     <rect class="blk" x="40" y="100" width="125" height="92" rx="10"/>
     <rect x="40" y="100" width="125" height="6" rx="3" fill="var(--c1)"/>
-    <text class="mono" x="52" y="130" font-size="13" font-weight="700">software</text>
-    <text class="muted" x="52" y="154" font-size="11">behaviors, rules,</text>
-    <text class="muted" x="52" y="170" font-size="11">events, types</text>
+    <text class="mono" x="52" y="130" font-size="13" font-weight="700">gsd</text>
+    <text class="muted" x="52" y="154" font-size="11">requirements,</text>
+    <text class="muted" x="52" y="170" font-size="11">milestones, phases</text>
     <rect class="peg" x="92" y="192" width="22" height="12" rx="2"/>
   </g>
   <g class="drop k2">
     <rect class="blk" x="175" y="100" width="125" height="92" rx="10"/>
     <rect x="175" y="100" width="125" height="6" rx="3" fill="var(--c2)"/>
-    <text class="mono" x="187" y="130" font-size="13" font-weight="700">product</text>
-    <text class="muted" x="187" y="154" font-size="11">features, personas,</text>
-    <text class="muted" x="187" y="170" font-size="11">journeys, releases</text>
+    <text class="mono" x="187" y="130" font-size="13" font-weight="700">code facts</text>
+    <text class="muted" x="187" y="154" font-size="11">packages, items,</text>
+    <text class="muted" x="187" y="170" font-size="11">tests, coverage</text>
     <rect class="peg" x="227" y="192" width="22" height="12" rx="2"/>
   </g>
   <g class="drop k3">
     <rect class="blk" x="310" y="100" width="125" height="92" rx="10"/>
     <rect x="310" y="100" width="125" height="6" rx="3" fill="var(--c3)"/>
-    <text class="mono" x="322" y="130" font-size="13" font-weight="700">governance</text>
-    <text class="muted" x="322" y="154" font-size="11">decisions,</text>
-    <text class="muted" x="322" y="170" font-size="11">constraints, risks</text>
+    <text class="mono" x="322" y="130" font-size="13" font-weight="700">Rust packs</text>
+    <text class="muted" x="322" y="154" font-size="11">cargo, nextest,</text>
+    <text class="muted" x="322" y="170" font-size="11">clippy, llvm-cov</text>
     <rect class="peg" x="362" y="192" width="22" height="12" rx="2"/>
   </g>
   <g class="drop k4">
     <rect class="blk" x="445" y="100" width="125" height="92" rx="10"/>
     <rect x="445" y="100" width="125" height="6" rx="3" fill="var(--c4)"/>
-    <text class="mono" x="457" y="130" font-size="13" font-weight="700">formal</text>
-    <text class="muted" x="457" y="154" font-size="11">claims an SMT</text>
-    <text class="muted" x="457" y="170" font-size="11">solver proves</text>
+    <text class="mono" x="457" y="130" font-size="13" font-weight="700">JavaScript</text>
+    <text class="muted" x="457" y="154" font-size="11">vitest, jest,</text>
+    <text class="muted" x="457" y="170" font-size="11">node test, ESLint</text>
     <rect class="peg" x="497" y="192" width="22" height="12" rx="2"/>
   </g>
   <g class="drop k5">
     <rect class="blk" x="580" y="100" width="125" height="92" rx="10"/>
     <rect x="580" y="100" width="125" height="6" rx="3" fill="var(--c5)"/>
-    <text class="mono" x="592" y="130" font-size="13" font-weight="700">test runners</text>
-    <text class="muted" x="592" y="154" font-size="11">cargo test, vitest:</text>
-    <text class="muted" x="592" y="170" font-size="11">what proves what</text>
+    <text class="mono" x="592" y="130" font-size="13" font-weight="700">value checks</text>
+    <text class="muted" x="592" y="154" font-size="11">files, digests,</text>
+    <text class="muted" x="592" y="170" font-size="11">encodings</text>
     <rect class="peg" x="632" y="192" width="22" height="12" rx="2"/>
   </g>
   <g class="drop k6">
@@ -92,5 +92,5 @@
   <rect x="40" y="204" width="8" height="72" rx="4" fill="var(--forge)"/>
   <text x="66" y="236" font-size="16" font-weight="700">SpecForge core</text>
   <text class="muted" x="66" y="258" font-size="13">parses, links and checks · knows no domain · same verdict every time</text>
-  <text class="mono muted" x="820" y="246" font-size="12" text-anchor="end">specforge add @specforge/product</text>
+  <text class="mono muted" x="820" y="246" font-size="12" text-anchor="end">specforge add @code/core</text>
 </svg>

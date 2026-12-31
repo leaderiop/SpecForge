@@ -241,14 +241,15 @@ fn query_with_coverage_marks_each_node() {
         let document: Value = serde_json::from_str(&outcome.into_value_and_notices().0).unwrap();
         document["nodes"][0]["coverage_status"].clone()
     };
-    assert_eq!(status("login", true), "covered");
+    // A passing test proves nothing on the host (ADR 0394 D5).
+    assert_eq!(status("login", true), "uncovered");
     assert_eq!(status("logout", true), "uncovered");
     assert_eq!(status("login", false), Value::Null);
 }
 
 const COVERED_SOURCE: &str = "behavior login \"Login\" {\n  verify unit \"logs in\"\n}\n\nbehavior logout \"Logout\" {\n  verify unit \"logs out\"\n}\n";
 
-/// The `login`/`logout` project with `login`'s obligation proven.
+/// The `login`/`logout` project with a passing test recorded for `login`.
 fn covered() -> Assembled {
     let project = Assembled::over(registries(&["behavior"], &[])).source(COVERED_SOURCE);
     project.record_passing(&[("login", "logs in")]);
@@ -286,7 +287,7 @@ fn a_query_with_coverage_conforms_to_the_published_schema() {
             "{format:?}"
         );
         assert_eq!(
-            document["nodes"][0]["coverage_status"], "covered",
+            document["nodes"][0]["coverage_status"], "uncovered",
             "{format:?}"
         );
     }
@@ -296,7 +297,7 @@ fn a_query_with_coverage_conforms_to_the_published_schema() {
 fn a_query_with_coverage_is_the_export_with_one_key_per_node() {
     let project = covered();
     for format in [Format::Graph, Format::Context, Format::Brief] {
-        for (entity, status) in [("login", "covered"), ("logout", "uncovered")] {
+        for (entity, status) in [("login", "uncovered"), ("logout", "uncovered")] {
             let without = queried(&project, entity, format, false);
             let with = queried(&project, entity, format, true)
                 .replace(&format!(",\"coverage_status\":\"{status}\""), "");
@@ -306,7 +307,7 @@ fn a_query_with_coverage_is_the_export_with_one_key_per_node() {
 }
 
 #[specforge_test(requirement = "FEATURE-001")]
-fn an_unknown_entity_is_refused_before_the_report_is_read() {
+fn a_query_with_coverage_reads_no_report() {
     let project = Assembled::over(registries(&["behavior"], &[])).source(COVERED_SOURCE);
     std::fs::write(project.root().join("specforge-report.json"), "{").unwrap();
     let ask = |entity_id| {
@@ -318,15 +319,14 @@ fn an_unknown_entity_is_refused_before_the_report_is_read() {
                 ..QueryRequest::default()
             },
         )
-        .unwrap_err()
     };
-    let unknown = ask("logn");
+    let unknown = ask("logn").unwrap_err();
     assert_eq!(unknown.error.code, "E003");
     assert_eq!(
         unknown.error.suggestion.as_deref(),
         Some("did you mean 'login'?")
     );
-    assert_eq!(ask("login").error.code, "E045");
+    assert!(ask("login").is_ok(), "the unusable report is never read");
 }
 
 #[specforge_test(requirement = "FEATURE-001")]
@@ -559,85 +559,94 @@ fn query_states_which_field_a_refusal_is_about() {
 /// The end-to-end query tests, which `specforge-cli` ran through the binary: the same requests, over a compiled
 /// project.
 mod compiled {
-    use crate::compiled_support::{built, published, queried, query_document, specs};
+    use crate::compiled_support::{built_on_gsd, published, queried, query_document, specs};
     use specforge_ops::read::export::Format;
     use specforge_ops::read::query::QueryRequest;
     use specforge_test_macros::test as specforge_test;
-    // --- Query depth tests, over a compiled project ---
+    // --- Query depth tests, over specs::PHASE_CHAIN under @gsd/core (root phase 02) ---
+
+    /// The sorted node ids of a query from `id`.
+    fn ids_of(parsed: &serde_json::Value) -> Vec<String> {
+        let mut ids: Vec<String> = parsed["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|n| n["id"].as_str().unwrap().to_string())
+            .collect();
+        ids.sort();
+        ids
+    }
 
     #[specforge_test(requirement = "FEATURE-001")]
     fn query_depth_0_returns_only_root() {
-        let (_project, compiled) = built(&[("main.spec", specs::DEEP_CHAIN)]);
+        let (_project, compiled) = built_on_gsd(&[("main.spec", specs::PHASE_CHAIN)]);
 
-        let parsed = query_document(&compiled, "beh_middle", Some(0), &[]);
-        let nodes = parsed["nodes"].as_array().unwrap();
-        assert_eq!(nodes.len(), 1, "depth 0 should return only the root entity");
-        assert_eq!(nodes[0]["id"], "beh_middle");
+        let parsed = query_document(&compiled, "02", Some(0), &[]);
+        assert_eq!(ids_of(&parsed), ["v1/02"], "depth 0 returns only the root");
     }
 
     #[specforge_test(requirement = "FEATURE-001")]
     fn query_depth_0_edges_behavior() {
-        let (_project, compiled) = built(&[("main.spec", specs::DEEP_CHAIN)]);
+        let (_project, compiled) = built_on_gsd(&[("main.spec", specs::PHASE_CHAIN)]);
 
-        let parsed = query_document(&compiled, "beh_middle", Some(0), &[]);
+        let parsed = query_document(&compiled, "02", Some(0), &[]);
         let edges = parsed["edges"].as_array().unwrap();
         // With only one node, no edges can survive (both endpoints must be present)
         assert_eq!(edges.len(), 0, "depth 0 single node should have no edges");
+        assert_eq!(
+            query_document(&compiled, "02", Some(1), &[])["edges"]
+                .as_array()
+                .unwrap()
+                .len(),
+            3
+        );
     }
 
     #[specforge_test(requirement = "FEATURE-001")]
     fn query_multiple_kind_filters() {
-        let (_project, compiled) = built(&[("main.spec", specs::DEEP_CHAIN)]);
+        let (_project, compiled) = built_on_gsd(&[("main.spec", specs::PHASE_CHAIN)]);
 
-        let parsed = query_document(&compiled, "beh_middle", Some(2), &["behavior", "invariant"]);
-        let nodes = parsed["nodes"].as_array().unwrap();
-
-        let kinds: Vec<&str> = nodes.iter().map(|n| n["kind"].as_str().unwrap()).collect();
-        for kind in &kinds {
-            assert!(
-                *kind == "behavior" || *kind == "invariant",
-                "all nodes should be behavior or invariant, got '{}'",
-                kind
-            );
-        }
-        assert!(nodes.len() >= 2, "should include at least root + inv_deep");
+        let parsed = query_document(&compiled, "02", Some(2), &["phase", "requirement"]);
+        // Unfiltered, depth 2 also reaches the milestone.
+        assert_eq!(ids_of(&parsed), ["CHAIN-01", "v1/01", "v1/02"], "{parsed}");
+        let unfiltered = query_document(&compiled, "02", Some(2), &[]);
+        assert_eq!(ids_of(&unfiltered), ["CHAIN-01", "v1", "v1/01", "v1/02"]);
     }
 
     #[specforge_test(requirement = "FEATURE-001")]
     fn query_kind_filter_no_match_returns_root_only() {
-        let (_project, compiled) = built(&[("main.spec", specs::DEEP_CHAIN)]);
+        let (_project, compiled) = built_on_gsd(&[("main.spec", specs::PHASE_CHAIN)]);
 
-        let parsed = query_document(&compiled, "beh_middle", Some(2), &["nonexistent_kind"]);
-        let nodes = parsed["nodes"].as_array().unwrap();
-        assert_eq!(
-            nodes.len(),
-            1,
-            "only root should survive when kind filter matches nothing"
-        );
-        assert_eq!(nodes[0]["id"], "beh_middle");
+        let parsed = query_document(&compiled, "02", Some(2), &["nonexistent_kind"]);
+        assert_eq!(ids_of(&parsed), ["v1/02"], "only the root survives");
     }
 
     #[specforge_test(requirement = "FEATURE-001")]
     fn query_kind_filter_prunes_edges() {
-        let (_project, compiled) = built(&[("main.spec", specs::DEEP_CHAIN)]);
+        let (_project, compiled) = built_on_gsd(&[("main.spec", specs::PHASE_CHAIN)]);
 
-        // Query with kind=behavior should prune edges to non-behavior nodes
-        let parsed = query_document(&compiled, "beh_middle", Some(3), &["behavior"]);
+        // Query with kind=phase should prune edges to non-phase nodes
+        let parsed = query_document(&compiled, "02", Some(3), &["phase"]);
         let nodes = parsed["nodes"].as_array().unwrap();
         let edges = parsed["edges"].as_array().unwrap();
 
         let node_ids: Vec<&str> = nodes.iter().map(|n| n["id"].as_str().unwrap()).collect();
 
-        // Unfiltered, depth 3 reaches feat_root and inv_deep; --kind=behavior
-        // keeps only behaviors.
-        assert_eq!(node_ids, ["beh_middle"], "{parsed}");
+        // Unfiltered, depth 3 reaches the milestone and the requirement too; --kind=phase keeps only phases, and
+        // the one edge between them.
+        assert_eq!(ids_of(&parsed), ["v1/01", "v1/02"], "{parsed}");
         for node in nodes {
-            assert_eq!(node["kind"], "behavior", "{node}");
+            assert_eq!(node["kind"], "phase", "{node}");
         }
-        assert!(edges.is_empty(), "edges to filtered-out nodes are pruned");
-        let unfiltered = query_document(&compiled, "beh_middle", Some(3), &[]);
-        assert_eq!(unfiltered["nodes"].as_array().unwrap().len(), 3);
-        assert_eq!(unfiltered["edges"].as_array().unwrap().len(), 2);
+        assert_eq!(
+            edges.len(),
+            1,
+            "edges to filtered-out nodes are pruned: {parsed}"
+        );
+        assert_eq!(edges[0]["label"], "depends_on");
+        let unfiltered = query_document(&compiled, "02", Some(3), &[]);
+        assert_eq!(unfiltered["nodes"].as_array().unwrap().len(), 4);
+        assert_eq!(unfiltered["edges"].as_array().unwrap().len(), 4);
 
         // Every edge endpoint must reference an existing node
         for edge in edges {
@@ -645,31 +654,27 @@ mod compiled {
             let target = edge["target"].as_str().unwrap();
             assert!(
                 node_ids.contains(&source),
-                "edge source '{}' not in filtered nodes {:?}",
-                source,
-                node_ids
+                "edge source '{source}' not in {node_ids:?}"
             );
             assert!(
                 node_ids.contains(&target),
-                "edge target '{}' not in filtered nodes {:?}",
-                target,
-                node_ids
+                "edge target '{target}' not in {node_ids:?}"
             );
         }
     }
 
     #[specforge_test(requirement = "FEATURE-001")]
     fn query_reports_an_unknown_kind() {
-        let (_project, compiled) = built(&[("main.spec", specs::DEEP_CHAIN)]);
+        let (_project, compiled) = built_on_gsd(&[("main.spec", specs::PHASE_CHAIN)]);
 
-        // The notice is the command's stderr; the document is the behavior-only
+        // The notice is the command's stderr; the document is the phase-only
         // query, unchanged by it.
         let outcome = queried(
             &compiled,
             &QueryRequest {
-                entity_id: "beh_middle",
+                entity_id: "02",
                 depth: None,
-                kinds: vec!["behaviour", "behavior"],
+                kinds: vec!["phaze", "phase"],
                 ..Default::default()
             },
         )
@@ -681,47 +686,43 @@ mod compiled {
             .collect();
         assert_eq!(
             stderr,
-            "info[I020]: unknown entity kind 'behaviour'\n  = help: did you mean 'behavior'?\n"
+            "info[I020]: unknown entity kind 'phaze'\n  = help: did you mean 'phase'?\n"
         );
         let parsed: serde_json::Value = serde_json::from_str(&document).unwrap();
-        let ids: Vec<&str> = parsed["nodes"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|n| n["id"].as_str().unwrap())
-            .collect();
-        assert_eq!(ids, ["beh_middle"], "{parsed}");
+        assert_eq!(ids_of(&parsed), ["v1/01", "v1/02"], "{parsed}");
     }
 
     #[specforge_test(requirement = "FEATURE-001")]
     fn query_isolated_entity_depth_1() {
-        let spec = format!("{}\n{}", specs::DEEP_CHAIN, specs::ISOLATED);
-        let (_project, compiled) = built(&[("main.spec", &spec)]);
-        let query = |id: &str| {
-            let parsed = query_document(&compiled, id, Some(1), &[]);
-            let mut ids: Vec<String> = parsed["nodes"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|n| n["id"].as_str().unwrap().to_string())
-                .collect();
-            ids.sort();
-            ids
-        };
+        let spec = format!("{}\n{}", specs::PHASE_CHAIN, specs::LONE);
+        let (_project, compiled) = built_on_gsd(&[("main.spec", &spec)]);
+        let query = |id: &str| ids_of(&query_document(&compiled, id, Some(1), &[]));
 
-        // inv_deep's one neighbor is beh_middle; feat_root is two hops away.
-        assert_eq!(query("inv_deep"), ["beh_middle", "inv_deep"]);
-        // beh_middle neighbors both feat_root and inv_deep.
-        assert_eq!(query("beh_middle"), ["beh_middle", "feat_root", "inv_deep"]);
+        // CHAIN-01's one neighbor is phase 01; phase 02 is two hops away.
+        assert_eq!(query("CHAIN-01"), ["CHAIN-01", "v1/01"]);
+        // 02 neighbors both 01 and the milestone.
+        assert_eq!(query("02"), ["v1", "v1/01", "v1/02"]);
         // An isolated node has no neighbors.
-        assert_eq!(query("isolated_node"), ["isolated_node"]);
+        assert_eq!(query("lone"), ["lone"]);
+        assert_eq!(query("stray"), ["stray"]);
     }
 
     #[specforge_test(requirement = "INVARIANT-054")]
     fn query_handles_cycles() {
-        let (_project, compiled) = built(&[("main.spec", specs::CYCLE)]);
+        let (_project, compiled) = built_on_gsd(&[("main.spec", specs::PHASE_CYCLE)]);
+        // The cycle is one (positive control): W061 names its three phases in order.
+        let w061: Vec<String> = compiled
+            .diagnostics()
+            .into_iter()
+            .filter(|d| d.code == "W061")
+            .map(|d| d.message.into())
+            .collect();
+        assert_eq!(
+            w061,
+            ["reference cycle detected: v1/01 -> v1/02 -> v1/03 -> v1/01"]
+        );
 
-        let parsed = query_document(&compiled, "cycle_a", Some(10), &[]);
+        let parsed = query_document(&compiled, "01", Some(10), &[]);
         let nodes = parsed["nodes"].as_array().unwrap();
 
         // Should contain all cycle nodes without duplicates
@@ -734,30 +735,25 @@ mod compiled {
         );
         assert_eq!(
             unique,
-            std::collections::BTreeSet::from(["cycle_a", "cycle_b", "cycle_c"]),
+            std::collections::BTreeSet::from(["v1", "v1/01", "v1/02", "v1/03"]),
             "every node reachable around the cycle is visited"
         );
     }
 
     #[specforge_test(requirement = "FEATURE-001")]
     fn query_large_depth_on_small_graph() {
-        let (_project, compiled) = built(&[("main.spec", specs::DEEP_CHAIN)]);
+        let (_project, compiled) = built_on_gsd(&[("main.spec", specs::PHASE_CHAIN)]);
 
-        let parsed = query_document(&compiled, "beh_middle", Some(100), &[]);
-        let nodes = parsed["nodes"].as_array().unwrap();
-        // Should get all connected nodes (beh_middle + feat_root + inv_deep, maybe typ_leaf if connected)
-        assert!(
-            nodes.len() >= 3,
-            "depth 100 on 4-node graph should return all connected nodes, got {}",
-            nodes.len()
-        );
+        // Every connected node (not the unlinked decision).
+        let parsed = query_document(&compiled, "02", Some(100), &[]);
+        assert_eq!(ids_of(&parsed), ["CHAIN-01", "v1", "v1/01", "v1/02"]);
     }
 
     #[specforge_test(requirement = "FEATURE-001")]
     fn query_output_has_schema_version() {
-        let (_project, compiled) = built(&[("main.spec", specs::ISOLATED)]);
+        let (_project, compiled) = built_on_gsd(&[("main.spec", specs::LONE)]);
 
-        let parsed = query_document(&compiled, "isolated_node", Some(0), &[]);
+        let parsed = query_document(&compiled, "lone", Some(0), &[]);
         assert!(
             parsed["schema_version"].is_string(),
             "query output must include schema_version field"
@@ -766,9 +762,9 @@ mod compiled {
 
     #[specforge_test(requirement = "FEATURE-001")]
     fn query_nodes_have_required_fields() {
-        let (_project, compiled) = built(&[("main.spec", specs::DEEP_CHAIN)]);
+        let (_project, compiled) = built_on_gsd(&[("main.spec", specs::PHASE_CHAIN)]);
 
-        let parsed = query_document(&compiled, "beh_middle", Some(2), &[]);
+        let parsed = query_document(&compiled, "02", Some(2), &[]);
 
         // The Graph Protocol shape, as the published schema declares it for a
         // node and an edge (`specforge schema --publish`).
@@ -791,11 +787,11 @@ mod compiled {
         );
         let nodes = parsed["nodes"].as_array().unwrap();
         let edges = parsed["edges"].as_array().unwrap();
-        assert_eq!(nodes.len(), 3, "{parsed}");
-        assert_eq!(edges.len(), 2, "{parsed}");
-        let beh = nodes.iter().find(|n| n["id"] == "beh_middle").unwrap();
-        assert_eq!(beh["kind"], "behavior");
-        assert_eq!(beh["title"], "Behavior Middle");
-        assert_eq!(beh["fields"]["contract"], "The system MUST validate");
+        assert_eq!(nodes.len(), 4, "{parsed}");
+        assert_eq!(edges.len(), 4, "{parsed}");
+        let top = nodes.iter().find(|n| n["id"] == "v1/02").unwrap();
+        assert_eq!(top["kind"], "phase");
+        assert_eq!(top["title"], "Top");
+        assert_eq!(top["fields"]["goal"], "The top lands on the base");
     }
 }

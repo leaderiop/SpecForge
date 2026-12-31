@@ -22,12 +22,12 @@ fn plain_project() -> TempDir {
     fs::create_dir_all(dir.path().join("spec")).unwrap();
     fs::write(
         dir.path().join("specforge.json"),
-        r#"{"name":"p","version":"0.1.0","extensions":["@specforge/software"]}"#,
+        r#"{"name":"p","version":"0.1.0","extensions":["@specforge/checks","@gsd/core"]}"#,
     )
     .unwrap();
     fs::write(
         dir.path().join("spec/main.spec"),
-        "behavior alpha \"Alpha\" {\n  contract \"MUST work\"\n}\n",
+        "requirement alpha \"Alpha\" {\n  text \"The system MUST work\"\n  category \"c\"\n  tier v2\n}\n",
     )
     .unwrap();
     dir
@@ -38,7 +38,7 @@ fn old_project() -> TempDir {
     let dir = plain_project();
     fs::write(
         dir.path().join("spec/main.spec"),
-        "// specforge-format: 0.9\nbehavior alpha \"Alpha\" {\n}\n",
+        "// specforge-format: 0.9\nrequirement alpha \"Alpha\" {\n  text \"t\"\n  category \"c\"\n  tier v2\n}\n",
     )
     .unwrap();
     dir
@@ -80,7 +80,7 @@ fn format_fails_a_hard_linked_source_and_writes_neither_name() {
     let project = plain_project();
     let outside = TempDir::new().unwrap();
     let victim = outside.path().join("victim.txt");
-    let text = "behavior   alpha   \"Alpha\"   {\n}\n";
+    let text = "requirement   alpha   \"Alpha\"   {\n}\n";
     fs::write(&victim, text).unwrap();
     fs::remove_file(project.path().join("spec/main.spec")).unwrap();
     fs::hard_link(&victim, project.path().join("spec/main.spec")).unwrap();
@@ -104,7 +104,7 @@ fn rename_of_a_hard_linked_source_is_refused_and_writes_neither_name() {
     let project = plain_project();
     let outside = TempDir::new().unwrap();
     let victim = outside.path().join("victim.txt");
-    let text = "behavior alpha \"Alpha\" {\n  contract \"MUST work\"\n}\n";
+    let text = "requirement alpha \"Alpha\" {\n  text \"The system MUST work\"\n}\n";
     fs::write(&victim, text).unwrap();
     fs::remove_file(project.path().join("spec/main.spec")).unwrap();
     fs::hard_link(&victim, project.path().join("spec/main.spec")).unwrap();
@@ -138,16 +138,17 @@ fn init_replaces_a_hard_linked_gitignore() {
 
 #[cfg(unix)]
 #[specforge_test_macros::test(requirement = "INVARIANT-066")]
-fn collect_replaces_a_hard_linked_report() {
+fn collect_replaces_hard_linked_facts() {
+    use crate::operations_mgmt::RUST_TEST_FACTS;
     let project = crate::operations_mgmt::collect_project();
-    let (_outside, victim) = plant(project.path(), "specforge-report.json");
+    let (_outside, victim) = plant(project.path(), RUST_TEST_FACTS);
     let mut server = serve(project.path());
 
     let _ = call_tool(&mut server, "specforge.collect", json!({}));
 
     untouched(&victim);
-    let mine = fs::read_to_string(project.path().join("specforge-report.json")).unwrap();
-    assert!(mine.contains("alpha"), "{mine}");
+    let mine = fs::read_to_string(project.path().join(RUST_TEST_FACTS)).unwrap();
+    assert!(mine.contains("rust:adder#tests::adds"), "{mine}");
 }
 
 #[cfg(unix)]

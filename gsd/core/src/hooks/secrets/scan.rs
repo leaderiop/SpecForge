@@ -1,208 +1,90 @@
-//! Ported from gsd-core v1.19.0 hooks/gsd-secret-read-guard.js (`findSecretRead` and the scans it calls), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 hooks/gsd-secret-read-guard.js (`findSecretRead`, `findDebuggerCliSpawn` and the scans they call), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
-//! Which operand of which command of a shell line reads a secret file, and the spawn of the debugger as a CLI process.
-//! Anything that runs a nested script (`eval`, `sh -c`, `source <(…)`, `xargs`, `git -c alias.x=!…`, a piped `sh`)
-//! is scanned again, three levels deep.
-//!
-//! gsd-core v1.19.0 (#5627): the command word is found past each wrapper's own options (`WRAPPERS`). What stays
-//! open, as upstream says: a wrapper, or a wrapper option taking a separate value, the table does not list, and
-//! `env -S 'script'` (the split string is skipped as the option's value).
+//! One walk of a shell line finds both of the guard's verdicts: which operand of which command reads a secret file,
+//! and the spawn of the debugger as a CLI process. Each script is tokenized once and each command resolved once, and
+//! every command another one runs (`eval`, `sh -c`, `source <(…)`, a shell's input, a `${…}` default, a brace list, a
+//! pager or a git setting, `xargs`, `find -exec`, `watch`) is walked for both, so the two cannot read one command
+//! differently. Upstream runs a secret scan and then a spawn scan that reads fewer places
+//! (`[debugger-reads-rereaders]`). A nested script is walked three levels deep, and a deeper one is held as too nested
+//! (gsd-core v1.24.0 #6136); a command another program starts is judged as the command it is, on its launcher's input
+//! (`rereaders`, gsd-core v1.24.0 #6114). The command a segment's words run is found past its wrappers by `command`.
 
-use std::collections::BTreeMap;
-
+use super::ansi_c;
+use super::command::{Command, NON_READING, listed, resolve};
+use super::debugger;
+use super::feeds::{self, Input};
 use super::git::{name_only, scan_git_config};
-use super::names::{last_segment, names_secret};
-use super::shell::{Kind, Reading, Token, stopped, tokenize, with_reading};
+use super::inline;
+use super::names::{expand_operand_word, names_secret_operand};
+use super::params;
+use super::programs;
+use super::rereaders::{Rerun, Unread, hold, reruns, too_deep};
+use super::shell::{Kind, Token, stopped, tokenize};
+use super::startup;
+use super::written;
+use super::zsh_math;
 
-pub(super) const MAX_NESTING_DEPTH: usize = 3;
-
-/// What `resolve` steps over after a wrapper: `short` letters and `long` options that take a separate value word,
-/// leading `VAR=value` words (`assigns`) and positional `operands` (timeout's DURATION). From the man pages; a wrong
-/// entry fails open (the option's value becomes the command word).
-struct Wrapper {
-    short: &'static str,
-    long: &'static [&'static str],
-    assigns: bool,
-    operands: usize,
+/// What a walk of a command finds: the first secret file it reads, and the first debugger it launches while it looks
+/// for one. A read ends the walk, since it is the denial whatever else the command runs; a launch does not, since a
+/// read later in the line outranks it, as upstream's `scanBashReadings` ranks the secret scan first.
+#[derive(Debug, Default)]
+pub(super) struct Found {
+    pub read: Option<String>,
+    pub spawn: Option<String>,
+    /// Whether the walk looks for a launch: a reading the launch is not judged under reads for the secret alone.
+    spawns: bool,
 }
 
-const BARE: Wrapper = Wrapper {
-    short: "",
-    long: &[],
-    assigns: false,
-    operands: 0,
-};
-const WRAPPERS: [(&str, Wrapper); 11] = [
-    (
-        "sudo",
-        Wrapper {
-            short: "CDghpRrTtUu",
-            long: &[
-                "--close-from",
-                "--chdir",
-                "--group",
-                "--host",
-                "--prompt",
-                "--chroot",
-                "--role",
-                "--command-timeout",
-                "--type",
-                "--other-user",
-                "--user",
-            ],
-            ..BARE
-        },
-    ),
-    (
-        "doas",
-        Wrapper {
-            short: "Cu",
-            ..BARE
-        },
-    ),
-    (
-        "env",
-        Wrapper {
-            short: "uCSaP",
-            long: &["--unset", "--chdir", "--split-string", "--argv0"],
-            assigns: true,
-            ..BARE
-        },
-    ),
-    (
-        "nice",
-        Wrapper {
-            short: "n",
-            long: &["--adjustment"],
-            ..BARE
-        },
-    ),
-    ("nohup", BARE),
-    ("command", BARE),
-    (
-        "time",
-        Wrapper {
-            short: "fo",
-            long: &["--format", "--output"],
-            ..BARE
-        },
-    ),
-    (
-        "timeout",
-        Wrapper {
-            short: "sk",
-            long: &["--signal", "--kill-after"],
-            operands: 1,
-            ..BARE
-        },
-    ),
-    (
-        "stdbuf",
-        Wrapper {
-            short: "ioe",
-            long: &["--input", "--output", "--error"],
-            ..BARE
-        },
-    ),
-    ("setsid", BARE),
-    ("exec", Wrapper { short: "a", ..BARE }),
-];
-const NON_READING: [&str; 16] = [
-    "test", "[", "[[", "ls", "stat", "touch", "rm", "chmod", "chown", "mkdir", "basename",
-    "dirname", "realpath", "file", "echo", "printf",
-];
-pub(super) const SHELL_INTERPRETERS: [&str; 6] = ["bash", "sh", "zsh", "dash", "ksh", "su"];
-const SHELL_VALUE_FLAGS: [&str; 6] = ["-o", "-O", "+o", "+O", "--rcfile", "--init-file"];
-const XARGS_VALUE_FLAGS: [&str; 10] = ["-n", "-I", "-i", "-L", "-l", "-P", "-s", "-d", "-E", "-a"];
-
-fn is_assignment(text: &str) -> bool {
-    let Some((name, _)) = text.split_once('=') else {
-        return false;
-    };
-    name.chars()
-        .next()
-        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-}
-
-pub(super) fn is_dash_c(text: &str) -> bool {
-    text.len() >= 2
-        && text.starts_with('-')
-        && text.ends_with('c')
-        && text[1..].chars().all(|c| c.is_ascii_alphabetic())
-}
-
-/// A command word after its assignments and prefixes: its basename and its operands.
-pub(super) struct Command<'a> {
-    pub base: String,
-    pub operands: Vec<&'a Token>,
-}
-
-/// How many words the wrapper option `word` occupies: 2 when it takes a separate value word, else 1.
-fn option_width(word: &str, w: &Wrapper) -> usize {
-    if word.starts_with("--") {
-        // getopt_long accepts any unambiguous prefix (`--adj 5`).
-        let valued =
-            !word.contains('=') && word.len() > 2 && w.long.iter().any(|l| l.starts_with(word));
-        return if valued { 2 } else { 1 };
-    }
-    let valued = word
-        .char_indices()
-        .skip(1)
-        .find(|&(_, c)| w.short.contains(c));
-    // `-n5` carries its value; a valued letter last takes the next word.
-    1 + usize::from(valued.is_some_and(|(i, _)| i + 1 == word.len()))
-}
-
-/// The index of the first word after a wrapper's own options, assignments and operands (`-n 5`, `-i A=1`, `--`).
-fn skip_wrapper_args(words: &[&Token], start: usize, w: &Wrapper) -> usize {
-    let (mut idx, mut options_ended) = (start, false);
-    while let Some(word) = words.get(idx) {
-        let text = word.text.as_str();
-        if w.assigns && is_assignment(text) {
-            idx += 1;
-        } else if !options_ended && text == "--" {
-            options_ended = true;
-            idx += 1;
-        } else if !options_ended && text.len() > 1 && text.starts_with('-') {
-            idx += option_width(text, w);
-        } else {
-            break;
+impl Found {
+    pub(super) fn new(spawns: bool) -> Self {
+        Self {
+            spawns,
+            ..Self::default()
         }
     }
-    if w.operands == 0 {
-        return idx;
-    }
-    idx = (idx + w.operands).min(words.len());
-    // `timeout 5 -- cmd`: some getopt builds still accept `--` after DURATION.
-    idx + usize::from(words.get(idx).is_some_and(|t| t.text == "--"))
-}
 
-#[cfg(test)]
-thread_local! {
-    /// The words handed to `resolve` on this thread: a test bounds the wrapper walk's work by it (#5628).
-    pub(super) static RESOLVED_WORDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
+    /// Whether a read was found: nothing more needs walking.
+    pub(super) fn done(&self) -> bool {
+        self.read.is_some()
+    }
 
-pub(super) fn resolve<'a>(words: &[&'a Token]) -> Option<Command<'a>> {
-    #[cfg(test)]
-    RESOLVED_WORDS.with(|n| n.set(n.get() + words.len()));
-    let mut idx = 0;
-    while idx < words.len() && is_assignment(&words[idx].text) {
-        idx += 1;
+    /// Whether the walk still looks for a launch.
+    pub(super) fn seeks_spawn(&self) -> bool {
+        self.spawns && self.spawn.is_none()
     }
-    while let Some(word) = words.get(idx) {
-        let base = last_segment(&word.text).to_lowercase();
-        let Some((_, w)) = WRAPPERS.iter().find(|(name, _)| *name == base) else {
-            break;
-        };
-        idx = skip_wrapper_args(words, idx + 1, w);
+
+    /// Notes `hit` as the read, unless one is noted; whether there is one now.
+    pub(super) fn read(&mut self, hit: Option<String>) -> bool {
+        if self.read.is_none() {
+            self.read = hit;
+        }
+        self.done()
     }
-    let first = words.get(idx)?;
-    Some(Command {
-        base: last_segment(&first.text).to_lowercase(),
-        operands: words[idx + 1..].to_vec(),
-    })
+
+    /// Notes `hit` as the launch while the walk looks for one.
+    pub(super) fn launch(&mut self, hit: Option<String>) {
+        if self.seeks_spawn() {
+            self.spawn = hit;
+        }
+    }
+
+    /// Adds what a walk inside this one found; whether there is a read now.
+    pub(super) fn add(&mut self, inner: Found) -> bool {
+        self.launch(inner.spawn);
+        self.read(inner.read)
+    }
+
+    /// Walks a script `depth` scripts deep (a nested span's, a variable's, a git setting's), for the launch too while
+    /// this walk looks for one; whether it reads.
+    pub(super) fn script(&mut self, script: &str, depth: usize) -> bool {
+        let inner = walk(script, depth, self.seeks_spawn());
+        self.add(inner)
+    }
+
+    /// Notes the read of the file a value names (`operand_secret`); a file launches no debugger.
+    pub(super) fn file(&mut self, value: &str) -> bool {
+        self.read(operand_secret(value))
+    }
 }
 
 /// Whether an operand names a secret file: `@file`, `--opt=file`, and in a single-dash word (`-2if.env`) both the
@@ -212,234 +94,172 @@ pub(super) fn resolve<'a>(words: &[&'a Token]) -> Option<Command<'a>> {
 pub(super) fn operand_names_secret(text: &str) -> bool {
     let v = text.strip_prefix('@').unwrap_or(text);
     if v.starts_with("--") {
-        return names_secret(v.split_once('=').map_or(v, |(_, value)| value));
+        return names_secret_operand(v.split_once('=').map_or(v, |(_, value)| value));
     }
     let mut cs = v.chars();
     let (Some('-'), Some(second), Some(_)) = (cs.next(), cs.next(), cs.next()) else {
-        return names_secret(v);
+        return names_secret_operand(v);
     };
     if second == '-' {
-        return names_secret(v);
+        return names_secret_operand(v);
     }
-    if names_secret(&v[1 + second.len_utf8()..]) {
+    if names_secret_operand(&v[1 + second.len_utf8()..]) {
         return true;
     }
     // An ASCII run, so `end` is a char boundary.
     let end = 1 + v[1..].bytes().take_while(u8::is_ascii_alphanumeric).count();
-    if end > 2 && names_secret(&v[end..]) {
+    if end > 2 && names_secret_operand(&v[end..]) {
         return true;
     }
-    v.as_bytes().get(end) == Some(&b'=') && names_secret(&v[end + 1..])
+    v.as_bytes().get(end) == Some(&b'=') && names_secret_operand(&v[end + 1..])
 }
 
-/// What `echo` or `printf` would print: a script some shell may read from a pipe or a process substitution.
-fn reconstructed(words: &[&Token]) -> Option<String> {
-    let cmd = resolve(words)?;
-    let join = |ops: &[&Token]| {
-        ops.iter()
-            .map(|w| w.text.as_str())
-            .collect::<Vec<_>>()
-            .join(" ")
-    };
-    match cmd.base.as_str() {
-        "echo" => {
-            let skip = cmd
-                .operands
-                .iter()
-                .take_while(|w| {
-                    w.text.len() > 1
-                        && w.text.starts_with('-')
-                        && w.text[1..].chars().all(|c| "neE".contains(c))
-                })
-                .count();
-            Some(join(&cmd.operands[skip..]))
-        }
-        "printf" => Some(join(&cmd.operands)),
-        _ => None,
+/// The segments of a line, for the scans that look at the command before a pipe. Each segment's tokens are a run of
+/// one list ordered by segment, cut at `starts`; a segment's number counts the separators before it, so there are no
+/// more segments than the line has tokens.
+pub(super) struct Segments<'a> {
+    /// The words and redirection operators, by segment: segment `s`'s are `tokens[starts[s]..starts[s + 1]]`.
+    tokens: Vec<&'a Token>,
+    starts: Vec<usize>,
+    /// The heredoc bodies, cut the same way.
+    heredocs: Vec<&'a Token>,
+    heredoc_starts: Vec<usize>,
+    sep_after: Vec<Option<&'a str>>,
+}
+
+/// `tokens` in segment order, each segment's in line order, and where each segment's run starts (`last + 2` offsets).
+fn by_segment<'a>(
+    tokens: impl Iterator<Item = &'a Token>,
+    last: usize,
+) -> (Vec<&'a Token>, Vec<usize>) {
+    let mut list: Vec<&Token> = tokens.collect();
+    // stable, and linear on a line already in order
+    list.sort_by_key(|t| t.seg);
+    let mut starts = vec![0; last + 2];
+    for t in &list {
+        starts[t.seg + 1] += 1;
     }
+    for s in 1..starts.len() {
+        starts[s] += starts[s - 1];
+    }
+    (list, starts)
 }
 
-fn reconstructed_procsub(inner: &str) -> Option<String> {
-    let (tokens, _) = tokenize(inner);
-    let words: Vec<&Token> = tokens
-        .iter()
-        .take_while(|t| t.kind != Kind::Sep)
-        .filter(|t| t.kind == Kind::Word)
-        .collect();
-    reconstructed(&words)
-}
+impl<'a> Segments<'a> {
+    /// A line's tokens by segment, and the number of its last segment.
+    pub(super) fn of(tokens: &'a [Token]) -> (Self, usize) {
+        let last = tokens.iter().map(|t| t.seg).max().unwrap_or(0);
+        let mut sep_after = vec![None; last + 1];
+        for t in tokens.iter().filter(|t| t.kind == Kind::Sep) {
+            sep_after[t.seg] = Some(t.text.as_str());
+        }
+        let own = tokens
+            .iter()
+            .filter(|t| !matches!(t.kind, Kind::Sep | Kind::Heredoc));
+        let (list, starts) = by_segment(own, last);
+        let bodies = tokens.iter().filter(|t| t.kind == Kind::Heredoc);
+        let (heredocs, heredoc_starts) = by_segment(bodies, last);
+        let segs = Segments {
+            tokens: list,
+            starts,
+            heredocs,
+            heredoc_starts,
+            sep_after,
+        };
+        (segs, last)
+    }
 
-/// The segments of a line, for the scans that look at the command before a pipe.
-struct Segments<'a> {
-    by_seg: BTreeMap<usize, Vec<&'a Token>>,
-    sep_after: BTreeMap<usize, &'a str>,
-}
-
-impl Segments<'_> {
     /// `(operator, previous segment)` before segment `s`: the last non-grouping separator, and the nearest earlier
     /// segment that holds a word.
-    fn preceding(&self, s: usize) -> (Option<&str>, Option<usize>) {
-        let Some(prev) = (0..s).rev().find(|p| {
-            self.by_seg
-                .get(p)
-                .is_some_and(|ts| ts.iter().any(|t| t.kind == Kind::Word))
-        }) else {
+    pub(super) fn preceding(&self, s: usize) -> (Option<&str>, Option<usize>) {
+        let Some(prev) = (0..s)
+            .rev()
+            .find(|&p| self.tokens_of(p).iter().any(|t| t.kind == Kind::Word))
+        else {
             return (None, None);
         };
-        let op = (prev..s)
-            .filter_map(|q| self.sep_after.get(&q).copied())
-            .rfind(|t| !["(", ")", "{", "}"].contains(t));
+        let op = self
+            .sep_after
+            .get(prev..s)
+            .unwrap_or_default()
+            .iter()
+            .flatten()
+            .copied()
+            .rfind(|t| !matches!(t.as_bytes(), b"(" | b")" | b"{" | b"}"));
         (op, Some(prev))
     }
 
-    fn words_of(&self, seg: usize) -> Vec<&Token> {
-        self.by_seg
-            .get(&seg)
-            .map(|ts| {
-                ts.iter()
-                    .copied()
-                    .filter(|t| t.kind == Kind::Word)
-                    .collect()
-            })
-            .unwrap_or_default()
+    /// The tokens of segment `seg` but its heredoc bodies: words and redirection operators.
+    pub(super) fn tokens_of(&self, seg: usize) -> &[&Token] {
+        run(&self.tokens, &self.starts, seg)
+    }
+
+    /// The heredoc bodies segment `seg` opens.
+    pub(super) fn heredocs_of(&self, seg: usize) -> &[&Token] {
+        run(&self.heredocs, &self.heredoc_starts, seg)
+    }
+
+    pub(super) fn words_of(&self, seg: usize) -> Vec<&Token> {
+        self.tokens_of(seg)
+            .iter()
+            .copied()
+            .filter(|t| t.kind == Kind::Word)
+            .collect()
     }
 }
 
-fn scan_shell_interpreter(
-    operands: &[&Token],
-    heredocs: &[&Token],
-    here_strings: &[String],
-    s: usize,
-    segs: &Segments,
-    depth: usize,
-) -> Option<String> {
-    if let Some(c) = operands.iter().position(|w| is_dash_c(&w.text)) {
-        return operands
-            .get(c + 1)
-            .and_then(|script| find_secret_read(&script.text, depth + 1));
+/// Segment `seg`'s run of `list`, cut at `starts`; empty past the last segment.
+fn run<'l, 'a>(list: &'l [&'a Token], starts: &[usize], seg: usize) -> &'l [&'a Token] {
+    match (starts.get(seg), starts.get(seg + 1)) {
+        (Some(&a), Some(&b)) => &list[a..b],
+        _ => &[],
     }
-    let mut m = 0;
-    let mut file = None;
-    while m < operands.len() {
-        if SHELL_VALUE_FLAGS.contains(&operands[m].text.as_str()) {
-            m += 2;
-            continue;
-        }
-        if !operands[m].text.starts_with('-') {
-            file = Some(operands[m]);
-            break;
-        }
-        m += 1;
-    }
-    if let Some(f) = file {
-        return f
-            .procsub
-            .as_deref()
-            .and_then(reconstructed_procsub)
-            .and_then(|src| find_secret_read(&src, depth + 1));
-    }
-    for h in heredocs {
-        if let Some(hit) = find_secret_read(&h.text, depth + 1) {
-            return Some(hit);
-        }
-    }
-    for hs in here_strings {
-        if let Some(hit) = find_secret_read(hs, depth + 1) {
-            return Some(hit);
-        }
-    }
-    let (op, prev) = segs.preceding(s);
-    if matches!(op, Some("|" | "|&"))
-        && let Some(prev) = prev
-    {
-        return reconstructed(&segs.words_of(prev))
-            .and_then(|src| find_secret_read(&src, depth + 1));
-    }
-    None
 }
 
-fn scan_xargs(operands: &[&Token], s: usize, segs: &Segments, depth: usize) -> Option<String> {
-    let (mut arg_file, mut sub) = (false, None);
-    let mut m = 0;
-    while m < operands.len() {
-        let t = operands[m].text.as_str();
-        if t == "-a" || t == "--arg-file" {
-            arg_file = true;
-            m += 2;
-        } else if t.starts_with("--arg-file=") {
-            arg_file = true;
-            m += 1;
-        } else if XARGS_VALUE_FLAGS.contains(&t) {
-            m += 2;
-        } else if t.starts_with('-') {
-            m += 1;
-        } else {
-            sub = Some(m);
-            break;
-        }
+/// Walks `command`, `depth` scripts deep, as it is written, under each reading of its dollar-quoting when it holds some
+/// (`ansi_c::each_shell`): for its read and, when `spawns`, its launch. The readers' character budget is charged once
+/// per verdict the walk judges (`zsh_math::per_verdict`).
+pub(super) fn walk(command: &str, depth: usize, spawns: bool) -> Found {
+    let mut found = Found::new(spawns);
+    if stopped() || too_deep(command, depth) {
+        return found;
     }
-    let sub = sub?;
-    let sub_base = last_segment(&operands[sub].text).to_lowercase();
-    if SHELL_INTERPRETERS.contains(&sub_base.as_str())
-        && let Some(hit) = scan_shell_interpreter(&operands[sub + 1..], &[], &[], s, segs, depth)
-    {
-        return Some(hit);
-    }
-    if arg_file || NON_READING.contains(&sub_base.as_str()) {
-        return None;
-    }
-    let (op, prev) = segs.preceding(s);
-    if !matches!(op, Some("|" | "|&")) {
-        return None;
-    }
-    let prev_cmd = resolve(&segs.words_of(prev?))?;
-    prev_cmd
-        .operands
-        .iter()
-        .find(|w| operand_names_secret(&w.text))
-        .map(|w| w.text.clone())
+    zsh_math::per_verdict(1 + usize::from(spawns), || {
+        ansi_c::each_shell(command, || {
+            // the line's writes are forgotten when it is the whole line (`written`)
+            if depth == 0 {
+                written::reset();
+            }
+            scan_command(command, depth, &mut found);
+            found.done().then_some(())
+        })
+    });
+    found
 }
 
-/// The first secret file `command` reads, as it is written.
-pub(super) fn find_secret_read(command: &str, depth: usize) -> Option<String> {
-    if stopped() {
-        return None;
-    }
+/// One reading of `walk`.
+fn scan_command(command: &str, depth: usize, found: &mut Found) {
     let (tokens, nested) = tokenize(command);
     if stopped() {
-        return None;
+        return;
     }
-    if depth < MAX_NESTING_DEPTH {
-        for sub in &nested {
-            if let Some(hit) = find_secret_read(sub, depth + 1) {
-                return Some(hit);
-            }
+    for sub in &nested {
+        if found.script(sub, depth + 1) {
+            return;
         }
     }
-    let mut segs = Segments {
-        by_seg: BTreeMap::new(),
-        sep_after: BTreeMap::new(),
-    };
-    let mut heredocs: BTreeMap<usize, Vec<&Token>> = BTreeMap::new();
-    let mut max_seg = 0;
-    for t in &tokens {
-        max_seg = max_seg.max(t.seg);
-        match t.kind {
-            Kind::Sep => {
-                segs.sep_after.insert(t.seg, t.text.as_str());
-            }
-            Kind::Heredoc => heredocs.entry(t.seg).or_default().push(t),
-            _ => segs.by_seg.entry(t.seg).or_default().push(t),
-        }
-    }
+    let (segs, max_seg) = Segments::of(&tokens);
+    let mut words = Vec::new();
     for s in 0..=max_seg {
         if stopped() {
-            return None;
+            return;
         }
-        let Some(seg_tokens) = segs.by_seg.get(&s) else {
+        let seg_tokens = segs.tokens_of(s);
+        if seg_tokens.is_empty() {
             continue;
-        };
-        let (mut words, mut here_strings) = (Vec::new(), Vec::new());
+        }
+        words.clear();
+        let mut here_strings = Vec::new();
         let mut k = 0;
         while k < seg_tokens.len() {
             let t = seg_tokens[k];
@@ -450,97 +270,242 @@ pub(super) fn find_secret_read(command: &str, depth: usize) -> Option<String> {
                 && let Some(target) = seg_tokens.get(k).filter(|n| n.kind == Kind::Word)
             {
                 k += 1;
-                if t.text.ends_with("<<<") {
-                    here_strings.push(target.text.clone());
-                } else if t.read && names_secret(&target.text) {
-                    return Some(target.text.clone());
+                let fed = target
+                    .procsub
+                    .as_deref()
+                    .filter(|_| matches!(t.text.as_str(), "<" | "0<"))
+                    .and_then(feeds::procsub_printed);
+                let read = if t.text.ends_with("<<<") {
+                    here_strings.push(target.text.to_string());
+                    None
+                } else if let Some(texts) = fed.or_else(|| {
+                    // a `<` from a file the line wrote feeds its text (`written`)
+                    matches!(t.text.as_str(), "<" | "0<")
+                        .then(|| written::known(&target.text))
+                        .flatten()
+                }) {
+                    // a `<` from a process substitution feeds stdin what it prints, as a here-string does
+                    here_strings.extend(texts);
+                    None
+                } else if t.read
+                    && (names_secret_operand(&target.text)
+                        || params::matching(&target.text, names_secret_operand).is_some())
+                {
+                    // the denial names the word as written, as upstream's does (#6132)
+                    Some(target.text.to_string())
+                } else if t.read {
+                    braced(target).into_iter().find(|w| names_secret_operand(w))
+                } else {
+                    None
+                };
+                if found.read(read) {
+                    return;
                 }
             }
         }
-        let Some(cmd) = resolve(&words) else {
+        // a word that sets a variable a shell or git reads as a file, or runs, wherever it stands (`startup`)
+        if words
+            .iter()
+            .any(|w| startup::assigned_read(w, depth, found))
+        {
+            return;
+        }
+        let mut split = Vec::new();
+        let Some(cmd) = resolve(&words, &mut split) else {
+            written::record(seg_tokens, &words, None, s, &segs);
             continue;
         };
-        let operands = &cmd.operands;
-        let base = cmd.base.as_str();
-        if base == "eval" {
-            if depth < MAX_NESTING_DEPTH {
-                let script = operands
-                    .iter()
-                    .map(|w| w.text.as_str())
-                    .collect::<Vec<_>>()
-                    .join(" ");
-                if let Some(hit) = find_secret_read(&script, depth + 1) {
-                    return Some(hit);
-                }
-            }
-            continue;
+        if cmd
+            .assigns
+            .iter()
+            .any(|w| startup::assigned_read(w, depth, found))
+        {
+            return;
         }
-        if base == "source" || base == "." {
-            for w in operands {
-                if let Some(inner) = &w.procsub {
-                    if depth < MAX_NESTING_DEPTH
-                        && let Some(src) = reconstructed_procsub(inner)
-                        && let Some(hit) = find_secret_read(&src, depth + 1)
-                    {
-                        return Some(hit);
-                    }
-                } else if operand_names_secret(&w.text) {
-                    return Some(w.text.clone());
-                }
-            }
-            continue;
+        let input = Input {
+            heredocs: segs.heredocs_of(s),
+            here_strings: &here_strings,
+        };
+        if judge_command(&cmd, input, s, &segs, depth, 0, found)
+            || judge_word_defaults(&cmd, input, s, &segs, depth, found)
+            || judge_word_braces(&cmd, input, s, &segs, depth, found)
+        {
+            return;
         }
-        if depth < MAX_NESTING_DEPTH {
-            let hit = if base == "xargs" {
-                scan_xargs(operands, s, &segs, depth)
-            } else {
-                None
-            };
-            let hit = hit.or_else(|| {
-                if SHELL_INTERPRETERS.contains(&base) {
-                    let here = heredocs.get(&s).map(Vec::as_slice).unwrap_or_default();
-                    scan_shell_interpreter(operands, here, &here_strings, s, &segs, depth)
-                } else {
-                    None
-                }
-            });
-            let hit = hit.or_else(|| {
-                if base == "git" || base == "git.exe" {
-                    scan_git_config(operands, depth)
-                } else {
-                    None
-                }
-            });
-            if hit.is_some() {
-                return hit;
-            }
-        }
-        if NON_READING.contains(&base) {
-            continue;
-        }
-        let exempt = name_only(base, operands);
-        for (k, o) in operands.iter().enumerate() {
-            if !exempt.contains(&k) && operand_names_secret(&o.text) {
-                return Some(o.text.clone());
-            }
-        }
+        written::record(seg_tokens, &words, Some(&cmd), s, &segs);
     }
-    None
 }
 
-/// The same scan under the other readings of a heredoc (#5513): bash 3.2's `$( )` span, then the earlier tag
-/// reading. Only a command that opens a heredoc can read differently, so any other is not scanned again.
-pub(super) fn find_secret_read_under_other_readings(command: &str) -> Option<String> {
-    if !command.contains("<<") {
-        return None;
+/// What `cmd` runs when its command word's `${…}` defaults expand (#6132): `${x:-cat} .env` runs cat, and
+/// `${x:-/bin/sh -c 'cat .env'}` a shell, so each variant is split into the words it holds, put before the operands,
+/// and judged as the command it makes. Whether it reads.
+fn judge_word_defaults(
+    cmd: &Command,
+    input: Input,
+    s: usize,
+    segs: &Segments,
+    depth: usize,
+    found: &mut Found,
+) -> bool {
+    let found = std::cell::RefCell::new(found);
+    params::matching(&cmd.word.text, |variant| {
+        let (tokens, _) = tokenize(variant);
+        let mut words: Vec<&Token> = tokens.iter().filter(|t| t.kind == Kind::Word).collect();
+        words.extend(cmd.operands.iter().copied());
+        let found = &mut **found.borrow_mut();
+        resolve(&words, &mut Vec::new())
+            .is_some_and(|started| judge_command(&started, input, s, segs, depth, 0, found))
+    });
+    found.into_inner().done()
+}
+
+/// What `cmd` runs when its command word brace-expands to more than one word (`{cat,.env}` runs `cat .env`): the words
+/// are put before the operands and judged as the command they make. Whether it reads.
+fn judge_word_braces(
+    cmd: &Command,
+    input: Input,
+    s: usize,
+    segs: &Segments,
+    depth: usize,
+    found: &mut Found,
+) -> bool {
+    let words = braced(cmd.word);
+    if words.len() < 2 {
+        return false;
     }
-    [(false, true), (true, false)].into_iter().find_map(
-        |(bodies_skipped_in_spans, tags_as_words)| {
-            let r = Reading {
-                bodies_skipped_in_spans,
-                tags_as_words,
-            };
-            with_reading(r, || find_secret_read(command, 0))
-        },
-    )
+    let made: Vec<Token> = words
+        .into_iter()
+        .map(|w| Token::split_word(w, cmd.word.seg, cmd.word.split))
+        .collect();
+    let mut all: Vec<&Token> = made.iter().collect();
+    all.extend(cmd.operands.iter().copied());
+    resolve(&all, &mut Vec::new())
+        .is_some_and(|started| judge_command(&started, input, s, segs, depth, 0, found))
+}
+
+/// The words `word` brace-expands to, when it holds an unquoted `{` (`Token::braces`): bash and zsh expand `{a,b}` and
+/// `{a..z}` before the command runs (`[operand-brace-expansion]`). Empty for any other word, and for one past what the
+/// expander reads, which holds the command as too complex.
+pub(super) fn braced(word: &Token) -> Vec<String> {
+    if !word.braces {
+        return Vec::new();
+    }
+    expand_operand_word(&word.text).unwrap_or_else(|| {
+        hold(Unread::Braces);
+        Vec::new()
+    })
+}
+
+/// The word, or the variant of its `${…}` defaults (#6132), by which an operand names a secret file.
+pub(super) fn operand_secret(text: &str) -> Option<String> {
+    if operand_names_secret(text) {
+        return Some(text.to_string());
+    }
+    params::matching(text, operand_names_secret)
+}
+
+/// What `cmd`, the command of segment `s`, reads and launches: what it runs again (`rereaders`), its script and names,
+/// an operand, an interpreter's program, and the `--agent` of `claude`. `launches` counts the commands that started it
+/// (a find action's `find`); a started command runs on its launcher's input (`find . -exec sh \; <<EOF`). Whether it
+/// reads.
+fn judge_command(
+    cmd: &Command,
+    input: Input,
+    s: usize,
+    segs: &Segments,
+    depth: usize,
+    launches: usize,
+    found: &mut Found,
+) -> bool {
+    let operands = &cmd.operands;
+    let base = &*cmd.base;
+    for run in reruns(cmd, launches) {
+        let read = match run {
+            Rerun::Script(script) => params::walk_with_defaults(&script, depth + 1, found),
+            Rerun::Program(text) => {
+                if found.seeks_spawn() {
+                    found.launch(inline::named_spawn(&text));
+                }
+                found.read(inline::named_read(&text))
+            }
+            Rerun::ShellInput(operands) => feeds::shell_input_texts(&operands, input, s, segs)
+                .iter()
+                .any(|src| params::walk_with_defaults(src, depth + 1, found)),
+            Rerun::Command(words) => resolve(&words, &mut Vec::new()).is_some_and(|started| {
+                judge_command(&started, input, s, segs, depth, launches + 1, found)
+            }),
+        };
+        if read {
+            return true;
+        }
+    }
+    if base == "source" || base == "." {
+        for w in operands {
+            let file = !feeds::is_stdin_path(&w.text) && w.procsub.is_none();
+            if (file && found.file(&w.text))
+                || feeds::sourced_texts(w, input, s, segs)
+                    .iter()
+                    .any(|src| params::walk_with_defaults(src, depth + 1, found))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+    if base == "eval" {
+        return false;
+    }
+    let read = match base.as_bytes() {
+        b"xargs" => feeds::xargs_input(operands, input, s, segs, depth, found),
+        b"git" | b"git.exe" => scan_git_config(operands, &cmd.assigns, depth, found),
+        _ => false,
+    };
+    if read || found.read(feeds::request_item(cmd)) {
+        return true;
+    }
+    // a file a sed script or an awk program reads (`programs`)
+    let program_read = programs::program(base, operands).and_then(|p| {
+        p.effects
+            .reads
+            .into_iter()
+            .find(|r| names_secret_operand(r))
+    });
+    if found.read(program_read) {
+        return true;
+    }
+    // an interpreter's inline or piped program (`inline`): the debugger it starts, and the file it names after the
+    // operand upstream reads whole
+    let programs: Vec<String> = if inline::is_interpreter(base) {
+        operands
+            .iter()
+            .map(|o| o.text.to_string())
+            .chain(feeds::input_texts(input, s, segs))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    if found.seeks_spawn() {
+        found.launch(programs.iter().find_map(|text| inline::named_spawn(text)));
+    }
+    if found.seeks_spawn() && (base == "claude" || base == "claude.exe") {
+        found.launch(debugger::launched(operands));
+    }
+    if listed(&NON_READING, base) {
+        return false;
+    }
+    let exempt = name_only(base, operands);
+    let operand = operands.iter().enumerate().find_map(|(k, o)| {
+        // a name's first expansion is the name; any word its braces add after it is an operand (`grep {x,.env} f`)
+        let name = exempt.contains(&k);
+        (!name)
+            .then(|| operand_secret(&o.text))
+            .flatten()
+            .or_else(|| {
+                braced(o)
+                    .iter()
+                    .skip(usize::from(name))
+                    .find_map(|w| operand_secret(w))
+            })
+    });
+    found.read(operand.or_else(|| programs.iter().find_map(|text| inline::named_read(text))))
 }

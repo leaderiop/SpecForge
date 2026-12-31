@@ -9,8 +9,11 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
+use specforge_common::credential_shape::{holds_a_credential, redacted_authority};
 use specforge_common::json_span::{self, JsonIndex};
-use specforge_common::{Diagnostic, SourceSpan, codes};
+use specforge_common::remedy::printable;
+use specforge_common::{Diagnostic, PROJECT_FILE, SourceSpan, codes};
+use specforge_effects::scope::word;
 use specforge_effects::{
     EffectsCeiling, FsCeiling, GitCeiling, HttpCeiling, Narrow, RealFs, Roots,
 };
@@ -72,14 +75,16 @@ impl Reader<'_> {
         span_at(self.text, &self.index, path)
     }
 
+    /// E109 at `path`: one line, as the written keys and values it quotes are escaped (a decoded `\n` forges none),
+    /// a credential they hold redacted (`https://‹masked›@host`) on the raw text first (D-19).
     fn e109(&mut self, path: &[&str], why: impl Into<String>) {
         let mut diagnostic = Diagnostic::new(
             codes::E109,
-            format!(
+            printable(&format!(
                 "`{}` in specforge.json is not used: {}",
                 path.join("."),
                 why.into()
-            ),
+            )),
         );
         if let Some(span) = self.span(path) {
             diagnostic = diagnostic.with_span(span);
@@ -160,7 +165,11 @@ impl Reader<'_> {
                     if is_host_pattern(h) {
                         Ok(h.to_string())
                     } else {
-                        Err(format!("'{h}' is not a host or a `*.`-prefixed host"))
+                        // A host is an authority: its user information is one with no scheme written.
+                        Err(format!(
+                            "'{}' is not a host or a `*.`-prefixed host",
+                            redacted_authority(h)
+                        ))
                     }
                 });
                 let schemes = self.list(members, port, "schemes", |s| match s {
@@ -222,7 +231,7 @@ impl Reader<'_> {
 
 fn span_at(text: &str, index: &JsonIndex, path: &[&str]) -> Option<SourceSpan> {
     let key = index.locate(path)?.key.clone()?;
-    Some(json_span::span(text, "specforge.json", key))
+    Some(json_span::span(text, PROJECT_FILE, key))
 }
 
 impl ResolvedEffects {
@@ -233,7 +242,8 @@ impl ResolvedEffects {
         let Some(text) = config_text else {
             return resolved;
         };
-        let Ok(Value::Object(root)) = serde_json::from_str::<Value>(text) else {
+        let Ok(Value::Object(root)) = specforge_common::written_json::ordinary(text.as_bytes())
+        else {
             return resolved;
         };
         let mut reader = Reader {
@@ -250,7 +260,7 @@ impl ResolvedEffects {
             resolved.roots = reader.roots(named);
         }
         for declaration in declarations {
-            for capability in declaration.sound_capabilities() {
+            for capability in specforge_effects::sound_capabilities(declaration) {
                 let narrowed = resolved.ceiling.narrow(&capability.port);
                 let Some(first) = narrowed.removed.first() else {
                     continue;
@@ -263,12 +273,12 @@ impl ResolvedEffects {
                 };
                 let mut diagnostic = Diagnostic::new(
                     codes::W171,
-                    format!(
+                    printable(&format!(
                         "capability '{}' of '{}' is narrowed by the project's effects ceiling: {}{nothing}",
                         capability.name,
                         declaration.name(),
                         removed.join("; ")
-                    ),
+                    )),
                 );
                 let key: Vec<&str> = first.key.split('.').collect();
                 if let Some(span) = reader.span(&key) {
@@ -282,47 +292,59 @@ impl ResolvedEffects {
     }
 
     /// The roots resolved against the project at `project`: each to its canonical target, inside or outside the
-    /// project. A root that is no directory is E109 and dropped. A spec root (`spec`) outside the project becomes one
+    /// project. A root that is no directory is E109 and dropped, and so is one outside the project whose approval a mask
+    /// would hide a part of (D-35(1)): what a person approves is what is read. A spec root (`spec`) outside the project becomes one
     /// more outside root (ADR 0336 D6), so whoever reads these roots holds it to the same approval.
     pub fn locate(&mut self, config_text: Option<&str>, project: &Path, spec: &Path) {
         let canonical = project
             .canonicalize()
             .unwrap_or_else(|_| project.to_path_buf());
-        let mut missing = Vec::new();
+        let mut unused = Vec::new();
         self.roots
             .retain_mut(|root| match project.join(&root.written).canonicalize() {
                 Ok(target) if target.is_dir() => {
                     root.inside = target.starts_with(&canonical);
+                    let hidden = !root.inside && hidden(&root.name, &target);
                     root.target = Some(target);
-                    true
+                    if hidden {
+                        unused.push((format!("roots.{}", root.name), HIDDEN.to_string()));
+                    }
+                    !hidden
                 }
                 _ => {
-                    missing.push((root.name.clone(), root.written.clone()));
+                    unused.push((
+                        format!("roots.{}", root.name),
+                        format!("'{}' is no directory", root.written),
+                    ));
                     false
                 }
             });
+        if Roots::new(project, spec).spec_outside() {
+            let target = RealFs::landing(spec);
+            let hidden = hidden("spec", &target);
+            if hidden {
+                unused.push(("spec_root".to_string(), HIDDEN.to_string()));
+            }
+            self.roots.push(NamedRoot {
+                name: "spec".to_string(),
+                written: spec.display().to_string(),
+                target: (!hidden).then_some(target),
+                inside: false,
+            });
+        }
         let index = config_text.map(json_span::index);
-        for (name, written) in missing {
+        for (key, why) in unused {
+            // The root as specforge.json wrote it: a credential's shape masked on the raw text, then escaped.
             let mut diagnostic = Diagnostic::new(
                 codes::E109,
-                format!(
-                    "`roots.{name}` in specforge.json is not used: '{written}' is no directory"
-                ),
+                printable(&format!("`{key}` in specforge.json is not used: {why}")),
             );
             if let (Some(text), Some(index)) = (config_text, &index)
-                && let Some(span) = span_at(text, index, &["roots", &name])
+                && let Some(span) = span_at(text, index, &key.split('.').collect::<Vec<_>>())
             {
                 diagnostic = diagnostic.with_span(span);
             }
             self.diagnostics.push(diagnostic);
-        }
-        if Roots::new(project, spec).spec_outside() {
-            self.roots.push(NamedRoot {
-                name: "spec".to_string(),
-                written: spec.display().to_string(),
-                target: Some(RealFs::landing(spec)),
-                inside: false,
-            });
         }
     }
 
@@ -346,15 +368,26 @@ impl ResolvedEffects {
         roots
     }
 
-    /// `roots` with every named root that resolved.
+    /// `roots` with every named root that resolved, and without a spec root no approval can show.
     pub fn with_named(&self, mut roots: Roots) -> Roots {
         for root in &self.roots {
-            if let Some(target) = &root.target {
-                roots = roots.with_named(root.name.clone(), target.clone());
-            }
+            roots = match &root.target {
+                Some(target) => roots.with_named(root.name.clone(), target.clone()),
+                None => roots.without_spec(),
+            };
         }
         roots
     }
+}
+
+/// Why a root [`hidden`] is not used.
+const HIDDEN: &str = "it lies outside the project, and its name or its path holds text that reads as a credential, \
+     which an approval shows masked, so what a person approves would not be what is read";
+
+/// Whether the approval of the root `name` at `target` would show either masked.
+fn hidden(name: &str, target: &Path) -> bool {
+    let target = target.display().to_string();
+    holds_a_credential(name) || holds_a_credential(&target) || holds_a_credential(&word(&target))
 }
 
 fn fs_access(op: &str) -> Option<FsAccess> {

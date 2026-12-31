@@ -2,8 +2,9 @@
 //! by a patience diff. Kept spans are upstream's text byte for byte, the quotes; own spans are the rest, each with a
 //! group that says why it differs. `tests/port.lock` records every span, and [`check_lock`] recomputes it.
 //!
-//! It uses its includer's root modules `command_word`, `files` and `specforge_only`, and includes `markdown_writes`
-//! and `tool_names` as its own children. [`changed`] names the spans an upstream bump touches.
+//! It uses its includer's root modules `command_word`, `files` and `specforge_only`, and includes `markdown_writes`,
+//! `tool_names` and `port_changed` as its own children. [`port_changed::changed`] names the spans an upstream bump
+//! touches.
 #![allow(
     dead_code,
     reason = "each test crate that includes this module uses some of it"
@@ -23,6 +24,8 @@ use super::specforge_only::SHELL_WORDS;
 
 #[path = "markdown_writes.rs"]
 pub mod markdown_writes;
+#[path = "port_changed.rs"]
+pub mod port_changed;
 #[path = "tool_names.rs"]
 pub mod tool_names;
 
@@ -525,36 +528,6 @@ pub fn lock_rows() -> Vec<Row> {
     rows(&std::fs::read_to_string(lock_path()).unwrap_or_default())
 }
 
-/// The rows of the upstream file `path` whose upstream lines a patience diff of its text `old` to `new` touches, in
-/// lock order. A change of old lines `[o, o+len)` touches the rows it intersects, and an insertion before old line `o`
-/// the rows that hold line `o-1` or line `o`. An insertion row holds the line it precedes.
-pub fn changed<'a>(rows: &'a [Row], path: &str, old: &str, new: &str) -> Vec<&'a Row> {
-    let old: Vec<&str> = old.lines().collect();
-    let new: Vec<&str> = new.lines().collect();
-    let touched: Vec<Range<usize>> = capture_diff_slices(Algorithm::Patience, &old, &new)
-        .into_iter()
-        .filter_map(|op| match op {
-            DiffOp::Equal { .. } => None,
-            DiffOp::Insert { old_index, .. } => Some(old_index.saturating_sub(1)..old_index + 1),
-            DiffOp::Delete {
-                old_index, old_len, ..
-            }
-            | DiffOp::Replace {
-                old_index, old_len, ..
-            } => Some(old_index..old_index + old_len),
-        })
-        .collect();
-    rows.iter()
-        .filter(|r| upstream_path(&r.asset) == path)
-        .filter(|r| {
-            let held = r.up - 1..r.up - 1 + r.n.max(1);
-            touched
-                .iter()
-                .any(|t| t.start < held.end && held.start < t.end)
-        })
-        .collect()
-}
-
 /// How a bless writes an own span it cannot carry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Bless {
@@ -576,12 +549,19 @@ pub fn bless() -> Option<Bless> {
 /// The groups of `new` (rows whose own groups are computed, or empty): a computed group stays, an empty one takes the
 /// group of the first unused `old` row with the same asset, upstream hash and words hash, or else what `mode` writes.
 /// Under [`Bless::Resync`] a computed span whose upstream text no old row of its asset holds is `resync` too: an
-/// upstream rewording of it waits for review like any other.
+/// upstream rewording of it waits for review like any other. Under either bless a computed span an old `resync` row
+/// holds unchanged (same asset, upstream hash and words hash) stays `resync`: a bless of one asset's re-port leaves
+/// every span it did not touch waiting.
 pub fn carry(old: &[Row], new: Vec<Row>, mode: Bless) -> Vec<Row> {
     let key = |r: &Row| (r.asset.clone(), r.sha_up.clone(), r.sha_own.clone());
     let held: std::collections::BTreeSet<(&str, &str)> = old
         .iter()
         .map(|o| (o.asset.as_str(), o.sha_up.as_str()))
+        .collect();
+    let waiting: std::collections::BTreeSet<(String, String, String)> = old
+        .iter()
+        .filter(|o| !o.kept && o.group == "resync")
+        .map(key)
         .collect();
     let mut groups: BTreeMap<(String, String, String), VecDeque<String>> = BTreeMap::new();
     for o in old
@@ -593,9 +573,10 @@ pub fn carry(old: &[Row], new: Vec<Row>, mode: Bless) -> Vec<Row> {
     new.into_iter()
         .map(|mut row| {
             if !row.kept
-                && mode == Bless::Resync
                 && !row.group.is_empty()
-                && !held.contains(&(row.asset.as_str(), row.sha_up.as_str()))
+                && (waiting.contains(&key(&row))
+                    || (mode == Bless::Resync
+                        && !held.contains(&(row.asset.as_str(), row.sha_up.as_str()))))
             {
                 row.group = "resync".to_string();
             } else if !row.kept && row.group.is_empty() {
@@ -640,14 +621,21 @@ pub fn computed_rows() -> Vec<Row> {
         .collect()
 }
 
-/// The spans of the asset `path` (a lock key), with their groups: computed, or reviewed in the lock.
+/// The spans of the asset `path` (a lock key), with their groups: computed, or reviewed in the lock; `resync` where the
+/// lock says the span waits for its re-port, whatever group it computes.
 pub fn map(path: &str) -> Vec<Span> {
     static GROUPED: OnceLock<BTreeMap<String, Vec<Span>>> = OnceLock::new();
     let grouped = GROUPED.get_or_init(|| {
-        let mut groups = carry(&lock_rows(), computed_rows(), Bless::Review).into_iter();
+        let lock = lock_rows();
+        let waiting: std::collections::BTreeSet<(&str, &str, &str)> = lock
+            .iter()
+            .filter(|r| r.group == "resync")
+            .map(|r| (r.asset.as_str(), r.sha_up.as_str(), r.sha_own.as_str()))
+            .collect();
+        let mut groups = carry(&lock, computed_rows(), Bless::Review).into_iter();
         mapped()
             .iter()
-            .map(|(asset, m)| {
+            .map(|(key, m)| {
                 let spans = m
                     .spans
                     .iter()
@@ -660,18 +648,25 @@ pub fn map(path: &str) -> Vec<Span> {
                                 sha_up,
                                 sha_own,
                                 ..
-                            } => Span::Own {
-                                asset,
-                                up,
-                                sha_up,
-                                sha_own,
-                                group,
-                            },
+                            } => {
+                                let waits = waiting.contains(&(
+                                    key.as_str(),
+                                    sha_up.as_str(),
+                                    sha_own.as_str(),
+                                ));
+                                Span::Own {
+                                    asset,
+                                    up,
+                                    sha_up,
+                                    sha_own,
+                                    group: if waits { "resync".into() } else { group },
+                                }
+                            }
                             kept => kept,
                         }
                     })
                     .collect();
-                (asset.clone(), spans)
+                (key.clone(), spans)
             })
             .collect()
     });

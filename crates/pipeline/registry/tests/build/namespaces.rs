@@ -76,7 +76,7 @@ fn a_malformed_code_entry_is_e030() {
         .find(|e| e.code == "E105")
         .expect("E105");
     waits.reported_while = Some("later".into());
-    let first_party = declare("@specforge/product", |c| entry(c, "W900", "Not mine", None));
+    let first_party = declare("@specforge/sample", |c| entry(c, "W900", "Not mine", None));
     let build = build([bad, first_party]);
     // One per bad entry: the code shape (2), the duplicate, the empty title, the docs, the owner state, first party.
     assert_eq!(coded(&build, "E030").len(), 7, "{:?}", codes(&build));

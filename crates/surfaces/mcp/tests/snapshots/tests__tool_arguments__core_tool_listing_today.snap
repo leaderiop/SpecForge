@@ -21,7 +21,7 @@ expression: listing
         },
         "format": {
           "default": "graph",
-          "description": "Output detail level: graph (also json): every entity with its fields, file and line (Graph Protocol); context: every entity's fields, annotations, methods and verify, its headline on top, without file and line, for an agent; brief: id, kind and title",
+          "description": "Output detail level: graph (also json): every entity with its fields, file and line (Graph Protocol); context: every entity's fields, annotations and methods (and the verify statements it holds, whatever its kind), its headline on top, without file and line, for an agent; brief: id, kind and title",
           "enum": [
             "graph",
             "context",
@@ -983,17 +983,13 @@ expression: listing
   },
   {
     "name": "specforge.analyze",
-    "description": "Run analysis passes (coverage: proof obligations and discharge funnel; contracts: clause symmetry) over the compiled project",
+    "description": "Run analysis passes (contracts: clause symmetry; extension passes as <extension>:<pass>) over the compiled project",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "min": {
-          "description": "Proof-coverage minimum, in percent (0 to 100): below it the run fails (E048); it needs test results and the coverage pass",
-          "type": "number"
-        },
         "pass": {
           "default": "all",
-          "description": "Analysis pass to run: all, coverage, contracts, or a pass an extension declares (`<extension>:<pass>`)",
+          "description": "Analysis pass to run: all, contracts, or a pass an extension declares (`<extension>:<pass>`)",
           "type": "string"
         },
         "path": {
@@ -1006,7 +1002,7 @@ expression: listing
           "type": "boolean"
         },
         "test_results": {
-          "description": "Path to a specforge-report.json for proof-level verdicts",
+          "description": "Path to a specforge-report.json for the extension passes and the stray-record check",
           "type": "string"
         }
       },
@@ -1291,100 +1287,6 @@ expression: listing
       },
       "additionalProperties": false,
       "properties": {
-        "gate": {
-          "oneOf": [
-            {
-              "additionalProperties": false,
-              "properties": {
-                "min": {
-                  "type": "number"
-                },
-                "pct": {
-                  "type": "number"
-                },
-                "proven": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "status": {
-                  "enum": [
-                    "met"
-                  ],
-                  "type": "string"
-                },
-                "total": {
-                  "minimum": 0,
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "status",
-                "min",
-                "pct",
-                "proven",
-                "total"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "min": {
-                  "type": "number"
-                },
-                "pct": {
-                  "type": "number"
-                },
-                "proven": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "status": {
-                  "enum": [
-                    "below"
-                  ],
-                  "type": "string"
-                },
-                "total": {
-                  "minimum": 0,
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "status",
-                "min",
-                "pct",
-                "proven",
-                "total"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "min": {
-                  "type": "number"
-                },
-                "reason": {
-                  "type": "string"
-                },
-                "status": {
-                  "enum": [
-                    "unjudged"
-                  ],
-                  "type": "string"
-                }
-              },
-              "required": [
-                "status",
-                "min",
-                "reason"
-              ],
-              "type": "object"
-            }
-          ],
-          "type": "object"
-        },
         "ok": {
           "type": "boolean"
         },
@@ -1457,7 +1359,7 @@ expression: listing
         },
         "format": {
           "default": "graph",
-          "description": "Export format: graph (also json): every entity with its fields, file and line (Graph Protocol); context: every entity's fields, annotations, methods and verify, its headline on top, without file and line, for an agent; brief: id, kind and title; dot: Graphviz; markdown: a document a reviewer reads: each entity's statements, fields, links and obligations",
+          "description": "Export format: graph (also json): every entity with its fields, file and line (Graph Protocol); context: every entity's fields, annotations and methods (and the verify statements it holds, whatever its kind), its headline on top, without file and line, for an agent; brief: id, kind and title; dot: Graphviz; markdown: a document a reviewer reads: each entity's statements, fields and links (and the verify statements it holds, whatever its kind)",
           "enum": [
             "graph",
             "context",
@@ -2052,7 +1954,7 @@ expression: listing
       "properties": {
         "format": {
           "default": "context",
-          "description": "Format of the pack's graph: context: every entity's fields, annotations, methods and verify, its headline on top, without file and line, for an agent; brief: id, kind and title; graph (also json): every entity with its fields, file and line (Graph Protocol)",
+          "description": "Format of the pack's graph: context: every entity's fields, annotations and methods (and the verify statements it holds, whatever its kind), its headline on top, without file and line, for an agent; brief: id, kind and title; graph (also json): every entity with its fields, file and line (Graph Protocol)",
           "enum": [
             "context",
             "brief",
@@ -2692,7 +2594,7 @@ expression: listing
           "type": "string"
         },
         "status_filter": {
-          "description": "Only entities with this coverage status: covered: every obligation proven; partial: some obligations proven; uncovered: none proven; exempt: does not count: a testable kind, owing and declaring no obligations; not_testable: does not count: its kind is not testable",
+          "description": "Only entities with this coverage status: covered: every obligation proven: collected proof, which the host never answers (ADR 0394 D5); partial: some obligation proven or a test failing: collected proof, which the host never answers; uncovered: counts toward coverage, whatever its tests say: the host judges no proof; exempt: does not count: a testable kind, owing and declaring no obligations; not_testable: does not count: its kind is not testable",
           "enum": [
             "covered",
             "partial",
@@ -2718,20 +2620,10 @@ expression: listing
               "entity_id": {
                 "type": "string"
               },
-              "evidence_collected": {
-                "type": "boolean"
-              },
               "kind": {
                 "type": "string"
               },
-              "linked": {
-                "type": "boolean"
-              },
               "obligations": {
-                "minimum": 0,
-                "type": "integer"
-              },
-              "proven": {
                 "minimum": 0,
                 "type": "integer"
               },
@@ -2744,12 +2636,6 @@ expression: listing
                   "not_testable"
                 ],
                 "type": "string"
-              },
-              "unproven": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
               }
             },
             "required": [
@@ -2757,11 +2643,7 @@ expression: listing
               "kind",
               "status",
               "declared",
-              "linked",
-              "evidence_collected",
-              "obligations",
-              "proven",
-              "unproven"
+              "obligations"
             ],
             "type": "object"
           },
@@ -2848,9 +2730,6 @@ expression: listing
             "type": "object"
           },
           "type": "array"
-        },
-        "proof_pct": {
-          "type": "number"
         },
         "testable_count": {
           "minimum": 0,
@@ -3998,7 +3877,7 @@ expression: listing
       "additionalProperties": false,
       "properties": {
         "diagnostic_code": {
-          "description": "Only diagnostics with this code, e.g. W001",
+          "description": "Only diagnostics with this code, e.g. W061",
           "type": "string"
         },
         "entity_id": {
@@ -4984,7 +4863,7 @@ expression: listing
               ]
             }
           },
-          "description": "The edits, in order: each names its `op` (create, set, unset, append, remove, retitle, link, unlink, add_verify, remove_verify or delete) and what it changes",
+          "description": "The edits, in order: each names its `op` (create, set, unset, append, remove, retitle, link, unlink, add_verify, remove_verify or delete) and what it changes; add_verify and remove_verify act on any kind, and on a kind that accepts no verify W158 reports the statements until remove_verify removes them",
           "items": {
             "oneOf": [
               {
@@ -5693,7 +5572,7 @@ expression: listing
       "additionalProperties": false,
       "properties": {
         "extensions": {
-          "description": "Builtin extensions to enable (e.g. @specforge/software) and local .wasm files to install",
+          "description": "Builtin extensions to enable (e.g. @gsd/core, @code/core, @rust/test) and local .wasm files to install",
           "items": {
             "type": "string"
           },
@@ -9144,7 +9023,7 @@ expression: listing
           "type": "boolean"
         },
         "runner": {
-          "description": "Collector name (e.g. cargo-test); detected from project files if omitted",
+          "description": "Collector name (e.g. rust-test); detected from project files if omitted",
           "type": "string"
         }
       },
@@ -9435,6 +9314,9 @@ expression: listing
           },
           "type": "array"
         },
+        "dry_run": {
+          "type": "boolean"
+        },
         "report": {
           "type": "string"
         },
@@ -9442,14 +9324,6 @@ expression: listing
           "items": {
             "additionalProperties": false,
             "properties": {
-              "by_convention": {
-                "minimum": 0,
-                "type": "integer"
-              },
-              "entities": {
-                "minimum": 0,
-                "type": "integer"
-              },
               "exit_code": {
                 "type": "integer"
               },
@@ -9460,20 +9334,12 @@ expression: listing
                 "minimum": 0,
                 "type": "integer"
               },
-              "failed": {
-                "minimum": 0,
-                "type": "integer"
-              },
               "files": {
                 "minimum": 0,
                 "type": "integer"
               },
               "name": {
                 "type": "string"
-              },
-              "passed": {
-                "minimum": 0,
-                "type": "integer"
               },
               "plan": {
                 "additionalProperties": false,
@@ -9518,10 +9384,6 @@ expression: listing
               "skip_reason": {
                 "type": "string"
               },
-              "skipped": {
-                "minimum": 0,
-                "type": "integer"
-              },
               "syntax": {
                 "additionalProperties": false,
                 "properties": {
@@ -9552,6 +9414,39 @@ expression: listing
                   "unwritten"
                 ],
                 "type": "object"
+              },
+              "tests": {
+                "additionalProperties": false,
+                "properties": {
+                  "by_convention": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "entities": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "failed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "passed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "skipped": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "entities",
+                  "passed",
+                  "failed",
+                  "skipped",
+                  "by_convention"
+                ],
+                "type": "object"
               }
             },
             "required": [
@@ -9559,12 +9454,7 @@ expression: listing
               "extension",
               "ran",
               "files",
-              "by_convention",
-              "facts",
-              "entities",
-              "passed",
-              "failed",
-              "skipped"
+              "facts"
             ],
             "type": "object"
           },
@@ -9579,6 +9469,7 @@ expression: listing
       },
       "required": [
         "status",
+        "dry_run",
         "runners",
         "diagnostics"
       ],
@@ -9600,7 +9491,7 @@ expression: listing
       "additionalProperties": false,
       "properties": {
         "format": {
-          "description": "Renderer to use: graph (also json): every entity with its fields, file and line (Graph Protocol); context: every entity's fields, annotations, methods and verify, its headline on top, without file and line, for an agent; brief: id, kind and title; dot: Graphviz; markdown: a document a reviewer reads: each entity's statements, fields, links and obligations",
+          "description": "Renderer to use: graph (also json): every entity with its fields, file and line (Graph Protocol); context: every entity's fields, annotations and methods (and the verify statements it holds, whatever its kind), its headline on top, without file and line, for an agent; brief: id, kind and title; dot: Graphviz; markdown: a document a reviewer reads: each entity's statements, fields and links (and the verify statements it holds, whatever its kind)",
           "enum": [
             "graph",
             "context",

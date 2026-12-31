@@ -23,6 +23,10 @@ if [ -z "$tracked" ]; then
   exit 2
 fi
 from=${3:-$tracked}
+if [ "$from" = "$tag" ]; then
+  echo "upgrade.sh: <from-tag> is $tag itself: name the tag it compares against (after the move, the first run's)" >&2
+  exit 2
+fi
 for ref in "$from" "$tag"; do
   git -C "$repo" rev-parse --verify --quiet "$ref^{commit}" > /dev/null || {
     echo "upgrade.sh: $repo has no tag $ref" >&2

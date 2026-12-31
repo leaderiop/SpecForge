@@ -6,6 +6,8 @@
 use crate::view::ProjectView;
 use serde::Serialize;
 use specforge_common::DiagnosticList;
+use specforge_common::remedy::Data;
+use specforge_common::remedy::printable;
 use specforge_common::shape::Shape;
 use std::collections::BTreeSet;
 
@@ -14,14 +16,14 @@ pub use super::Status;
 /// One extension as both surfaces print it (`McpExtensionInfo`).
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct ExtensionInfo {
-    pub name: String,
+    pub name: Data<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub version: Option<String>,
+    pub version: Option<Data<String>>,
     /// `builtin`, the lock entry's source, `file:<path>` or `unknown`.
-    pub source: String,
+    pub source: Data<String>,
     pub status: Status,
     /// The entity kinds it contributes, sorted.
-    pub entity_kinds: Vec<String>,
+    pub entity_kinds: Vec<Data<String>>,
     pub entity_count: usize,
     pub validation_rules: usize,
     /// The inputs its passes, commands, prompts, hooks and collectors declare (ADR 0293, ADR 0337 D2), each with what
@@ -39,8 +41,8 @@ pub struct ExtensionInfo {
 /// One entry of the project's `specforge.lock`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 pub struct LockedExtension {
-    pub name: String,
-    pub version: String,
+    pub name: Data<String>,
+    pub version: Data<String>,
 }
 
 /// What `specforge extensions --format json` and `specforge.extensions`
@@ -54,7 +56,7 @@ pub struct ExtensionsDocument {
     /// The lock's entries, in lock order.
     pub lock_file_entries: Vec<LockedExtension>,
     /// The kinds of the graph's entities.
-    pub entity_kinds_in_graph: BTreeSet<String>,
+    pub entity_kinds_in_graph: BTreeSet<Data<String>>,
 }
 
 /// Every extension of the project ([`super::inventory`]), sorted by name,
@@ -75,12 +77,15 @@ pub fn list(view: &ProjectView) -> ExtensionsDocument {
                 .collect();
             entity_kinds.sort();
             let entity_count = super::entities_of(view.graph(), kinds, extension.name).count();
+            // What the project wrote in `extensions` is listed masked where its shape is a credential.
             ExtensionInfo {
-                name: extension.name.to_string(),
-                version: extension.version(),
-                source: extension.origin.source(),
+                name: specforge_common::remedy::Data(printable(extension.name).to_string()),
+                version: extension.version().map(Data),
+                source: specforge_common::remedy::Data(
+                    printable(&extension.origin.source()).to_string(),
+                ),
                 status: extension.status,
-                entity_kinds,
+                entity_kinds: entity_kinds.into_iter().map(Data).collect(),
                 entity_count,
                 validation_rules: extension
                     .declaration
@@ -109,8 +114,8 @@ pub fn list(view: &ProjectView) -> ExtensionsDocument {
             .entries()
             .iter()
             .map(|e| LockedExtension {
-                name: e.name.to_string(),
-                version: e.version.to_string(),
+                name: specforge_common::remedy::Data(e.name.to_string()),
+                version: specforge_common::remedy::Data(e.version.to_string()),
             })
             .collect(),
         entity_kinds_in_graph: view
@@ -118,6 +123,7 @@ pub fn list(view: &ProjectView) -> ExtensionsDocument {
             .nodes()
             .iter()
             .map(|n| n.kind.raw.to_string())
+            .map(Data)
             .collect(),
     }
 }
@@ -135,9 +141,9 @@ pub struct ProvidersDocument {
 /// One configured provider.
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct ProviderRow {
-    pub scheme: String,
-    pub alias: String,
-    pub extension: String,
+    pub scheme: Data<String>,
+    pub alias: Data<String>,
+    pub extension: Data<String>,
     pub status: ProviderStatus,
 }
 
@@ -153,9 +159,10 @@ pub fn providers(view: &ProjectView) -> ProvidersDocument {
     let providers: Vec<ProviderRow> = registered
         .iter()
         .map(|p| ProviderRow {
-            scheme: p.scheme.to_string(),
-            alias: p.alias.to_string(),
-            extension: p.extension.to_string(),
+            // As specforge.json writes them, a credential's shape masked.
+            scheme: specforge_common::remedy::Data(printable(&p.scheme).to_string()),
+            alias: specforge_common::remedy::Data(printable(&p.alias).to_string()),
+            extension: specforge_common::remedy::Data(printable(&p.extension).to_string()),
             status: p.status,
         })
         .collect();
@@ -277,7 +284,7 @@ mod tests {
     #[test]
     fn a_rootless_view_lists_what_it_enabled_and_loaded() {
         let fixture = Assembled::new()
-            .config(&["@specforge/product"])
+            .config(&["@gsd/core"])
             .declarations(vec![Assembled::declaration("@acme/loaded", "2.0.0")])
             .lock(&[("@acme/locked", "1.0.0", "registry")]);
 
@@ -292,7 +299,7 @@ mod tests {
             listed,
             [
                 ("@acme/loaded", Status::NotConfigured),
-                ("@specforge/product", Status::NotLoaded),
+                ("@gsd/core", Status::NotLoaded),
             ]
         );
         assert!(

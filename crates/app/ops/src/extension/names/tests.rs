@@ -31,10 +31,7 @@ fn write_greet(path: &Path) {
 
 #[test]
 fn parse_names_each_source() {
-    assert_eq!(
-        parse("@specforge/product"),
-        Ok(Source::builtin("@specforge/product"))
-    );
+    assert_eq!(parse("@gsd/core"), Ok(Source::builtin("@gsd/core")));
     assert_eq!(
         parse("ext/greet.wasm"),
         Ok(Source::Local(PathBuf::from("ext/greet.wasm")))
@@ -99,16 +96,13 @@ fn parse_reads_each_input() {
             registry("@acme/tool@2.0.0+build.1"),
         ), // I21
         ("@scope", Err("E054".into())),                         // I22
+        ("@code/core", Ok(Source::builtin("@code/core"))),      // I24
+        ("@code/core@banana", Err("R-RES-003".into())),
+        ("@code/core@", Err("E054".into())),
         (
-            "@specforge/software",
-            Ok(Source::builtin("@specforge/software")),
-        ), // I24
-        ("@specforge/software@banana", Err("R-RES-003".into())),
-        ("@specforge/software@", Err("E054".into())),
-        (
-            "@specforge/software@^1",
+            "@code/core@^1",
             Ok(Source::Builtin {
-                name: "@specforge/software",
+                name: "@code/core",
                 requirement: specforge_package::VersionRequirement::parse("^1").unwrap(),
             }),
         ),
@@ -129,17 +123,13 @@ fn parse_reads_each_input() {
 #[specforge_test(requirement = "FEATURE-106")]
 fn each_string_is_read_in_order_and_refused_named_among_several() {
     let dir = Path::new("/p");
-    let read = Names::read(
-        &["@specforge/product", "@acme/tool@^1"],
-        place(dir, &UNBOUNDED),
-    )
-    .unwrap();
+    let read = Names::read(&["@gsd/core", "@acme/tool@^1"], place(dir, &UNBOUNDED)).unwrap();
     assert_eq!(
         read.wanted,
         [
             Specified {
-                specifier: "@specforge/product".into(),
-                source: Source::builtin("@specforge/product"),
+                specifier: "@gsd/core".into(),
+                source: Source::builtin("@gsd/core"),
             },
             Specified {
                 specifier: "@acme/tool@^1".into(),
@@ -149,7 +139,7 @@ fn each_string_is_read_in_order_and_refused_named_among_several() {
     );
 
     let error = Names::read(
-        &["@specforge/product", "@acme/tool@", "@acme/"],
+        &["@gsd/core", "@acme/tool@", "@acme/"],
         place(dir, &UNBOUNDED),
     )
     .err()
@@ -171,12 +161,9 @@ fn each_string_is_read_in_order_and_refused_named_among_several() {
     let none = Names::read::<&str>(&[], place(dir, &UNBOUNDED)).unwrap();
     assert!(none.wanted.is_empty());
     // Nothing splits a string: a comma is part of the specifier.
-    let comma = Names::read(
-        &["@specforge/product,@specforge/governance"],
-        place(dir, &UNBOUNDED),
-    )
-    .err()
-    .unwrap();
+    let comma = Names::read(&["@gsd/core,@specforge/checks"], place(dir, &UNBOUNDED))
+        .err()
+        .unwrap();
     assert_eq!(comma.code, "E054");
 }
 
@@ -286,11 +273,7 @@ fn a_package_is_resolved_by_the_callers_step_then_claimed() {
 fn a_git_source_is_e064_named_among_several() {
     let runtime = runtime();
     let dir = Path::new("/p");
-    let names = Names::read(
-        &["@specforge/product", "git+https://x/y"],
-        place(dir, &UNBOUNDED),
-    )
-    .unwrap();
+    let names = Names::read(&["@gsd/core", "git+https://x/y"], place(dir, &UNBOUNDED)).unwrap();
     let error = names.name_each(&runtime, &mut no_packages).err().unwrap();
     assert_eq!(error.code, "E064");
     assert!(
@@ -332,6 +315,22 @@ fn e054_suggests_only_the_forms_add_installs() {
     let git = git_not_supported("https://x/y");
     assert_eq!(git.code, "E064");
     assert_eq!(git.suggestion.as_deref(), Some(SPECIFIER_FORMS));
+    // The URL is quoted on one line, its user information written `‹masked›`.
+    let git = git_not_supported("https://u:LEAK_PASS@x/y\nerror[E001]: forged");
+    assert!(!git.message.contains("LEAK_PASS"), "{}", git.message);
+    assert!(
+        git.message
+            .contains(r"'https://‹masked›@x/y\nerror[E001]: forged'"),
+        "{}",
+        git.message
+    );
+    // A key right after a line feed is masked: the URL is redacted raw, then escaped.
+    let git = git_not_supported("https://x/y\nsk-21f575e1710302d99b29fac9c2b7d266");
+    assert!(
+        git.message.contains(r"'https://x/y\n‹masked›'"),
+        "{}",
+        git.message
+    );
 }
 
 mod ask;

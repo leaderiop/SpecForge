@@ -2,41 +2,33 @@
 source: crates/surfaces/cli/tests/inspect_views.rs
 expression: markdown
 ---
-**W006** · Behavior missing category
+**requirement** `login` — Log in
 
-behavior 'login' has no category — agents use category for task routing
-
-A `behavior` entity has no `category` field, which agents rely on for task routing. Add a `category` field to the behavior.
-
-[Documentation](https://github.com/leaderiop/SpecForge/blob/main/docs/diagnostics.md#w006)
+A requirement, named by its GSD id such as AUTH-01 (GSD REQUIREMENTS.md)
+*@gsd/core*
 
 ---
 
-**behavior** `login` — Log in
-
-A testable unit of system functionality with a defined contract
-*@specforge/software* · `testable` · `verify`
-
-> The system MUST let a known user log in
+**Coverage** · `not_testable` · its kind is not testable, so it does not count
 
 ---
 
-**Coverage** · `covered` · 1/1 obligations proven · 1 test
-
----
-
-**Refers to** *(1)*
-- `features` → signin
+**Referenced by** *(1)*
+- phase via `requirements`: v1.0/01
 
 ---
 
 **Fields**
-- `features` = [signin]
+- `text` = "The system MUST let a known user log in"
+- `category` = "Auth"
+- `tier` = `v1`
+- `proof` = not_run *(computed)*
+- `status` = pending *(computed)*
 
 ---
 
-**Obligations**
+**Thread** · `gsd/requirement-thread`
 
-| # | Kind | Obligation |
-|---|---|---|
-| 1 | unit | a known user logs in |
+```text
+login (not_run) → no plan → no deliverable
+```

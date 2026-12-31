@@ -43,13 +43,13 @@ fn names(list: &Value) -> Vec<&str> {
         .collect()
 }
 
-/// The declarations giving the builtins' `theme_color`s.
-fn builtin_colors() -> Vec<ExtensionDeclaration> {
+/// Fake declarations giving four `theme_color`s.
+fn theme_colors() -> Vec<ExtensionDeclaration> {
     [
-        ("@specforge/software", "#4a90d9"),
-        ("@specforge/product", "#2ecc71"),
-        ("@specforge/governance", "#e74c3c"),
-        ("@specforge/formal", "#9b59b6"),
+        ("@test/software", "#4a90d9"),
+        ("@test/product", "#2ecc71"),
+        ("@test/governance", "#e74c3c"),
+        ("@test/formal", "#9b59b6"),
     ]
     .into_iter()
     .map(|(name, color)| ExtensionDeclaration {
@@ -102,12 +102,12 @@ fn single_entity_kind_maps_to_model_entity_with_id() {
     let schema = GraphProtocolSchema {
         schema_version: SchemaVersion::new(1, 0, 0),
         extensions: vec![SchemaExtensionInfo {
-            name: "@specforge/software".to_string(),
-            version: "1.0.0".to_string(),
+            name: "@test/software".into(),
+            version: "1.0.0".into(),
         }],
         entity_kinds: vec![SchemaEntityKind {
-            name: "behavior".to_string(),
-            source_extension: "@specforge/software".to_string(),
+            name: "behavior".into(),
+            source_extension: "@test/software".into(),
             testable: true,
             dot_color: None,
             fields: vec![],
@@ -120,7 +120,7 @@ fn single_entity_kind_maps_to_model_entity_with_id() {
     assert_eq!(model["entities"].as_array().unwrap().len(), 1);
     let entity = &model["entities"][0];
     assert_eq!(entity["name"], "behavior");
-    assert_eq!(entity["extension"], "@specforge/software");
+    assert_eq!(entity["extension"], "@test/software");
 
     // Synthetic id field should be first
     assert!(!entity["fields"].as_array().unwrap().is_empty());
@@ -140,35 +140,35 @@ fn entity_fields_mapped_from_schema() {
     let schema = GraphProtocolSchema {
         schema_version: SchemaVersion::new(1, 0, 0),
         extensions: vec![SchemaExtensionInfo {
-            name: "@specforge/software".to_string(),
-            version: "1.0.0".to_string(),
+            name: "@test/software".into(),
+            version: "1.0.0".into(),
         }],
         entity_kinds: vec![SchemaEntityKind {
-            name: "behavior".to_string(),
-            source_extension: "@specforge/software".to_string(),
+            name: "behavior".into(),
+            source_extension: "@test/software".into(),
             testable: true,
             dot_color: None,
             fields: vec![
                 SchemaField {
-                    name: "status".to_string(),
+                    name: "status".into(),
                     field_type: FieldType::Enum,
                     required: true,
-                    enum_values: Some(vec!["draft".to_string(), "approved".to_string()]),
+                    enum_values: Some(vec!["draft".into(), "approved".into()]),
                     edge: None,
                     target_kind: None,
                     description: Some("Current status".to_string()),
-                    source_extension: "@specforge/software".to_string(),
+                    source_extension: "@test/software".into(),
                     ..Default::default()
                 },
                 SchemaField {
-                    name: "features".to_string(),
+                    name: "features".into(),
                     field_type: FieldType::ReferenceList,
                     required: false,
                     enum_values: None,
-                    edge: Some("BehaviorImplementsFeature".to_string()),
-                    target_kind: Some("feature".to_string()),
+                    edge: Some("BehaviorImplementsFeature".into()),
+                    target_kind: Some("feature".into()),
                     description: None,
-                    source_extension: "@specforge/software".to_string(),
+                    source_extension: "@test/software".into(),
                     ..Default::default()
                 },
             ],
@@ -215,40 +215,40 @@ fn edge_type_maps_to_relationship() {
     let schema = GraphProtocolSchema {
         schema_version: SchemaVersion::new(1, 0, 0),
         extensions: vec![SchemaExtensionInfo {
-            name: "@specforge/software".to_string(),
-            version: "1.0.0".to_string(),
+            name: "@test/software".into(),
+            version: "1.0.0".into(),
         }],
         entity_kinds: vec![
             SchemaEntityKind {
-                name: "behavior".to_string(),
-                source_extension: "@specforge/software".to_string(),
+                name: "behavior".into(),
+                source_extension: "@test/software".into(),
                 testable: true,
                 dot_color: None,
                 fields: vec![SchemaField {
-                    name: "features".to_string(),
+                    name: "features".into(),
                     field_type: FieldType::ReferenceList,
                     required: false,
                     enum_values: None,
-                    edge: Some("BehaviorImplementsFeature".to_string()),
-                    target_kind: Some("feature".to_string()),
+                    edge: Some("BehaviorImplementsFeature".into()),
+                    target_kind: Some("feature".into()),
                     description: None,
-                    source_extension: "@specforge/software".to_string(),
+                    source_extension: "@test/software".into(),
                     ..Default::default()
                 }],
             },
             SchemaEntityKind {
-                name: "feature".to_string(),
-                source_extension: "@specforge/software".to_string(),
+                name: "feature".into(),
+                source_extension: "@test/software".into(),
                 testable: false,
                 dot_color: None,
                 fields: vec![],
             },
         ],
         edge_types: vec![SchemaEdgeType {
-            label: "BehaviorImplementsFeature".to_string(),
-            source_extension: "@specforge/software".to_string(),
-            source_kinds: Some(vec!["behavior".to_string()]),
-            target_kinds: Some(vec!["feature".to_string()]),
+            label: "BehaviorImplementsFeature".into(),
+            source_extension: "@test/software".into(),
+            source_kinds: Some(vec!["behavior".into()]),
+            target_kinds: Some(vec!["feature".into()]),
         }],
     };
 
@@ -274,32 +274,32 @@ fn extension_metadata_counts() {
         schema_version: SchemaVersion::new(1, 0, 0),
         extensions: vec![
             SchemaExtensionInfo {
-                name: "@specforge/software".to_string(),
-                version: "1.0.0".to_string(),
+                name: "@test/software".into(),
+                version: "1.0.0".into(),
             },
             SchemaExtensionInfo {
-                name: "@specforge/product".to_string(),
-                version: "1.0.0".to_string(),
+                name: "@test/product".into(),
+                version: "1.0.0".into(),
             },
         ],
         entity_kinds: vec![
             SchemaEntityKind {
-                name: "behavior".to_string(),
-                source_extension: "@specforge/software".to_string(),
+                name: "behavior".into(),
+                source_extension: "@test/software".into(),
                 testable: true,
                 dot_color: None,
                 fields: vec![],
             },
             SchemaEntityKind {
-                name: "event".to_string(),
-                source_extension: "@specforge/software".to_string(),
+                name: "event".into(),
+                source_extension: "@test/software".into(),
                 testable: false,
                 dot_color: None,
                 fields: vec![],
             },
             SchemaEntityKind {
-                name: "feature".to_string(),
-                source_extension: "@specforge/product".to_string(),
+                name: "feature".into(),
+                source_extension: "@test/product".into(),
                 testable: false,
                 dot_color: None,
                 fields: vec![],
@@ -307,16 +307,16 @@ fn extension_metadata_counts() {
         ],
         edge_types: vec![
             SchemaEdgeType {
-                label: "Triggers".to_string(),
-                source_extension: "@specforge/software".to_string(),
-                source_kinds: Some(vec!["behavior".to_string()]),
-                target_kinds: Some(vec!["event".to_string()]),
+                label: "Triggers".into(),
+                source_extension: "@test/software".into(),
+                source_kinds: Some(vec!["behavior".into()]),
+                target_kinds: Some(vec!["event".into()]),
             },
             SchemaEdgeType {
-                label: "BehaviorImplementsFeature".to_string(),
-                source_extension: "@specforge/software".to_string(),
-                source_kinds: Some(vec!["behavior".to_string()]),
-                target_kinds: Some(vec!["feature".to_string()]),
+                label: "BehaviorImplementsFeature".into(),
+                source_extension: "@test/software".into(),
+                source_kinds: Some(vec!["behavior".into()]),
+                target_kinds: Some(vec!["feature".into()]),
             },
         ],
     };
@@ -334,11 +334,11 @@ fn extension_metadata_counts() {
             .unwrap()
             .clone()
     };
-    let sw = extension("@specforge/software");
+    let sw = extension("@test/software");
     assert_eq!(sw["entity_count"], 2);
     assert_eq!(sw["edge_count"], 2);
 
-    let prod = extension("@specforge/product");
+    let prod = extension("@test/product");
     assert_eq!(prod["entity_count"], 1);
     assert_eq!(prod["edge_count"], 0);
 }
@@ -352,40 +352,40 @@ fn reference_field_infers_many_to_one() {
     let schema = GraphProtocolSchema {
         schema_version: SchemaVersion::new(1, 0, 0),
         extensions: vec![SchemaExtensionInfo {
-            name: "@specforge/software".to_string(),
-            version: "1.0.0".to_string(),
+            name: "@test/software".into(),
+            version: "1.0.0".into(),
         }],
         entity_kinds: vec![
             SchemaEntityKind {
-                name: "behavior".to_string(),
-                source_extension: "@specforge/software".to_string(),
+                name: "behavior".into(),
+                source_extension: "@test/software".into(),
                 testable: true,
                 dot_color: None,
                 fields: vec![SchemaField {
-                    name: "parent".to_string(),
+                    name: "parent".into(),
                     field_type: FieldType::Reference,
                     required: false,
                     enum_values: None,
-                    edge: Some("BelongsTo".to_string()),
-                    target_kind: Some("feature".to_string()),
+                    edge: Some("BelongsTo".into()),
+                    target_kind: Some("feature".into()),
                     description: None,
-                    source_extension: "@specforge/software".to_string(),
+                    source_extension: "@test/software".into(),
                     ..Default::default()
                 }],
             },
             SchemaEntityKind {
-                name: "feature".to_string(),
-                source_extension: "@specforge/software".to_string(),
+                name: "feature".into(),
+                source_extension: "@test/software".into(),
                 testable: false,
                 dot_color: None,
                 fields: vec![],
             },
         ],
         edge_types: vec![SchemaEdgeType {
-            label: "BelongsTo".to_string(),
-            source_extension: "@specforge/software".to_string(),
-            source_kinds: Some(vec!["behavior".to_string()]),
-            target_kinds: Some(vec!["feature".to_string()]),
+            label: "BelongsTo".into(),
+            source_extension: "@test/software".into(),
+            source_kinds: Some(vec!["behavior".into()]),
+            target_kinds: Some(vec!["feature".into()]),
         }],
     };
 
@@ -405,30 +405,30 @@ fn no_matching_field_defaults_to_many_to_many() {
     let schema = GraphProtocolSchema {
         schema_version: SchemaVersion::new(1, 0, 0),
         extensions: vec![SchemaExtensionInfo {
-            name: "@specforge/software".to_string(),
-            version: "1.0.0".to_string(),
+            name: "@test/software".into(),
+            version: "1.0.0".into(),
         }],
         entity_kinds: vec![
             SchemaEntityKind {
-                name: "behavior".to_string(),
-                source_extension: "@specforge/software".to_string(),
+                name: "behavior".into(),
+                source_extension: "@test/software".into(),
                 testable: true,
                 dot_color: None,
                 fields: vec![], // no fields at all
             },
             SchemaEntityKind {
-                name: "event".to_string(),
-                source_extension: "@specforge/software".to_string(),
+                name: "event".into(),
+                source_extension: "@test/software".into(),
                 testable: false,
                 dot_color: None,
                 fields: vec![],
             },
         ],
         edge_types: vec![SchemaEdgeType {
-            label: "Triggers".to_string(),
-            source_extension: "@specforge/software".to_string(),
-            source_kinds: Some(vec!["behavior".to_string()]),
-            target_kinds: Some(vec!["event".to_string()]),
+            label: "Triggers".into(),
+            source_extension: "@test/software".into(),
+            source_kinds: Some(vec!["behavior".into()]),
+            target_kinds: Some(vec!["event".into()]),
         }],
     };
 
@@ -450,10 +450,10 @@ fn edge_with_no_source_kinds_skipped() {
         extensions: vec![],
         entity_kinds: vec![],
         edge_types: vec![SchemaEdgeType {
-            label: "Phantom".to_string(),
-            source_extension: "@specforge/software".to_string(),
+            label: "Phantom".into(),
+            source_extension: "@test/software".into(),
             source_kinds: None,
-            target_kinds: Some(vec!["feature".to_string()]),
+            target_kinds: Some(vec!["feature".into()]),
         }],
     };
 
@@ -470,40 +470,40 @@ fn reference_singular_field_infers_many_to_one_for_term_module() {
     let schema = GraphProtocolSchema {
         schema_version: SchemaVersion::new(1, 0, 0),
         extensions: vec![SchemaExtensionInfo {
-            name: "@specforge/product".to_string(),
-            version: "1.0.0".to_string(),
+            name: "@test/product".into(),
+            version: "1.0.0".into(),
         }],
         entity_kinds: vec![
             SchemaEntityKind {
-                name: "term".to_string(),
-                source_extension: "@specforge/product".to_string(),
+                name: "term".into(),
+                source_extension: "@test/product".into(),
                 testable: false,
                 dot_color: None,
                 fields: vec![SchemaField {
-                    name: "module".to_string(),
+                    name: "module".into(),
                     field_type: FieldType::Reference,
                     required: false,
                     enum_values: None,
-                    edge: Some("TermBelongsToModule".to_string()),
-                    target_kind: Some("module".to_string()),
+                    edge: Some("TermBelongsToModule".into()),
+                    target_kind: Some("module".into()),
                     description: Some("The module that owns this term".to_string()),
-                    source_extension: "@specforge/product".to_string(),
+                    source_extension: "@test/product".into(),
                     ..Default::default()
                 }],
             },
             SchemaEntityKind {
-                name: "module".to_string(),
-                source_extension: "@specforge/product".to_string(),
+                name: "module".into(),
+                source_extension: "@test/product".into(),
                 testable: false,
                 dot_color: None,
                 fields: vec![],
             },
         ],
         edge_types: vec![SchemaEdgeType {
-            label: "TermBelongsToModule".to_string(),
-            source_extension: "@specforge/product".to_string(),
-            source_kinds: Some(vec!["term".to_string()]),
-            target_kinds: Some(vec!["module".to_string()]),
+            label: "TermBelongsToModule".into(),
+            source_extension: "@test/product".into(),
+            source_kinds: Some(vec!["term".into()]),
+            target_kinds: Some(vec!["module".into()]),
         }],
     };
 
@@ -545,72 +545,72 @@ fn multi_extension_schema() -> GraphProtocolSchema {
         schema_version: SchemaVersion::new(1, 0, 0),
         extensions: vec![
             SchemaExtensionInfo {
-                name: "@specforge/software".to_string(),
-                version: "1.0.0".to_string(),
+                name: "@test/software".into(),
+                version: "1.0.0".into(),
             },
             SchemaExtensionInfo {
-                name: "@specforge/product".to_string(),
-                version: "1.0.0".to_string(),
+                name: "@test/product".into(),
+                version: "1.0.0".into(),
             },
         ],
         entity_kinds: vec![
             SchemaEntityKind {
-                name: "behavior".to_string(),
-                source_extension: "@specforge/software".to_string(),
+                name: "behavior".into(),
+                source_extension: "@test/software".into(),
                 testable: true,
                 dot_color: None,
                 fields: vec![
                     SchemaField {
-                        name: "contract".to_string(),
+                        name: "contract".into(),
                         field_type: FieldType::String,
                         required: true,
                         enum_values: None,
                         edge: None,
                         target_kind: None,
                         description: Some("The contract".to_string()),
-                        source_extension: "@specforge/software".to_string(),
+                        source_extension: "@test/software".into(),
                         ..Default::default()
                     },
                     SchemaField {
-                        name: "features".to_string(),
+                        name: "features".into(),
                         field_type: FieldType::ReferenceList,
                         required: false,
                         enum_values: None,
-                        edge: Some("BehaviorImplementsFeature".to_string()),
-                        target_kind: Some("feature".to_string()),
+                        edge: Some("BehaviorImplementsFeature".into()),
+                        target_kind: Some("feature".into()),
                         description: None,
-                        source_extension: "@specforge/software".to_string(),
+                        source_extension: "@test/software".into(),
                         ..Default::default()
                     },
                 ],
             },
             SchemaEntityKind {
-                name: "event".to_string(),
-                source_extension: "@specforge/software".to_string(),
+                name: "event".into(),
+                source_extension: "@test/software".into(),
                 testable: false,
                 dot_color: None,
                 fields: vec![],
             },
             SchemaEntityKind {
-                name: "feature".to_string(),
-                source_extension: "@specforge/product".to_string(),
+                name: "feature".into(),
+                source_extension: "@test/product".into(),
                 testable: false,
                 dot_color: None,
                 fields: vec![SchemaField {
-                    name: "priority".to_string(),
+                    name: "priority".into(),
                     field_type: FieldType::Enum,
                     required: false,
                     enum_values: Some(vec!["low".into(), "medium".into(), "high".into()]),
                     edge: None,
                     target_kind: None,
                     description: None,
-                    source_extension: "@specforge/product".to_string(),
+                    source_extension: "@test/product".into(),
                     ..Default::default()
                 }],
             },
             SchemaEntityKind {
-                name: "journey".to_string(),
-                source_extension: "@specforge/product".to_string(),
+                name: "journey".into(),
+                source_extension: "@test/product".into(),
                 testable: false,
                 dot_color: None,
                 fields: vec![],
@@ -618,22 +618,22 @@ fn multi_extension_schema() -> GraphProtocolSchema {
         ],
         edge_types: vec![
             SchemaEdgeType {
-                label: "BehaviorImplementsFeature".to_string(),
-                source_extension: "@specforge/software".to_string(),
-                source_kinds: Some(vec!["behavior".to_string()]),
-                target_kinds: Some(vec!["feature".to_string()]),
+                label: "BehaviorImplementsFeature".into(),
+                source_extension: "@test/software".into(),
+                source_kinds: Some(vec!["behavior".into()]),
+                target_kinds: Some(vec!["feature".into()]),
             },
             SchemaEdgeType {
-                label: "Triggers".to_string(),
-                source_extension: "@specforge/software".to_string(),
-                source_kinds: Some(vec!["behavior".to_string()]),
-                target_kinds: Some(vec!["event".to_string()]),
+                label: "Triggers".into(),
+                source_extension: "@test/software".into(),
+                source_kinds: Some(vec!["behavior".into()]),
+                target_kinds: Some(vec!["event".into()]),
             },
             SchemaEdgeType {
-                label: "JourneyExercisesFeature".to_string(),
-                source_extension: "@specforge/product".to_string(),
-                source_kinds: Some(vec!["journey".to_string()]),
-                target_kinds: Some(vec!["feature".to_string()]),
+                label: "JourneyExercisesFeature".into(),
+                source_extension: "@test/product".into(),
+                source_kinds: Some(vec!["journey".into()]),
+                target_kinds: Some(vec!["feature".into()]),
             },
         ],
     }
@@ -649,7 +649,7 @@ fn filter_by_extension() {
         &multi_extension_schema(),
         ModelOptions {
             fields: FieldLevel::All,
-            extension: Some("@specforge/software".to_string()),
+            extension: Some("@test/software".to_string()),
             ..ModelOptions::default()
         },
     );
@@ -753,7 +753,7 @@ fn filter_intersection_extension_and_kind() {
         &multi_extension_schema(),
         ModelOptions {
             fields: FieldLevel::All,
-            extension: Some("@specforge/software".to_string()),
+            extension: Some("@test/software".to_string()),
             kinds: vec!["behavior".to_string()],
             ..ModelOptions::default()
         },
@@ -931,7 +931,7 @@ fn render_mermaid_empty() {
 fn render_dot_keys_grouped() {
     let output = export(
         &multi_extension_schema(),
-        &builtin_colors(),
+        &theme_colors(),
         &default_options(ModelFormat::Dot),
     );
     assert_snapshot!(output);
@@ -941,7 +941,7 @@ fn render_dot_keys_grouped() {
 fn render_dot_none_fields() {
     let output = export(
         &multi_extension_schema(),
-        &builtin_colors(),
+        &theme_colors(),
         &ModelOptions {
             fields: FieldLevel::None,
             ..default_options(ModelFormat::Dot)
@@ -1027,20 +1027,20 @@ fn declared_dot_color_reaches_model_dot() {
     let mut schema = GraphProtocolSchema {
         schema_version: SchemaVersion::new(1, 0, 0),
         extensions: vec![SchemaExtensionInfo {
-            name: "@specforge/software".to_string(),
-            version: "1.0.0".to_string(),
+            name: "@test/software".into(),
+            version: "1.0.0".into(),
         }],
         entity_kinds: vec![
             SchemaEntityKind {
-                name: "behavior".to_string(),
-                source_extension: "@specforge/software".to_string(),
+                name: "behavior".into(),
+                source_extension: "@test/software".into(),
                 testable: true,
                 dot_color: Some("#123456".to_string()),
                 fields: vec![],
             },
             SchemaEntityKind {
-                name: "event".to_string(),
-                source_extension: "@specforge/software".to_string(),
+                name: "event".into(),
+                source_extension: "@test/software".into(),
                 testable: false,
                 dot_color: None,
                 fields: vec![],
@@ -1049,14 +1049,14 @@ fn declared_dot_color_reaches_model_dot() {
         edge_types: vec![],
     };
     schema.extensions = vec![SchemaExtensionInfo {
-        name: "@specforge/software".to_string(),
-        version: "1.0.0".to_string(),
+        name: "@test/software".into(),
+        version: "1.0.0".into(),
     }];
 
     // `All`: the unfiltered model, as the test always drew it.
     let output = export(
         &schema,
-        &builtin_colors(),
+        &theme_colors(),
         &ModelOptions {
             fields: FieldLevel::All,
             ..default_options(ModelFormat::Dot)
@@ -1081,86 +1081,86 @@ fn dbml_maps_real_types_and_cardinality_operators() {
     let schema = GraphProtocolSchema {
         schema_version: SchemaVersion::new(1, 0, 0),
         extensions: vec![SchemaExtensionInfo {
-            name: "@specforge/software".to_string(),
-            version: "1.0.0".to_string(),
+            name: "@test/software".into(),
+            version: "1.0.0".into(),
         }],
         entity_kinds: vec![
             SchemaEntityKind {
-                name: "behavior".to_string(),
-                source_extension: "@specforge/software".to_string(),
+                name: "behavior".into(),
+                source_extension: "@test/software".into(),
                 testable: true,
                 dot_color: None,
                 fields: vec![
                     SchemaField {
-                        name: "count".to_string(),
+                        name: "count".into(),
                         field_type: FieldType::Integer,
                         required: false,
                         enum_values: None,
                         edge: None,
                         target_kind: None,
                         description: None,
-                        source_extension: "@specforge/software".to_string(),
+                        source_extension: "@test/software".into(),
                         ..Default::default()
                     },
                     SchemaField {
-                        name: "flag".to_string(),
+                        name: "flag".into(),
                         field_type: FieldType::Bool,
                         required: false,
                         enum_values: None,
                         edge: None,
                         target_kind: None,
                         description: None,
-                        source_extension: "@specforge/software".to_string(),
+                        source_extension: "@test/software".into(),
                         ..Default::default()
                     },
                     SchemaField {
-                        name: "tags".to_string(),
+                        name: "tags".into(),
                         field_type: FieldType::StringList,
                         required: false,
                         enum_values: None,
                         edge: None,
                         target_kind: None,
                         description: None,
-                        source_extension: "@specforge/software".to_string(),
+                        source_extension: "@test/software".into(),
                         ..Default::default()
                     },
                     SchemaField {
-                        name: "body".to_string(),
+                        name: "body".into(),
                         field_type: FieldType::Block,
                         required: false,
                         enum_values: None,
                         edge: None,
                         target_kind: None,
                         description: None,
-                        source_extension: "@specforge/software".to_string(),
+                        source_extension: "@test/software".into(),
                         ..Default::default()
                     },
                     SchemaField {
-                        name: "features".to_string(),
+                        name: "features".into(),
                         field_type: FieldType::ReferenceList,
                         required: false,
                         enum_values: None,
-                        edge: Some("BehaviorImplementsFeature".to_string()),
-                        target_kind: Some("feature".to_string()),
+                        edge: Some("BehaviorImplementsFeature".into()),
+                        target_kind: Some("feature".into()),
                         description: None,
-                        source_extension: "@specforge/software".to_string(),
+                        source_extension: "@test/software".into(),
                         ..Default::default()
                     },
                 ],
             },
             SchemaEntityKind {
-                name: "feature".to_string(),
-                source_extension: "@specforge/software".to_string(),
+                name: "feature".into(),
+                source_extension: "@test/software".into(),
                 testable: false,
                 dot_color: None,
                 fields: vec![],
             },
         ],
         edge_types: vec![SchemaEdgeType {
-            label: "BehaviorImplementsFeature".to_string(),
-            source_extension: "@specforge/software".to_string(),
-            source_kinds: Some(vec!["behavior".to_string()]),
-            target_kinds: Some(vec!["feature".to_string()]),
+            label: "BehaviorImplementsFeature".into(),
+            source_extension: "@test/software".into(),
+            source_kinds: Some(vec!["behavior".into()]),
+            target_kinds: Some(vec!["feature".into()]),
         }],
     };
 
@@ -1206,7 +1206,7 @@ fn with_text(kind: &str, description: &str) -> GraphProtocolSchema {
     let mut schema = multi_extension_schema();
     for entity in &mut schema.entity_kinds {
         if entity.name == "behavior" {
-            entity.name = kind.to_string();
+            entity.name = kind.into();
             for field in &mut entity.fields {
                 if field.name == "contract" {
                     field.description = Some(description.to_string());
@@ -1217,7 +1217,7 @@ fn with_text(kind: &str, description: &str) -> GraphProtocolSchema {
     for edge in &mut schema.edge_types {
         if let Some(sources) = &mut edge.source_kinds {
             for source in sources.iter_mut().filter(|s| *s == "behavior") {
-                *source = kind.to_string();
+                *source = kind.into();
             }
         }
     }
@@ -1256,7 +1256,7 @@ fn a_pipe_in_any_cell_stays_in_its_cell() {
     for entity in &mut schema.entity_kinds {
         for field in &mut entity.fields {
             if field.name == "contract" {
-                field.name = "con|tract".to_string();
+                field.name = "con|tract".into();
                 field.description = Some("a|b\nc".to_string());
             }
         }
@@ -1327,13 +1327,13 @@ fn a_ref_joins_only_columns_the_output_writes() {
 fn a_name_that_is_not_a_dbml_identifier_is_quoted() {
     let mut schema = multi_extension_schema();
     for info in &mut schema.extensions {
-        if info.name == "@specforge/software" {
-            info.name = "@acme/x".to_string();
+        if info.name == "@test/software" {
+            info.name = "@acme/x".into();
         }
     }
     for entity in &mut schema.entity_kinds {
-        if entity.source_extension == "@specforge/software" {
-            entity.source_extension = "@acme/x".to_string();
+        if entity.source_extension == "@test/software" {
+            entity.source_extension = "@acme/x".into();
         }
     }
     let output = rendered(&schema, FieldLevel::Keys, ModelFormat::Dbml);
@@ -1348,11 +1348,7 @@ fn a_name_that_is_not_a_dbml_identifier_is_quoted() {
 fn an_extensions_declared_theme_color_draws_its_cluster() {
     let schema = multi_extension_schema();
     let grey = exported(&schema, default_options(ModelFormat::Dot));
-    let themed = export(
-        &schema,
-        &builtin_colors(),
-        &default_options(ModelFormat::Dot),
-    );
+    let themed = export(&schema, &theme_colors(), &default_options(ModelFormat::Dot));
     assert!(!grey.contains("#4a90d9"), "{grey}");
     assert!(themed.contains("#4a90d9"), "software's colour: {themed}");
     assert!(themed.contains("#2ecc71"), "product's colour: {themed}");
@@ -1376,8 +1372,8 @@ fn an_empty_kind_list_selects_every_kind() {
 #[specforge_test_macros::test(requirement = "FEATURE-060")]
 fn an_extension_counts_the_edge_types_the_model_draws() {
     let kind = |name: &str| SchemaEntityKind {
-        name: name.to_string(),
-        source_extension: "@specforge/software".to_string(),
+        name: name.into(),
+        source_extension: "@test/software".into(),
         testable: false,
         dot_color: None,
         fields: vec![],
@@ -1385,20 +1381,20 @@ fn an_extension_counts_the_edge_types_the_model_draws() {
     let schema = GraphProtocolSchema {
         schema_version: SchemaVersion::new(1, 0, 0),
         extensions: vec![SchemaExtensionInfo {
-            name: "@specforge/software".to_string(),
-            version: "1.0.0".to_string(),
+            name: "@test/software".into(),
+            version: "1.0.0".into(),
         }],
         entity_kinds: vec![kind("behavior"), kind("event")],
         edge_types: vec![
             SchemaEdgeType {
-                label: "Triggers".to_string(),
-                source_extension: "@specforge/software".to_string(),
-                source_kinds: Some(vec!["behavior".to_string()]),
-                target_kinds: Some(vec!["event".to_string()]),
+                label: "Triggers".into(),
+                source_extension: "@test/software".into(),
+                source_kinds: Some(vec!["behavior".into()]),
+                target_kinds: Some(vec!["event".into()]),
             },
             SchemaEdgeType {
-                label: "References".to_string(),
-                source_extension: "@specforge/software".to_string(),
+                label: "References".into(),
+                source_extension: "@test/software".into(),
                 source_kinds: None,
                 target_kinds: None,
             },
@@ -1415,25 +1411,25 @@ fn an_extension_counts_the_edge_types_the_model_draws() {
 #[test]
 fn an_enhancements_edge_types_count_for_their_owner() {
     let kind = |name: &str, extension: &str| SchemaEntityKind {
-        name: name.to_string(),
-        source_extension: extension.to_string(),
+        name: name.into(),
+        source_extension: extension.into(),
         testable: false,
         dot_color: None,
         fields: vec![],
     };
     let extension = |name: &str| SchemaExtensionInfo {
-        name: name.to_string(),
-        version: "1.0.0".to_string(),
+        name: name.into(),
+        version: "1.0.0".into(),
     };
     let schema = GraphProtocolSchema {
         schema_version: SchemaVersion::new(1, 0, 0),
         extensions: vec![extension("@x/soft"), extension("@x/formal")],
         entity_kinds: vec![kind("behavior", "@x/soft"), kind("invariant", "@x/soft")],
         edge_types: vec![SchemaEdgeType {
-            label: "Proves".to_string(),
-            source_extension: "@x/formal".to_string(),
-            source_kinds: Some(vec!["behavior".to_string()]),
-            target_kinds: Some(vec!["invariant".to_string()]),
+            label: "Proves".into(),
+            source_extension: "@x/formal".into(),
+            source_kinds: Some(vec!["behavior".into()]),
+            target_kinds: Some(vec!["invariant".into()]),
         }],
     };
 

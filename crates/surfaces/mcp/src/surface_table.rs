@@ -18,6 +18,8 @@
 //! here calls an extension either: dispatch is `extension_dispatch`'s,
 //! over the `WasmRuntime` seam.
 
+use std::borrow::Cow;
+
 use serde_json::Value;
 use specforge_common::{Code, Diagnostic, codes};
 use specforge_ops::extension::command::{ExtensionCommand, ExtensionCommands};
@@ -28,6 +30,7 @@ use crate::lifecycle::Revision;
 use crate::registry::{Listed, ToolDescriptor};
 use crate::resource::ResourceSpec;
 use crate::tool::{Category, ToolGroup, ToolSpec, WriteHints, read_only_annotations};
+use specforge_common::remedy::{Declared, schemas, shown_schema};
 
 /// The code reporting an extension contribution MCP does not serve under
 /// its name.
@@ -76,19 +79,28 @@ pub struct ToolEntry {
 }
 
 /// What a tool call runs.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub enum ToolKind {
     /// An explicit MCP tool: its `mcp__` export, with the schemas it
     /// declares (its input checked before the export runs, its output
     /// after).
     McpTool {
         export: String,
-        input_schema: Value,
-        output_schema: Option<Value>,
+        input_schema: Declared<Value>,
+        output_schema: Option<Declared<Value>>,
     },
     /// An extension command: its `cmd__` export, with the args its
     /// derivation normalizes.
     Command(Box<ExtensionCommand>),
+}
+
+impl std::fmt::Debug for ToolKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ToolKind::McpTool { export, .. } => write!(f, "McpTool({export})"),
+            ToolKind::Command(command) => write!(f, "Command({command:?})"),
+        }
+    }
 }
 
 /// One extension resource MCP serves.
@@ -107,8 +119,8 @@ impl ToolEntry {
     /// The tool as `tools/list` describes it.
     pub fn descriptor(&self, revision: Revision) -> ToolDescriptor<'_> {
         let mut input_schema = match &self.kind {
-            ToolKind::McpTool { input_schema, .. } => input_schema.clone(),
-            ToolKind::Command(command) => command.input_schema(),
+            ToolKind::McpTool { input_schema, .. } => shown_schema(input_schema.exact()),
+            ToolKind::Command(command) => shown_schema(&command.input_schema()),
         };
         if self.takes_effects {
             input_schema["properties"][crate::extension_dispatch::EFFECTS] =
@@ -121,7 +133,9 @@ impl ToolEntry {
             input_schema,
             output_schema: self
                 .output_schema()
-                .filter(|_| revision.sends_structured_content()),
+                .filter(|_| revision.sends_structured_content())
+                .map(shown_schema)
+                .map(Cow::Owned),
             category: Category::from(self.group),
             source: self.extension.clone(),
             annotations: if writes {
@@ -138,7 +152,7 @@ impl ToolEntry {
     }
 
     /// Whether it is a writing command's tool: a mutation (ADR 0289).
-    fn writes(&self) -> bool {
+    pub(crate) fn writes(&self) -> bool {
         matches!(&self.kind, ToolKind::Command(command) if command.writes())
     }
 
@@ -146,7 +160,7 @@ impl ToolEntry {
     /// declared one; a command declares none, but a writing one's is its mutation reply's.
     pub fn output_schema(&self) -> Option<&Value> {
         match &self.kind {
-            ToolKind::McpTool { output_schema, .. } => output_schema.as_ref(),
+            ToolKind::McpTool { output_schema, .. } => output_schema.as_ref().map(Declared::exact),
             ToolKind::Command(command) if command.writes() => {
                 Some(crate::extension_dispatch::writing::output_schema())
             }
@@ -176,13 +190,15 @@ impl ResourceEntry {
 
 /// Whether `declaration` can ask for what an effects mode decides: an http or process capability.
 fn effectful(declaration: &specforge_protocol_types::ExtensionDeclaration) -> bool {
-    declaration.sound_capabilities().iter().any(|capability| {
-        matches!(
-            capability.port,
-            specforge_protocol_types::PortScope::Http(_)
-                | specforge_protocol_types::PortScope::Process(_)
-        )
-    })
+    specforge_effects::sound_capabilities(declaration)
+        .iter()
+        .any(|capability| {
+            matches!(
+                capability.port,
+                specforge_protocol_types::PortScope::Http(_)
+                    | specforge_protocol_types::PortScope::Process(_)
+            )
+        })
 }
 
 impl ExtensionSurfaceTable {
@@ -201,8 +217,9 @@ impl ExtensionSurfaceTable {
             let extension = declaration.name();
             let effectful = effectful(declaration);
             for tool in &declaration.surfaces.mcp_tools {
+                let (input_schema, output_schema) = schemas(tool);
                 let refused = table.tool_name_taken(&tool.name, core_tools).or_else(|| {
-                    tool_input::refusal(&tool.input_schema)
+                    tool_input::refusal(input_schema.exact())
                         .map(|refusal| format!("the host refuses it: {refusal}"))
                 });
                 if let Some(why) = refused {
@@ -212,6 +229,10 @@ impl ExtensionSurfaceTable {
                     ));
                     continue;
                 }
+                let takes_effects = effectful
+                    && input_schema.exact()["properties"]
+                        .get(crate::extension_dispatch::EFFECTS)
+                        .is_none();
                 table.tools.push(ToolEntry {
                     name: tool.name.clone(),
                     extension: extension.to_string(),
@@ -223,13 +244,10 @@ impl ExtensionSurfaceTable {
                         .unwrap_or(ToolGroup::Core),
                     kind: ToolKind::McpTool {
                         export: tool.export.clone(),
-                        input_schema: tool.input_schema.clone(),
-                        output_schema: tool.output_schema.clone(),
+                        input_schema,
+                        output_schema,
                     },
-                    takes_effects: effectful
-                        && tool.input_schema["properties"]
-                            .get(crate::extension_dispatch::EFFECTS)
-                            .is_none(),
+                    takes_effects,
                 });
             }
             for resource in &declaration.surfaces.mcp_resources {

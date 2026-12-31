@@ -4,6 +4,7 @@
 //! answer is read as the extension answered.
 
 use serde_json::{Value, json};
+use specforge_common::SourceSpan;
 use specforge_common::remedy::printable;
 use specforge_extension_sdk::prelude::*;
 use specforge_protocol_types::{PassInput, ValidatorContext};
@@ -74,7 +75,8 @@ fn a_declarations_text_is_read_printable() {
     let declaration = load_declaration(&runtime, EXT).unwrap().declaration;
     assert_eq!(
         declaration.handshake.starter_template.as_deref(),
-        Some("a\n\tb\\u{1b}c")
+        Some("a\n\tb\u{1b}c"),
+        "a value: what the project it starts is parsed from"
     );
     let mut value = serde_json::to_value(&declaration).unwrap();
     value["handshake"]
@@ -85,6 +87,109 @@ fn a_declarations_text_is_read_printable() {
     assert_eq!(
         declaration.handshake.description.as_deref(),
         Some(&*format!("d{}", printable(HOSTILE)))
+    );
+}
+
+/// Every declared string is a word or data (D-33(1)): what a person reads is masked whatever list it is in (an
+/// attribution's five members, a collector's install line), what a program acts on (a default, an allowed value, a
+/// kind, an argv, a file's template) is exact, and a word's line break reads `\n`, or a space where a host's front
+/// matter holds it (D-34(1)(8)).
+#[specforge_test_macros::test(requirement = "FEATURE-028")]
+fn a_declared_word_is_masked_and_declared_data_is_exact() {
+    const KEY: &str = "ghp_u8jzPde0IgxLd6GncfBAepfJBd0Kh8oQ3wEz";
+    let credit = json!({
+        "upstream": format!("https://bot:{KEY}@git.test/up"), "path": format!("a/{KEY}"),
+        "version": KEY, "license": KEY, "copyright": format!("c {KEY}"),
+    });
+    let answers = [
+        (
+            "collectors",
+            json!([{
+                "name": "c1", "input_formats": [KEY], "export": "collect__c1",
+                "install": format!("curl -H '{KEY}' https://x.test/i\nsh"), "requires": [KEY],
+            }]),
+        ),
+        (
+            "surfaces",
+            json!([{
+                "commands": [{
+                    "id": "send", "title": format!("t\n{KEY}"), "description": "d", "export": "cmd__send",
+                    "args": [{"name": "url", "arg_type": "string", "default_value": format!("https://b:{KEY}@h.test/")},
+                             {"name": "how", "arg_type": {"enum": {"values": ["fast\u{200f}", KEY]}}}],
+                }],
+                "agents": [{"id": "a", "description": KEY, "attribution": credit}],
+                "skills": [{"id": "s", "description": KEY, "attribution": credit}],
+            }]),
+        ),
+        (
+            "capabilities",
+            json!([{
+                "name": "p", "why": KEY, "call_kinds": ["command"], "port": "process", "argv": ["x", KEY],
+                "config": {"name": "x.toml", "template": format!("[a]\n\tb = '{KEY}'\u{1b}\n")},
+            }]),
+        ),
+    ];
+    let mut runtime = InProcessRuntime::new().with(hostile);
+    for (category, items) in answers {
+        runtime = runtime.answer_raw_to(
+            EXT,
+            "__describe",
+            json!({"category": category}),
+            ok(&json!({"category": category, "items": items})),
+        );
+    }
+    let declared = load_declaration(&runtime, EXT).unwrap().declaration;
+    let read = serde_json::to_value(&declared).unwrap();
+    let agent = &declared.surfaces.agents[0];
+    let mut credits = vec![agent.attribution.clone().unwrap()];
+    credits.extend(declared.surfaces.skills[0].attribution.clone());
+    for credit in credits {
+        assert_eq!(
+            [
+                credit.upstream,
+                credit.path,
+                credit.version,
+                credit.license,
+                credit.copyright
+            ],
+            [
+                "https://‹masked›@git.test/up",
+                "a/‹masked›",
+                "‹masked›",
+                "‹masked›",
+                "c ‹masked›"
+            ]
+        );
+    }
+    let collector = &declared.collectors[0];
+    assert_eq!(
+        collector.install.as_deref(),
+        Some("curl -H '‹masked›' https://x.test/i\\nsh")
+    );
+    assert_eq!(collector.input_formats, ["‹masked›"]);
+    assert_eq!(collector.requires, [KEY]);
+    let command = &declared.surfaces.commands[0];
+    assert_eq!(
+        command.title, "t ‹masked›",
+        "a host's front matter is a line"
+    );
+    assert_eq!(
+        command.args[0].default_value.as_deref(),
+        Some(&*format!("https://b:{KEY}@h.test/"))
+    );
+    assert_eq!(
+        command.args[1].arg_type,
+        specforge_protocol_types::CommandArgType::Enum {
+            values: vec!["fast\u{200f}".into(), KEY.into()]
+        }
+    );
+    let capability = &read["capabilities"][0];
+    assert_eq!(capability["why"], "‹masked›", "{capability}");
+    assert_eq!(capability["argv"], json!(["x", KEY]), "{capability}");
+    assert_eq!(
+        capability["config"]["template"],
+        format!("[a]\n\tb = '{KEY}'\u{1b}\n"),
+        "{capability}"
     );
 }
 
@@ -126,7 +231,7 @@ fn a_pass_answers_text_is_read_printable() {
     let output = ExtensionCalls::new(&runtime)
         .run_pass(EXT, "audit", &ExtensionCalls::encode(&PassInput::default()))
         .unwrap();
-    assert_eq!(output.summary["k\\u{1b}"], "v\\u{7}");
+    assert_eq!(output.summary.printable()["k\\u{1b}"], "v\\u{7}");
     let diagnostics = pass_diagnostics(EXT, output, |_| None);
     assert_eq!(diagnostics[0].message, format!("m{}", printable(HOSTILE)));
     assert_eq!(
@@ -145,13 +250,62 @@ fn a_verdicts_text_is_read_printable() {
     let got = ExtensionCalls::new(&runtime)
         .validate(EXT, "validate__x", &context())
         .unwrap();
+    // The field is data, through the data door; the value is prose, through the display door.
+    let specforge_wasm::Ruled::Fail { field, value } = got else {
+        panic!("{got:?}");
+    };
+    assert_eq!(field.as_deref(), Some("f\\u{1b}"));
+    assert_eq!(String::from(value.unwrap().printable()), "v\\u{7}");
+}
+
+/// An id with a credential's shape, which an answer names as data.
+const ID: &str = "AKIASTORE00000000001";
+/// A GitHub token an answer's words quote.
+const KEY: &str = "ghp_u8jzPde0IgxLd6GncfBAepfJBd0Kh8oQ3wEz";
+
+/// What a later step acts on is read as the guest wrote it (D-32(2)): a pass diagnostic's entity, a checker's probe
+/// and its carry; the words beside them are prose a door masks.
+#[specforge_test_macros::test(requirement = "FEATURE-013")]
+fn what_a_later_step_acts_on_is_read_exact() {
+    let pass = json!({"diagnostics": [{
+        "code": "G1", "severity": "Warning", "message": format!("see {KEY}"), "entity": ID
+    }]});
+    let plan = json!({"items": [{
+        "id": 0,
+        "findings": [{"code": "E093", "message": format!("see {KEY}")}],
+        "probes": [{"probe": "fs.stat", "root": "project", "path": ID}],
+        "carry": {"id": ID}
+    }]});
+    let runtime = InProcessRuntime::new()
+        .with(hostile)
+        .answer_raw(EXT, "__pass_audit", ok(&pass))
+        .answer_raw(
+            EXT,
+            specforge_protocol_types::CHECK_VALUES_EXPORT,
+            ok(&plan),
+        );
+    let calls = ExtensionCalls::new(&runtime);
+    let output = calls
+        .run_pass(EXT, "audit", &ExtensionCalls::encode(&PassInput::default()))
+        .unwrap();
+    let held = SourceSpan {
+        file: "a.spec".into(),
+        start_line: 1,
+        start_col: 1,
+        end_line: 1,
+        end_col: 2,
+    };
+    let diagnostics = pass_diagnostics(EXT, output, |id| (id == ID).then(|| held.clone()));
+    assert_eq!(diagnostics[0].subject(), Some(ID));
+    assert_eq!(diagnostics[0].message, "see ‹masked›");
+    let checked = calls.check_values(EXT, &Default::default()).unwrap();
+    let item = checked.items[0].clone().written();
+    assert_eq!(item.carry, Some(json!({"id": ID})));
     assert_eq!(
-        got,
-        specforge_protocol_types::ValidatorVerdict::Fail {
-            field: Some("f\\u{1b}".into()),
-            value: Some("v\\u{7}".into())
-        }
+        serde_json::to_value(&item.probes).unwrap(),
+        json!([{"probe": "fs.stat", "root": "project", "path": ID}])
     );
+    assert_eq!(item.findings[0].message, "see ‹masked›");
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-013")]
@@ -167,7 +321,7 @@ fn a_call_failures_text_is_written_printable() {
     let error = ExtensionCalls::new(&runtime)
         .collect(EXT, "collect__x", &Default::default())
         .unwrap_err();
-    for text in [error.to_string(), error.diagnostic().message] {
+    for text in [error.to_string(), error.diagnostic().message.to_string()] {
         assert_eq!(printable(&text), text.as_str(), "{text:?}");
         assert!(text.contains("\\u{1b}"), "{text:?}");
     }
@@ -183,7 +337,10 @@ fn a_commands_and_tools_output_is_read_as_answered() {
         .answer_raw(EXT, "mcp__tool", ok(&tool));
     let calls = ExtensionCalls::new(&runtime);
     assert_eq!(
-        calls.call_mcp_tool(EXT, "mcp__tool", &json!({})).unwrap(),
+        calls
+            .call_mcp_tool(EXT, "mcp__tool", &json!({}))
+            .unwrap()
+            .to_value(),
         tool
     );
     let output = calls

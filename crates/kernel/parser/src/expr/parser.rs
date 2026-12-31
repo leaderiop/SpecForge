@@ -227,7 +227,7 @@ impl Parser {
                 start_col,
                 ..
             }) => Err(ExprError {
-                message: format!("unexpected token {tok:?}"),
+                message: format!("unexpected token '{tok}'"),
                 line: start_line,
                 col: start_col,
             }),

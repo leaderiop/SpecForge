@@ -297,7 +297,10 @@ fn without_verdicts_no_node_carries_a_coverage_status() {
             dangling: Vec::new(),
         });
     }
-    let verdicts = BTreeMap::from([("alpha".to_string(), specforge_coverage::Status::Covered)]);
+    let verdicts = BTreeMap::from([(
+        "alpha".to_string(),
+        specforge_common::coverage::Status::Covered,
+    )]);
     for format in [EmitFormat::Json, EmitFormat::Context, EmitFormat::Brief] {
         let emit = |coverage| {
             specforge_emitter::emit(

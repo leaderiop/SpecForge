@@ -1,5 +1,5 @@
 use crate::support::{Cli, TestProject};
-use specforge_project::testing::specs;
+use specforge_ops::testing::specs;
 use specforge_test_macros::test as specforge_test;
 use std::fs;
 
@@ -133,11 +133,11 @@ fn check_with_every_extension_unavailable_exits_cleanly() {
 
 #[specforge_test(requirement = "FEATURE-136")]
 fn check_reports_a_missing_required_peer() {
-    // @specforge/cargo-test requires @specforge/testing.
+    // @rust/test requires @code/core, loaded here, and @rust/source.
     let dir = TestProject::new().without_config().files(&[
         (
             "specforge.json",
-            r#"{ "name": "p", "version": "0.1.0", "extensions": ["@specforge/cargo-test"] }"#,
+            r#"{ "name": "p", "version": "0.1.0", "extensions": ["@code/core", "@rust/test"] }"#,
         ),
         ("main.spec", "spec \"p\" {\n}\n"),
     ]);
@@ -159,7 +159,7 @@ fn check_reports_a_missing_required_peer() {
     assert_eq!(e027[0]["severity"], "Error");
     assert_eq!(
         e027[0]["suggestion"],
-        "install it with: specforge add @specforge/testing"
+        "install it with: specforge add @rust/source"
     );
 }
 
@@ -445,18 +445,17 @@ behavior gamma "G" { features [alpha, nonexistent] }
 
 // === contract tests ===
 
-/// A project whose check reports exactly one error (E003), one warning
-/// (W012) and one info (I004: `features` targets a kind only the absent
-/// product extension provides).
+/// A check of exactly one error (E003), one warning (W012) and two infos:
+/// I004 (an import of an extension not loaded) and I204 (no git history).
 fn one_of_each_severity() -> TestProject {
     TestProject::new().without_config().files(&[
         (
             "specforge.json",
-            r#"{"name":"t","version":"0.1.0","spec_root":"spec","extensions":["@specforge/software","@specforge/governance"]}"#,
+            r#"{"name":"t","version":"0.1.0","spec_root":"spec","extensions":["@specforge/checks","@gsd/core"]}"#,
         ),
         (
             "spec/main.spec",
-            "behavior alpha \"A\" {\n  category command\n  contract \"first\"\n  features [user_authentication]\n  invariants [nonexistent]\n}\nref gh.issue:42 \"Orphan ref\"\n",
+            "use \"@code/core\"\ndecision alpha \"A\" {\n  phase  gone\n  text   \"first\"\n  origin project\n}\nref gh.issue:42 \"Orphan ref\"\n",
         ),
     ])
 }
@@ -499,7 +498,7 @@ fn print_diagnostics_contract_consistency() {
     // validation_complete_fired: every collected diagnostic is printed, and
     // the summary counts them.
     assert!(
-        stderr.contains("\x1b[1;31m1 error, 1 warning, 1 info\x1b[0m\n"),
+        stderr.contains("\x1b[1;31m1 error, 1 warning, 2 infos\x1b[0m\n"),
         "{stderr:?}"
     );
 
@@ -509,9 +508,9 @@ fn print_diagnostics_contract_consistency() {
     assert_eq!(text, check_stderr(&dir, None, None));
     for (heading, location, source) in [
         (
-            "[E003] Error: unresolved reference 'nonexistent' in entity 'alpha'\n",
-            "─[ main.spec:5:15 ]\n",
-            " 5 │   invariants [nonexistent]\n",
+            "[E003] Error: unresolved reference 'gone' in entity 'gone/alpha'\n",
+            "─[ main.spec:3:10 ]\n",
+            " 3 │   phase  gone\n",
         ),
         (
             "[W012] Warning: unreferenced ref 'gh.issue:42' has no incoming edges\n",
@@ -519,9 +518,9 @@ fn print_diagnostics_contract_consistency() {
             " 7 │ ref gh.issue:42 \"Orphan ref\"\n",
         ),
         (
-            "[I004] Advice: reference 'user_authentication' in field 'features' of 'alpha' targets kind 'feature', which no enabled extension provides\n",
-            "─[ main.spec:4:13 ]\n",
-            " 4 │   features [user_authentication]\n",
+            "[I004] Advice: extension import @code/core — extension not installed\n",
+            "─[ main.spec:1:1 ]\n",
+            " 1 │ use \"@code/core\"\n",
         ),
     ] {
         let at = text
@@ -536,7 +535,7 @@ fn print_diagnostics_contract_consistency() {
     // the error, yellow for the warning and blue for the info.
     assert!(
         stderr.contains(
-            "\x1b[31m[E003] Error:\x1b[0m unresolved reference 'nonexistent' in entity 'alpha'\n"
+            "\x1b[31m[E003] Error:\x1b[0m unresolved reference 'gone' in entity 'gone/alpha'\n"
         ),
         "error heading is red: {stderr:?}"
     );
@@ -547,7 +546,7 @@ fn print_diagnostics_contract_consistency() {
         "warning heading is yellow: {stderr:?}"
     );
     assert!(
-        stderr.contains("\x1b[34m[I004] Advice:\x1b[0m reference 'user_authentication'"),
+        stderr.contains("\x1b[34m[I004] Advice:\x1b[0m extension import @code/core"),
         "info heading is blue: {stderr:?}"
     );
 }
@@ -560,11 +559,11 @@ fn diagnostics_plain_when_not_a_terminal() {
     let stderr = check_stderr(&dir, None, None);
     assert!(!stderr.contains('\x1b'), "{stderr:?}");
     assert!(
-        stderr.contains("[E003] Error: unresolved reference 'nonexistent' in entity 'alpha'\n"),
+        stderr.contains("[E003] Error: unresolved reference 'gone' in entity 'gone/alpha'\n"),
         "{stderr:?}"
     );
     assert!(
-        stderr.contains("\n1 error, 1 warning, 1 info\n"),
+        stderr.contains("\n1 error, 1 warning, 2 infos\n"),
         "{stderr:?}"
     );
     // CLICOLOR_FORCE set to 0 or empty forces nothing.
@@ -581,7 +580,7 @@ fn diagnostics_plain_when_not_a_terminal() {
     assert!(!output.stdout.contains(&0x1b), "{output:?}");
     assert!(!output.stderr.contains(&0x1b), "{output:?}");
     let parsed: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(parsed.as_array().unwrap().len(), 3);
+    assert_eq!(parsed.as_array().unwrap().len(), 4);
 }
 
 #[specforge_test(requirement = "FEATURE-017")]
@@ -759,18 +758,17 @@ behavior gamma "G" { features [alpha_parsr] }
 
 // === typed format flags (C14-10) ===
 
-/// A project whose check reports two errors (E007, a module cycle), one
-/// warning (W061, the reference cycle) and two infos (I067, modules
-/// without features).
+/// Two errors (gsd/E102: phases 01 and 02 depend on the later 03), one warning
+/// (gsd/W103: 03 has one success criterion) and one info (I204: no git history).
 fn project_with_every_severity() -> TestProject {
     TestProject::new().without_config().files(&[
         (
             "specforge.json",
-            r#"{"name":"p","version":"0.1.0","extensions":["@specforge/software","@specforge/governance","@specforge/product"]}"#,
+            r#"{"name":"p","version":"0.1.0","extensions":["@specforge/checks","@gsd/core"]}"#,
         ),
         (
             "main.spec",
-            "module core_mod \"Core\" {\n  description \"The core\"\n  depends_on  [edge_mod]\n}\n\nmodule edge_mod \"Edge\" {\n  description \"The edge\"\n  depends_on  [core_mod]\n}\n",
+            "milestone v1 \"M\" {\n}\nphase 01 \"A\" {\n  milestone v1\n  slug \"a\"\n  goal \"a\"\n  depends_on [03]\n  success_criteria [\"x\", \"y\"]\n}\nphase 02 \"B\" {\n  milestone v1\n  slug \"b\"\n  goal \"b\"\n  depends_on [03]\n  success_criteria [\"x\", \"y\"]\n}\nphase 03 \"C\" {\n  milestone v1\n  slug \"c\"\n  goal \"c\"\n  success_criteria [\"x\"]\n}\n",
         ),
     ])
 }
@@ -817,22 +815,23 @@ fn check_severity_shows_one_severity_and_keeps_the_exit_code() {
     let dir = project_with_every_severity();
     let (code, all, _) = check_json(&dir, &[]);
     assert_eq!(code, Some(1));
-    assert_eq!(all, ["W061", "E007", "E007", "I067", "I067"]);
+    assert_eq!(all, ["gsd/E102", "gsd/E102", "gsd/W103", "I204"]);
 
     for (severity, expected) in [
-        ("info", vec!["I067", "I067"]),
-        ("Info", vec!["I067", "I067"]),
-        ("error", vec!["E007", "E007"]),
-        ("WARNING", vec!["W061"]),
+        ("info", vec!["I204"]),
+        ("Info", vec!["I204"]),
+        ("error", vec!["gsd/E102", "gsd/E102"]),
+        ("WARNING", vec!["gsd/W103"]),
     ] {
         let (code, codes, stderr) = check_json(&dir, &["--severity", severity]);
         assert_eq!(codes, expected, "--severity {severity}");
+        assert!(codes.len() < all.len(), "--severity {severity} narrows");
         assert_eq!(code, Some(1), "the errors still fail the check: {stderr}");
     }
 
     // Strict promotes first: the warning is shown as an error.
     let (code, codes, _) = check_json(&dir, &["--strict", "--severity", "error"]);
-    assert_eq!(codes, ["W061", "E007", "E007"]);
+    assert_eq!(codes, ["gsd/E102", "gsd/E102", "gsd/W103"]);
     assert_eq!(code, Some(1));
     let (_, codes, _) = check_json(&dir, &["--strict", "--severity", "warning"]);
     assert!(codes.is_empty(), "{codes:?}");
@@ -846,11 +845,11 @@ fn check_severity_shows_one_severity_and_keeps_the_exit_code() {
         .unwrap();
     assert_eq!(output.status.code(), Some(1));
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("[I067]"), "{stderr}");
-    assert!(!stderr.contains("[E007]"), "{stderr}");
-    assert!(!stderr.contains("[W061]"), "{stderr}");
+    assert!(stderr.contains("[I204]"), "{stderr}");
+    assert!(!stderr.contains("[gsd/E102]"), "{stderr}");
+    assert!(!stderr.contains("[gsd/W103]"), "{stderr}");
     assert!(
-        stderr.contains("2 errors, 1 warning, 2 infos (showing info only)"),
+        stderr.contains("2 errors, 1 warning, 1 info (showing info only)"),
         "{stderr}"
     );
 
@@ -1004,7 +1003,8 @@ decision use_rust "D" {
 
 #[specforge_test(requirement = "FEATURE-006")]
 fn check_full_multi_extension_project_exits_zero() {
-    let dir = TestProject::new().file("main.spec", specs::MULTI_EXTENSION);
+    let dir = TestProject::new().enabling(&specs::GSD);
+    dir.write("main.spec", specs::CROSS_KIND);
     let tree = |root: &std::path::Path| {
         let mut entries: Vec<_> = walk(root)
             .into_iter()
@@ -1023,7 +1023,7 @@ fn check_full_multi_extension_project_exits_zero() {
 
     // diagnostics_to_stderr: the report goes to stderr, nothing to stdout.
     assert!(output.stdout.is_empty());
-    // No specforge.json: checked structurally, which I002 says.
+    // Outside git, nothing is judged against history, which I204 says.
     assert!(stderr.contains("0 errors, 0 warnings, 1 info"), "{stderr}");
 
     // no_output_files_produced
@@ -1031,10 +1031,10 @@ fn check_full_multi_extension_project_exits_zero() {
 
     // An error in the same project flips the exit code, still on stderr.
     let broken = format!(
-        "{}\nbehavior broken_ref \"B\" {{ features [missing_one] }}\n",
-        specs::MULTI_EXTENSION
+        "{}\ndecision broken_ref \"B\" {{\n  phase missing_one\n  text \"b\"\n  origin project\n}}\n",
+        specs::CROSS_KIND
     );
-    let dir = TestProject::new().file("main.spec", &broken);
+    dir.write("main.spec", &broken);
     let output = Cli::on(&dir).run(&["check"]);
     let stderr = &output.stderr;
     assert_eq!(output.code, 1, "{stderr}");
@@ -1063,12 +1063,12 @@ fn check_reports_a_file_nested_past_the_limit() {
     // Deep enough to overflow the main thread's stack in any build profile.
     let depth = 5000;
     let text = format!(
-        "invariant deep_x \"Deep\" {{\n  description \"d\"\n  risk low\n  expression expr {{\n    {}x < 1{}\n  }}\n}}\n",
+        "requirement DEEP-01 \"Deep\" {{\n  text \"d\"\n  expression expr {{\n    {}x < 1{}\n  }}\n}}\n",
         "(".repeat(depth),
         ")".repeat(depth)
     );
     let dir = TestProject::new()
-        .raw_config(r#"{"extensions": ["@specforge/governance"]}"#)
+        .raw_config(r#"{"extensions": ["@specforge/checks", "@gsd/core"]}"#)
         .file("a.spec", &text);
 
     let run = Cli::on(&dir).run(&["check", "--format=json"]);

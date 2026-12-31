@@ -22,8 +22,8 @@ New here? Start with the [root README](../README.md), then [what SpecForge is fo
 |---|---|
 | [Model your domain](guides/model-your-domain.md) | Turn any domain into a project: builtin extensions or your own, then let an agent work on it |
 | [Connect an agent](guides/connect-an-agent.md) | Serve a project to Claude or any MCP client; the validate-every-edit loop; LSP and VS Code |
-| [Zero to hero](guides/authoring-spec-files.md) | The `.spec` language end to end, with a tour of the builtin extensions |
-| [Spec writing flow](spec-writing-flow.md) | One method for writing a project with the builtin extensions, in order |
+| [Zero to hero](guides/authoring-spec-files.md) | The `.spec` language end to end, with a tour of `@gsd/core`, `@code/core` and the language packs |
+| [Spec writing flow](spec-writing-flow.md) | One order for writing a `@gsd/core` project: requirements, phases, plans, decisions, proof |
 | [Installing into a host](guides/installing-into-a-host.md) | Write an extension's agents, skills, slash commands and hooks into Claude Code, Codex or Cursor; ownership, drift and the spec guard |
 | [Writing a hook](guides/writing-a-hook.md) | A function a host calls on its events: facts, answers, timeouts, failure policy, plans and state |
 | [Gating a workflow](guides/gating-a-workflow.md) | A command or prompt an extension refuses while a check fails; a workflow prompt with steps and attribution |
@@ -31,14 +31,12 @@ New here? Start with the [root README](../README.md), then [what SpecForge is fo
 | [Cookbook](guides/spec-cookbook.md) | Task recipes: "how do I model X?" |
 | [Best practices](guides/spec-best-practices.md) | Rules and named anti-patterns |
 | [Troubleshooting](guides/spec-troubleshooting.md) | Diagnostic codes and their fixes |
-| [Product getting started](guides/product-getting-started.md) | `@specforge/product`: personas, channels, journeys, features, milestones, releases |
-| [Formal verification](guides/formal-verification.md) | Machine-checkable bounds and claims proved with z3 |
-| [Rust test tracing](guides/rust-test-tracing.md), [vitest test tracing](guides/vitest-test-tracing.md), [node --test facts](guides/node-test-facts.md), [Rust facts](guides/rust-facts.md), [JavaScript facts](guides/javascript-facts.md), [report facts](guides/code-report-facts.md) | Link tests to the obligations they prove: `specforge collect`, `analyze coverage` |
-| [Demo script](demo.md) | A walkthrough on `examples/shop`, then the same engine on a product plan |
+| [node --test facts](guides/node-test-facts.md), [Rust facts](guides/rust-facts.md), [JavaScript facts](guides/javascript-facts.md), [report facts](guides/code-report-facts.md) | Link tests to the requirements they prove: `specforge collect`, the requirement's computed `proof`, `specforge trace` |
+| [Demo script](demo.md) | A walkthrough on `examples/shop`, then the same engine on a product launch roadmap |
 
 ## Examples
 
-[examples/](../examples/README.md) holds checked projects in several domains: a todo app and a shop (software), a product launch, a regulated batch-release procedure, a spec-driven development method, and a marketing plan built on a custom `@example/marketing` extension.
+[examples/](../examples/README.md) holds checked projects in several domains: a todo app and a shop (software on `@gsd/core` and `@code/core`), a product launch roadmap on `@gsd/core` with no code, and a marketing plan built on a custom `@example/marketing` extension.
 
 ## Extend it
 
@@ -53,7 +51,7 @@ New here? Start with the [root README](../README.md), then [what SpecForge is fo
 ## Reference
 
 - [Quick reference](quick-reference.md): a one-page cheat sheet of commands, the structural keywords, and every builtin kind's fields and relations (generated).
-- [Entity pages](entities/): one page per builtin kind, plus the structural `spec` and `ref`.
+- [Entity pages](entities/): the structural `spec` and `ref`; `specforge schema --kind <kind>` prints any other kind a project loads.
 - [Diagnostic codes](diagnostics.md): every code with its meaning, owner and fix, generated from the catalog `specforge explain <CODE>` prints.
 
 ## For contributors

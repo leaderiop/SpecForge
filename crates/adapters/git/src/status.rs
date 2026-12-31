@@ -50,10 +50,8 @@ pub(crate) fn read(
     drop(done);
     let late = deadline.is_some_and(|d| started.elapsed() >= d);
     if late || interrupt.load(std::sync::atomic::Ordering::Relaxed) {
-        return Err(GitError(format!(
-            "git gave up the status after {:?}",
-            deadline.unwrap_or_default()
-        )));
+        let after: std::time::Duration = deadline.unwrap_or_default();
+        return Err(GitError(format!("git gave up the status after {after:?}")));
     }
     Ok(status_of(branch, tracked, untracked))
 }

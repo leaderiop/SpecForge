@@ -62,9 +62,11 @@ a value that only a command computes or only a person writes (ADR 0287, ADR 0289
   whole, and the plan the command applied stands, the refusal reported beside it. Sessions untouched for 30 days go at the
   next write. State is never project truth: no rule reads it and a compile never depends on it.
 - **D6. Every install wires `core.spec_guard`**, the host's own hook, on a host's Write or Edit of a `.spec` file
-  (on Codex and Cursor also the patch-text tools `apply_patch` and `ApplyPatch`, read from their `*** Update File:` and
+  (on Codex and Cursor also the patch tools `apply_patch` and `ApplyPatch`, read from their `*** Update File:` and
   `*** Add File:` sections; the shape of that input is the one the hosts document and is a draft, like the rest of
-  those two hosts). It fails closed: an event over 4 MiB or not the host's JSON is denied. It judges the file as the write would leave it, as a hand edit: a computed value (E082), a harness value with no ledger
+  those two hosts). A patch is read from a patch tool's own input alone, a header however it is spaced, a hunk found as
+  Codex finds it; the text of a write or an edit is never read as a patch, and where an input can be read more than one
+  way each reading is judged and any deny denies (amended 2026-12-24). It fails closed: an event over 4 MiB or not the host's JSON is denied. It judges the file as the write would leave it, as a hand edit: a computed value (E082), a harness value with no ledger
   line (E083) or a kind or field only a person writes is denied, naming the entity, the field and the tool; any other new
   error is context for the agent. It is a boundary of the host's tools, not of the file system. There is no new judging
   mode: the compiled project's `edited` and a comparison of the human-only entities of the two graphs are enough.

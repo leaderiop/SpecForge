@@ -1,4 +1,4 @@
-//! Ported from gsd-core v1.19.0 tests/gsd-statusline.test.cjs, tests/gsd-statusline-state.property.test.cjs and tests/gsd-statusline-git.property.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 tests/gsd-statusline.test.cjs, tests/gsd-statusline-state.property.test.cjs and tests/gsd-statusline-git.property.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! The pure parts of the line (the two state formats, the status word, the bar, the token count, the model badge,
 //! the meter and the layout) are ported case for case. What read STATE.md, git, the todo files, the update cache or
@@ -183,6 +183,7 @@ const SKIPPED: &[(&str, &str)] = &[
         "context meter boundary: acw at/near totalCtx does not pin used at 100% (#1194) > acw = totalCtx",
         ENV,
     ),
+    ("CLAUDE_CODE_AUTO_COMPACT_WINDOW k/M suffix (#6131) > ", ENV),
     (
         "todo-resolution: resolves in_progress task from the newest matching todos file (#305) > ",
         FS,
@@ -202,7 +203,7 @@ const SKIPPED: &[(&str, &str)] = &[
         "state_format via renderStatusline > ",
         "env: runs the hook on a project directory with a STATE.md; state_of's tests below and tests/cli/hooks_statusline.rs run the formats on the graph",
     ),
-    // v1.19.0 adds, under this prefix, `read-only git spawns opt out of the optional index lock (#5048)`:
+    // #5048 adds, under this prefix, `read-only git spawns opt out of the optional index lock (#5048)`:
     // 'readGitStatus passes GIT_OPTIONAL_LOCKS=0', 'the env inherits the parent environment, not a bare replacement'
     // and 'the command and its bounds are unchanged'. The kernel reads that status through gix in process, which
     // takes no index lock (crates/adapters/git/src/lib.rs), pinned by crates/adapters/git/tests/history.rs
@@ -225,9 +226,16 @@ const SKIPPED: &[(&str, &str)] = &[
     ),
 ];
 
+use crate::hooks::pending;
+
 #[test]
 fn the_statusline_accounts_for_every_upstream_case() {
     assert_eq!(all_ported().len(), 103);
+    let path = "tests/gsd-statusline.test.cjs";
+    if pending::is_pending(path) {
+        pending::assert_still_pending(path, || accounting::account(SUITE, &all_ported(), SKIPPED));
+        return;
+    }
     accounting::account(SUITE, &all_ported(), SKIPPED);
 }
 

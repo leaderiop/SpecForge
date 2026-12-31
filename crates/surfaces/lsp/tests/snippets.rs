@@ -10,11 +10,8 @@ use specforge_test_macros::test as spec;
 /// A keyword, the id and title to fill it with, its fields' values, and the block `new` writes for them.
 type Row<'a> = (&'a str, &'a str, &'a str, &'a [(&'a str, &'a str)], &'a str);
 
-const EXTENSIONS: [&str; 3] = [
-    "@specforge/software",
-    "@specforge/governance",
-    "@specforge/formal",
-];
+/// `@gsd/core` and its required peer.
+const EXTENSIONS: [&str; 2] = ["@specforge/checks", "@gsd/core"];
 
 /// The completion items at (`line`, `character`) of `text`, in a project that formats with `indent_width = 4`.
 async fn items_at(text: &str, positions: &[(u32, u32)]) -> Vec<Vec<Value>> {
@@ -78,24 +75,29 @@ async fn a_filled_keyword_snippet_is_the_block_new_writes() {
     let rows: [Row; 3] = [
         (
             "decision",
-            "use_rust",
+            "D-01",
             "Use Rust",
-            &[("status", "accepted"), ("context", "c"), ("decision", "d")],
-            "decision use_rust \"Use Rust\" {\n    status   accepted\n    context  \"c\"\n    decision \"d\"\n}",
+            &[("text", "t"), ("origin", "discussed")],
+            "decision D-01 \"Use Rust\" {\n    text   \"t\"\n    origin discussed\n}",
         ),
         (
-            "process",
-            "p1",
-            "P",
-            &[("alphabet", "a"), ("initial_state", "s")],
-            "process p1 \"P\" {\n    alphabet      [\"a\"]\n    initial_state \"s\"\n}",
-        ),
-        (
-            "behavior",
-            "login",
+            "requirement",
+            "AUTH-01",
             "Login",
-            &[("contract", "c")],
-            "behavior login \"Login\" {\n    contract \"c\"\n}",
+            &[("text", "t"), ("category", "Auth"), ("tier", "v1")],
+            "requirement AUTH-01 \"Login\" {\n    text     \"t\"\n    category \"Auth\"\n    tier     v1\n}",
+        ),
+        (
+            "phase",
+            "01",
+            "One",
+            &[
+                ("milestone", "v1.0"),
+                ("slug", "one"),
+                ("goal", "g"),
+                ("success_criteria", "a"),
+            ],
+            "phase 01 \"One\" {\n    milestone        v1.0\n    slug             \"one\"\n    goal             \"g\"\n    success_criteria [\"a\"]\n}",
         ),
     ];
     let found = items_at("\n", &[(0, 0)]).await;
@@ -113,20 +115,61 @@ async fn a_filled_keyword_snippet_is_the_block_new_writes() {
 #[spec(requirement = "FEATURE-049")]
 #[tokio::test]
 async fn a_field_snippet_is_the_member_set_writes() {
-    let text = "failure_mode disk_full \"Disk full\" {\n    severity high\n    detection low\n    effect   \"e\"\n    \n}\n\nprocess p1 \"P\" {\n    description   \"d\"\n    initial_state \"s\"\n    \n}\n";
-    let found = items_at(text, &[(4, 4), (10, 4)]).await;
+    let text = "milestone v1.0 \"M\" {\n    goal \"g\"\n    \n}\n\nphase 01 \"P\" {\n    milestone v1.0\n    slug      \"p\"\n    \n}\n";
+    let found = items_at(text, &[(2, 4), (8, 4)]).await;
 
-    let block = item(&found[0], "post_mitigation");
-    assert_eq!(
-        block["insertText"], "post_mitigation {\n    $1\n}",
-        "{block}"
-    );
+    let block = item(&found[0], "abandoned");
+    assert_eq!(block["insertText"], "abandoned ${1:{\\}}", "{block}");
     assert_eq!(block["insertTextMode"], 2, "{block}");
-    assert_eq!(item(&found[0], "rpn")["insertText"], "rpn ${1:0}");
-    assert_eq!(item(&found[0], "cause")["insertText"], "cause \"$1\"");
     assert_eq!(
-        item(&found[1], "alphabet")["insertText"],
-        "alphabet [\"$1\"]"
+        item(&found[0], "delivered")["insertText"],
+        "delivered \"$1\""
+    );
+    assert_eq!(item(&found[1], "mode")["insertText"], "mode $1");
+    assert_eq!(
+        item(&found[1], "depends_on")["insertText"],
+        "depends_on [$1]"
+    );
+    assert_eq!(
+        item(&found[1], "success_criteria")["insertText"],
+        "success_criteria [\"$1\"]"
+    );
+}
+
+/// A number field's tabstop starts at `0`, and a block that declares no members is written open with its one entry
+/// slot as the tabstop. No surviving builtin offers either to complete, so an in-process `@test/numbers` declares them.
+#[spec(requirement = "FEATURE-049")]
+fn a_number_field_snippet_starts_at_zero_and_an_untyped_block_opens_on_its_entry() {
+    use specforge_extension_sdk::prelude::{ContributionsBuilder, ExtensionMeta, FieldType};
+    let runtime = specforge_wasm::testing::InProcessRuntime::new().with(|| {
+        let mut c = ContributionsBuilder::new(ExtensionMeta::new("@test/numbers", "1.0.0"));
+        c.kind("risk", |k| {
+            k.field("rpn", |f| {
+                f.field_type(FieldType::Integer);
+            });
+            k.field("post_mitigation", |f| {
+                f.field_type(FieldType::Block);
+            });
+        });
+        c
+    });
+    let text = "risk r \"R\" {\n  \n}\n";
+    let dir = TestProject::new()
+        .serving(runtime)
+        .enabling(&["@test/numbers"])
+        .file("test.spec", text);
+    let project = dir.loaded();
+    let found = crate::completion::complete(text, 1, 2, &ProjectView::of(&project)).1;
+    let rpn = item_of(&found, "rpn");
+    assert_eq!(rpn.insert_text.as_deref(), Some("rpn ${1:0}"));
+    let block = item_of(&found, "post_mitigation");
+    assert_eq!(
+        block.insert_text.as_deref(),
+        Some("post_mitigation {\n  $1\n}")
+    );
+    assert_eq!(
+        block.insert_text_mode,
+        Some(tower_lsp::lsp_types::InsertTextMode::ADJUST_INDENTATION)
     );
 }
 
@@ -134,7 +177,7 @@ async fn a_field_snippet_is_the_member_set_writes() {
 fn tabstops_follow_the_text_order() {
     let dir = TestProject::new()
         .config(|c| c["name"] = "snippets".into())
-        .enabling(&["@specforge/software", "@specforge/governance"])
+        .enabling(&EXTENSIONS)
         .files(&[
             ("test.spec", "\n"),
             (".specforgefmt.toml", "indent_width = 4\n"),
@@ -146,9 +189,7 @@ fn tabstops_follow_the_text_order() {
     let decision = item_of(&found, "decision");
     assert_eq!(
         decision.insert_text.as_deref(),
-        Some(
-            "decision ${1:id} \"${2:Title}\" {\n    status   $3\n    context  \"$4\"\n    decision \"$5\"\n    $0\n}"
-        )
+        Some("decision ${1:id} \"${2:Title}\" {\n    text   \"$3\"\n    origin $4\n    $0\n}")
     );
 }
 

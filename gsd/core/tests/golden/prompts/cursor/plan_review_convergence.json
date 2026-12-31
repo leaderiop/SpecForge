@@ -39,7 +39,7 @@
     "",
     "## 1. Parse and Normalize Arguments",
     "",
-    "The host has parsed the phase, the reviewer flags (the declared reviewer lane flags, plus `--all`), `--max-cycles N`, `--text` and `--ws`; the lines below read them.",
+    "The host has parsed the phase, the reviewer flags (the declared reviewer lane flags, plus `--all`), `--max-cycles N`, `--on-escalation ask|exit` (#4617), `--text` and `--ws`; the lines below read them.",
     "",
     "```bash",
     "",
@@ -53,17 +53,16 @@
     "",
     "MAX_CYCLES=\"3\"",
     "",
-    "```",
+    "# #4617: unattended escalation outcome. `ask` (the default) keeps the interactive question at",
+    "# step 5c; `exit` ends a non-converged run with a CONVERGENCE_STATUS line instead. The host takes",
+    "# `ask` or `exit` only and refuses any other value before cycle 1: a fallback to `ask` would hang",
+    "# the exact caller (a board worker, a CI job) that passed the flag because it cannot answer.",
+    "ON_ESCALATION=\"ask\"",
     "",
-    "## 1.5. Config Gate (feature disabled by default)",
-    "",
-    "An explicit dispatch from `/gsd-autonomous --converge` carries `--override-gate` (#4600): the",
-    "operator's explicit flag overrides this gate for that run. Standalone invocation carries no such",
-    "flag and remains gated by the config below."
+    "```"
   ],
-  "bytes": 68380,
+  "bytes": 71824,
   "end": [
-    "- `## Self-Check: FAILED` (summary self-check)",
     "",
     "> **NOTE:** `## PLAN COMPLETE` is the gsd-executor's completion marker but execute-phase.md does not regex-match it. Instead, it detects executor completion via spot-checks (SUMMARY.md existence, git commit state). This is intentional behavior, not a mismatch.",
     "</file>",
@@ -88,9 +87,10 @@
     "- `--kimi-code` — Use Kimi Code CLI as reviewer (Moonshot AI)",
     "- `--all` — Use all available CLIs and running local model servers",
     "- `--max-cycles N` — Maximum replan→review cycles (default: 3)",
+    "- `--on-escalation ask|exit` — What happens when cycles run out without converging (default: `ask`, the interactive Proceed anyway / Manual review question). `exit` asks nothing: the run prints the final `CYCLE_SUMMARY` line and both concern sections, then ends with `CONVERGENCE_STATUS: open_conflicts|stalled|max_cycles` (a converged run ends with `converged`). For unattended callers (#4617).",
     "",
     "**Feature gate:** This command requires `workflow.plan_review_convergence=true`. Enable with:",
-    "`gsd config-set workflow.plan_review_convergence true`. A dispatch carrying `--override-gate` —",
+    "`specforge settings set workflow.plan_review_convergence true`. A dispatch carrying `--override-gate` —",
     "how `/gsd-autonomous --converge` invokes this workflow (#4600) — bypasses the gate for that run.",
     "</context>",
     "",
@@ -186,16 +186,16 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 1136,
+  "lines": 1185,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/plan-review-convergence.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:3d5e03664229e9ecc2d3e7c8ae9f8a8cc070eb884558041efbf9f8ec4796bfed",
+    "digest": "sha256:6c568bb0196dddeb6eb680449c044046417bccaacc8b38ee7e4a0d153baca339",
     "prompt": "@gsd/core@VERSION:plan_review_convergence",
     "steps": [
       {
@@ -211,5 +211,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "3d5e03664229e9ecc2d3e7c8ae9f8a8cc070eb884558041efbf9f8ec4796bfed"
+  "sha256": "6c568bb0196dddeb6eb680449c044046417bccaacc8b38ee7e4a0d153baca339"
 }

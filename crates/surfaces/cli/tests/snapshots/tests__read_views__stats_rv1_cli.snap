@@ -3,25 +3,29 @@ source: crates/surfaces/cli/tests/read_views.rs
 expression: "normalized(&json, root)"
 ---
 {
-  "declared_count": 1,
-  "declared_pct": 20.0,
+  "declared_count": 0,
+  "declared_pct": 0.0,
   "diagnostic_summary": {
     "errors": 0,
-    "infos": 0,
-    "warnings": 8
+    "infos": 1,
+    "warnings": 0
   },
   "edge_count": 2,
-  "entity_count": 6,
+  "entity_count": 5,
   "entity_counts": [
     {
-      "count": 3,
-      "kind": "behavior"
+      "count": 1,
+      "kind": "milestone"
+    },
+    {
+      "count": 1,
+      "kind": "phase"
     },
     {
       "count": 3,
-      "kind": "type"
+      "kind": "requirement"
     }
   ],
-  "testable_count": 5,
-  "unconnected_count": 3
+  "testable_count": 0,
+  "unconnected_count": 2
 }

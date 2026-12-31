@@ -6,14 +6,15 @@ expression: snapshot
   "both": {
     "check": {
       "diagnostics": [
-        "Error E003"
+        "Error E003",
+        "Info I204"
       ],
       "ok": false
     },
     "config": {
       "extensions": [
-        "@specforge/software",
-        "@specforge/governance"
+        "@specforge/checks",
+        "@gsd/core"
       ],
       "name": "demo",
       "registries": [
@@ -29,30 +30,42 @@ expression: snapshot
     "document": [
       {
         "code": "E003",
-        "column": 15,
+        "column": 21,
         "data": {
-          "entity": "alpha",
-          "field": "invariants",
+          "entity": "v1.0/01",
+          "field": "requirements",
           "kind": "unresolved_reference",
           "target": "missing"
         },
-        "file": "spec/main.spec",
-        "line": 4,
-        "message": "unresolved reference 'missing' in entity 'alpha'",
+        "file": "spec/phase.spec",
+        "line": 8,
+        "message": "unresolved reference 'missing' in entity 'v1.0/01'",
         "severity": "Error",
         "span": {
-          "end_col": 22,
-          "end_line": 4,
-          "file": "spec/main.spec",
-          "start_col": 15,
-          "start_line": 4
+          "end_col": 28,
+          "end_line": 8,
+          "file": "spec/phase.spec",
+          "start_col": 21,
+          "start_line": 8
         },
         "suggestion": null,
         "title": "Unresolved reference"
+      },
+      {
+        "code": "I204",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "not in a git repository: nothing is judged against history",
+        "severity": "Info",
+        "span": null,
+        "suggestion": null,
+        "title": "Nothing judged against history"
       }
     ],
     "files": {
-      "spec/main.spec": "behavior alpha \"Alpha\" {\n  category core\n  contract \"The system MUST work\"\n  invariants [missing]\n}\n"
+      "spec/main.spec": "requirement alpha \"Alpha\" {\n  text     \"The system works\"\n  category \"Core\"\n  tier     v2\n}\n",
+      "spec/phase.spec": "milestone v1.0 \"First\" {\n}\n\nphase 01 \"Start\" {\n  milestone        v1.0\n  slug             \"start\"\n  goal             \"It starts\"\n  requirements     [missing]\n  success_criteria [\"It runs\", \"It ends\"]\n}\n"
     }
   },
   "cli": {

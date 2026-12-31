@@ -184,6 +184,8 @@ impl ViewQuery {
             depth: self.depth,
             kinds: self.kinds.iter().map(String::as_str).collect(),
             max_tokens: self.max_tokens,
+            // A resource is read by a model: its prose masked, its data exact (D-28(1)).
+            reader: specforge_common::remedy::Reader::Model,
             ..Request::default()
         }
     }
@@ -241,7 +243,7 @@ pub(super) fn check_entity_id(entity_id: &str) -> Result<(), Box<McpError>> {
     Err(refuse(
         "entity_id",
         format!(
-            "Malformed entity_id: {entity_id:?} is no entity ID: a name (words of letters, digits and '_', \
+            "Malformed entity_id: \"{entity_id}\" is no entity ID: a name (words of letters, digits and '_', \
              joined by single '-' or '.') or a scheme ref ID (scheme.kind:id)"
         ),
     ))
@@ -249,7 +251,7 @@ pub(super) fn check_entity_id(entity_id: &str) -> Result<(), Box<McpError>> {
 
 pub(super) fn exported(view: ProjectView<'_>, query: &ViewQuery, format: Format) -> ReadOutcome {
     specforge_ops::read::export::export(&view, &query.request(format))
-        .map(ResourceText::noticed)
+        .map(|read| ResourceText::noticed(read.map(crate::ModelText::Made)))
         .map_err(|refusal| Box::new(McpError::refused(refusal, |field| query.argument(field))))
 }
 

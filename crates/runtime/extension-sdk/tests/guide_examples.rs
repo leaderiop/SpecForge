@@ -1,12 +1,67 @@
-//! The command examples of `docs/guides/extending-specforge.md` ("A command"
-//! and "Test without a runtime"), the same code between the markers, so the
-//! guide's code compiles and does what the guide says. Change both together.
+//! The code of `docs/guides/extending-specforge.md`: its complete greet
+//! extension ("A kind") is `guide/greet.rs`, compiled here and checked equal
+//! to the guide's block; its command examples ("A command" and "Test without
+//! a runtime") are the same code between the markers. So the guide's code
+//! compiles and does what the guide says. Change both together.
 #![allow(
     clippy::unwrap_used,
     reason = "a test's unwrap is its assertion: a None or an Err fails the test"
 )]
 
-use specforge_extension_sdk::prelude::*;
+// The guide's block, verbatim: its `use` is this file's prelude import.
+include!("guide/greet.rs");
+
+/// The guide's block that follows "This is the greet extension, complete:".
+fn guides_complete_greet() -> String {
+    let guide = std::fs::read_to_string(
+        specforge_repo_root::repo_root().join("docs/guides/extending-specforge.md"),
+    )
+    .unwrap();
+    let lines: Vec<&str> = guide.lines().collect();
+    let intro = lines
+        .iter()
+        .position(|l| *l == "This is the greet extension, complete:")
+        .expect("the guide introduces its complete extension");
+    let start = intro
+        + 1
+        + lines[intro + 1..]
+            .iter()
+            .position(|l| *l == "```rust")
+            .expect("a rust block follows")
+        + 1;
+    let end = start
+        + lines[start..]
+            .iter()
+            .position(|l| *l == "```")
+            .expect("the block closes");
+    lines[start..end].iter().map(|l| format!("{l}\n")).collect()
+}
+
+#[test]
+fn the_guides_complete_extension_is_the_compiled_one() {
+    let file = std::fs::read_to_string(
+        specforge_repo_root::repo_root().join("crates/runtime/extension-sdk/tests/guide/greet.rs"),
+    )
+    .unwrap();
+    assert_eq!(
+        guides_complete_greet(),
+        file,
+        "the guide's complete greet extension is tests/guide/greet.rs"
+    );
+    let built = specforge_extension_build();
+    assert_eq!(built.meta.short.as_deref(), Some("greet"));
+    assert_eq!(
+        built.meta.description.as_deref(),
+        Some("Friendly greetings")
+    );
+    let kinds: Vec<String> = built
+        .declaration()
+        .entities
+        .into_iter()
+        .map(|k| k.name)
+        .collect();
+    assert_eq!(kinds, ["greeting"]);
+}
 
 fn greet() -> ContributionsBuilder {
     let mut c = ContributionsBuilder::new(ExtensionMeta::new("@you/greet", "0.1.0"));

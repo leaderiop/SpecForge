@@ -29,6 +29,73 @@ fn extension() -> ContributionsBuilder {
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-028")]
+fn the_manifest_a_renderer_holds_masks_every_secret_and_keeps_every_line() {
+    // Shown only: a setting a loaded extension declares and does not mark secret, a wrong value of one included
+    // (its E086 is about that value). Masked, character by character, each by a character of its UTF-8 length so
+    // the text keeps its bytes and its characters per line: a declared secret, a key the loaded extension does not
+    // declare (a misspelt one too) and all under it, a credential-looking key at any depth, a repeated key's
+    // earlier value, a non-object where an extension's settings object belongs, everything under an extension the
+    // project does not load, and every value of a provider's settings.
+    use specforge_project::testing::{FOLLOWER_EXTENSION, SETTINGS_EXTENSION};
+    let text = r#"{"name": "p", "version": "0.1.0", "extensions": ["@t/s", "@t/f"],
+  "providers": [{"scheme": "gh", "alias": "github", "extension": "@t/s", "settings": {"pat": "prov-loaded", "deep": {"k": ["prov-deep"]}}}],
+  "settings": {
+    "@t/s": {"mode": "on", "notes": "readable", "password": "p-one", "password": "p-two", "api_key": "declared-s",
+      "github_pat": "misspelt", "nonsense_key": "LEAKME3", "auth": {"x": ["LEAKME5"]},
+      "tiers.a.b": {"model": "m", "api_token": "ghp-1-é€😀"}},
+    "@t/f": "non-object",
+    "@x/unread": "whole-value",
+    "@x/other": {"region": ["eu",
+      "us"]}
+  }
+}"#;
+    let runtime = Arc::new(
+        InProcessRuntime::new()
+            .with(settings_extension)
+            .with(follower_extension),
+    );
+    let compiled = TestProject::new()
+        .enabling(&[SETTINGS_EXTENSION, FOLLOWER_EXTENSION])
+        .installing_enabled()
+        .raw_config(text)
+        .file("a.spec", "gadget a \"A\" {}\n")
+        .compile_in(runtime);
+    let sources = compiled.diagnostic_sources();
+    let manifest = sources
+        .get(specforge_common::PROJECT_FILE)
+        .expect("the renderer holds specforge.json");
+    for secret in [
+        "p-one",
+        "p-two",
+        "declared-s",
+        "misspelt",
+        "LEAKME3",
+        "LEAKME5",
+        "ghp-1",
+        "non-object",
+        "whole-value",
+        "eu",
+        "us",
+        "prov-loaded",
+        "prov-deep",
+    ] {
+        assert!(!manifest.contains(secret), "{secret} in {manifest}");
+    }
+    assert!(manifest.contains(r#""mode": "on""#), "{manifest}");
+    assert!(manifest.contains(r#""notes": "readable""#), "{manifest}");
+    assert!(manifest.contains(r#""model": "m""#), "{manifest}");
+    // A multi-line value keeps its line breaks, so every later line is where it was.
+    assert!(
+        manifest.contains("\"region\": ******\n***********}"),
+        "{manifest}"
+    );
+    assert_eq!(manifest.len(), text.len());
+    let lines = |t: &str| t.lines().map(|l| l.chars().count()).collect::<Vec<_>>();
+    assert_eq!(lines(manifest), lines(text));
+    assert!(sources.contains_key("a.spec"), "{:?}", sources.keys());
+}
+
+#[specforge_test_macros::test(requirement = "FEATURE-028")]
 fn a_project_without_settings_reads_and_calls_as_today() {
     let runtime = Arc::new(InProcessRuntime::new().with(extension));
     let compiled = TestProject::new()
@@ -315,8 +382,10 @@ fn a_secret_in_specforge_json_is_e087_and_never_echoed() {
 
 #[specforge_test_macros::test(requirement = "FEATURE-028")]
 fn settings_for_an_extension_not_enabled_are_w166() {
-    let (resolved, found) = resolve(json!({"@t/other": {"x": 1, "y": 2}, "@t/s": {"flag": true}}));
-    assert_eq!(codes_of(&found), ["W166"]);
+    // An emptied object holds no settings, so nothing goes unread: no W166 (an unset's last setting leaves one).
+    let (resolved, found) =
+        resolve(json!({"@t/other": {"x": 1, "y": 2}, "@t/s": {"flag": true}, "@t/emptied": {}}));
+    assert_eq!(codes_of(&found), ["W166"], "{found:#?}");
     assert!(
         found[0]
             .message
@@ -338,6 +407,27 @@ fn settings_for_an_extension_not_enabled_are_w166() {
         "{:?}",
         environment.diagnostics().collect::<Vec<_>>()
     );
+}
+
+#[specforge_test_macros::test(requirement = "FEATURE-028")]
+fn settings_of_a_retired_extension_name_its_retirement() {
+    let add = ["specforge", "add"].join(" ");
+    for retired in specforge_common::retired::RETIRED_EXTENSIONS {
+        let package = retired.package();
+        let mut settings = serde_json::Map::new();
+        settings.insert(package.clone(), json!({"x": 1}));
+        let (_, found) = resolve(Value::Object(settings));
+        assert_eq!(codes_of(&found), ["W166"]);
+        assert_eq!(
+            found[0].message,
+            format!("settings for '{package}', which is not in \"extensions\", are not read")
+        );
+        let help = found[0].suggestion.as_deref().unwrap();
+        assert!(help.starts_with(&retired.message()), "{help}");
+        assert!(help.contains("remove its settings"), "{help}");
+        assert!(help.contains(&retired.instead()), "{help}");
+        assert!(!help.contains(&add), "{help}");
+    }
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-028")]

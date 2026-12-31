@@ -14,7 +14,7 @@ fn form_label(form: &FieldForm) -> String {
     let name = form.field_type().as_str();
     match form.enum_values() {
         [] => name.to_string(),
-        values => format!("{name} ({})", values.join(", ")),
+        values => format!("{name} ({})", specforge_common::remedy::listed(values)),
     }
 }
 
@@ -58,7 +58,7 @@ pub(super) fn mistyped(
                         .clone()
                         .unwrap_or_else(|| record.span.clone()),
                 );
-                diagnostic.suggestion = mismatch.suggestion;
+                diagnostic.suggestion = mismatch.suggestion.map(Into::into);
                 diagnostics.push(diagnostic);
             }
         }

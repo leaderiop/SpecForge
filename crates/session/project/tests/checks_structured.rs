@@ -4,6 +4,8 @@ use serde_json::{Value, json};
 use specforge_common::Diagnostic;
 use specforge_project::testing::TestProject;
 
+use crate::fakes::{self, PLANNING};
+
 /// A feature whose `refs` holds `refs` (each quoted), checked by `checker`.
 fn refs_project(refs: &[&str], checker: &str, args: Value) -> TestProject {
     let items: Vec<String> = refs.iter().map(|r| format!("\"{r}\"")).collect();
@@ -11,11 +13,12 @@ fn refs_project(refs: &[&str], checker: &str, args: Value) -> TestProject {
         .config(|c| {
             c["checks"] = json!({ "fields": { "feature.refs": [{ "checker": checker, "args": args }] } });
         })
-        .enabling(&["@specforge/product", "@specforge/checks"])
+        .enabling(&[PLANNING, "@specforge/checks"])
+        .serving(fakes::beside_builtins(&[PLANNING]))
         .file(
             "a.spec",
             format!(
-                "feature f \"F\" {{\n  status planned\n  problem \"p\"\n  solution \"s\"\n  refs [{}]\n}}\n",
+                "feature f \"F\" {{\n  status proposed\n  problem \"p\"\n  solution \"s\"\n  refs [{}]\n}}\n",
                 items.join(", ")
             ),
         )

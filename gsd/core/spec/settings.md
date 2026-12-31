@@ -29,22 +29,23 @@ one `@gsd/*` extension or listed below as not applicable, with its reason.
 
 | Owner | Key families |
 |---|---|
-| `@gsd/core` | `mode`, `granularity`, `granularities.*`, `model_profile`, `model_profile_overrides.*`, `model_policy.*`, `models.*`, `dynamic_routing.*`, `runtime`, `phase_id_convention`, `project_code`, `phase_naming`, `response_language`, `context_window`, `context`, `workflow.*` (but the ones below), `executor.*`, `planner.*`, `parallelization.*`, `gates.*`, `git.*`, `worktree.*`, `ship.*`, `review.*`, `agent_skills`, `agent_tools.*`, `hooks.*`, `statusline.*`, `refactor.*`, `model_overrides.*`, `resolve_model_ids`, `effort.*`, `fast_mode.*`, `manager.*`, `plan_review.*`, `audit.*`, `features.*`, `learnings.*`, `claude_orchestration.*`, `external_job.*`, `agent_skills_security.*`, `planning.chunked_parallel`, `parallelization` (the shorthand for `parallelization.enabled`), the search availability flags (`brave_search` … `jina`) |
+| `@gsd/core` | `mode`, `granularity`, `granularities.*`, `model_profile`, `model_profile_overrides.*`, `model_policy.*`, `models.*`, `dynamic_routing.*`, `runtime`, `phase_id_convention`, `project_code`, `phase_naming`, `response_language`, `context_window`, `context`, `workflow.*` (but the ones below), `executor.*`, `planner.*`, `parallelization.*`, `gates.*`, `git.*`, `worktree.*`, `ship.*`, `review.*`, `agent_skills`, `agent_tools.*`, `hooks.*`, `statusline.*`, `refactor.*`, `model_overrides.*`, `resolve_model_ids`, `effort.*`, `fast_mode.*`, `manager.*`, `plan_review.*`, `audit.*`, `features.*`, `learnings.*`, `claude_orchestration.*`, `external_job.*`, `agent_skills_security.*`, `planning.chunked_parallel`, `parallelization` (the shorthand for `parallelization.enabled`), the search availability flags (`brave_search` … `jina`, and `serply_search`) |
 | `@gsd/security` | `workflow.security_enforcement`, `workflow.security_asvs_level`, `workflow.security_block_on`, `security.*` |
-| `@gsd/ui` | `workflow.ui_phase`, `workflow.ui_safety_gate`, `workflow.ui_review`, `workflow.live_dom_uat`, `workflow.ui_interaction_capture` |
+| `@gsd/ui` | `workflow.ui_phase`, `workflow.ui_safety_gate`, `workflow.ui_review`, `workflow.live_dom_uat`, `workflow.ui_interaction_capture`, `workflow.deep_verify`, `workflow.deep_verify_all_phases` |
 | `@gsd/ai` | `workflow.ai_integration_phase`, `workflow.api_coverage_gate` |
 | `@gsd/ops` | `workflow.code_review`, `workflow.code_review_*`, `code_quality.*`, `mempalace.*`, `profile-pipeline.*` |
 | `@gsd/codebase` | `workflow.drift_threshold`, `workflow.drift_action`, `workflow.plan_drift_precheck`, `intel.*` |
 
-Typed as GSD types them (K6 takes K3's field types), with three shapes GSD's JSON leaves loose:
+Typed as GSD types them (K6 takes K3's field types), with these shapes GSD's JSON leaves loose:
 
 | GSD key | Declared as |
 |---|---|
-| `brave_search`, `firecrawl`, `exa_search`, `tavily_search`, `ref_search`, `perplexity`, `jina` (`string \| boolean \| null`) | a bool setting that forces the source on or off, with no default under any of the seven (unset: detected from the key's presence, as GSD does at `config-new-project`; GSD also detects from `~/.gsd/<name>_api_key` files, which the environment-only secrets do not read), and a secret read from `BRAVE_API_KEY`, `FIRECRAWL_API_KEY`, `EXA_API_KEY`, `TAVILY_API_KEY`, `REF_API_KEY`, `PERPLEXITY_API_KEY`, `JINA_API_KEY`, named `<flag>_key` (`brave_search_key`, `firecrawl_key`, `exa_search_key`, `tavily_search_key`, `ref_search_key`, `perplexity_key`, `jina_key`) because the kernel refuses a secret that shares a setting's name; `specforge gsd import` prints the flag and reports the variable to export, never the value |
+| `brave_search`, `firecrawl`, `exa_search`, `tavily_search`, `ref_search`, `perplexity`, `jina`, `serply_search` (`string \| boolean \| null`) | a bool setting that forces the source on or off, with no default under any of them (unset: detected from the key's presence, as GSD does at `config-new-project`; GSD also detects from `~/.gsd/<name>_api_key` files, which the environment-only secrets do not read), and a secret read from `BRAVE_API_KEY`, `FIRECRAWL_API_KEY`, `EXA_API_KEY`, `TAVILY_API_KEY`, `REF_API_KEY`, `PERPLEXITY_API_KEY`, `JINA_API_KEY`, named `<flag>_key` (`brave_search_key`, `firecrawl_key`, `exa_search_key`, `tavily_search_key`, `ref_search_key`, `perplexity_key`, `jina_key`) because the kernel refuses a secret that shares a setting's name; `specforge gsd import` prints the flag and reports the variable to export, never the value; Serply's key half, `serply_search_key` read from `SERPLY_API_KEY`, is declared the same way, so an imported Serply key is never printed either |
 | `model_profile_overrides.<runtime>.<tier>` (`string \| object`) | the block `{model str R, reasoning_effort enum}`; the import rewrites a bare string to `{model}` |
 | a key GSD leaves unset (`(none)`, `null`, _unset_, or a capability's empty string or `-1`) | no default; `null` is unset |
 | `resolve_model_ids` (`false \| true \| "omit"`) | an enum `aliases \| ids \| omit`, default `aliases`; the import maps `false`, `true` and `"omit"` |
 | `agent_tools.*` with the key `*` (every agent) | the family `agent_tools.*`, whose key is a segment (`[A-Za-z0-9_-]+`): the all-agents grant is `agent_tools.all`, and the import maps `*` to `all` |
+| `model_overrides.<agent>:tdd-red`, `model_overrides.<agent>:tdd-green-refactor` (one `type: tdd` plan's RED and GREEN/REFACTOR models) | the family `model_overrides.*.*`, keys `<agent>.tdd-red` and `<agent>.tdd-green-refactor`: a key segment holds no `:`, and the import maps `<agent>:tdd-red` to `<agent>.tdd-red` |
 | `effort.routing_tier_defaults.<tier>`, `fast_mode.routing_tier_defaults.<tier>` | three static keys each, not a family: a family has no default, and each tier has GSD's |
 | a key with a closed set of values GSD validates (`workflow.human_verify_mode`, `statusline.state_format`, …) | an enum of that set; `context` is the enum `dev`, `research`, `review` (GSD's `config-set context` refuses any other value), default unset. `context_profile`, which `docs/CONFIGURATION.md` lists, is read nowhere in GSD's source and is not declared |
 
@@ -63,6 +64,10 @@ documented one.
 
 `workflow.security_asvs_level` is an integer 1..3, default 1.
 
+`hooks.secret_read_exempt` (gsd-core 1.21.0, #4432, #5834) is a list of paths, default empty. It is declared and read by nothing: the
+secret-read guard still denies a listed file, as the host gives no hook a read of the file's git state
+(`[secret-read-exempt-inert]` in `gsd/parity/ACCEPTANCE.md`).
+
 ## Not applicable
 
 | GSD key | Why |
@@ -71,8 +76,10 @@ documented one.
 | `planning.sub_repos`, `git.repo_tagging` | a sub-repository is another SpecForge project |
 | `claude_md_path`, `claude_md_assembly.*` | host files are rendered by `specforge install`, which owns their paths |
 | `workflow.auto_prune_state` | `STATE.md` is derived, nothing to prune |
-| the API key half of `brave_search` … `jina` | a secret: read from the environment, never from `specforge.json` (K6 E087) |
+| the API key half of `brave_search` … `jina` and `serply_search` | a secret: read from the environment, never from `specforge.json` (K6 E087) |
 | `capabilities.*` | third-party capability installs: an extension is enabled by `specforge.json` `extensions`, and installing one is SpecForge's |
+| `claude_orchestration.min_agent_sdk_version` | gsd-core ignores it since v1.21.0 (#6070), and nothing here reads it: pre-release, no key is kept for an old config |
+| `workflow.cross_runtime_execution`, `execute.models.*` | only a harness reads them, and there is no `specforged` harness: a plan runs on the host that runs it, and no model id is passed to a foreign executor (ADR 0394 D16) |
 | `graphify.*` | graphify is absorbed: SpecForge is the graph, compiled on every change, with no build, timeout or graph file to point at |
 
 ## Profiles

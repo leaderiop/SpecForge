@@ -7,13 +7,15 @@ mod prompt_routes;
 pub(crate) mod prompts;
 mod routes;
 
+use specforge_common::remedy::schemas;
 use specforge_common::{Diagnostic, codes};
 use specforge_protocol_types::{ExtensionDeclaration, SurfaceDescriptor};
 use std::collections::HashMap;
 
 pub(crate) use contributions::visible_agents;
 pub use contributions::{
-    Contributed, claim_host_names, refuse_host_contributions, refuse_slash_commands, slash_name,
+    Contributed, Refused, claim_host_names, refuse_host_contributions, refuse_slash_commands,
+    slash_name,
 };
 pub use prompt_routes::PromptRoute;
 pub use prompts::{Judge, refuse_prompts};
@@ -32,12 +34,13 @@ pub fn refuse_malformed_tool_schemas(
 ) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
     surfaces.mcp_tools.retain(|tool| {
+        let (input, output) = schemas(tool);
         let malformed: Vec<&str> = [
-            ("input_schema", Some(&tool.input_schema)),
-            ("output_schema", tool.output_schema.as_ref()),
+            ("input_schema", Some(&input)),
+            ("output_schema", output.as_ref()),
         ]
         .into_iter()
-        .filter(|(_, schema)| schema.is_some_and(|s| !s.is_object()))
+        .filter(|(_, schema)| schema.is_some_and(|s| !s.exact().is_object()))
         .map(|(name, _)| name)
         .collect();
         for name in &malformed {

@@ -15,14 +15,9 @@ use crate::parity::normalized;
 use crate::support::{Cli, TestProject};
 
 /// The parity fixtures these tests run: clean, warnings only
-/// (`body_parser_type`), errors, warnings and infos (`product_cycle`), and a
+/// (`one_criterion`), errors, warnings and infos (`depends_cycle`), and a
 /// resolver error (`missing_import`).
-const FIXTURES: &[&str] = &[
-    "clean",
-    "body_parser_type",
-    "product_cycle",
-    "missing_import",
-];
+const FIXTURES: &[&str] = &["clean", "one_criterion", "depends_cycle", "missing_import"];
 
 fn fixtures_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/parity")
@@ -88,7 +83,7 @@ fn cli_check_human_golden() {
 #[test]
 fn cli_check_lint_values_golden() {
     for profile in ["inferred", "pedantic", "nonsense"] {
-        let dir = fixture("body_parser_type");
+        let dir = fixture("one_criterion");
         let (exit, stdout, _) = check(&dir, &["--format", "json", "--lint", profile]);
         let doc = json!({"exit": exit, "stdout": stdout});
         insta::assert_snapshot!(

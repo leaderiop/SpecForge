@@ -19,6 +19,7 @@ mod refactor;
 mod reference;
 pub(crate) mod reports;
 mod review;
+pub(crate) mod review_cap;
 pub mod smart_entry;
 mod state;
 pub(crate) mod support;
@@ -31,6 +32,7 @@ mod user_story;
 mod verdict;
 mod verification_debt;
 mod verify;
+mod version;
 mod waive_trailer;
 mod windows;
 mod workstreams;
@@ -106,6 +108,7 @@ pub fn declare(c: &mut ContributionsBuilder) {
     reports::declare(c);
     reference::declare(c);
     review::declare(c);
+    review_cap::declare(c);
     user_story::declare(c);
     edge_probe::declare(c);
     probe_rows::declare(c);
@@ -121,4 +124,5 @@ pub fn declare(c: &mut ContributionsBuilder) {
     quick::declare(c);
     learning::declare(c);
     surface::declare(c);
+    version::declare(c);
 }

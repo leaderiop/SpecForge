@@ -29,27 +29,14 @@ expression: out
   "data": {
     "suggestion": "did you mean 'contracts'?"
   },
-  "message": "Unknown analysis pass 'contrakts' (available: all, coverage, contracts, @specforge/testing:coverage)",
+  "message": "Unknown analysis pass 'contrakts' (available: all, contracts)",
   "tool": "specforge.analyze"
 }
 == specforge.analyze {"pass":"zzzzzz"}
 {
   "argument": "pass",
   "code": "invalid_input",
-  "message": "Unknown analysis pass 'zzzzzz' (available: all, coverage, contracts, @specforge/testing:coverage)",
-  "tool": "specforge.analyze"
-}
-== specforge.analyze {"min":150}
-{
-  "argument": "min",
-  "code": "invalid_input",
-  "message": "min must be a percentage between 0 and 100, got 150",
-  "tool": "specforge.analyze"
-}
-== specforge.analyze {"min":50}
-{
-  "code": "precondition_failed",
-  "message": "a proof-coverage minimum needs test results: run `specforge collect`, or name a test results file",
+  "message": "Unknown analysis pass 'zzzzzz' (available: all, contracts)",
   "tool": "specforge.analyze"
 }
 == specforge.analyze {"test_results":"none.json"}
@@ -155,41 +142,7 @@ expression: out
   "message": "'../r/specforge-report.json' resolves to <parent>/r/specforge-report.json, outside <root>, which bounds the request",
   "tool": "specforge.analyze"
 }
-== specforge.analyze {"min":150,"pass":"contrakts"}
-{
-  "argument": "pass",
-  "code": "invalid_input",
-  "data": {
-    "suggestion": "did you mean 'contracts'?"
-  },
-  "message": "Unknown analysis pass 'contrakts' (available: all, coverage, contracts, @specforge/testing:coverage)",
-  "tool": "specforge.analyze"
-}
-== specforge.analyze {"min":150,"test_results":"none.json"}
-{
-  "argument": "min",
-  "code": "invalid_input",
-  "message": "min must be a percentage between 0 and 100, got 150",
-  "tool": "specforge.analyze"
-}
-== specforge.analyze {"min":50}
-{
-  "code": "precondition_failed",
-  "diagnostic": {
-    "code": "E068",
-    "column": null,
-    "file": null,
-    "line": null,
-    "message": "a proof-coverage minimum needs the coverage pass of @specforge/testing (pass coverage or all)",
-    "severity": "Error",
-    "span": null,
-    "suggestion": "enable it with `specforge add @specforge/testing`",
-    "title": "Coverage gate without a coverage figure"
-  },
-  "message": "a proof-coverage minimum needs the coverage pass of @specforge/testing (pass coverage or all)",
-  "tool": "specforge.analyze"
-}
-== specforge.analyze {"min":50}
+== specforge.analyze {}
 {
   "code": "schema_mismatch",
   "diagnostic": {

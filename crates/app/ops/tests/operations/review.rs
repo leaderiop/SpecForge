@@ -5,13 +5,18 @@ use specforge_ops::read::explore::{ExplorationRequest, explore};
 use specforge_ops::read::review::{ReviewFinding, ReviewGap, ReviewRequest, review};
 use specforge_test::prelude::*;
 
-use crate::view_support::{Assembled, Viewed, registries};
+use crate::view_support::{Assembled, Viewed, lists, registries, registries_with};
 
-/// `alpha -> beta <- delta`, and `gamma_orphan`, an invariant with no edge
+/// `alpha -> beta <- delta` through the declared `features`, and `gamma_orphan`, an invariant with no edge
 /// and no obligation. Behaviors and invariants owe obligations; `beta` is a
 /// feature, whose kind is unknown here, so it never counts toward coverage.
 fn project() -> Assembled {
-    Assembled::over(registries(&["behavior", "invariant"], &[])).source(
+    let build = registries_with(
+        &["behavior", "invariant"],
+        &[],
+        lists("behavior", &["features"], None),
+    );
+    Assembled::over(build).source(
         "behavior alpha \"Alpha\" {\n  features [beta]\n  verify unit \"test alpha\"\n}\n\n\
          feature beta \"Beta\" {\n}\n\n\
          behavior delta \"Delta\" {\n  features [beta]\n  verify unit \"test delta\"\n}\n\n\
@@ -136,11 +141,12 @@ fn a_review_of_nothing_testable_is_empty() {
 #[specforge_test(requirement = "FEATURE-001")]
 #[specforge_test(requirement = "FEATURE-025")]
 #[specforge_test(requirement = "FEATURE-071")]
-fn an_unreadable_report_is_e045() {
+fn an_unreadable_report_changes_no_review() {
     let project = project();
+    let before = review(&project.view(), &ReviewRequest::default()).unwrap();
     std::fs::write(project.root().join("specforge-report.json"), "{not json").unwrap();
-    let error = review(&project.view(), &ReviewRequest::default()).unwrap_err();
-    assert_eq!(error.error.code, "E045");
+    let after = review(&project.view(), &ReviewRequest::default()).unwrap();
+    assert_eq!(after.rows, before.rows);
 }
 
 #[specforge_test(requirement = "FEATURE-001")]

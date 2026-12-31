@@ -3,11 +3,11 @@
 use crate::refusal::ArgumentOf;
 use crate::target::{OutputView, ViewToWrite};
 use crate::tool::{CoreTool, Effect, ReplySpec, ToolGroup, WriteHints};
+use specforge_common::remedy::Data;
 use specforge_ops::read::export::ExportField;
 use std::path::Path;
 
 use serde::Serialize;
-use serde_json::json;
 use specforge_common::ProjectPath;
 use specforge_common::shape::Shape;
 
@@ -35,10 +35,10 @@ pub struct Args {
 #[derive(Debug, Serialize, Shape)]
 pub struct Reply {
     #[shape(names = specforge_ops::read::export::FORMAT)]
-    format: String,
+    format: Data<String>,
     /// The rendering itself, when no `out_dir` was given.
     #[serde(skip_serializing_if = "Option::is_none")]
-    output: Option<String>,
+    output: Option<Data<String>>,
     /// The files written, named from the project root.
     output_files: Vec<ProjectPath>,
 }
@@ -82,38 +82,44 @@ impl CoreTool for Tool {
         let format = match FORMAT.parse(&args.format) {
             Ok(format) => format,
             Err(error) => {
-                let mut refusal = McpError::from(error).with_argument("format");
-                let mut data = refusal.data.take().unwrap_or_else(|| json!({}));
-                data["available_renderers"] = json!(FORMAT.names().collect::<Vec<_>>());
-                return Err(Box::new(refusal.with_data(data)));
+                // The renderers, by the name a later call passes: data (D-29(3)).
+                let renderers: Vec<Data<&str>> = FORMAT.names().map(Data).collect();
+                let refusal = McpError::from(error)
+                    .with_argument("format")
+                    .with_data_field("available_renderers", &renderers);
+                return Err(Box::new(refusal));
             }
         };
 
         // `graph` is the full graph export: Graph Protocol 2.0 with the schema,
         // as `specforge export --format graph` writes it.
-        let request = specforge_ops::read::export::Request {
+        // Inline, a model reads the rendering (its prose masked, its data exact, DOT's ids generated); written into
+        // `out_dir`, a file holds it as a program reads it (D-28(1), D-28(4)).
+        let request = |reader| specforge_ops::read::export::Request {
             format: Some(format),
             scope: args.scope.as_deref(),
+            reader,
             ..specforge_ops::read::export::Request::default()
         };
+        use specforge_common::remedy::Reader;
         let name = FORMAT.name_of(format);
         let reply = |output, output_files| Reply {
-            format: name.to_string(),
+            format: Data(name.to_string()),
             output,
             output_files,
         };
 
         // With out_dir the export operation writes the rendering into it; without it, inline.
         let noticed = match args.out_dir.as_deref() {
-            None => export::export(&given.view, &request)
+            None => export::export(&given.view, &request(Reader::Model))
                 .map_err(Self::refused)?
-                .map(|document| reply(Some(document), Vec::new())),
+                .map(|document| reply(Some(Data(document)), Vec::new())),
             Some(dir) => {
                 let directory = export::Directory {
                     name: Path::new(dir),
                     caller: given.caller(),
                 };
-                export::write_into(&given.view, &request, &directory)
+                export::write_into(&given.view, &request(Reader::Program), &directory)
                     .map_err(Self::refused)?
                     .map(|file| reply(None, vec![file]))
             }

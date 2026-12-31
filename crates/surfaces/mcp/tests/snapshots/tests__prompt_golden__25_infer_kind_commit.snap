@@ -1,0 +1,114 @@
+---
+source: crates/surfaces/mcp/tests/prompt_golden.rs
+expression: "shape(&reply, dir.path())"
+---
+{
+  "description": "Get inference guidance for discovering spec entities from code",
+  "instruction": "Agents do not infer 'commit' entities from a codebase: records of the work, written by their extension's commands. The guide below describes the kind so its entities can be read; create none of them from code.",
+  "layout": "turns",
+  "payload": {
+    "description": "A git commit that names a task or a plan, recorded from the repository's history",
+    "example": "commit example_commit \"Example Title\" {\n  at \"...\"\n  created [\"item1\", \"item2\"]\n  deletions 0\n}",
+    "existing_entity_ids": [],
+    "extension": "@gsd/core",
+    "fields": [
+      {
+        "description": "the author time, in UTC",
+        "name": "at",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "the paths it created under the project, project-relative",
+        "name": "created",
+        "required": false,
+        "type": "string_list"
+      },
+      {
+        "description": "deleted lines, of every file it touched",
+        "name": "deletions",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "description": "the recorded commits of its plan it descends from, through merges; absent when never collected",
+        "name": "descends_from",
+        "required": false,
+        "type": "reference_list"
+      },
+      {
+        "description": "the paths it touched under the project, project-relative; a rename touches both paths",
+        "name": "files",
+        "required": false,
+        "type": "string_list"
+      },
+      {
+        "description": "the full 40-hex hash; the name is its first 12 digits",
+        "name": "hash",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "added lines, of every file it touched",
+        "name": "insertions",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "description": "the `@code/core` items whose lines it wrote or deleted inside, as they are named when it is recorded; absent when no item facts were served",
+        "name": "items_changed",
+        "required": false,
+        "type": "reference_list"
+      },
+      {
+        "description": "how `task` was found: the `Gsd-Task:` trailer or the subject's title; written only with `task`",
+        "name": "linked_by",
+        "required": false,
+        "type": "enum",
+        "values": [
+          "Gsd-Task",
+          "title"
+        ]
+      },
+      {
+        "description": "the plan of the task its trailer names, else the one its scope names (`{type}({phase}-{plan}): {task}`)",
+        "name": "plan",
+        "required": false,
+        "type": "reference"
+      },
+      {
+        "description": "the first line of the message",
+        "name": "subject",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "the task its `Gsd-Task:` trailer or its subject's title names, when one does",
+        "name": "task",
+        "required": false,
+        "type": "reference"
+      },
+      {
+        "description": "`feat`, `fix`, `test`, `docs` ...; absent for a subject with no `type:` header",
+        "name": "type",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "description": "a person's waiver of gsd/E521 on this commit, written once by `waive_trailer` (human-attested), never by the collector",
+        "name": "waiver",
+        "required": false,
+        "type": "block"
+      }
+    ],
+    "inference_guide": "[guide]",
+    "kind": "commit",
+    "not_inferred": "records of the work, written by their extension's commands",
+    "scope": "kind",
+    "validation": "After each specforge.edit call, call specforge.validate to check for errors across files (and specforge.analyze for coverage/contract findings). Fix any errors before proceeding."
+  },
+  "roles": [
+    "user",
+    "user"
+  ]
+}

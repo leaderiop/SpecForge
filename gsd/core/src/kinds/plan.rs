@@ -42,6 +42,7 @@ pub const PLAN: Kind = Kind::new(
             .doc("`requirements:` (non-empty: gsd/E302 is the one diagnostic of its absence)"),
         bool("wave0").doc("`wave: 0`: the plan builds the phase's wave-0 items"),
         str("agent_hint").doc("`agent_hint:`"),
+        str("executor_runtime").doc("`executor_runtime:`; informational, read by no rule"),
         block("estimate", ESTIMATE).doc("`estimate:`"),
         str("objective").r().doc("`<objective>`"),
         str("purpose").doc("`Purpose:`"),
@@ -66,6 +67,9 @@ pub const PLAN: Kind = Kind::new(
             .c()
             .doc("derived from the plan-check verdict and the summary"),
         bool("quick").c().doc("no phase: a quick task"),
+        bool("summarized")
+            .c()
+            .doc("true exactly when a summary names this plan"),
         strs("files_touched")
             .c()
             .doc("the sorted, distinct files of its recorded commits; absent without one"),
@@ -182,7 +186,8 @@ pub const DISPOSITION: Kind = Kind::new(
     ],
 )
 .append_only()
-.scoped_by("plan");
+.scoped_by("plan")
+.never_inferred();
 
 const ENV_VAR: &[Field] = &[str("name").r(), str("source")];
 const DASHBOARD: &[Field] = &[str("task"), str("location"), str("details")];

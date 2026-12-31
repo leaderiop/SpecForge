@@ -9,16 +9,20 @@ use serde_json::{Value, json};
 use crate::harness::Project;
 
 mod answers;
+mod audits;
 mod batch;
 mod commits;
 mod counts;
 mod discuss;
+mod dispatch;
 mod execute_edits;
+mod gate_verbs;
 mod gates;
 mod milestone_edits;
 mod new_milestone;
 mod new_project;
 mod pick;
+mod plan_checks;
 mod plan_edits;
 mod planner_edit;
 mod probe;
@@ -31,6 +35,7 @@ mod search;
 mod shapes;
 mod spec;
 mod stall;
+mod tdd_record;
 mod typed;
 mod verify_edits;
 
@@ -75,7 +80,7 @@ impl Shell {
                 std::os::unix::fs::symlink(path, bin.path().join(tool)).expect("a link");
             }
         }
-        let specforge = std::env::var_os("SPECFORGE_BIN").expect("SPECFORGE_BIN (see harness.rs)");
+        let specforge = crate::harness::specforge_bin();
         std::os::unix::fs::symlink(specforge, bin.path().join("specforge")).expect("a link");
         Shell { bash, bin }
     }

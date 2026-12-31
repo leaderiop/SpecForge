@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/references/planner-antipatterns.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/references/planner-antipatterns.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 # Planner Anti-Patterns and Specificity Examples
 
 > Reference file for gsd-planner agent. Loaded on-demand via `@` reference.
@@ -21,7 +21,13 @@
 </task>
 ```
 
-**Why bad:** Vercel has a CLI. Claude should run `vercel --yes`. Never ask the user to do what Claude can automate via CLI/API.
+**Why bad:** Vercel has a CLI, so the deploy is an `auto` task whose action runs the user's CLI through `specforge run --` (exit 127: it is not installed):
+
+```text
+specforge run -- vercel --yes
+```
+
+Never ask the user to do what Claude can automate via CLI/API.
 
 ### Bad — Too many checkpoints
 
@@ -184,18 +190,18 @@ One marker per pattern. The marker exempts only the exact pattern it names. Pref
 
 ## CLI Output Format Anchor Mismatch (#1478)
 
-`pnpm ls vite | specforge files search -q '^vite@7\.' -` looks correct but silently fails. `pnpm ls` uses tree characters as line prefixes:
+`specforge run -- pnpm ls vite | specforge files search -q '^vite@7\.' -` looks correct but silently fails. `pnpm ls` uses tree characters as line prefixes:
 ```
 my-project@1.0.0
 └── vite@7.3.5
 ```
 Lines begin with `└──`, not `vite`. The `^` anchor matches line start, which is a tree character — the search finds nothing.
 
-**Bad:** `pnpm ls vite | specforge files search -q '^vite@7\.' -`
-**Good:** `pnpm ls vite | specforge files search -q 'vite@7\.' -`
-**Good (strict):** `pnpm ls vite | specforge files search -q '(└|├)── vite@7\.' -`
+**Bad:** `specforge run -- pnpm ls vite | specforge files search -q '^vite@7\.' -`
+**Good:** `specforge run -- pnpm ls vite | specforge files search -q 'vite@7\.' -`
+**Good (strict):** `specforge run -- pnpm ls vite | specforge files search -q '(└|├)── vite@7\.' -`
 
-Same trap: `npm ls`, `yarn list`, `docker ps` column output, `kubectl get` table output.
+The same trap lies in the column output of `npm ls`, `yarn list` and `docker ps`, and the table output of `kubectl get`.
 
 ## Fabricated Numeric Baselines (#1478)
 

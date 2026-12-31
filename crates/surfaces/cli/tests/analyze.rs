@@ -1,28 +1,33 @@
 // `specforge analyze` — end-to-end tests against the real binary.
 
-use std::fs;
 use std::path::Path;
 
+use crate::support::registry::greet_wasm;
 use crate::support::{Cli, TestProject};
-use serde_json::Value;
+use serde_json::{Value, json};
 use specforge_test_macros::test as specforge_test;
 
-/// Scaffold a minimal project with the formal and testing extensions
-/// installed and the given main.spec content.
-fn project(spec: &str) -> TestProject {
-    TestProject::new()
-        .raw_config(r#"{"extensions": ["@specforge/formal", "@specforge/testing"]}"#)
-        .file("main.spec", spec)
+/// `gsd_project()` with `@sdk/greet` added from a local file and one greeting: `analyze` runs the host's
+/// `contracts` pass and the guest's `styles`, which reports each greeting.
+fn greet_project() -> TestProject {
+    let dir = gsd_project().file("ext/greet.wasm", greet_wasm()).file(
+        "greetings.spec",
+        "greeting hello \"Hello\" {\n  style warm\n}\n",
+    );
+    Cli::on(&dir).run(&["add", "./ext/greet.wasm"]).exits(0);
+    dir
 }
 
-/// The coverage pass report (owned by @specforge/testing, ADR 0002).
-fn coverage(doc: &serde_json::Value) -> &serde_json::Value {
+/// The names of the passes `analyze <args>` ran, which must exit 0.
+fn passes_run(dir: &TestProject, args: &[&str]) -> Vec<String> {
+    let (doc, code) = json_body(dir, args);
+    assert_eq!(code, 0, "{doc}");
     doc["passes"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|p| p["pass"] == "@specforge/testing:coverage")
-        .unwrap_or_else(|| panic!("no coverage pass in {doc}"))
+        .map(|p| p["pass"].as_str().unwrap().to_string())
+        .collect()
 }
 
 fn json_body(dir: &TestProject, extra_args: &[&str]) -> (serde_json::Value, i32) {
@@ -35,35 +40,14 @@ fn json_body(dir: &TestProject, extra_args: &[&str]) -> (serde_json::Value, i32)
 
 #[test]
 fn analyze_clean_project_exits_zero() {
-    let dir = project(
-        "invariant i1 \"Has obligations\" {\n  guarantee \"always holds\"\n  risk low\n  verify property \"i1 holds under all inputs\"\n}\n",
-    );
-    let (doc, code) = json_body(&dir, &[]);
+    let (doc, code) = json_body(&gsd_project(), &[]);
     assert_eq!(code, 0, "clean project must exit 0: {doc}");
     assert_eq!(doc["ok"], true);
-
-    let summary = &coverage(&doc)["summary"];
-    assert_eq!(summary["invariants"][0]["risk"], "low");
-    assert_eq!(summary["invariants"][0]["total"], 1);
-    assert_eq!(summary["invariants"][0]["without_obligations"], 0);
-    assert_eq!(summary["obligations"], 1);
-}
-
-#[specforge_test(requirement = "FEATURE-126")]
-fn analyze_high_risk_unverified_invariant_fails() {
-    let dir =
-        project("invariant bad \"Never verified\" {\n  guarantee \"nothing\"\n  risk high\n}\n");
-    let (doc, code) = json_body(&dir, &[]);
-    assert_eq!(code, 1, "high-risk unverified invariant must exit 1: {doc}");
-    assert_eq!(doc["ok"], false);
-    let findings: Vec<&serde_json::Value> = coverage(&doc)["findings"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .collect();
-    assert!(
-        findings.iter().any(|f| f["code"] == "A002"),
-        "expected A002 finding: {findings:?}"
+    assert_eq!(
+        doc["passes"],
+        json!([{"pass": "contracts", "findings": [], "summary": {
+            "contract_entities": 0, "obligation_references": 0, "unconstrained_entities": 0}}]),
+        "{doc}"
     );
 }
 
@@ -71,8 +55,7 @@ fn analyze_high_risk_unverified_invariant_fails() {
 // colour-coded when forced, and NO_COLOR wins over forcing.
 #[test]
 fn analyze_colours_findings_only_when_asked() {
-    let dir =
-        project("invariant bad \"Never verified\" {\n  guarantee \"nothing\"\n  risk high\n}\n");
+    let dir = greet_project();
     let stdout = |no_color: Option<&str>, force: Option<&str>| {
         let mut cli = Cli::on(&dir);
         if let Some(v) = no_color {
@@ -82,713 +65,76 @@ fn analyze_colours_findings_only_when_asked() {
             cli = cli.env("CLICOLOR_FORCE", v);
         }
         let output = cli.command(&["analyze"]).output().unwrap();
-        assert_eq!(output.status.code(), Some(1));
+        assert_eq!(output.status.code(), Some(0));
         String::from_utf8(output.stdout).unwrap()
     };
 
     let plain = stdout(None, None);
     assert!(!plain.contains('\x1b'), "{plain:?}");
-    assert!(plain.contains("\n[A002] Error: "), "{plain:?}");
+    assert!(
+        plain.contains("\n[sdk.greet/G900] Advice: greeting 'hello' is warm"),
+        "{plain:?}"
+    );
 
     let colored = stdout(None, Some("1"));
     assert!(
-        colored.contains("\n\x1b[31m[A002] Error:\x1b[0m "),
+        colored.contains("\n\x1b[34m[sdk.greet/G900] Advice:\x1b[0m "),
         "{colored:?}"
     );
 
     assert_eq!(stdout(Some("1"), Some("1")), plain);
 }
 
+// The greet guest's pass reports G900, no local code, which the host reports as a W150 warning of
+// the pass: the one warning, which --strict promotes. It needs no PATH trick, so it runs everywhere.
 #[test]
-fn analyze_low_risk_warning_promoted_by_strict() {
-    let dir = project("invariant soft \"Softly unverified\" {\n  guarantee \"x\"\n  risk low\n}\n");
-    // Without --strict: A002 is a warning, exit 0.
+fn analyze_strict_promotes_a_pass_warning() {
+    let dir = greet_project();
+    let severities = |doc: &Value| -> Vec<(String, String)> {
+        doc["passes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|p| p["findings"].as_array().unwrap())
+            .filter(|f| f["severity"] != "Info")
+            .map(|f| (f["code"].to_string(), f["severity"].to_string()))
+            .collect()
+    };
     let (doc, code) = json_body(&dir, &[]);
     assert_eq!(code, 0, "warning alone must not fail: {doc}");
-    assert_eq!(doc["ok"], true);
+    assert_eq!(
+        severities(&doc),
+        [(r#""W150""#.to_string(), r#""Warning""#.to_string())],
+        "{doc}"
+    );
 
-    // With --strict: the warning promotes to an error.
-    let (_, code) = json_body(&dir, &["--strict"]);
-    assert_eq!(code, 1, "--strict must promote the warning: exit {code}");
+    let (doc, code) = json_body(&dir, &["--strict"]);
+    assert_eq!(code, 1, "--strict must promote W150: {doc}");
+    assert_eq!(doc["ok"], false, "{doc}");
 }
 
+// A refusal runs no pass: an unknown name exits 2 and lists the passes there are.
 #[test]
 fn analyze_unknown_pass_exits_two() {
-    let dir = project("");
+    let dir = gsd_project();
     let output = Cli::on(&dir)
         .command(&["analyze", "nonsense"])
         .output()
         .unwrap();
     assert_eq!(output.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(available_passes(&stderr), "(available: all, contracts)");
 }
 
 #[test]
 fn analyze_single_pass_selection() {
-    let dir = project(
-        "invariant only \"Only coverage\" {\n  guarantee \"g\"\n  risk low\n  verify unit \"u1\"\n}\n",
-    );
-    let output = Cli::on(&dir)
-        .command(&["analyze", "coverage", "--format", "json"])
-        .output()
-        .unwrap();
-    assert_eq!(output.status.code(), Some(0));
-    let doc: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    let passes = doc["passes"].as_array().unwrap();
-    assert_eq!(passes.len(), 1, "only the requested pass runs");
-    assert_eq!(passes[0]["pass"], "@specforge/testing:coverage");
-}
-
-#[specforge_test(requirement = "FEATURE-126")]
-fn analyze_enforcement_maps_invariant_references() {
-    // invariant referenced by a behavior via `invariants [...]` -> enforced;
-    // an unreferenced invariant is counted as an orphan. Reporting it is
-    // W003's job in `check`, so analyze emits no finding for it.
-    let spec = r#"
-invariant held "Held" {
-  guarantee "g"
-  risk low
-  verify property "holds"
-}
-
-invariant orphan "Orphan" {
-  guarantee "nothing points here"
-  risk low
-  verify property "holds too"
-}
-
-behavior keeper "Keeper" {
-  title "Keeper"
-  invariants [held]
-  verify unit "keeps held"
-}
-"#;
-    let dir = project(spec.trim_start());
-    let (doc, code) = json_body(&dir, &[]);
-    assert_eq!(code, 0, "warnings must not fail: {doc}");
-
-    let coverage = coverage(&doc);
-    assert_eq!(coverage["summary"]["invariant_enforced"], 1);
-    assert_eq!(coverage["summary"]["invariant_unreferenced"], 1);
-
-    assert!(
-        coverage["findings"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|f| !f["message"].as_str().unwrap().contains("'orphan'")),
-        "the orphan is counted, not reported: {coverage}"
-    );
-}
-
-#[specforge_test(requirement = "FEATURE-126")]
-fn analyze_discharge_intent_and_proof() {
-    let dir = project(concat!(
-        "invariant held \"Held\" {\n",
-        "  guarantee \"g\"\n",
-        "  risk low\n",
-        "  verify property \"holds\"\n",
-        "}\n",
-        "\n",
-        "invariant untested \"Untested\" {\n",
-        "  guarantee \"g\"\n",
-        "  risk low\n",
-        "  verify property \"holds\"\n",
-        "}\n",
-    ));
-
-    // Intent: both declare obligations; nothing is proven without results.
-    let (doc, code) = json_body(&dir, &[]);
-    assert_eq!(code, 0);
-    let funnel = &coverage(&doc)["summary"]["discharge_funnel"];
-    assert_eq!(funnel["entities_with_obligations"], 2);
-    assert_eq!(funnel["entities_proven"], 0);
-
-    // Proof: a failing test in the recorded results is an error.
-    let analyze_with = |report: serde_json::Value| {
-        dir.write("report.json", report.to_string());
-        let report_path = dir.root().join("report.json");
-        let output = Cli::on(&dir)
-            .command(&[
-                "analyze",
-                "coverage",
-                "--format",
-                "json",
-                "--test-results",
-                report_path.to_str().unwrap(),
-            ])
-            .output()
-            .unwrap();
-        let doc: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-        (doc, output.status.code())
-    };
-    let (doc, code) = analyze_with(serde_json::json!({
-        "runner": "manual",
-        "results": {"held": {"tests": [{"name": "holds", "status": "failed"}]}}
-    }));
-    assert_eq!(code, Some(1), "failing proof must exit 1: {doc}");
-    assert_eq!(doc["ok"], false);
-    let a014: Vec<&serde_json::Value> = coverage(&doc)["findings"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|f| f["code"] == "A014")
-        .collect();
-    assert_eq!(a014.len(), 1, "A014 reported: {a014:?}");
-
-    // Proven: all recorded tests pass.
-    let (doc, code) = analyze_with(serde_json::json!({
-        "runner": "manual",
-        "results": {"held": {"tests": [{"name": "holds", "status": "passed", "verify": "holds"}]}}
-    }));
-    assert_eq!(code, Some(0));
-    let summary = &coverage(&doc)["summary"];
-    assert_eq!(summary["discharge_funnel"]["entities_proven"], 1);
-    assert_eq!(summary["test_results"]["runner"], "manual");
-}
-
-#[specforge_test(requirement = "FEATURE-126")]
-fn analyze_reports_unproven_and_undeclared_obligations() {
-    let dir = project(concat!(
-        "invariant unique_emails \"Unique emails\" {\n",
-        "  guarantee \"g\"\n",
-        "  risk low\n",
-        "  verify unit \"rejects a duplicate email\"\n",
-        "  verify unit \"stores a hashed password\"\n",
-        "}\n",
-    ));
-    let report = serde_json::json!({
-        "runner": "manual",
-        "results": {"unique_emails": {"tests": [
-            {"name": "dup", "status": "passed", "verify": "rejects a duplicate email"},
-            {"name": "hash", "status": "passed", "verify": "stores a hashed pasword"}
-        ]}}
-    });
-    dir.write("specforge-report.json", report.to_string());
-    let (doc, code) = json_body(&dir, &[]);
-    assert_eq!(code, 0, "warnings only: {doc}");
-    let findings = coverage(&doc)["findings"].as_array().unwrap().clone();
-    let message = |code: &str| {
-        findings
-            .iter()
-            .find(|f| f["code"] == code)
-            .unwrap_or_else(|| panic!("{code} missing: {findings:?}"))["message"]
-            .as_str()
-            .unwrap()
-            .to_string()
-    };
-    assert!(message("A015").contains("\"stores a hashed password\""));
-    assert!(message("A016").contains("\"stores a hashed pasword\""));
-    let summary = &coverage(&doc)["summary"];
-    assert_eq!(summary["discharge_funnel"]["entities_proven"], 0);
-    assert_eq!(summary["test_results"]["obligations_proven"], 1);
-}
-
-#[test]
-fn analyze_dispatches_extension_compiler_pass() {
-    let dir = TestProject::new().raw_config(r#"{"extensions": ["@specforge/formal"]}"#);
-    dir.write(
-        "main.spec",
-        concat!(
-            "behavior obligated \"Obligated\" {\n",
-            "  title \"Obligated\"\n",
-            "  requires {\n",
-            "    auth_ready \"auth is configured\"\n",
-            "  }\n",
-            "  verify unit \"runs\"\n",
-            "}\n",
-        ),
-    );
-
-    let output = Cli::on(&dir)
-        .command(&["analyze", "--format", "json"])
-        .output()
-        .unwrap();
-    let doc: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-
-    let pass = doc["passes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|p| p["pass"] == "@specforge/formal:condition_check")
-        .expect("formal condition_check pass must be dispatched");
-    let a = pass["findings"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|f| f["code"] == "W096")
-        .count();
-    assert_eq!(a, 1, "requires-without-ensures must surface W096");
-    assert_eq!(pass["summary"]["entities_analyzed"], 1);
-    assert_eq!(pass["summary"]["extension"], "@specforge/formal");
-}
-
-#[test]
-fn analyze_event_graph_flags_unconsumed_events() {
-    let dir = TestProject::new()
-        .raw_config(r#"{"extensions": ["@specforge/formal", "@specforge/software"]}"#);
-    dir.write(
-        "main.spec",
-        concat!(
-            "event tick \"Tick\" {\n",
-            "  title \"Tick\"\n",
-            "  channel \"sys.tick\"\n",
-            "}\n",
-            "\n",
-            "behavior ticker \"Ticker\" {\n",
-            "  title \"Ticker\"\n",
-            "  produces [tick]\n",
-            "  verify unit \"emits tick\"\n",
-            "}\n",
-        ),
-    );
-
-    let output = Cli::on(&dir)
-        .command(&["analyze", "--format", "json"])
-        .output()
-        .unwrap();
-    let doc: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    let report = doc["passes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|p| p["pass"] == "@specforge/formal:event_graph_analyze")
-        .expect("event_graph_analyze pass must be dispatched");
-    let w029: Vec<&serde_json::Value> = report["findings"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|f| f["code"] == "W029")
-        .collect();
-    assert_eq!(w029.len(), 1, "unconsumed producer must surface W029");
-}
-
-fn layering_findings(doc: &serde_json::Value) -> Vec<(String, String)> {
-    doc["passes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|p| p["pass"] == "@specforge/formal:layering_verify")
-        .expect("layering_verify pass must be dispatched")["findings"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|f| {
-            (
-                f["code"].as_str().unwrap().to_string(),
-                f["message"].as_str().unwrap().to_string(),
-            )
-        })
-        .collect()
-}
-
-/// Through the real binary and embedded formal blob: the pass must read the
-/// edges `refinement` entities actually produce (C10-02 was unreachable when
-/// it matched labels no field emits).
-#[test]
-fn analyze_refinement_that_drops_an_ensures_condition_is_e031() {
-    let dir = project(concat!(
-        "behavior provision \"Provision\" {\n",
-        "  title \"Provision\"\n",
-        "  ensures {\n",
-        "    config_created \"config exists\"\n",
-        "    file_created \"file exists\"\n",
-        "  }\n",
-        "  verify contract \"abstract contract\"\n",
-        "}\n",
-        "behavior provision_full \"Provision (full)\" {\n",
-        "  title \"Provision (full)\"\n",
-        "  ensures {\n",
-        "    config_created \"config exists\"\n",
-        "    file_created \"file exists\"\n",
-        "    audit_logged \"audit entry written\"\n",
-        "  }\n",
-        "  verify unit \"full\"\n",
-        "}\n",
-        "behavior provision_lazy \"Provision (lazy)\" {\n",
-        "  title \"Provision (lazy)\"\n",
-        "  ensures {\n",
-        "    config_created \"config exists\"\n",
-        "  }\n",
-        "  verify unit \"lazy\"\n",
-        "}\n",
-        "refinement full_refines \"Full\" {\n",
-        "  abstract_entity provision\n",
-        "  concrete_entity provision_full\n",
-        "}\n",
-        "refinement lazy_refines \"Lazy\" {\n",
-        "  abstract_entity provision\n",
-        "  concrete_entity provision_lazy\n",
-        "}\n",
-    ));
-
-    let (doc, code) = json_body(&dir, &[]);
-    let findings = layering_findings(&doc);
-    let e031: Vec<&String> = findings
-        .iter()
-        .filter(|(c, _)| c == "E031")
-        .map(|(_, m)| m)
-        .collect();
+    let dir = greet_project();
+    assert_eq!(passes_run(&dir, &[]), ["contracts", "@sdk/greet:styles"]);
+    assert_eq!(passes_run(&dir, &["contracts"]), ["contracts"]);
     assert_eq!(
-        e031.len(),
-        1,
-        "only the weakening refinement fires: {findings:?}"
+        passes_run(&dir, &["@sdk/greet:styles"]),
+        ["@sdk/greet:styles"]
     );
-    assert!(
-        e031[0].contains("lazy_refines") && e031[0].contains("file_created"),
-        "names the refinement and the dropped condition: {}",
-        e031[0]
-    );
-    assert_ne!(code, 0, "an E031 error must fail analyze");
-}
-
-/// The field form of specification layering (`abstract true` + `refines`),
-/// declared by @specforge/formal on @specforge/software behaviors.
-#[test]
-fn refines_and_abstract_fields_drive_layering_end_to_end() {
-    let dir = TestProject::new().raw_config(
-        r#"{"extensions": ["@specforge/formal", "@specforge/software", "@specforge/governance", "@specforge/testing"]}"#,
-    );
-    dir.write(
-        "main.spec",
-        concat!(
-            "behavior provision \"Provision\" {\n",
-            "  abstract true\n",
-            "  ensures {\n",
-            "    config_created \"config exists\"\n",
-            "    file_created \"file exists\"\n",
-            "  }\n",
-            "}\n",
-            "behavior provision_lazy \"Provision (lazy)\" {\n",
-            "  refines provision\n",
-            "  ensures {\n",
-            "    config_created \"config exists\"\n",
-            "  }\n",
-            "  verify unit \"lazy\"\n",
-            "}\n",
-            "behavior plain \"Plain\" {\n  verify unit \"plain\"\n}\n",
-            "behavior derived \"Derived\" {\n",
-            "  refines plain\n",
-            "  verify unit \"derived\"\n",
-            "}\n",
-            "behavior orphan_spec \"Orphan spec\" {\n",
-            "  abstract true\n",
-            "}\n",
-        ),
-    );
-
-    let check = Cli::on(&dir)
-        .command(&["check", "--format=json"])
-        .output()
-        .unwrap();
-    let diagnostics: Vec<serde_json::Value> = serde_json::from_slice(&check.stdout).unwrap();
-    let flagged: Vec<String> = diagnostics
-        .iter()
-        .filter(|d| d["code"] == "W020" || d["code"] == "W004")
-        .map(|d| d["message"].as_str().unwrap().to_string())
-        .collect();
-    assert!(
-        flagged.is_empty(),
-        "abstract/refines are declared fields and abstract behaviors need no verify: {flagged:?}"
-    );
-
-    let (doc, code) = json_body(&dir, &[]);
-    let findings = layering_findings(&doc);
-    let codes: Vec<&str> = findings.iter().map(|(c, _)| c.as_str()).collect();
-    assert_eq!(codes, vec!["E031", "W030", "W110"], "{findings:?}");
-    assert!(
-        findings[0]
-            .1
-            .contains("'provision_lazy' refines 'provision'")
-    );
-    assert!(
-        findings[1].1.contains("'orphan_spec'"),
-        "only the unrefined abstract"
-    );
-    assert!(findings[2].1.contains("'derived' refines 'plain'"));
-    assert_ne!(code, 0, "E031 fails analyze");
-}
-
-#[test]
-fn analyze_refinement_cycle_is_e041() {
-    let dir = project(concat!(
-        "behavior alpha \"Alpha\" {\n  title \"Alpha\"\n  verify unit \"a\"\n}\n",
-        "behavior beta \"Beta\" {\n  title \"Beta\"\n  verify unit \"b\"\n}\n",
-        "refinement alpha_refines_beta \"A\" {\n",
-        "  abstract_entity beta\n",
-        "  concrete_entity alpha\n",
-        "}\n",
-        "refinement beta_refines_alpha \"B\" {\n",
-        "  abstract_entity alpha\n",
-        "  concrete_entity beta\n",
-        "}\n",
-    ));
-
-    let (doc, _) = json_body(&dir, &[]);
-    let codes: Vec<String> = layering_findings(&doc)
-        .into_iter()
-        .map(|(c, _)| c)
-        .collect();
-    assert_eq!(codes, vec!["E041"], "a two-refinement loop is one cycle");
-}
-
-#[test]
-fn analyze_orders_extension_passes_by_constraints() {
-    // The formal extension declares its passes shuffled (event_graph_analyze
-    // first); the host must order them by the after-constraints:
-    // condition_check -> layering_verify -> event_graph_analyze.
-    let dir = TestProject::new().raw_config(r#"{"extensions": ["@specforge/formal"]}"#);
-    dir.write("main.spec", "");
-
-    let output = Cli::on(&dir)
-        .command(&["analyze", "--format", "json"])
-        .output()
-        .unwrap();
-    let doc: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    let formal: Vec<&str> = doc["passes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter_map(|p| p["pass"].as_str())
-        .filter(|n| n.starts_with("@specforge/formal:"))
-        .map(|n| n.trim_start_matches("@specforge/formal:"))
-        .collect();
-    assert_eq!(
-        formal,
-        vec![
-            "condition_check",
-            "layering_verify",
-            "event_graph_analyze",
-            "coverage_tracking"
-        ],
-        "constraint order must beat declaration order: {formal:?}"
-    );
-}
-
-#[test]
-fn analyze_prove_flags_unsatisfiable_constraint() {
-    crate::toolchain::require_z3();
-
-    let dir = TestProject::new().raw_config(r#"{"extensions": ["@specforge/governance"]}"#);
-    dir.write(
-        "main.spec",
-        concat!(
-            "constraint impossible \"Impossible Bounds\" {\n",
-            "  description \"Bounds that can never both hold\"\n",
-            "  category performance\n",
-            "  priority critical\n",
-            "  metric \"\"\"\n",
-            "    latency < 100ms\n",
-            "    latency > 500ms\n",
-            "  \"\"\"\n",
-            "}\n",
-        ),
-    );
-
-    let output = Cli::on(&dir)
-        .command(&["analyze", "--prove", "--format", "json"])
-        .output()
-        .unwrap();
-    assert_eq!(output.status.code(), Some(1), "unsatisfiable must exit 1");
-    let doc: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(doc["ok"], false);
-    let prove = doc["passes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|p| p["pass"] == "prove")
-        .expect("prove pass must be dispatched");
-    assert!(
-        prove["findings"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|f| f["code"] == "E046"),
-        "E046 must surface: {prove}"
-    );
-    assert_eq!(prove["summary"]["unsatisfiable"], true);
-}
-
-#[test]
-fn analyze_prove_satisfiable_constraint_exits_zero() {
-    crate::toolchain::require_z3();
-    let dir = TestProject::new().raw_config(r#"{"extensions": ["@specforge/governance"]}"#);
-    dir.write(
-        "main.spec",
-        concat!(
-            "constraint tight \"Tight But Possible\" {\n",
-            "  description \"Bounds that can both hold\"\n",
-            "  category performance\n",
-            "  priority critical\n",
-            "  metric \"\"\"\n",
-            "    latency < 100ms\n",
-            "    latency > 10ms\n",
-            "  \"\"\"\n",
-            "}\n",
-        ),
-    );
-
-    let output = Cli::on(&dir)
-        .command(&["analyze", "--prove", "--format", "json"])
-        .output()
-        .unwrap();
-    assert_eq!(output.status.code(), Some(0));
-    let doc: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(doc["ok"], true);
-    let prove = doc["passes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|p| p["pass"] == "prove")
-        .expect("prove pass must be dispatched");
-    assert_eq!(prove["summary"]["satisfiable"], true);
-    assert_eq!(prove["summary"]["unsatisfiable"], false);
-}
-
-#[specforge_test(requirement = "FEATURE-126")]
-fn analyze_proved_claims_discharge_verify_property_obligations() {
-    // This test is a linked proof: skipping it would still record a pass,
-    // so without z3 it fails instead (CI installs z3).
-    crate::toolchain::require_z3();
-
-    // A constraint's metric is a bound (governance), an invariant's
-    // expression a claim (formal's enhancement of software's invariant).
-    let dir = TestProject::new().raw_config(r#"{"extensions": ["@specforge/software", "@specforge/governance", "@specforge/formal", "@specforge/testing"]}"#);
-    fs::create_dir(dir.root().join("spec")).unwrap();
-    dir.write(
-        "spec/main.spec",
-        r#"
-constraint budget "Latency Budget" {
-    description "Budget"
-    metric expr {
-        latency < 100ms
-    }
-}
-
-invariant responsive "System Stays Responsive" {
-    description "Follows from the declared budget"
-    expression expr {
-        latency < 250ms
-    }
-    verify property "latency bound entails responsiveness"
-}
-"#,
-    );
-
-    let output = Cli::on(&dir)
-        .command(&["analyze", "--prove", "--format", "json"])
-        .output()
-        .unwrap();
-    assert_eq!(output.status.code(), Some(0));
-    let doc: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-
-    let prove = doc["passes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|p| p["pass"] == "prove")
-        .expect("prove pass must be dispatched");
-    assert_eq!(prove["summary"]["claims"], 1);
-    assert_eq!(prove["summary"]["claims_proved"], 1);
-
-    assert_eq!(
-        coverage(&doc)["summary"]["discharge_funnel"]["formally_discharged"],
-        1,
-        "the proved claim must discharge the verify property obligation"
-    );
-}
-
-#[specforge_test(requirement = "FEATURE-018")]
-#[specforge_test(requirement = "FEATURE-141")]
-fn analyze_reads_no_claim_from_an_expression_no_extension_declares() {
-    // Without @specforge/formal nothing declares an invariant's
-    // `expression`: check reports W020 and the prove pass reads no claim.
-    let dir = TestProject::new()
-        .raw_config(r#"{"extensions": ["@specforge/software", "@specforge/governance"]}"#);
-    fs::create_dir(dir.root().join("spec")).unwrap();
-    dir.write(
-        "spec/main.spec",
-        r#"
-constraint budget "Latency Budget" {
-    description "Budget"
-    metric expr {
-        latency < 100ms
-    }
-}
-
-invariant responsive "System Stays Responsive" {
-    guarantee "The system MUST stay responsive"
-    expression expr {
-        latency < 250ms
-    }
-}
-"#,
-    );
-
-    let output = Cli::on(&dir)
-        .command(&["check", "--format", "json"])
-        .output()
-        .unwrap();
-    let diagnostics: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    let w020: Vec<&serde_json::Value> = diagnostics
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|d| d["code"] == "W020")
-        .collect();
-    assert_eq!(w020.len(), 1, "{diagnostics}");
-    assert!(
-        w020[0]["message"].as_str().unwrap().contains("expression"),
-        "{diagnostics}"
-    );
-    // As E024 does for a kind, the W020 names the extension declaring it.
-    assert!(
-        w020[0]["suggestion"]
-            .as_str()
-            .is_some_and(|s| s.contains("specforge add @specforge/formal")),
-        "{diagnostics}"
-    );
-
-    let output = Cli::on(&dir)
-        .command(&["analyze", "--prove", "--format", "json"])
-        .output()
-        .unwrap();
-    let doc: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    let prove = doc["passes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|p| p["pass"] == "prove")
-        .expect("prove pass must be dispatched");
-    assert_eq!(prove["summary"]["claims"], 0, "{prove}");
-    assert_eq!(prove["summary"]["entities_with_bounds"], 1, "{prove}");
-}
-
-// A formal `property` accepts verify statements (`supports_verify`) but its
-// kind is not declared testable, so it stays out of the coverage
-// denominator and is never A001.
-#[specforge_test(requirement = "INVARIANT-140")]
-fn analyze_coverage_leaves_out_kinds_not_declared_testable() {
-    let dir = project(concat!(
-        "behavior b1 \"Saves\" {\n  contract \"The system MUST save\"\n",
-        "  verify unit \"b1 saves\"\n}\n",
-        "property p1 \"Nothing is lost\" {\n  property_type safety\n",
-        "  expression \"nothing is ever lost\"\n}\n",
-    ));
-    dir.write(
-        "specforge.json",
-        r#"{"extensions": ["@specforge/software", "@specforge/governance", "@specforge/formal", "@specforge/testing"]}"#,
-    );
-    let (doc, _) = json_body(&dir, &["coverage"]);
-    let coverage = coverage(&doc);
-    assert_eq!(coverage["summary"]["testable_total"], 1, "{coverage}");
-    assert_eq!(coverage["summary"]["testable_declared"], 1, "{coverage}");
-    let a001: Vec<&serde_json::Value> = coverage["findings"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|f| f["code"] == "A001")
-        .collect();
-    assert!(a001.is_empty(), "the property is not testable: {a001:?}");
 }
 
 /// The `available: …` list of an unknown-pass refusal.
@@ -802,30 +148,24 @@ fn available_passes(message: &str) -> &str {
 // Analysis passes are an open set: the CLI takes any name and relays the
 // operation's refusal, so it runs and refuses what MCP does (ADR 0027 D6).
 #[specforge_test(requirement = "FEATURE-001")]
+fn the_cli_runs_a_pass_an_extension_declares_on_its_own_project() {
+    let (doc, code) = json_body(&greet_project(), &["@sdk/greet:styles"]);
+    assert_eq!(code, 0, "{doc}");
+    let pass = &doc["passes"][0];
+    assert_eq!(pass["pass"], "@sdk/greet:styles", "{doc}");
+    assert_eq!(pass["findings"][0]["origin"], "@sdk/greet", "{doc}");
+    assert_eq!(
+        pass["findings"][0]["message"], "greeting 'hello' is warm",
+        "{doc}"
+    );
+}
+
+#[specforge_test(requirement = "FEATURE-001")]
 #[specforge_test(requirement = "FEATURE-064")]
 fn the_cli_runs_a_pass_an_extension_declares() {
     let tmp = TestProject::copy_of(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/read_views/rv1"),
     );
-
-    let ran = Cli::on(&tmp)
-        .command(&["analyze", "@specforge/testing:coverage", "--format", "json"])
-        .output()
-        .unwrap();
-    assert_eq!(
-        ran.status.code(),
-        Some(0),
-        "{}",
-        String::from_utf8_lossy(&ran.stderr)
-    );
-    let doc: serde_json::Value = serde_json::from_slice(&ran.stdout).unwrap();
-    let passes: Vec<&str> = doc["passes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|p| p["pass"].as_str().unwrap())
-        .collect();
-    assert_eq!(passes, ["@specforge/testing:coverage"], "{doc}");
 
     let refused = Cli::on(&tmp)
         .command(&["analyze", "nosuch"])
@@ -835,8 +175,7 @@ fn the_cli_runs_a_pass_an_extension_declares() {
     let stderr = String::from_utf8_lossy(&refused.stderr);
     assert_eq!(
         stderr.trim_end(),
-        "error[unknown_pass]: Unknown analysis pass 'nosuch' (available: all, coverage, \
-         contracts, @specforge/testing:coverage)"
+        "error[unknown_pass]: Unknown analysis pass 'nosuch' (available: all, contracts)"
     );
 
     // MCP lists the same passes for the same project.
@@ -848,68 +187,20 @@ fn the_cli_runs_a_pass_an_extension_declares() {
     assert_eq!(available_passes(message), available_passes(&stderr));
 }
 
-#[specforge_test_macros::test(requirement = "FEATURE-034")]
-fn an_event_in_a_process_is_used_and_not_w029() {
-    let dir = TestProject::new()
-        .raw_config(r#"{"extensions": ["@specforge/formal", "@specforge/software"]}"#);
-    dir.write(
-        "main.spec",
-        concat!(
-            "event tick \"Tick\" {\n",
-            "  title \"Tick\"\n",
-            "  channel \"sys.tick\"\n",
-            "  participates_in [clock]\n",
-            "}\n",
-            "\n",
-            "process clock \"Clock\" {\n",
-            "  alphabet [\"tick\"]\n",
-            "  states [\"idle\"]\n",
-            "  initial_state \"idle\"\n",
-            "}\n",
-            "\n",
-            "behavior ticker \"Ticker\" {\n",
-            "  title \"Ticker\"\n",
-            "  produces [tick]\n",
-            "  verify unit \"emits tick\"\n",
-            "}\n",
-        ),
-    );
-    let output = Cli::on(&dir)
-        .command(&["analyze", "--format", "json"])
-        .output()
-        .unwrap();
-    let doc: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    let report = doc["passes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|p| p["pass"] == "@specforge/formal:event_graph_analyze")
-        .expect("event_graph_analyze pass must be dispatched");
-    let w029 = report["findings"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|f| f["code"] == "W029")
-        .count();
-    assert_eq!(w029, 0, "participation is usage: {report}");
-}
-
-/// A project whose two bounds contradict each other (governance's metric is a bound).
-fn impossible_bounds() -> TestProject {
+/// One milestone, one phase with two success criteria (no gsd/W103) holding the one requirement
+/// (no gsd/E101). It declares no bound: the z3 tests only need the prove pass to probe the solver. No
+/// surviving builtin declares a bound, so a solve itself (E046, `--prove-timeout`) runs in process over a
+/// fake's bounds (`src/analyze/solve.rs`).
+fn gsd_project() -> TestProject {
     TestProject::new()
-        .raw_config(r#"{"extensions": ["@specforge/governance"]}"#)
+        .raw_config(r#"{"extensions": ["@specforge/checks", "@gsd/core"]}"#)
         .file(
             "main.spec",
             concat!(
-                "constraint impossible \"Impossible Bounds\" {\n",
-                "  description \"Bounds that can never both hold\"\n",
-                "  category performance\n",
-                "  priority critical\n",
-                "  metric \"\"\"\n",
-                "    latency < 100ms\n",
-                "    latency > 500ms\n",
-                "  \"\"\"\n",
-                "}\n",
+                "requirement ALPHA-01 \"Alpha\" {\n  text \"Users need alpha\"\n  category \"c\"\n  tier v1\n}\n\n",
+                "milestone v1.0 \"One\" {\n}\n\n",
+                "phase 01 \"Alpha\" {\n  milestone v1.0\n  slug \"alpha\"\n  goal \"Alpha works\"\n",
+                "  requirements [ALPHA-01]\n  success_criteria [\"Alpha starts\", \"Alpha stops\"]\n}\n",
             ),
         )
 }
@@ -937,7 +228,7 @@ fn prove_report(dir: &TestProject, path: &Path, extra: &[&str]) -> (Value, Optio
 #[cfg(unix)]
 #[test]
 fn a_z3_that_does_not_run_says_why() {
-    let dir = impossible_bounds();
+    let dir = gsd_project();
     let (prove, code) = prove_report(&dir, &crate::toolchain::z3_broken(), &[]);
     assert_eq!(code, Some(0));
     assert_eq!(
@@ -950,7 +241,7 @@ fn a_z3_that_does_not_run_says_why() {
 #[cfg(unix)]
 #[specforge_test_macros::test(requirement = "FEATURE-124")]
 fn analyze_prove_without_z3_is_one_w098_and_strict_fails() {
-    let dir = impossible_bounds();
+    let dir = gsd_project();
     let (prove, code) = prove_report(&dir, &crate::toolchain::z3_absent(), &[]);
     assert_eq!(code, Some(0));
     let findings = prove["findings"].as_array().unwrap();
@@ -969,7 +260,7 @@ fn analyze_prove_without_z3_is_one_w098_and_strict_fails() {
 #[cfg(unix)]
 #[specforge_test_macros::test(requirement = "FEATURE-124")]
 fn doctor_answers_within_the_probe_timeout_when_z3_hangs() {
-    let dir = impossible_bounds();
+    let dir = gsd_project();
     let started = std::time::Instant::now();
     let out = Cli::on(&dir)
         .command(&["doctor", "--format", "json"])
@@ -1001,7 +292,7 @@ fn doctor_answers_within_the_probe_timeout_when_z3_hangs() {
 #[cfg(unix)]
 #[specforge_test_macros::test(requirement = "FEATURE-021")]
 fn doctor_states_the_w098_analyze_prints_when_z3_is_missing() {
-    let dir = impossible_bounds();
+    let dir = gsd_project();
     let absent = crate::toolchain::z3_absent();
     let (prove, _) = prove_report(&dir, &absent, &[]);
     let w098 = &prove["findings"][0];
@@ -1036,46 +327,4 @@ fn doctor_states_the_w098_analyze_prints_when_z3_is_missing() {
         "{text}"
     );
     assert!(!text.contains("z3 not on PATH \u{2014}"), "{text}");
-}
-
-#[cfg(unix)]
-#[specforge_test_macros::test(requirement = "FEATURE-124")]
-fn prove_timeout_stops_a_slow_solve() {
-    let dir = impossible_bounds();
-    let started = std::time::Instant::now();
-    let (prove, code) = prove_report(
-        &dir,
-        &crate::toolchain::z3_slow(),
-        &["--prove-timeout", "1"],
-    );
-    assert!(
-        started.elapsed() < std::time::Duration::from_secs(10),
-        "{:?}",
-        started.elapsed()
-    );
-    assert_eq!(code, Some(0));
-    let findings = prove["findings"].as_array().unwrap();
-    assert_eq!(findings.len(), 1, "{prove}");
-    assert_eq!(findings[0]["code"], "W098");
-    assert!(
-        findings[0]["message"]
-            .as_str()
-            .unwrap()
-            .starts_with("the SMT solver timed out after 1s"),
-        "{prove}"
-    );
-    assert!(
-        findings[0]["suggestion"]
-            .as_str()
-            .unwrap()
-            .contains("--prove-timeout"),
-        "{prove}"
-    );
-
-    let refused = Cli::on(&dir)
-        .command(&["analyze", "--prove-timeout", "1"])
-        .env("PATH", crate::toolchain::z3_slow())
-        .output()
-        .unwrap();
-    assert_eq!(refused.status.code(), Some(2));
 }

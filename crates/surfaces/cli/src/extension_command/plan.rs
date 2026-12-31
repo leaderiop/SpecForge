@@ -2,12 +2,14 @@
 //! then the plan's diff (`--dry-run`) or the files written; a refused plan fails the command with the refusal.
 
 use crate::pick::{FieldRows, Picked};
-use crate::terminal::{Terminal, err, out, outln};
+use crate::terminal::{Stream, Terminal, err, outln};
 use serde_json::{Value, json};
+use specforge_common::written_json::Json;
 use specforge_ops::authoring::apply::{CommandRun, PlanOutcome};
 use specforge_ops::extension::command::CommandFormat;
 use specforge_ops::{OpError, Wrote};
 use specforge_protocol_types::CommandError;
+use std::collections::BTreeMap;
 use std::path::Path;
 
 /// Print `run` and return the exit code: the command's own when its plan was applied or previewed, 1 for a plan
@@ -26,7 +28,7 @@ pub(super) fn ended(
     let code = printed(run, format, picked, root, terminal);
     match state {
         Some(refusal) => {
-            err!(terminal, "{}", refused(&refusal, format));
+            crate::extension_command::write_refusal(terminal, format, &refused(&refusal, format));
             code.max(1)
         }
         None => code,
@@ -48,17 +50,17 @@ fn printed(
     };
     if let Some(refusal) = refusal {
         if format == CommandFormat::Human {
-            out!(terminal, "{}", output.stdout);
+            terminal.write_document(Stream::Out, &output.stdout);
         }
-        err!(terminal, "{}", refused(&refusal, format));
+        crate::extension_command::write_refusal(terminal, format, &refused(&refusal, format));
         return 1;
     }
     // `--pick` reads the command's own answer, whether or not this run answered a plan
     if let Some(printed) = picked.printed(&output.stdout) {
-        err!(terminal, "{}", output.stderr);
+        terminal.write_document(Stream::Err, &output.stderr);
         return match printed {
             Ok(lines) => {
-                out!(terminal, "{lines}");
+                terminal.write_document(Stream::Out, &lines);
                 output.exit_code
             }
             Err(refused) => {
@@ -72,25 +74,29 @@ fn printed(
         };
     }
     let Some(edited) = edited else {
-        out!(terminal, "{}", output.stdout);
-        err!(terminal, "{}", output.stderr);
+        crate::extension_command::write_output(terminal, format, &output.stdout);
+        terminal.write_document(Stream::Err, &output.stderr);
         return output.exit_code;
     };
     match format {
         CommandFormat::Json => {
-            let printed = serde_json::from_str(&output.stdout)
-                .unwrap_or_else(|_| Value::String(output.stdout.clone()));
-            let mut document = json!({"output": printed, "plan": edited.document()});
+            // The command's answer as it wrote it, read as every answer is (D-33(2)): each number as written.
+            let printed = Json::read(&output.stdout)
+                .unwrap_or_else(|| Value::String(output.stdout.clone()).into());
+            let mut document = BTreeMap::from([
+                ("output", printed),
+                ("plan", json!(edited.document()).into()),
+            ]);
             if let Some(files) = edited.wrote.named(Some(root)) {
-                document["files_written"] = json!(files);
+                document.insert("files_written", json!(files).into());
             }
             terminal.json(&document);
         }
         CommandFormat::Human => {
-            out!(terminal, "{}", output.stdout);
+            terminal.write_document(Stream::Out, &output.stdout);
             let report = &edited.report;
             if !report.diff.is_empty() {
-                outln!(terminal, "{}", report.diff.trim_end());
+                terminal.write_document(Stream::Out, &format!("{}\n", report.diff.trim_end()));
             }
             match &edited.wrote {
                 Wrote::Previewed => outln!(
@@ -110,7 +116,7 @@ fn printed(
             }
         }
     }
-    err!(terminal, "{}", output.stderr);
+    terminal.write_document(Stream::Err, &output.stderr);
     output.exit_code
 }
 
@@ -118,16 +124,13 @@ fn printed(
 /// under `json`.
 fn refused(refusal: &OpError, format: CommandFormat) -> String {
     match format {
-        CommandFormat::Human => format!("error[{}]: {}\n", refusal.code, refusal.message),
-        CommandFormat::Json => {
-            let error = CommandError {
-                suggestion: refusal.suggestion.clone(),
-                ..CommandError::new(refusal.code.to_string(), refusal.message.clone())
-            };
-            format!(
-                "{}\n",
-                serde_json::to_string(&error).expect("a command error serializes")
-            )
-        }
+        CommandFormat::Human => crate::shown::held(format_args!(
+            "error[{}]: {}\n",
+            refusal.code, refusal.message
+        )),
+        CommandFormat::Json => crate::shown::refusal_line(&CommandError {
+            suggestion: refusal.suggestion.clone(),
+            ..CommandError::new(refusal.code.to_string(), refusal.message.clone())
+        }),
     }
 }

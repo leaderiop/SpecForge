@@ -263,9 +263,10 @@ fn new_errors(errors: Vec<Diagnostic>, codes: &Codebook) -> Refusal<EditField> {
             message.push_str(&format!("\n    help: {help}"));
         }
     }
-    let data = serde_json::json!({ "diagnostics": DiagnosticList::new(errors, codes) });
+    let data =
+        std::collections::BTreeMap::from([("diagnostics", DiagnosticList::new(errors, codes))]);
     OpError::coded(OpErrorKind::CompilationFailed, codes::E080, message)
-        .with_data(data)
+        .with_data(&data)
         .into()
 }
 
@@ -284,11 +285,7 @@ fn undeclared(beyond: &GraphDelta) -> Refusal<EditField> {
             .changed_fields
             .iter()
             .map(|f| format!("field {f}"))
-            .chain(
-                n.changed_aspects
-                    .iter()
-                    .map(|a| format!("{a:?}").to_lowercase()),
-            )
+            .chain(n.changed_aspects.iter().map(|a| a.name().to_string()))
             .collect();
         message.push_str(&format!("\n  entity '{}': {}", n.id, what.join(", ")));
     }
@@ -304,7 +301,7 @@ fn undeclared(beyond: &GraphDelta) -> Refusal<EditField> {
         }
     }
     OpError::new(OpErrorKind::CompilationFailed, UNDECLARED_CHANGE, message)
-        .with_data(serde_json::json!({ "delta": beyond }))
+        .with_data(&std::collections::BTreeMap::from([("delta", beyond)]))
         .into()
 }
 

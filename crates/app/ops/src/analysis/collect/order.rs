@@ -124,6 +124,7 @@ impl<'a> Served<'a> {
             .iter()
             .map(|name| {
                 specforge_common::remedy::command("`specforge collect --runner {}`", &[name])
+                    .to_string()
             })
             .collect();
         Diagnostic::new(

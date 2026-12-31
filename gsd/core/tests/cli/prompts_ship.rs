@@ -122,7 +122,7 @@ fn complete_milestone_skips_the_project_review_under_an_active_workstream() {
         .into_iter()
         .find(|b| b.contains("PROJECT_MD_REVIEW"))
         .expect("the review gate");
-    let bin = std::path::PathBuf::from(std::env::var_os("SPECFORGE_BIN").expect("SPECFORGE_BIN"));
+    let bin = crate::harness::specforge_bin();
     let path = format!(
         "{}:{}",
         bin.parent().expect("a directory").display(),

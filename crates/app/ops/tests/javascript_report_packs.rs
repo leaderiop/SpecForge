@@ -1,8 +1,8 @@
 //! The JavaScript report and runner packs end to end (ADR 0389): `@javascript/coverage`, `@javascript/lint`,
 //! `@javascript/deps`, `@javascript/api`, `@javascript/vitest`, `@javascript/jest` and `@javascript/playwright` from
 //! their real blobs collect the fixture workspace `tests/fixtures/javascript-source`, a scripted machine standing in
-//! for each tool, beside the legacy `@specforge/vitest` (owner decision D4). Each report is a short inline text in the
-//! format of its pack's own fixture (the recordings of c8, ESLint's SARIF formatter, cyclonedx-npm, osv-scanner,
+//! for each tool, the fixture's spec a `@gsd/core` roadmap. Each report is a short inline text in the format of its
+//! pack's own fixture (the recordings of c8, ESLint's SARIF formatter, cyclonedx-npm, osv-scanner,
 //! api-extractor, vitest, jest-junit and Playwright).
 #![allow(
     clippy::unwrap_used,
@@ -12,6 +12,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use specforge_common::Severity;
 use specforge_effects::testing::MemoryConsent;
 use specforge_effects::{EffectsMode, Ports};
 use specforge_ops::analysis::collect::{Mode, Outcome, Request, RunnerOutput, collect};
@@ -21,10 +22,11 @@ use specforge_ops::{Caller, Containment};
 use specforge_project::testing::TestProject;
 use specforge_protocol_types::Fact;
 
-/// `@javascript/source`, the seven packs, the legacy vitest pack with the peer it requires, and
-/// `@specforge/software`, whose behaviors the fixture's spec declares.
-const PACKS: [&str; 12] = [
-    "@specforge/software",
+/// `@javascript/source`, the seven packs, and `@gsd/core`, whose requirement the fixture's spec declares, with its
+/// peer `@specforge/checks`.
+const PACKS: [&str; 11] = [
+    "@specforge/checks",
+    "@gsd/core",
     "@code/core",
     "@javascript/source",
     "@javascript/coverage",
@@ -34,8 +36,6 @@ const PACKS: [&str; 12] = [
     "@javascript/vitest",
     "@javascript/jest",
     "@javascript/playwright",
-    "@specforge/testing",
-    "@specforge/vitest",
 ];
 const FIXTURE: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -145,21 +145,22 @@ fn said(outcome: &Outcome, code: &str) -> Vec<String> {
         .diagnostics
         .iter()
         .filter(|d| d.code == code)
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect()
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-151")]
-fn the_legacy_vitest_is_detected_beside_javascript_vitest() {
+fn javascript_vitest_is_detected_by_its_config() {
     let p = fixture();
     let compiled = p.compile();
-    let errors: Vec<String> = compiled
+    // gsd's codes are namespaced (`gsd/E101`): the severity, not a prefix, says what is loud.
+    let loud: Vec<String> = compiled
         .diagnostics()
         .iter()
-        .filter(|d| d.code.starts_with('E'))
+        .filter(|d| matches!(d.severity, Severity::Error | Severity::Warning))
         .map(|d| format!("{}: {}", d.code, d.message))
         .collect();
-    assert!(errors.is_empty(), "{errors:?}");
+    assert!(loud.is_empty(), "{loud:?}");
     let view = specforge_ops::view::ProjectView::of(&compiled);
     let detected = specforge_ops::analysis::collect::detected_here(
         view.registries().declarations(),
@@ -172,7 +173,6 @@ fn the_legacy_vitest_is_detected_beside_javascript_vitest() {
             .find(|c| c.name == name)
             .map(|c| c.extension.clone())
     };
-    assert_eq!(named("vitest").as_deref(), Some("@specforge/vitest"));
     assert_eq!(
         named("javascript-vitest").as_deref(),
         Some("@javascript/vitest")

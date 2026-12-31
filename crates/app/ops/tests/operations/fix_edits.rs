@@ -2,18 +2,13 @@
 //! of its kind, and offered only when its plan adds no error (E080). Each pin names the defect it holds and the ticket
 //! that flips it.
 
-use crate::fixes::{apply, fixes_of};
-use crate::navigate::{Compiled, compile};
+use crate::fixes::{apply, fixes_of, obliged};
+use crate::navigate::Compiled;
 use specforge_formatter::FormatConfig;
 use specforge_ops::authoring::fix::{Fix, FixQuery};
 use specforge_test::prelude::*;
 use std::collections::BTreeMap;
 
-const TESTING: &[&str] = &[
-    "@specforge/software",
-    "@specforge/governance",
-    "@specforge/testing",
-];
 const FOUR: &str = "indent_width = 4\n";
 
 const VERIFY_4: &str = "behavior first \"First\" {\n    contract \"c\"\n}\n";
@@ -25,7 +20,7 @@ const DANGLING: &str =
 const PORTS: &str = "behavior login \"Login\" {\n  contract \"c\"\n  ports    [missing_port]\n  verify unit \"y\"\n}\n";
 
 fn four(file: &str, text: &str) -> Compiled {
-    compile(TESTING, &[(file, text), (".specforgefmt.toml", FOUR)])
+    obliged(&[(file, text), (".specforgefmt.toml", FOUR)])
 }
 
 /// The text of `file` once `fix` is applied to it.
@@ -58,7 +53,7 @@ fn added_errors(p: &Compiled, file: &str, text: &str) -> Vec<(String, String)> {
         .project
         .checked_diagnostics()
         .into_iter()
-        .map(|d| (d.code, d.message))
+        .map(|d| (d.code, d.message.into_string()))
         .collect();
     let texts = BTreeMap::from([(file.to_string(), text.to_string())]);
     let mut added = Vec::new();
@@ -66,7 +61,7 @@ fn added_errors(p: &Compiled, file: &str, text: &str) -> Vec<(String, String)> {
         if !matches!(d.severity, specforge_common::Severity::Error) {
             continue;
         }
-        let key = (d.code, d.message);
+        let key = (d.code, d.message.into_string());
         match had.iter().position(|k| *k == key) {
             Some(i) => {
                 had.remove(i);
@@ -118,7 +113,7 @@ fn an_entity_stub_goes_after_the_last_block_of_its_kind() {
 
 #[test]
 fn no_entity_stub_for_an_id_create_refuses() {
-    let p = compile(TESTING, &[("a.spec", SHORT_ID)]);
+    let p = crate::vocabulary::compile(&[("a.spec", SHORT_ID)]);
     let fixes = fixes_of(&p, &FixQuery::default());
     assert!(offered(&fixes, "Create event stub for e").is_none());
 }
@@ -126,7 +121,7 @@ fn no_entity_stub_for_an_id_create_refuses() {
 #[specforge_test(requirement = "FEATURE-008")]
 #[specforge_test(requirement = "FEATURE-024")]
 fn an_entity_stub_writes_todo_in_each_required_field() {
-    let p = compile(TESTING, &[("a.spec", DANGLING)]);
+    let p = crate::vocabulary::compile(&[("a.spec", DANGLING)]);
     let fixes = fixes_of(&p, &FixQuery::default());
     let fix = offered(&fixes, "Create invariant stub for session_limit").expect("offered");
     let text = fixed(&p, "a.spec", fix);
@@ -139,7 +134,7 @@ fn an_entity_stub_writes_todo_in_each_required_field() {
 
 #[test]
 fn no_entity_stub_whose_placeholders_cannot_hold() {
-    let p = compile(TESTING, &[("a.spec", PORTS)]);
+    let p = crate::vocabulary::compile(&[("a.spec", PORTS)]);
     let fixes = fixes_of(&p, &FixQuery::default());
     assert!(offered(&fixes, "Create port stub for missing_port").is_none());
 }
@@ -153,7 +148,7 @@ fn every_offered_fix_adds_no_error() {
         ("a.spec", DANGLING),
         ("a.spec", PORTS),
     ] {
-        let p = compile(TESTING, &[(file, text)]);
+        let p = obliged(&[(file, text)]);
         for fix in fixes_of(&p, &FixQuery::default()) {
             let after = fixed(&p, file, &fix);
             assert_eq!(added_errors(&p, file, &after), [], "{}", fix.title);

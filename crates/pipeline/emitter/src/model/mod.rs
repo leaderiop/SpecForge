@@ -94,6 +94,8 @@ pub struct ModelOptions {
     pub kinds: Vec<String>,
     /// Only the kinds near a root kind (`None`: every kind).
     pub root: Option<ModelRoot>,
+    /// Who reads its JSON: a program's as serde writes it, a model's with its prose masked (D-30(1)).
+    pub reader: specforge_common::remedy::Reader,
 }
 
 /// The kinds within `depth` hops of `kind`, over the model's relationships
@@ -226,7 +228,7 @@ impl ModelIntermediate {
 /// edge types. Each kept entity lists the fields `options.fields` names. The
 /// model is drawn in `options.format`, grouped by `options.group_by`, and each
 /// extension takes the `theme_color` its declaration in `declarations` gives
-/// (grey when none does).
+/// (grey when none does). Its JSON is written for `options.reader`.
 ///
 /// Total: a name `schema` does not have selects nothing. Refusing or
 /// reporting such a name is the operation's job (`specforge_ops::read::model::model`).
@@ -243,7 +245,7 @@ pub fn export(
         ModelFormat::Markdown => markdown::render_markdown(&model, options),
         ModelFormat::Mermaid => mermaid::render_mermaid(&model, options),
         ModelFormat::Dot => dot::render_dot(&model, options),
-        ModelFormat::Json => json::render_json(&model),
+        ModelFormat::Json => json::render_json(&model, options.reader),
         ModelFormat::Dbml => dbml::render_dbml(&model, options),
     }
 }

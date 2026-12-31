@@ -37,6 +37,7 @@ GSD: `NN-MM-PLAN.md` frontmatter and body. Name `03-02`, scoped by its phase (a 
 | wave0 | bool | | `wave: 0`: the plan builds the phase's Nyquist wave-0 items (test stubs, fixtures, framework install) |
 | gap_closure | →* verify_gap \| uat_gap | | `gap_closure: true` and `gap_ids:` (a reference union, ADR 0285 D5) |
 | agent_hint | str | | `agent_hint:` |
+| executor_runtime | str | | `executor_runtime:`: informational, read by no rule. gsd-core refuses it on a plan with a checkpoint task, `autonomous: false` or `agent_hint`, and refuses a value that is not a runtime id; here it is a plain string (`[executor-runtime-informational]`) |
 | estimate | {tokens int, tasks int} | | `estimate:`: the tokens and the tasks the planner expects the plan to take |
 | objective | str | R | `<objective>` |
 | purpose, output | str | | `Purpose:` / `Output:` |
@@ -49,6 +50,7 @@ GSD: `NN-MM-PLAN.md` frontmatter and body. Name `03-02`, scoped by its phase (a 
 | autonomous | bool | C | `autonomous:`: false exactly when the plan has a checkpoint |
 | status | enum{draft, checked, ready, executing, complete, halted, blocked} | C | checked: all four plan-check verdicts (gsd/W311, W313, W315, W316) are fresh and passing; draft: any of them is missing, stale, unrecorded or failing (with `workflow.plan_check` off the four rules are gated, a plan has no judgement and is `ready`, never `draft` or `checked`); complete / halted: from its summary (case-folded); blocked: a `depends_on` chain inside its phase reaches a halted plan, or a cycle contains it (GSD fails closed; Kahn's algorithm, `plan-dependency-graph.cts`); executing: a recorded commit names it and it has no summary. A summary and blocking win over a commit, and execution wins over the check; before that the plan-check verdicts decide between draft, checked and (check off) ready. The plan is complete (`complete_when`, ADR 0329 D4) while `complete`, else pending: a red proof of its truths is TDD, not a `@code/core` finding |
 | quick | bool | C | no phase: a quick task |
+| summarized | bool | C | true exactly when a summary names this plan (its `plan`, the summary's scope), whatever the summary's `status`; false otherwise, never absent. `/gsd-resume-work` lists the plans it calls incomplete with `--pick '.nodes[fields.summarized=false].id'` |
 | files_touched | strs | C | the sorted, distinct files of its recorded commits; absent without one, as a summary's `files_created` |
 | estimate_slices | int | C | `estimate.tokens` over `workflow.smart_zone_tokens`, rounded up (at least 1): over 1 is a re-slice the plan checker recommends, never a block; absent without an estimate or a budget |
 | estimate_error | {tasks num} | C | (actual - estimate) / estimate for a plan whose summary (the first by id) is complete, case-folded (ADR 0378 D5), rounded half away from zero to 4 decimal places: `tasks` against the plan's task count (as the summary's `actuals.tasks` counts it), only when the estimate writes `tasks` above 0: absent, never 0. `tokens` is not measured: gsd-core pairs it with the summary's `actuals.tokens`, which is not held (`actuals` is computed, and the harness ledger vouches for no member of a block). `progress-report` prints it under the plan's phase |
@@ -82,7 +84,7 @@ GSD: `<task type="auto|tdd">`. Name `T1`, scoped by its plan; the order is the n
 | reversibility | {rating enum{reversible, costly, one_way} R, why str, settled_by → decision} | | `<reversibility>`; `settled_by` names the decision (a context decision, a project one, a checkpoint's) that already settles a one-way door: GSD's "unless the decision is already settled", made checkable (gsd/W308) |
 | action | text | R | `<action>` |
 | verify | {automated str R, fails_when str} | | `<verify><automated>` and its `<fails_when>`: a block list, N commands with N failing-direction statements (required for `auto`; gsd/E303, gsd/E507) |
-| verify_text | str | | a bare `<verify>` body (the v1.19.0 template's shape): not an `<automated>` command, so neither gsd/E320 nor gsd/E507 reads it |
+| verify_text | str | | a bare `<verify>` body (the shape of `templates/phase-prompt.md`, checked against v1.24.0): not an `<automated>` command, so neither gsd/E320 nor gsd/E507 reads it |
 | verify_human | str | | `<verify><human-check>`: harvested into UAT |
 | acceptance | strs | | `<acceptance_criteria>` |
 | done | str | R | `<done>` |
@@ -139,9 +141,11 @@ GSD: `NN-REVIEWS.md`, the cross-AI review `/gsd-review` writes and `/gsd-plan-re
 `review` with one `review_concern` per concern, written in one call by `specforge gsd record-review <phase> --review
 '<json>'`, in the phase's file. Neither is a plan-check input: a new round stales no plan check; the replan it causes
 does. The frontmatter maps to fields (`reviewers`, `models` and `model_sources` are the `reviewers` rows,
-`plans_reviewed` is `plans`, `plan_coverage` is `coverage`, `reviewed` is `reviewed_at`); `### Agreed Concerns` are
-the concerns two or more reviewers raised, derived, not stored. The port never trims a reviewer lane, so there is no
-`trimmed_reviewers`, and convergence records one round per cycle, so the latest round is the highest `RV<n>`.
+`plans_reviewed` is `plans`, `plan_coverage` is `coverage`, `refused_reviewers` is `refused`, and `reviewed_at`
+keeps its name); `### Agreed Concerns` are the concerns two or more reviewers raised, derived, not stored. A reviewer
+lane is never trimmed: one whose prompt exceeds its context cap does not run (`specforge gsd review-lane-cap`) and is
+a `refused` row, never a reviewer. Convergence records one round per cycle, so the latest round is the highest
+`RV<n>`.
 
 ### review
 
@@ -154,10 +158,11 @@ Name `RV1`, scoped by its phase.
 | reviewers | {name str R, model str R, source str R}* | I | `reviewers:`, `models:`, `model_sources:`; names unique |
 | lanes | {reviewer str R, summary str R, strengths strs, suggestions strs, risk enum{low, medium, high}}* | I | each reviewer's section |
 | coverage | {reviewer str R, total int, missing strs}* | I | `plan_coverage:` |
+| refused | {reviewer str R, reason enum{prompt_exceeds_context} R, estimated_tokens int R, cap int R, cap_source enum{lane, global, context-window} R}* | I | `refused_reviewers:`: the lanes refused because the prompt exceeds their context cap; names unique, none a reviewer of the round |
 | consensus | str | I | `## Consensus Summary` |
 | strengths | strs | I | `### Agreed Strengths` |
 | divergent | strs | I | `### Divergent Views` |
-| reviewed_at | ts | H | `reviewed:`: when `record-review` wrote the round |
+| reviewed_at | ts | H | `reviewed_at:`: when `record-review` wrote the round |
 | unchecked | {symbol str R, why str R}* | + | the symbols a convergence cycle could not check (`record-review --round`) |
 | open | {high int, actionable int} | C | its open concerns that are not drift (a drift finding counts in neither): `high` ones not marked `actionable` false (a single-reviewer, unconfirmed HIGH), and `actionable` ones that are not high |
 

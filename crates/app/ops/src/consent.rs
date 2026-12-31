@@ -192,7 +192,7 @@ impl UserConsent {
         let mut raw = String::new();
         file.read_to_string(&mut raw)
             .map_err(|e| self.error(format!("it cannot be read ({e})")))?;
-        let value: serde_json::Value = serde_json::from_str(&raw)
+        let value = specforge_common::written_json::ordinary(raw.as_bytes())
             .map_err(|e| self.error(format!("it is not JSON ({e}); fix it or move it away")))?;
         match value.get("version").and_then(serde_json::Value::as_u64) {
             Some(v) if v > VERSION => {
@@ -247,7 +247,7 @@ pub fn unusable_store(error: &ConsentError) -> Diagnostic {
             "consent store {} is not usable: {}; nothing in it is approved here",
             error.store, error.why
         ))
-        .into_owned(),
+        .to_string(),
     )
 }
 
@@ -277,13 +277,13 @@ impl Consent for UserConsent {
             .map_err(|e| self.error(format!("it cannot be locked ({e})")))?;
         let mut approvals = self.read()?;
         change(&mut approvals);
-        let json = serde_json::to_string_pretty(&Stored {
+        let stored = Stored {
             version: VERSION,
             approvals,
-        })
-        .expect("approvals serialize");
+        };
+        let json = specforge_common::remedy::json_file(&stored, true);
         // The lock is released when `lock` drops, after the rename.
-        replace_private(&self.store, json.as_bytes())
+        replace_private(&self.store, &json)
             .map_err(|e| self.error(format!("it cannot be written ({e})")))
     }
 }

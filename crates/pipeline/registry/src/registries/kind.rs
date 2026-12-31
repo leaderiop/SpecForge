@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
+use specforge_common::remedy::{Declared, Values, listed};
 use specforge_protocol_types::{
     CompleteWhen, EntityKindDescriptor, FieldType, FieldWriter, TestStatus,
 };
@@ -26,10 +27,37 @@ pub struct KindRegistryEntry {
     pub declared: EntityKindDescriptor,
 }
 
+/// Why no agent infers a kind's entities from a codebase ([`KindRegistryEntry::not_inferred`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotInferred {
+    /// The kind declares `never_inferred`: its entities are records of the work, written by its extension's
+    /// commands (ADR 0397 D8).
+    Declared,
+    /// Only a person writes its entities (`writer: human`, ADR 0289): an agent's create is refused.
+    HumanOnly,
+    /// A collector writes its entities (`writer: collector`, ADR 0327): facts, never typed in a spec file (E115).
+    Collected,
+}
+
 impl KindRegistryEntry {
     /// Whether only a person writes its entities (`writer: human`, ADR 0289).
     pub fn is_human_only(&self) -> bool {
         self.declared.writer.as_deref() == Some(FieldWriter::Human.as_str())
+    }
+
+    /// Why no agent infers its entities from a codebase, or `None` when an agent does: the one predicate every
+    /// infer surface reads (ADR 0397 D9). The declaration is asked first, then the writer, so a human-only or
+    /// collected kind that also declares `never_inferred` is [`NotInferred::Declared`].
+    pub fn not_inferred(&self) -> Option<NotInferred> {
+        if self.declared.never_inferred {
+            Some(NotInferred::Declared)
+        } else if self.is_human_only() {
+            Some(NotInferred::HumanOnly)
+        } else if self.is_collected() {
+            Some(NotInferred::Collected)
+        } else {
+            None
+        }
     }
 
     /// Whether a collector writes its entities, its facts (`writer: collector`, ADR 0327): never a spec file.
@@ -103,18 +131,15 @@ pub(crate) fn read_result(declared: &mut EntityKindDescriptor) -> Option<String>
         "only a fact has a result of its own, and no collector writes the kind".to_string()
     } else {
         let statuses = enum_outside(declared, field, |values| {
-            values
-                .iter()
-                .map(String::as_str)
-                .filter(|v| !TestStatus::ALL.iter().any(|s| s.as_str() == *v))
-                .collect()
+            let status = |v: &&Declared| TestStatus::ALL.iter().any(|s| s.as_str() == v.exact());
+            values.iter().filter(|v| !status(v)).cloned().collect()
         });
         match statuses {
             Err(why) => why,
             Ok((outside, _)) if outside.is_empty() => return None,
             Ok((outside, _)) => format!(
                 "its values [{}] are not test statuses (passed, failed, skipped)",
-                outside.join(", ")
+                listed(&outside)
             ),
         }
     };
@@ -129,11 +154,8 @@ pub(crate) fn read_result(declared: &mut EntityKindDescriptor) -> Option<String>
 pub(crate) fn read_complete_when(declared: &mut EntityKindDescriptor) -> Option<String> {
     let when = declared.complete_when.as_ref()?;
     let values = enum_outside(declared, &when.field, |values| {
-        when.values
-            .iter()
-            .map(String::as_str)
-            .filter(|v| !values.iter().any(|e| e == v))
-            .collect()
+        let named = when.values.iter().cloned().map(Declared::new);
+        named.filter(|v| !values.contains(v)).collect()
     });
     let why = match values {
         Err(why) => why,
@@ -143,8 +165,8 @@ pub(crate) fn read_complete_when(declared: &mut EntityKindDescriptor) -> Option<
         Ok((outside, _)) if outside.is_empty() => return None,
         Ok((outside, values)) => format!(
             "[{}] are not among its values [{}]",
-            outside.join(", "),
-            values.join(", ")
+            listed(&outside),
+            listed(&values)
         ),
     };
     let message = format!("declares complete_when '{}': {why}", when.field);
@@ -154,11 +176,11 @@ pub(crate) fn read_complete_when(declared: &mut EntityKindDescriptor) -> Option<
 
 /// Of `declared`'s enum field `name`: the values `outside` picks from its own (W021 names them), and its own; or W021's
 /// reason when the kind declares no field `name`, or one that is not an enum.
-fn enum_outside<'a>(
-    declared: &'a EntityKindDescriptor,
+fn enum_outside(
+    declared: &EntityKindDescriptor,
     name: &str,
-    outside: impl FnOnce(&'a [String]) -> Vec<&'a str>,
-) -> Result<(Vec<&'a str>, &'a [String]), String> {
+    outside: impl FnOnce(&[Declared]) -> Vec<Declared>,
+) -> Result<(Vec<Declared>, Vec<Declared>), String> {
     let field = declared
         .fields
         .iter()
@@ -167,7 +189,8 @@ fn enum_outside<'a>(
     if FieldType::parse(&field.field_type) != Some(FieldType::Enum) {
         return Err("it is not an enum field".to_string());
     }
-    Ok((outside(&field.enum_values), &field.enum_values))
+    let allowed = field.allowed();
+    Ok((outside(&allowed), allowed))
 }
 
 /// What a collected kind left with no scheme is told (W021).

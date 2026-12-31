@@ -322,10 +322,14 @@ fn first_party(extension: &str, code: &str, level: Level) -> Result<(), CodeMisu
                 title: entry.title,
             });
         }
-        return match entry.level {
-            Level::SetByPass => Ok(()),
-            catalogued if catalogued == level => Ok(()),
-            catalogued => Err(CodeMisuse::WrongLevel { catalogued }),
+        // Only a core code has its level set by its pass (`catalog!` refuses an extension's), so an entry an
+        // extension owns has one level, and the code is reported at it.
+        return if entry.level == level {
+            Ok(())
+        } else {
+            Err(CodeMisuse::WrongLevel {
+                catalogued: entry.level,
+            })
         };
     }
     match retired(code) {
@@ -362,7 +366,7 @@ mod tests {
     fn a_core_code_is_not_a_first_party_extensions() {
         let none = Codebook::default();
         let misuse = none
-            .check("@specforge/product", "E001", Level::Error)
+            .check("@specforge/checks", "E001", Level::Error)
             .unwrap_err();
         assert_eq!(
             misuse,
@@ -374,11 +378,12 @@ mod tests {
         let text = misuse.to_string();
         assert!(text.contains("core owns"), "{text}");
         assert!(text.contains("Parse error"), "{text}");
+        // A first-party name that owns no code is refused another owner's.
         let other = none
-            .check("@specforge/testing", "W041", Level::Warning)
+            .check("@specforge/sample", "W176", Level::Warning)
             .unwrap_err();
         assert!(
-            other.to_string().contains("@specforge/product owns"),
+            other.to_string().contains("@specforge/checks owns"),
             "{other}"
         );
     }
@@ -387,11 +392,11 @@ mod tests {
     fn a_first_party_extensions_own_code_at_its_level_is_accepted() {
         let none = Codebook::default();
         assert_eq!(
-            none.check("@specforge/product", "W041", Level::Warning),
+            none.check("@specforge/checks", "W176", Level::Warning),
             Ok(())
         );
         assert_eq!(
-            none.check("@specforge/product", "I068", Level::Info),
+            none.check("@specforge/checks", "E016", Level::Error),
             Ok(())
         );
     }
@@ -399,7 +404,7 @@ mod tests {
     #[specforge_test(requirement = "INVARIANT-017")]
     fn a_first_party_code_at_another_level_is_refused() {
         let misuse = Codebook::default()
-            .check("@specforge/product", "W041", Level::Error)
+            .check("@specforge/checks", "W176", Level::Error)
             .unwrap_err();
         assert_eq!(
             misuse,
@@ -411,30 +416,16 @@ mod tests {
     }
 
     #[specforge_test(requirement = "INVARIANT-017")]
-    fn a_graded_code_accepts_any_level() {
-        // The testing extension's A-codes are graded by its pass.
-        let entry = lookup("A001").expect("A001 is catalogued");
-        assert_eq!(entry.level, Level::SetByPass);
-        for level in [Level::Error, Level::Warning, Level::Info] {
-            assert_eq!(
-                Codebook::default().check(entry.owner, "A001", level),
-                Ok(()),
-                "{level:?}"
-            );
-        }
-    }
-
-    #[specforge_test(requirement = "INVARIANT-017")]
     fn a_retired_code_is_refused_to_a_first_party_extension() {
         let none = Codebook::default();
         assert_eq!(
-            none.check("@specforge/product", "E047", Level::Error),
+            none.check("@specforge/checks", "E047", Level::Error),
             Err(CodeMisuse::Retired {
                 replaced_by: Some("W139")
             })
         );
         assert_eq!(
-            none.check("@specforge/product", "W024", Level::Warning),
+            none.check("@specforge/checks", "W024", Level::Warning),
             Err(CodeMisuse::Retired { replaced_by: None })
         );
     }
@@ -444,7 +435,7 @@ mod tests {
         let none = Codebook::default();
         for code in ["W500", "W950"] {
             assert_eq!(
-                none.check("@specforge/testing", code, Level::Warning),
+                none.check("@specforge/checks", code, Level::Warning),
                 Err(CodeMisuse::Uncatalogued),
                 "{code}"
             );
@@ -685,7 +676,7 @@ mod tests {
         let book = Codebook::default();
         assert!(book.owns("@specforge/checks", "W176"));
         assert!(!book.owns("@specforge/checks", "E001"));
-        assert!(!book.owns("@specforge/product", "W176"));
+        assert!(!book.owns("@specforge/sample", "W176"));
         assert!(!book.owns("@specforge/checks", "W999"));
     }
 }

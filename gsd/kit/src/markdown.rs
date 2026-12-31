@@ -81,6 +81,12 @@ pub fn fences(text: &str) -> Vec<Fence> {
     read(text, Options::empty()).fences
 }
 
+/// The line ranges of the indented code blocks of `text` (four spaces in, after a blank line), from every level, in
+/// line order.
+pub fn indented_code(text: &str) -> Vec<Range<usize>> {
+    read(text, Options::empty()).indented
+}
+
 /// The line ranges of the HTML blocks of `text`, from every level, in line order.
 pub fn html_blocks(text: &str) -> Vec<Range<usize>> {
     read(text, Options::empty()).html
@@ -118,6 +124,7 @@ pub fn tables(text: &str) -> Vec<Table> {
 #[derive(Default)]
 struct Reading {
     fences: Vec<Fence>,
+    indented: Vec<Range<usize>>,
     html: Vec<Range<usize>>,
     code: Vec<(usize, String)>,
     tables: Vec<Table>,
@@ -241,11 +248,11 @@ fn read_at(frag: &str, base: usize, at: usize, options: Options, out: &mut Readi
                     f.text.push_str(&text);
                 }
             }
-            Event::End(TagEnd::CodeBlock) => {
-                if let Some(f) = fence.take() {
-                    out.fences.push(f);
-                }
-            }
+            Event::End(TagEnd::CodeBlock) => match fence.take() {
+                Some(f) => out.fences.push(f),
+                // an indented block: no fence opened it
+                None => out.indented.push(base + line(r.start)..base + last(&r) + 1),
+            },
             Event::Code(code) => out.code.push((base + line(r.start), code.into_string())),
             Event::Start(Tag::HtmlBlock) => html = Some(r.start),
             Event::End(TagEnd::HtmlBlock) => {

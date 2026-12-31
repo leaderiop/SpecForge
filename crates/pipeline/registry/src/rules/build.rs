@@ -4,6 +4,7 @@
 
 use std::collections::HashSet;
 
+use specforge_common::remedy::{printable, printable_lines};
 use specforge_common::{Diagnostic, Severity, codes};
 use specforge_diagnostics::{Codebook, Level, qualify};
 use specforge_protocol_types::{
@@ -353,8 +354,11 @@ fn shape(descriptor: &ValidationRuleDescriptor, extension: &str) -> Result<Rule,
                             return Err(Diagnostic::new(
                                 codes::W112,
                                 format!(
-                                    "extension '{extension}': rule '{}': invalid regex pattern '{pattern}': {err}",
-                                    qualify(extension, &r.code)
+                                    "extension '{extension}': rule '{}': invalid regex pattern '{}': {}",
+                                    qualify(extension, &r.code),
+                                    printable(pattern),
+                                    // It repeats the pattern, on lines of its own.
+                                    printable_lines(&err.to_string())
                                 ),
                             ));
                         }

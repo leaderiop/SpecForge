@@ -12,6 +12,7 @@ use std::io::Read as _;
 use std::path::Path;
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
+use specforge_common::slashed;
 use specforge_effects::contained::in_host_state;
 use specforge_effects::fs::{
     FILE_CEILING, FileKind, FsStat, LIST_VISITS, READ_CEILING, SKIPPED, WALK_VISITS, held,
@@ -172,7 +173,7 @@ impl LocalFs {
                 Err(error) => {
                     let at = failed_path(&error).unwrap_or(&start);
                     let below = at.strip_prefix(&start).unwrap_or(Path::new(""));
-                    let below = below.to_string_lossy().replace('\\', "/");
+                    let below = slashed(below);
                     listing.unread.push(if below.is_empty() {
                         held.rel.clone()
                     } else {
@@ -205,7 +206,7 @@ impl LocalFs {
             if !named && wanted.num_whitelists() > 0 {
                 continue;
             }
-            let below = below.to_string_lossy().replace('\\', "/");
+            let below = slashed(below);
             let meta = entry.metadata().ok();
             let size = match kind {
                 FileKind::File => meta.as_ref().map_or(0, std::fs::Metadata::len),
@@ -250,12 +251,16 @@ fn overrides(start: &Path, globs: &[String]) -> Result<ignore::overrides::Overri
         let pattern = glob.strip_prefix('!').unwrap_or(glob);
         if pattern.trim().trim_matches('/').is_empty() || glob.starts_with('#') {
             return Err(format!(
-                "the glob {glob:?} names nothing: is a shell variable unset?"
+                "the glob '{}' names nothing: is a shell variable unset?",
+                specforge_common::remedy::printable(glob)
             ));
         }
-        built
-            .add(glob)
-            .map_err(|error| format!("the glob {glob:?} does not parse: {error}"))?;
+        built.add(glob).map_err(|error| {
+            format!(
+                "the glob '{}' does not parse: {error}",
+                specforge_common::remedy::printable(glob)
+            )
+        })?;
     }
     built.build().map_err(|error| error.to_string())
 }
@@ -312,7 +317,7 @@ impl Walk<'_> {
             } else if kind.is_file()
                 && let Ok(rel) = path.strip_prefix(self.root)
             {
-                let rel = rel.to_string_lossy().replace('\\', "/");
+                let rel = slashed(rel);
                 if self
                     .glob
                     .is_none_or(|glob| specforge_common::path_glob::matches(glob, &rel))

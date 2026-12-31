@@ -596,7 +596,7 @@ fn a_collectors_plan_that_creates_a_collected_entity_is_refused() {
         apply_plan(&ProjectView::of(&compiled), &plan, &origin, false, caller()).unwrap_err();
 
     assert_eq!(refused.error.code, COLLECTED);
-    assert_eq!(refused.error.data.as_deref(), Some(&json!({"op": 1})));
+    assert_eq!(refused.error.data(), Some(&json!({"op": 1})));
     assert!(
         refused.error.message.starts_with("operation 1: "),
         "{}",

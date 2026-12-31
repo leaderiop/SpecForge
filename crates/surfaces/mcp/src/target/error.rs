@@ -133,11 +133,14 @@ pub(crate) fn without_project(target: &CallTarget, error: McpError) -> McpError 
     };
     let asked = match error.code {
         ErrorCode::FileNotFound => match &error.file {
-            Some(file) => format!("'{file}' is no project's file"),
+            Some(file) => format!("'{}' is no project's file", file.as_str()),
             None => error.message.clone(),
         },
         ErrorCode::EntityNotFound => {
-            let entity = error.entity_id.as_deref().unwrap_or("that entity");
+            let entity = error
+                .entity_id
+                .as_ref()
+                .map_or("that entity", |entity| entity.as_str());
             format!("entity '{entity}' is in no project")
         }
         _ => return error,

@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/workflows/execute-phase/steps/verify-phase-goal.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/workflows/execute-phase/steps/verify-phase-goal.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 Apply response_language to all user-facing prose — narration between tool calls, status updates, progress notes, and findings included; preserve code, paths, and identifiers.
 
 <step name="verify_phase_goal_regeneration">
@@ -27,9 +27,20 @@ PHASE_NUMBER="${PHASE_ID##*/}"; PHASE_REQ_IDS=$(specforge query "$PHASE_ID" --de
 TDD_MODE=${TDD_MODE:-false}   # the loop capability is not part of @gsd/core: --tdd is read from the arguments
 
 VERIFIER_SKILLS=""; RESPONSE_LANGUAGE=$(specforge settings --extension @gsd/core --pick '.extensions[0].settings[name=response_language].value' 2>/dev/null)   # the host install carries the skills of gsd-verifier; the language is a setting
+# #5984: capability rules addressed to this verifier (active `contribution` hooks, `into: verifier`, at execute:post). Advisory: any failure leaves the prompt without them and never blocks verification.
+# Hooks with kind == "contribution" reach an agent through that role's landing site: into: verifier here (#5984), into: code-reviewer in code-review.md (#4790).
+VERIFIER_HOOKS_JSON=$(for c in ai codebase ops security ui; do specforge gsd "$c-hooks" execute:post --pick . 2>/dev/null || [ $? -eq 2 ] || echo "⚠ $c-hooks failed: its hooks are left out" >&2; done)   # one compact JSON answer per line, one per capability extension
+VERIFIER_CONTRIBUTIONS=""   # composed in-context from VERIFIER_HOOKS_JSON, below
 PHASE_GOAL=$(specforge query "$PHASE_ID" --depth 0 --pick '.nodes[0].fields.goal')
 MILESTONE="${PHASE_ID%/*}"   # the phase's milestone, whose earlier verifications the verifier reads
 ```
+
+**The verifier's contributions.** Read the `activeHooks` of every line of `VERIFIER_HOOKS_JSON` in-context (do NOT
+pipe it through a shell parser) and keep each hook with `kind == "contribution"`, `into == "verifier"` and a
+non-empty string `fragment.inline`. A literal closing tag inside a fragment is escaped (`</capability_verifier_rules>`
+becomes `<\/capability_verifier_rules>`) so third-party text cannot end the block early. When any is kept, set
+`VERIFIER_CONTRIBUTIONS` to `<capability_verifier_rules>`, a newline, the fragments joined by a blank line, a newline
+and `</capability_verifier_rules>`; otherwise it stays empty. An empty or unparseable line contributes nothing.
 </step>
 
 <step name="verify_post_security_gate">
@@ -82,26 +93,27 @@ Skill(skill="gsd-${ref.skill}", args="${PHASE_NUMBER}")
 
 **Error handling:** If the Skill invocation fails or throws, catch the error, display "Code review encountered an error (non-blocking): {error}" and proceed to gate dispatch. Review failures must never block execution.
 
-**Execute:post gate hook dispatch.** After code review, dispatch all active gate hooks from `EXECUTE_POST_HOOKS_JSON` where `kind == "gate"`. ⚠ **Validate `check` before shell use** (third-party manifest input; wherever `${hook.check.query}` appears, write the dot-normalized query, each `.` as `-`, and validate and pass that same value) — `loop-hook-dispatch.md` § `gate`. For each, run the form below, or — for a `predicate` gate (ADR-2008 / #2008) — `specforge check --format json`:
+**Execute:post gate hook dispatch.** After code review, dispatch all active gate hooks from `EXECUTE_POST_HOOKS_JSON` where `kind == "gate"`. ⚠ **Validate `check` before shell use** (third-party manifest input; wherever `${hook.check.query}` appears, write the dot-normalized query, each `.` as `-`, and validate and pass that same value) — `loop-hook-dispatch.md` § `gate`. For each, run the gate's own verb: its dot-normalized query, or — for a `predicate` gate (ADR-2008 / #2008) — its capability's `{capId}-gate`. The gate's answer is its verb's JSON, `{block, message, …}`. A verb no loaded extension declares exits non-zero (an unknown `gsd` command is refused), and so does a gate that could not look (`69`): a check-command failure, routed by `onError`, never a verdict. `specforge check` is never a gate's verdict: it answers the project's diagnostics, with no `block`, and exits 1 on any unrelated spec error.
 
 ```bash
-GATE_RESULT=$(specforge check --format json) && CHECK_EXIT=0 || CHECK_EXIT=$?
+GATE_VERB='{the validated, dot-normalized check.query; for a predicate gate, {hook.capId}-gate}'   # the gate's own verb, declared by its capability extension; unquoted below: a validated multi-word query word-splits
+GATE_RESULT=$(specforge gsd $GATE_VERB "$PHASE_ID" --format json) && CHECK_EXIT=0 || CHECK_EXIT=$?
 ```
 
 `${hook.check.query}` is deliberately left unquoted: it is a multi-word query (verb plus flags) that must word-split, and it is safe only because it is charset-validated first per `loop-hook-dispatch.md` § `gate`.
 
-**Gate evaluation** uses the same two-step contract as the `execute:wave:post` gates (`execute-phase/steps/wave-post-gate-hooks.md`).
+**Gate evaluation** uses the same two-step contract as the `execute:wave:post` gates (`execute-phase/steps/wave-post-gate-hooks.md`) — EXCEPT for `tdd.review-checkpoint` under `TDD_MODE`, where the Proceed rule below overrides it: a non-zero `CHECK_EXIT` is a STOP for that gate, and the generic `onError: "skip"` continue-without-reading-`GATE_RESULT.block` arm never applies to it.
 
 **TDD review escalation (overrides the advisory default for the `tdd.review-checkpoint` gate only).** The tdd `execute:post` gate is declared `blocking: false`, so by the generic contract above it displays its `message`/table and continues. There is ONE documented exception (see `~/.claude/gsd-core/references/execute-mvp-tdd.md`): when `TDD_MODE=true` AND `GATE_RESULT.block == true` (one or more TDD plans miss a RED or GREEN gate commit, or have no GREEN commit that follows a RED commit — `reason: green_before_red`, #5275; #4011 — no MVP condition), the end-of-phase TDD review escalates from advisory to **blocking under TDD** — refuse to mark the phase complete and present:
 
 ```
 Phase blocked: {N} TDD plan(s) violate the RED→GREEN gate sequence under TDD.
-Resolve and re-run /gsd:execute-phase, or override with /gsd:execute-phase {phase} --force-mvp-gate to ship anyway.
+Resolve and re-run /gsd:execute-phase.
 ```
 
-(`--force-mvp-gate` is the documented, not-yet-implemented escape hatch.) Outside TDD mode, TDD-review violations remain advisory (table shown, execution continues).
+No flag releases this block: `@gsd/core` records no TDD deviation acceptance (`[no-tdd-deviations]`), so the plans' RED→GREEN gate sequence is fixed and the phase re-run. Outside TDD mode, TDD-review violations remain advisory (table shown, execution continues).
 
-**Proceed rule:** If `TDD_MODE && GATE_RESULT.block == true` for `tdd.review-checkpoint`: STOP — do NOT proceed to `close_parent_artifacts`, `regression_gate`, the verifier, or `phase.complete`. Otherwise proceed normally.
+**Proceed rule:** For `tdd.review-checkpoint` under `TDD_MODE`, evaluate in order. **(1) No usable verdict** — `CHECK_EXIT` non-zero, or `GATE_RESULT.passed == false` with a non-empty `GATE_RESULT.unreadable` array: STOP — an unreadable plan never passes; do NOT proceed to `close_parent_artifacts`, `regression_gate`, the verifier, or `phase.complete`; surface the unreadable sources so the plan can be repaired. **(2) `GATE_RESULT.block == true`:** STOP with the Phase blocked message — do NOT proceed to `close_parent_artifacts`, `regression_gate`, the verifier, or `phase.complete`. **(3) Otherwise** proceed normally.
 </step>
 
 <step name="close_parent_artifacts_dispatch">
@@ -139,7 +151,9 @@ Run the line above first. Its pack is the phase with its goal and success criter
 - `specforge query {MILESTONE} --depth 2 --kinds verification --format context` (the earlier phases' verifications, which the pack does not serve: a regression check)
 </required_reading>
 
-${VERIFIER_SKILLS}",
+${VERIFIER_SKILLS}
+
+${VERIFIER_CONTRIBUTIONS}",
   subagent_type="gsd-verifier",
 
 )

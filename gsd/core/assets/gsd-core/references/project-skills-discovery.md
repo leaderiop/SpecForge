@@ -1,14 +1,15 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/references/project-skills-discovery.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/references/project-skills-discovery.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 # Project Skills Discovery
 
 Before execution, check for project-defined skills and apply their rules.
 
 **Discovery steps (shared across all GSD agents):**
-1. Check `.claude/skills/` or `.agents/skills/` directory — if neither exists, skip.
-2. List available skills (subdirectories).
-3. Read `SKILL.md` for each skill (lightweight index, typically ~130 lines).
-4. Load specific `rules/*.md` files only as needed during the current task.
-5. Do NOT load full `AGENTS.md` files — they are large (100KB+) and cost significant context.
+1. Check `.claude/skills/` and `.agents/skills/` — if neither exists, skip.
+2. For each one that exists, list its skills: `specforge files list <dir> --depth 2 --kind file --no-ignore --glob '*/SKILL.md' --pick '.entries[].path'`. An empty list means no skills.
+3. Read only the frontmatter (`name`, `description`) of each `SKILL.md`, never its body yet.
+4. Read a skill's whole `SKILL.md` only when its `description` fits the task, or it has no `description`.
+5. A skill you did not read in full stays available: read it when the task turns to its topic.
+6. Load files a `SKILL.md` references (for example under `references/`, `scripts/`, or `rules/`) only as the task needs them.
 
 **Application** — how to apply the loaded rules depends on the calling agent:
 - Planners account for project skill patterns and conventions in the plan.

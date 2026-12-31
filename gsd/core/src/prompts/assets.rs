@@ -1,6 +1,6 @@
 //! The ported workflows, references, templates and command files (D-r42-2), embedded under the path they have in
-//! gsd-core v1.19.0. Every `.md` starts with its attribution line; the three JSON files cannot, so this notice covers
-//! them: `references/prohibition-probe-fixtures/*/expected.json` are gsd-core v1.19.0 files, MIT, Copyright (c) 2026
+//! gsd-core v1.24.0. Every `.md` starts with its attribution line; the three JSON files cannot, so this notice covers
+//! them: `references/prohibition-probe-fixtures/*/expected.json` are gsd-core v1.24.0 files, MIT, Copyright (c) 2026
 //! Open GSD; see gsd/core/LICENSE-GSD.
 
 macro_rules! asset {
@@ -109,6 +109,7 @@ pub static ASSETS: &[(&str, &str)] = &[
     asset!("gsd-core/references/planner-revision.md"),
     asset!("gsd-core/references/planner-source-audit.md"),
     asset!("gsd-core/references/planner-verify-command-grounding.md"),
+    asset!("gsd-core/references/planner-verify-command-validation.md"),
     asset!("gsd-core/references/planning-config.md"),
     asset!("gsd-core/references/prohibition-probe-fixtures/01-streak-reminder/expected.json"),
     asset!("gsd-core/references/prohibition-probe-fixtures/02-clean-utility/expected.json"),
@@ -128,6 +129,7 @@ pub static ASSETS: &[(&str, &str)] = &[
     asset!("gsd-core/references/skeleton-template.md"),
     asset!("gsd-core/references/specless-probe-fallback.md"),
     asset!("gsd-core/references/spidr-splitting.md"),
+    asset!("gsd-core/references/tdd-gate-dispatch.md"),
     asset!("gsd-core/references/tdd.md"),
     asset!("gsd-core/references/thinking-models-execution.md"),
     asset!("gsd-core/references/thinking-models-planning.md"),
@@ -164,6 +166,7 @@ pub static ASSETS: &[(&str, &str)] = &[
     asset!("gsd-core/templates/roadmap.md"),
     asset!("gsd-core/templates/spec.md"),
     asset!("gsd-core/templates/state.md"),
+    asset!("gsd-core/templates/summary.compact.md"),
     asset!("gsd-core/templates/summary.md"),
     asset!("gsd-core/templates/user-setup.compact.md"),
     asset!("gsd-core/templates/user-setup.md"),
@@ -212,12 +215,15 @@ pub static ASSETS: &[(&str, &str)] = &[
     asset!("gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md"),
     asset!("gsd-core/workflows/execute-phase/steps/per-plan-worktree-gate.md"),
     asset!("gsd-core/workflows/execute-phase/steps/post-merge-gate.md"),
+    asset!("gsd-core/workflows/execute-phase/steps/post-wave-requirements.md"),
+    asset!("gsd-core/workflows/execute-phase/steps/pre-execute-gate-hooks.md"),
     asset!("gsd-core/workflows/execute-phase/steps/protected-branch.md"),
     asset!("gsd-core/workflows/execute-phase/steps/ready-wave-gate.md"),
     asset!("gsd-core/workflows/execute-phase/steps/regression-gate-run.md"),
     asset!("gsd-core/workflows/execute-phase/steps/regression-gate.md"),
     asset!("gsd-core/workflows/execute-phase/steps/sequential-root-pin.md"),
     asset!("gsd-core/workflows/execute-phase/steps/tdd-applicability-resolution.md"),
+    asset!("gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md"),
     asset!("gsd-core/workflows/execute-phase/steps/threat-id-gate.md"),
     asset!("gsd-core/workflows/execute-phase/steps/verify-phase-goal.md"),
     asset!("gsd-core/workflows/execute-phase/steps/wave-post-gate-hooks.md"),
@@ -251,6 +257,7 @@ pub static ASSETS: &[(&str, &str)] = &[
     asset!("gsd-core/workflows/plan-phase/steps/auto-advance-check.md"),
     asset!("gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md"),
     asset!("gsd-core/workflows/plan-phase/steps/closed-phase-gate.md"),
+    asset!("gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md"),
     asset!("gsd-core/workflows/plan-phase/steps/prd-express-gate.md"),
     asset!("gsd-core/workflows/plan-phase/steps/prd-express-path.md"),
     asset!("gsd-core/workflows/plan-phase/steps/research-only-early-exit.md"),

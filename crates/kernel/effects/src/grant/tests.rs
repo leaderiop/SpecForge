@@ -1,3 +1,5 @@
+mod redirects;
+
 use super::*;
 use crate::ceiling::{HttpCeiling, Narrow};
 use crate::testing::MemoryConsent;
@@ -16,14 +18,19 @@ fn declaration(capabilities: serde_json::Value) -> ExtensionDeclaration {
 }
 
 fn caps() -> ExtensionDeclaration {
-    declaration(json!([
+    let mut declaration = declaration(json!([
         {"name": "tests", "why": "run the tests", "call_kinds": ["collect"], "port": "process",
          "argv": ["cargo", "test", "--out={report}"]},
         {"name": "links", "why": "check links", "port": "http", "methods": ["HEAD", "GET"],
          "hosts": {"list": ["*.example.com", "crates.io"]}},
         {"name": "docs", "why": "read docs", "port": "fs", "ops": ["stat", "read"]},
         {"name": "history", "why": "read history", "port": "git", "ops": ["read"]},
+    ]));
+    declaration.collectors = serde_json::from_value(json!([
+        {"name": "tests", "input_formats": [], "export": "collect__tests", "capability": "tests"},
     ]))
+    .unwrap();
+    declaration
 }
 
 fn roots() -> Roots {
@@ -248,7 +255,16 @@ fn a_grant_permits_what_is_declared_gated_and_approved() {
     assert_eq!(grant.permits(Operation::Collect, &head), Ok(()));
     // The collector's command runs as the host fills it: its template is permitted, no request filling it.
     let template = ["cargo", "test", "--out={report}"].map(String::from);
-    assert_eq!(grant.permits_command(Operation::Collect, &template), Ok(()));
+    let granted = grant
+        .capabilities()
+        .iter()
+        .find(|g| g.declared.name == "tests");
+    let files = granted.unwrap().runs[0].clone();
+    assert_eq!(files.report, ".specforge/reports/tests.json");
+    assert_eq!(
+        grant.permits_command(Operation::Collect, &template, &files),
+        Ok(())
+    );
     let why = |denied: Result<(), Denial>| denied.unwrap_err().why;
     let filled = run(&["cargo", "test", "--out=/r.json"]);
     assert_eq!(
@@ -257,12 +273,21 @@ fn a_grant_permits_what_is_declared_gated_and_approved() {
     );
     let other = ["cargo", "test"].map(String::from);
     assert_eq!(
-        why(grant.permits_command(Operation::Collect, &other)),
+        why(grant.permits_command(Operation::Collect, &other, &files)),
         Denied::Undeclared
     );
     assert_eq!(
-        why(grant.permits_command(Operation::Command, &template)),
+        why(grant.permits_command(Operation::Command, &template, &files)),
         Denied::CallKind
+    );
+    // Granted for the files the approval holds, and no others.
+    let elsewhere = CollectorRun {
+        report: "src/main.rs".to_string(),
+        ..files
+    };
+    assert_eq!(
+        why(grant.permits_command(Operation::Collect, &template, &elsewhere)),
+        Denied::Undeclared
     );
     // A pass never reaches the network, whatever is declared and approved.
     assert_eq!(
@@ -476,7 +501,8 @@ fn a_run_needs_only_the_approvals_of_what_it_uses_and_w170_lists_them() {
     assert_eq!(w170.code, "W170");
     assert!(
         w170.message
-            .contains("'tests' (process cargo test --out={report})"),
+            .contains("'tests' (process cargo test --out={report}, runs in the caller's environment less credentials, \
+                       reports to .specforge/reports/tests.json, which it reads as {report}; a file there is replaced)"),
         "{}",
         w170.message
     );
@@ -493,114 +519,6 @@ fn a_run_needs_only_the_approvals_of_what_it_uses_and_w170_lists_them() {
             .unapproved_summary(&uses(&[(Operation::Pass, "docs")]))
             .is_none()
     );
-}
-
-/// `POST` to `a.example` and `GET` to `b.example`, approved, over a fake whose `a.example` answers `status` towards
-/// `b.example`: a `POST` of `a.example` under them.
-fn post_redirected(status: u16, redirects: &dyn crate::Redirects) -> crate::HttpOutcome {
-    let grant = Arc::new(Grant::decide(
-        &declaration(json!([
-            {"name": "send", "why": "s", "port": "http", "methods": ["POST"],
-             "hosts": {"list": ["a.example"]}},
-            {"name": "read", "why": "r", "port": "http", "methods": ["GET"],
-             "hosts": {"list": ["b.example"]}},
-        ])),
-        &third_party(),
-        &EffectsCeiling::default(),
-        &roots(),
-        &MemoryConsent::approving_everything(),
-    ));
-    let fake = crate::testing::FakeHttp::new()
-        .route_with(
-            "https://a.example/",
-            status,
-            vec![("location", "https://b.example/")],
-            Vec::new(),
-        )
-        .route("https://b.example/", 200, "there");
-    let request = HttpRequest {
-        method: "POST".to_string(),
-        ..crate::http::get("https://a.example/")
-    };
-    grant
-        .http(Operation::Collect, Arc::new(fake))
-        .request(&request, redirects)
-}
-
-#[test]
-fn a_redirect_is_judged_with_the_method_it_will_be_sent_with() {
-    use crate::http::Any;
-    // Sent as a GET, which `read` permits on b.example; judged as the POST it was, it was refused.
-    for status in [301, 302, 303] {
-        let outcome = post_redirected(status, &Any);
-        assert_eq!(outcome.class, OutcomeClass::Ok, "{status}: {outcome:?}");
-        assert_eq!(outcome.body, b"there");
-    }
-    // Sent as the POST it was: nothing permits a POST of b.example.
-    for status in [307, 308] {
-        let outcome = post_redirected(status, &Any);
-        assert_eq!(outcome.class, OutcomeClass::Denied, "{status}: {outcome:?}");
-    }
-}
-
-/// The proxy a granted request goes through sees what it carries, so the grant must reach its host as it reaches the
-/// URL's: a proxy on a host no capability lists is `denied`, naming it.
-#[test]
-fn a_granted_request_goes_only_through_a_proxy_the_grant_reaches() {
-    use crate::http::Any;
-    let grant = Arc::new(Grant::decide(
-        &declaration(json!([
-            {"name": "read", "why": "r", "port": "http", "methods": ["GET"],
-             "hosts": {"list": ["a.example", "proxy.corp"]}},
-        ])),
-        &third_party(),
-        &EffectsCeiling::default(),
-        &roots(),
-        &MemoryConsent::approving_everything(),
-    ));
-    let fake = |proxy: &str| {
-        crate::testing::FakeHttp::new()
-            .route("https://a.example/", 200, "here")
-            .through_proxy(proxy)
-    };
-    let get = crate::http::get("https://a.example/");
-    let through = |proxy| {
-        grant
-            .http(Operation::Collect, Arc::new(fake(proxy)))
-            .request(&get, &Any)
-    };
-    assert_eq!(through("proxy.corp").class, OutcomeClass::Ok);
-    let refused = through("evil.example");
-    assert_eq!(refused.class, OutcomeClass::Denied, "{refused:?}");
-    assert!(
-        refused
-            .detail
-            .as_deref()
-            .is_some_and(|d| d.contains("goes through the proxy on evil.example")),
-        "{refused:?}"
-    );
-}
-
-#[test]
-fn a_hops_method_is_one_answer_for_every_status() {
-    use crate::http::hop_method;
-    for (status, method, sent) in [
-        (303, "POST", "GET"),
-        (303, "PUT", "GET"),
-        (303, "GET", "GET"),
-        (303, "HEAD", "HEAD"),
-        (303, "head", "head"),
-        (301, "HEAD", "HEAD"),
-        (301, "POST", "GET"),
-        (302, "POST", "GET"),
-        (302, "post", "GET"),
-        (301, "PUT", "PUT"),
-        (302, "DELETE", "DELETE"),
-        (307, "POST", "POST"),
-        (308, "POST", "POST"),
-    ] {
-        assert_eq!(hop_method(status, method), sent, "{status} {method}");
-    }
 }
 
 #[test]
@@ -747,7 +665,7 @@ fn a_secret_rides_only_a_listed_https_host() {
 
 #[test]
 fn each_scope_says_itself_in_one_line() {
-    let line = |scope: PortScope| crate::scope::rules(&scope).summary();
+    let line = |scope: PortScope| crate::scope::rules(&scope).summary(&[]);
     assert_eq!(
         line(PortScope::Http(HttpScope {
             hosts: Hosts::List(vec!["*.example.com".into()]),
@@ -767,7 +685,8 @@ fn each_scope_says_itself_in_one_line() {
             argv: vec!["cargo".into(), "test".into()],
             ..ProcessScope::default()
         })),
-        "process cargo test"
+        "process cargo test, the extension may run it itself, on input it writes, with what any program needs of the \
+         environment, never a credential"
     );
     assert_eq!(line(PortScope::Git(GitScope { ops: vec![] })), "git no op");
 }

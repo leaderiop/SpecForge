@@ -8,7 +8,7 @@
 //! does, is the session's (`classify_project_changes`); following the
 //! session's inputs and catching up is the watch crate's loop (ADR 0035).
 
-use crate::terminal::{Terminal, errln, outln};
+use crate::terminal::{Stream, Terminal, errln, outln};
 
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal};
 use crate::project::ProjectArg;
@@ -127,7 +127,19 @@ fn watch_project(
             let changes = watch
                 .session()
                 .changes(batch.iter().map(std::path::PathBuf::as_path));
-            errln!(terminal, "[watch] batch: {batch:?} -> {changes:?}");
+            // A line a person reads: each path raw, held (masked, then escaped) by the line itself.
+            let paths: Vec<String> = batch
+                .iter()
+                .map(|path| path.display().to_string())
+                .collect();
+            errln!(
+                terminal,
+                "[watch] batch: [{}] -> {} sources, {} environment inputs, {} check inputs",
+                paths.join(", "),
+                changes.sources().len(),
+                changes.environment().len(),
+                changes.check_inputs().len()
+            );
         }
         for event in watch.changed(&batch) {
             match event {
@@ -140,7 +152,11 @@ fn watch_project(
                         .codes()
                         .clone();
                     let rendered = render(&applied, &codes, format, unix_seconds());
-                    outln!(terminal, "{}", rendered.line);
+                    if format == OutputFormat::Json {
+                        terminal.write_json_text(Stream::Out, &format!("{}\n", rendered.line));
+                    } else {
+                        outln!(terminal, "{}", rendered.line);
+                    }
                     if let Some(warning) = rendered.warning {
                         errln!(terminal, "{warning}");
                     }
@@ -185,12 +201,15 @@ fn print_ready(session: &ProjectSession, format: OutputFormat, terminal: &Termin
                 session.project().environment().registries().codes(),
             ),
         });
-        outln!(terminal, "{}", line.json());
+        terminal.json_line(Stream::Out, &line);
     } else {
+        // A line a person reads: specforge.json's spec root with a credential it holds masked on the raw text, then on
+        // one line, every control character escaped (D-19). The JSON event above is a path a program acts on, so it
+        // stays as written.
         outln!(
             terminal,
             "specforge watch: {} ({} files, {} nodes, {} edges, {} errors, {} warnings)",
-            spec_root.display(),
+            crate::shown::line(&spec_root.display().to_string()),
             session.project().file_count(),
             session.project().graph().node_count(),
             session.project().graph().edge_count(),
@@ -214,7 +233,9 @@ enum Line<'a> {
 impl Line<'_> {
     /// The line as the JSON text it prints.
     fn json(&self) -> String {
-        serde_json::to_string(self).expect("a watch line serializes")
+        String::from(
+            specforge_common::remedy::json_document(self, false).expect("a watch line serializes"),
+        )
     }
 }
 
@@ -393,7 +414,7 @@ mod tests {
             changed: vec!["a.spec".to_string()],
             files: 3,
             nodes: 7,
-            extensions: vec!["@specforge/software".to_string()],
+            extensions: vec!["@code/core".to_string()],
         }
     }
 
@@ -530,10 +551,7 @@ mod tests {
         );
         let value: serde_json::Value = serde_json::from_str(&rendered.line).unwrap();
         assert_eq!(value["event"], "extensions_reloaded");
-        assert_eq!(
-            value["extensions"],
-            serde_json::json!(["@specforge/software"])
-        );
+        assert_eq!(value["extensions"], serde_json::json!(["@code/core"]));
         assert_eq!(value["files"], 3);
         assert_eq!(value["nodes"], 7);
         let text = render(

@@ -7,12 +7,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
+use specforge_common::Sym;
 use specforge_common::shape::Shape;
 use specforge_parser::{Annotation, FieldMap, FieldValue, MethodDecl, Parameter, VerifyStatement};
 
 use crate::field_form::{FieldJson, spell, write_fields};
 use crate::verdict::VerdictJson;
-use crate::{Computed, Node};
+use crate::{Computed, FieldForms, Graph, Node};
 
 /// One `verify` statement as every output writes it and `specforge.edit` reads it (ADR 0273): its
 /// kind, absent for a bare `verify "…"` (test `!kind.is_empty()`, not an `Option`), and its text. An
@@ -39,7 +40,7 @@ impl Obligation {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 #[shape(define = "AnnotationJson")]
 pub struct AnnotationJson {
-    pub name: String,
+    pub name: specforge_common::remedy::Data<String>,
     /// Absent when the annotation writes no value.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub value: Option<String>,
@@ -48,7 +49,7 @@ pub struct AnnotationJson {
 impl AnnotationJson {
     fn of(annotation: &Annotation) -> Self {
         Self {
-            name: annotation.name.clone(),
+            name: specforge_common::remedy::Data(annotation.name.clone()),
             value: annotation.value.clone(),
         }
     }
@@ -66,7 +67,7 @@ impl AnnotationJson {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 #[shape(define = "ParameterJson")]
 pub struct ParameterJson {
-    pub name: String,
+    pub name: specforge_common::remedy::Data<String>,
     #[serde(rename = "type")]
     pub ty: String,
     /// Present, true, when it is written `name?: Type`.
@@ -79,7 +80,7 @@ pub struct ParameterJson {
 impl ParameterJson {
     fn of(parameter: &Parameter) -> Self {
         Self {
-            name: parameter.name.clone(),
+            name: specforge_common::remedy::Data(parameter.name.clone()),
             ty: parameter.ty.clone(),
             optional: parameter.optional,
             annotations: parameter
@@ -105,7 +106,7 @@ impl ParameterJson {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 #[shape(define = "MethodJson")]
 pub struct MethodJson {
-    pub name: String,
+    pub name: specforge_common::remedy::Data<String>,
     pub params: Vec<ParameterJson>,
     /// Absent when the method writes no return type.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -116,7 +117,7 @@ impl MethodJson {
     /// The one conversion from the parse: the span and every position stay behind.
     pub fn of(method: &MethodDecl) -> Self {
         Self {
-            name: method.name.clone(),
+            name: specforge_common::remedy::Data(method.name.clone()),
             params: method.params.iter().map(ParameterJson::of).collect(),
             returns: method.returns.clone(),
         }
@@ -148,7 +149,7 @@ pub struct Members {
     /// Its `verdict` statements, in written order (ADR 0290).
     pub verdicts: Vec<VerdictJson>,
     /// The written paths of the fields and members in `fields` a compute pass gave (ADR 0287); empty on
-    /// [`Members::new`] and [`Members::of`], which read the node alone.
+    /// [`Members::new`], [`Members::written`] and [`Members::of`], which read the node alone.
     pub computed: BTreeSet<String>,
 }
 
@@ -169,9 +170,10 @@ impl Members {
 
     /// These members with the values compute passes gave the entity `id` (ADR 0287): a computed field is one of
     /// `fields`, a computed member is set inside its field's value, and each is named in `computed`. A member of an
-    /// item the entity does not write is left out.
-    pub fn with_computed(mut self, id: &str, computed: &Computed) -> Members {
-        for (path, value) in computed.of(id) {
+    /// item the entity does not write is left out. Each names the entities `graph` holds, as [`Members::of`] says.
+    pub fn with_computed(mut self, id: Sym, computed: &Computed, graph: &Graph) -> Members {
+        for (path, value) in computed.of(id.as_str()) {
+            let value = &value.clone().holding(|name| graph.names(id, name));
             match path.find(['.', '[']) {
                 None => {
                     self.fields.insert(path.to_string(), value.clone());
@@ -188,8 +190,41 @@ impl Members {
         self
     }
 
-    /// `Members::new(&node.fields, &node.methods)`.
-    pub fn of(node: &Node) -> Members {
+    /// `node`'s members as every output writes them: [`Members::written`], each field knowing the entity ids it
+    /// names, read by `forms` as the graph links them ([`FieldForms::readings`]), so a model reads each exact
+    /// (D-32(3)) that `graph`, the whole project's, holds (D-33(4)).
+    pub fn of(node: &Node, forms: &FieldForms, graph: &Graph) -> Members {
+        let mut members = Members::written(node);
+        let kind = node.kind.raw.as_str();
+        let mut seen = BTreeSet::new();
+        for entry in node.fields.entries() {
+            // A key written twice is its first entry (ADR 0215 D5).
+            if !seen.insert(entry.key.as_str()) {
+                continue;
+            }
+            let ids: Vec<String> = forms
+                .readings(kind, entry)
+                .into_iter()
+                .flat_map(|(_, reading, entry)| {
+                    reading
+                        .references(entry)
+                        .into_iter()
+                        .map(|reference| reference.id.to_string())
+                })
+                .filter(|id| graph.names(node.id.raw, id))
+                .collect();
+            if let Some(field) = members.fields.remove(entry.key.as_str()) {
+                members
+                    .fields
+                    .insert(entry.key.to_string(), field.naming(ids));
+            }
+        }
+        members
+    }
+
+    /// `node`'s members read alone, `Members::new(&node.fields, &node.methods)` and its verdicts: each value as
+    /// written, naming no entity. What compares two nodes' members (the graph delta).
+    pub fn written(node: &Node) -> Members {
         Members {
             verdicts: node.verdicts.iter().map(VerdictJson::of).collect(),
             ..Members::new(&node.fields, &node.methods)

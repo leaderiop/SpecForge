@@ -1,6 +1,6 @@
 # GSD in SpecForge (`@gsd/*`)
 
-**Status: the kernel changes are built (protocol 1.15.0); `@gsd/core` 1.1.0 is built and tracks gsd-core 1.19.0: its model, checks, 15 agents, 51 commands, 44 prompts, 50 slash commands and 15 hooks, installed for Claude Code (verified) and Codex and Cursor (drafts), and three of the parity suite's four checks run in the gate; the fourth (upgrade) is a procedure ([acceptance checklist](parity/ACCEPTANCE.md), which lists the named gaps: hooks are 16 of 29, the `specforged` harness is later, Codex and Cursor are unrun). `@gsd/security` 1.0.0 is built on it (the threat model, `/gsd-secure-phase`, the auditor and the ship gate; [security/](security/)). `@gsd/import` 1.0.0 is built and vendored: `specforge gsd import` reads a `.planning/` folder once into one edit plan ([import/](import/)). The other `@gsd/*` extensions are not built. Tracking stays at gsd-core 1.19.0 while the extensions are redesigned; upgrades resume afterwards, each as its own round.** This folder holds the model, the contribution rosters and the parity
+**Status: the kernel changes are built (protocol 1.15.0); `@gsd/core` 1.1.0 is built and tracks gsd-core 1.24.0: its model, checks, 15 agents, 53 commands, 44 prompts, 50 slash commands and 15 hooks, installed for Claude Code (verified) and Codex and Cursor (drafts), and every check of the parity suite but the upgrade procedure runs in the gate ([acceptance checklist](parity/ACCEPTANCE.md), which lists the named gaps: hooks are 16 of 29, the `specforged` harness is later, Codex and Cursor are unrun). `@gsd/security` 1.0.0 is built on it (the threat model, `/gsd-secure-phase`, the auditor and the ship gate; [security/](security/)). `@gsd/import` 1.0.0 is built and vendored: `specforge gsd import` reads a `.planning/` folder once into one edit plan ([import/](import/)). The other `@gsd/*` extensions are not built. Tracking moved to gsd-core 1.24.0 and its re-port is done: `core/tests/port.lock` holds no `resync` row, `PENDING_RESYNC` (`core/tests/common/pending.rs`) is empty, and the builtins are vendored at 1.24.0 ([ADR 0396](../docs/adr/0396-gsd-core-1-24-0-is-re-ported-and-re-vendored.md)).** This folder holds the model, the contribution rosters and the parity
 plan for bringing the whole GSD framework ([open-gsd](https://github.com/open-gsd)) into SpecForge. It lives in this
 monorepo for now and moves to its own repository later; nothing in it may depend on a path outside `gsd/`.
 
@@ -23,11 +23,12 @@ project state is a `.spec` entity, there is no `.planning/` folder and no Markdo
 └───────────────────────┘  └──────────────────────────────┘  └──────────────────────────┘
 ```
 
-The stack is complete on its own: a GSD project loads only `@gsd/*`, never `@specforge/product`, `governance`,
-`testing`, `cargo-test` or `vitest`. That is policy, not kernel-enforced: `@specforge/product` (`milestone`,
-`deliverable`) and `@specforge/governance` (`decision`) declare kinds `@gsd/core` also declares, and
-loading both is E026 (the first registration wins), so `specforge check` fails on a real clash
-([ADR 0370](../docs/adr/0370-gsd-core-holds-exactly-gsd-cores-kinds-and-fields.md)). Tests are the one thing GSD does
+The stack is complete on its own: a GSD project loads the `@gsd/*` extensions, with `@code/core` and the language
+packs for its code. Two extensions that declare one kind are E026 (the first registration wins), so `specforge check`
+fails on a real clash ([ADR 0370](../docs/adr/0370-gsd-core-holds-exactly-gsd-cores-kinds-and-fields.md)); the
+retired starter set's product and governance extensions, which declared `milestone`, `deliverable` and `decision`
+beside `@gsd/core`, are gone
+([ADR 0394](../docs/adr/0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md)). Tests are the one thing GSD does
 not collect: a project that records them loads `@code/core` and a runner pack (`@javascript/node-test`, `@rust/test`),
 whose test facts `@gsd/core` reads; a `[gsd:<id>]` tag in a test's name names its entity.
 
@@ -77,7 +78,7 @@ list fields as items, **K14** a writing call knows the time (`now`), **K15** a j
 | Scope | The whole GSD ecosystem. `gsd-core` is the unified meta-model; `gsd-path` and `gsd-loop` are profile extensions over it. `gsd-pi`, `gsd-pi-config`, `gsd-cloud-daemon` and the marketplace are dropped: SpecForge's surfaces replace them. |
 | Parity means | The same **concepts**, the same **commands** (`/gsd-*`, by exact name) and the same **agent behaviour**. Not the same files: no `.planning/`, no export. |
 | Parity and more | Parity is the floor. The default profile `gsd-compat` behaves as GSD does; `gsd-strict` and `gsd-plus` switch on what SpecForge can do beyond GSD. |
-| Versions | Our extensions keep their own semver and declare what they track: the crate's `[package.metadata.gsd] tracks = "gsd-core@1.19.0"` and the handshake keyword `tracks:gsd-core@1.19.0`. Only the latest tracked GSD is supported; projects move forward by migration. |
+| Versions | Our extensions keep their own semver and declare what they track: the crate's `[package.metadata.gsd] tracks = "gsd-core@1.24.0"` and the handshake keyword `tracks:gsd-core@1.24.0`. Only the latest tracked GSD is supported; projects move forward by migration. |
 | Upgrades | `gsd/parity/upgrade.sh <gsd-core-dir> <tag> [<from-tag>]` diffs the tracked tag (or `<from-tag>`) against the new one (inventory manifest, capability ids, config manifest, changed files) and writes a parity backlog, `gsd/parity/backlog/<tag>.md`, one row per change with the table that owns it; `tracks` moves only when the [parity suite](parity/) passes. |
 | Adoption | `specforge gsd import` (`@gsd/import`) reads an existing `.planning/` once into one edit plan that writes `spec/gsd/`, with a report of everything it does not map; it is measured on the parity fixtures against their twins. See [import/](import/README.md). |
 
@@ -134,17 +135,18 @@ checkout of the same tree and is not modelled.
 
 ## GSD capabilities, one by one
 
-Every `capabilities/*/capability.json` of gsd-core 1.19.0 and where it lands.
+Every `capabilities/*/capability.json` of gsd-core 1.24.0 and where it lands.
 
 | GSD capability | Role | Lands in |
 |---|---|---|
 | research, gap-analysis, pattern-mapper, assumption-delta, nyquist, tdd, schema-gate, refactor-trigger, broken-windows, audit | feature | `@gsd/core` settings and rules; broken windows also adds the `broken_window` kind |
 | drift | feature | `@gsd/codebase` (codebase drift reads the codebase map) |
 | claude-orchestration, external-job | feature | `@gsd/core` harness (`specforged`), later: only their settings keys exist |
+| advisor-prefilter | feature | `@gsd/core`, later: the advisor pre-filter at verify:post and ship:pre waits for its round; only its settings key exists |
 | code-review, mempalace, profile-pipeline | feature | `@gsd/ops` |
 | security | feature | `@gsd/security`, built ([security/](security/)) |
 | ai-integration | feature | `@gsd/ai` |
-| ui, live-dom-uat | feature | `@gsd/ui` (DOM checks through the browser collector) |
+| ui, live-dom-uat, deep-verify | feature | `@gsd/ui` (DOM checks through the browser collector; deep-verify's behaviour verifier, ADR 0394 D17) |
 | intel, graphify | feature | `@gsd/codebase` (graphify is absorbed: SpecForge is the graph) |
 | coderabbit, ollama, lm-studio, llama-cpp | reviewer | `@gsd/core` settings: transports for cross-AI review |
 | claude, codex, cursor | runtime | install renderers, first |
@@ -165,16 +167,34 @@ Each extension builds to `wasm32-wasip2` on its own; the Cargo workspace exclude
 ## Build order
 
 The packaging is one Cargo workspace, [ADR gsd/0001](adr/0001-one-cargo-workspace-built-on-demand.md). `@gsd/core` is
-vendored as a builtin: its blob is committed in `gsd/core/wasm/` and embedded in the `specforge` binary
-([ADR 0366](../docs/adr/0366-gsd-core-is-vendored-as-a-builtin-with-a-size-allowance-of-its-own.md),
-[ADR 0373](../docs/adr/0373-gsd-core-is-vendored-on-a-pinned-rustc-with-its-load-and-size-measured.md)), and it is
-tested through that binary.
+vendored as a builtin: its blob is committed in `gsd/core/wasm/` and embedded in the `specforge` binary a release
+ships ([ADR 0366](../docs/adr/0366-gsd-core-is-vendored-as-a-builtin-with-a-size-allowance-of-its-own.md),
+[ADR 0373](../docs/adr/0373-gsd-core-is-vendored-on-a-pinned-rustc-with-its-load-and-size-measured.md)).
 
-An edit to `gsd/core` reaches the black-box suite only after `cargo run -p xtask --bin revendor` (about five minutes,
-on the pinned rustc of ADR 0373 D1) and a CLI rebuild. Until then the suite tests the last vendored component, and the
-native tests test the working tree. `gsd/Cargo.lock` is one input of the blob, hashed whole, so a dependency change that
-only touches `gsd-security` still re-vendors `@gsd/core`. `@gsd/security` is not vendored: the gate's `gsd` step builds
-its wasm from `gsd/`, and the suite reads it through `GSD_SECURITY_WASM`.
+The black-box suite tests the source, not the blob
+([ADR 0395](../docs/adr/0395-the-gsd-suite-tests-its-source-and-tracks-gsd-core-v1-24-0.md)): the gate's `gsd` step
+builds the wasm of `@gsd/core`, `@gsd/import` and `@gsd/security` from `gsd/`, then a `specforge` that embeds the first
+two (the `source-builtins` feature, the `gsd-source` profile), and runs the suite on it, so an edit to `gsd/core`
+reaches the suite in its own commit. By hand, in `gsd/` (every path absolute; the reason to run it there is the SDK
+patch in `gsd/.cargo/config.toml`):
+
+```sh
+cargo build --locked -p gsd-core -p gsd-import -p gsd-security --release --target wasm32-wasip2
+W=$PWD/target/wasm32-wasip2/release
+(cd .. && SPECFORGE_SOURCE_GSD_CORE_WASM=$W/gsd_core.wasm SPECFORGE_SOURCE_GSD_IMPORT_WASM=$W/gsd_import.wasm \
+  cargo build --locked --profile gsd-source -p specforge-cli --bin specforge --features specforge-cli/source-builtins)
+SPECFORGE_BIN=<repo target>/gsd-source/specforge GSD_SECURITY_WASM=$W/gsd_security.wasm cargo test
+```
+
+The blob follows at `cargo run -p xtask --bin revendor` (about five minutes, on the pinned rustc of ADR 0373 D1), and
+the `builtins` check fails until then. `gsd/Cargo.lock` is one input of the blob, hashed whole, so a dependency change
+that only touches `gsd-security` still re-vendors `@gsd/core`. `@gsd/security` is not vendored: the suite reads the
+component the `gsd` step builds through `GSD_SECURITY_WASM`. CI runs the step in three parts, one runner each
+([ADR 0396](../docs/adr/0396-gsd-core-1-24-0-is-re-ported-and-re-vendored.md) D6): `GATE_GSD_PART=native` runs clippy
+and every test binary but `cli`, with no wasm, and `GATE_GSD_PART=cli` builds the wasm and `specforge` and runs the
+`cli` binaries of the nextest partition `GATE_TEST_PARTITION` names (`1/2`, `2/2`); unset, the step runs whole. A
+partition outside the `cli` part is an error, and each part writes its JUnit report under its own directory
+(`junit-gsd-native`, `junit-gsd-cli-1`, `junit-gsd-cli-2`; the whole step keeps `junit-gsd`).
 
 1. The kernel changes, in order: K1 identifiers, K2 scoped identifiers, K10 namespaced codes, K3 field types,
    K4 field flags, K5 edit plans, K6 settings, K7 judged rules, K8 contributed prompts, K9 contributed
@@ -190,7 +210,7 @@ and a context's `digest`, and `record_research`, `record_spec`, `record_validati
 report are built. K17 closed the E080 treatment of a judged rule's finding, a collector's plan judged before its own report, and the
 human-only guarantee on existing entities and deletes (ADR 0297, ADR 0298), and `gsd/E502` is built on top of them.
 ADR 0300 serves a commit's source files to the baseline, so `re_verification` reports `previous_status` and
-`previous_score` and compares scan states (r39 T13 is built). K20a, K20b and K20c are built (protocol 1.14.0), and so is R1 (protocol 1.15.0): the six answer commands are a person's (human-attested), a verdict is trusted against its tests and its files, install and uninstall are safe, and the SDK, the wire and the prompts carry what `@gsd/core` asked for (ADRs 0310-0319). What still waits for kernel work:
+`previous_score` and compares scan states (r39 T13 is built). K20a, K20b and K20c are built (protocol 1.14.0), and so is R1 (protocol 1.15.0): the answer commands are a person's (human-attested), a verdict is trusted against its tests and its files, install and uninstall are safe, and the SDK, the wire and the prompts carry what `@gsd/core` asked for (ADRs 0310-0319). What still waits for kernel work:
 
 - **`--ws` is text.** A command or prompt reads its extension's state (`call.state()`, ADR 0310), so `/gsd-workstreams
   status` and `list`, `/gsd-progress` and `/gsd-resume-work` name the active workstream; the `--ws` argument stays free
@@ -218,11 +238,11 @@ ADR 0300 serves a commit's source files to the baseline, so `re_verification` re
 
 | Not built | Why | Where it is named |
 |---|---|---|
-| The other `@gsd/*` extensions (ai, ui, codebase, ops and the rest) | each is its own program; the 9 capabilities, 51 gate-cutover verdicts and 31 config keys they own are listed, not built | [ACCEPTANCE.md](parity/ACCEPTANCE.md) |
-| Renderers for the other hosts (16 capabilities) | later install renderers | the capability table above |
-| 14 gate-cutover verdicts | 11 no twin reaches, 3 a twin answers differently | `core/tests/parity_rules/cutover.rs`, [ACCEPTANCE.md](parity/ACCEPTANCE.md) |
+| The other `@gsd/*` extensions (ai, ui, codebase, ops and the rest) | each is its own program; the capabilities, gate-cutover verdicts and config keys they own are listed, not built | [ACCEPTANCE.md](parity/ACCEPTANCE.md) |
+| Renderers for the other hosts | later install renderers | the capability table above |
+| The gate-cutover verdicts no twin reproduces | each is reached by no twin, or answered differently by the twin that reaches it | `core/tests/parity_rules/cutover.rs`, [ACCEPTANCE.md](parity/ACCEPTANCE.md) |
 | The `specforged` harness | `/gsd-autonomous` unattended; `claude-orchestration` and `external-job` have settings keys only | the capability table above |
-| The other extensions' commands and agents | 21 commands and 37 agents are owned by them | [ACCEPTANCE.md](parity/ACCEPTANCE.md) |
+| The other extensions' commands and agents | owned by them | [ACCEPTANCE.md](parity/ACCEPTANCE.md) |
 | Codex and Cursor verified in the host | drafts until run there | [ACCEPTANCE.md](parity/ACCEPTANCE.md) |
 | Publishing | `@gsd/core` ships inside `specforge` as a builtin and is not published | [ACCEPTANCE.md](parity/ACCEPTANCE.md) |
 

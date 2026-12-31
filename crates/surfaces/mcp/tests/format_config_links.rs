@@ -9,12 +9,14 @@ use specforge_project::testing::TestProject;
 use std::fs;
 use tempfile::TempDir;
 
-/// A project with one behavior in `spec/main.spec`.
+/// A project with one `@gsd/core` requirement in `spec/main.spec`.
 fn project() -> TestProject {
-    TestProject::new().enabling(&["@specforge/software"]).file(
-        "spec/main.spec",
-        "behavior alpha \"Alpha\" {\n  category query\n}\n",
-    )
+    TestProject::new()
+        .enabling(&["@specforge/checks", "@gsd/core"])
+        .file(
+            "spec/main.spec",
+            "requirement alpha \"Alpha\" {\n  text \"The system MUST work\"\n  category \"query\"\n  tier v2\n}\n",
+        )
 }
 
 /// A file outside every project, holding `text`.
@@ -76,7 +78,7 @@ fn edit_lays_a_block_out_with_the_defaults_when_the_configuration_links_outside(
     );
 
     let diff = reply["diff"].as_str().unwrap();
-    assert!(diff.contains("+  category command"), "{diff}");
+    assert!(diff.contains("+  category \"command\""), "{diff}");
     assert!(!diff.contains("+        category"), "{diff}");
 }
 

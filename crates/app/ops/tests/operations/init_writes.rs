@@ -76,8 +76,8 @@ fn init_writes_include_gitignore_only_when_it_changed() {
 fn the_starter_states_the_project_version() {
     use specforge_ops::authoring::init;
     let scratch = TempDir::new().unwrap();
-    // The structural starter, and the templates the software and product
-    // builtins contribute (`{version}` in them is the project's version).
+    // The structural starter, alone and beside the builtins a project enables
+    // (`{version}` in it is the project's version).
     let starter_of = |extensions: &[String], version: &str| {
         let dir = scratch.path().join(format!(
             "{}-{version}",
@@ -99,9 +99,9 @@ fn the_starter_states_the_project_version() {
     };
 
     let none: Vec<String> = Vec::new();
-    let software = vec!["@specforge/software".to_string()];
-    let product = vec!["@specforge/product".to_string()];
-    for extensions in [&none, &software, &product] {
+    let code = vec!["@code/core".to_string()];
+    let gsd = vec!["@gsd/core".to_string()];
+    for extensions in [&none, &code, &gsd] {
         let given = starter_of(extensions, "2.3.0");
         assert!(
             given.contains("version \"2.3.0\""),
@@ -271,9 +271,10 @@ fn a_failed_init_leaves_an_empty_directory_empty() {
 fn init_enables_a_builtin_after_the_builtins_it_requires() {
     use specforge_ops::authoring::init;
     let scratch = TempDir::new().unwrap();
-    let extensions = vec!["@specforge/cargo-test".to_string()];
+    // `@gsd/core` requires `@specforge/checks`, which sorts after it: an order by name fails here.
+    let extensions = vec!["@rust/test".to_string(), "@gsd/core".to_string()];
     let request = init::Request {
-        dir: &scratch.path().join("cargo-test"),
+        dir: &scratch.path().join("rust-test"),
         name: Some("demo"),
         version: init::DEFAULT_VERSION,
         spec_root: Some(init::SPEC_ROOT),
@@ -285,7 +286,14 @@ fn init_enables_a_builtin_after_the_builtins_it_requires() {
 
     assert_eq!(
         outcome.extensions,
-        ["@specforge/testing", "@specforge/cargo-test"]
+        [
+            "@code/core",
+            "@rust/cargo",
+            "@rust/source",
+            "@rust/test",
+            "@specforge/checks",
+            "@gsd/core"
+        ]
     );
 }
 
@@ -296,7 +304,7 @@ fn init_enables_the_code_packs_of_a_cargo_project() {
     let init_beside = |file: &str| {
         let scratch = TempDir::new().unwrap();
         std::fs::write(scratch.path().join(file), "{}").unwrap();
-        let extensions = vec!["@specforge/product".to_string()];
+        let extensions = vec!["@gsd/core".to_string()];
         let request = init::Request {
             dir: scratch.path(),
             name: Some("demo"),
@@ -311,13 +319,18 @@ fn init_enables_the_code_packs_of_a_cargo_project() {
     // After the extensions asked, each once, after what it requires.
     let cargo = init_beside("Cargo.toml");
     let packs = ["@code/core", "@rust/cargo", "@rust/source"];
-    assert_eq!(cargo[0], "@specforge/product", "{cargo:?}");
+    assert_eq!(cargo[..2], ["@specforge/checks", "@gsd/core"], "{cargo:?}");
     let at = |name: &str| cargo.iter().position(|e| e == name).expect(name);
     assert!(packs.windows(2).all(|w| at(w[0]) < at(w[1])), "{cargo:?}");
     let node = init_beside("package.json");
     assert_eq!(
         node,
-        ["@specforge/product", "@code/core", "@javascript/source"]
+        [
+            "@specforge/checks",
+            "@gsd/core",
+            "@code/core",
+            "@javascript/source"
+        ]
     );
 }
 
@@ -367,12 +380,9 @@ fn init_enables_each_builtin_after_the_builtins_it_requires() {
 fn init_refuses_a_local_binary_that_claims_a_builtins_name_before_writing() {
     use specforge_ops::authoring::init;
     let scratch = TempDir::new().unwrap();
-    let wasm = scratch.path().join("product.wasm");
+    let wasm = scratch.path().join("impostor.wasm");
     std::fs::write(&wasm, b"\0asm impostor").unwrap();
-    let impostor = candidates().binary(
-        b"\0asm impostor",
-        declaring("@specforge/product", "9.9.9", &[]),
-    );
+    let impostor = candidates().binary(b"\0asm impostor", declaring("@gsd/core", "9.9.9", &[]));
     let dir = scratch.path().join("never");
     let extensions = vec![wasm.display().to_string()];
     let request = init::Request {
@@ -390,7 +400,7 @@ fn init_refuses_a_local_binary_that_claims_a_builtins_name_before_writing() {
     assert_eq!(error.error.code, "extension_conflict");
     assert_eq!(
         error.error.message,
-        "the extension declares the name of the builtin '@specforge/product'"
+        "the extension declares the name of the builtin '@gsd/core'"
     );
     assert!(!dir.exists());
 }
@@ -436,7 +446,7 @@ fn add_from_a_subdirectory_adds_to_the_project_it_is_in() {
     let before = files_under(root);
 
     // The project the sub-path is in is the one that gains the extension.
-    let added = add(&sub, "@specforge/product").unwrap();
+    let added = add(&sub, "@gsd/core").unwrap();
 
     assert!(matches!(
         added.added[0].outcome,
@@ -452,12 +462,9 @@ fn init_refuses_a_local_file_the_embedded_builtin_does_not_satisfy() {
     use specforge_ops::authoring::init;
     let scratch = TempDir::new().unwrap();
     let needs = scratch.path().join("needs.wasm");
-    std::fs::write(&needs, testing::NEEDS_SOFTWARE_9).unwrap();
+    std::fs::write(&needs, testing::NEEDS_CODE_CORE_9).unwrap();
     let dir = scratch.path().join("never");
-    let extensions = vec![
-        needs.display().to_string(),
-        "@specforge/software".to_string(),
-    ];
+    let extensions = vec![needs.display().to_string(), "@code/core".to_string()];
     let request = init::Request {
         dir: &dir,
         name: Some("demo"),
@@ -474,7 +481,7 @@ fn init_refuses_a_local_file_the_embedded_builtin_does_not_satisfy() {
     assert!(
         error.error.message.starts_with("adding '")
             && error.error.message.ends_with(
-                "extension '@probe/needs-software' requires peer dependency '@specforge/software' ^9.0 but version 1.0.0 is installed"
+                "extension '@probe/needs-code-core' requires peer dependency '@code/core' ^9.0 but version 1.0.0 is installed"
             ),
         "{error:?}"
     );
@@ -486,7 +493,7 @@ fn init_enables_the_builtins_a_local_file_requires() {
     use specforge_ops::authoring::init;
     let scratch = TempDir::new().unwrap();
     let needs = scratch.path().join("needs.wasm");
-    std::fs::write(&needs, testing::NEEDS_SOFTWARE_1).unwrap();
+    std::fs::write(&needs, testing::NEEDS_CODE_CORE_1).unwrap();
     let dir = scratch.path().join("proj");
     let extensions = vec![needs.display().to_string()];
     let request = init::Request {
@@ -501,15 +508,7 @@ fn init_enables_the_builtins_a_local_file_requires() {
 
     let outcome = init::init(&request, &runtime).unwrap();
 
-    assert_eq!(
-        outcome.extensions,
-        [
-            "@specforge/software",
-            "@probe/needs-software",
-            "@specforge/testing",
-            "@specforge/governance"
-        ]
-    );
+    assert_eq!(outcome.extensions, ["@code/core", "@probe/needs-code-core"]);
     let compiled = compile_at(&dir, Some(Arc::new(runtime)));
     assert!(
         !compiled.diagnostics().iter().any(|d| d.code == "E027"),
@@ -601,7 +600,7 @@ fn init_writes_the_entries_its_plan_judged() {
     use specforge_ops::authoring::init;
     let scratch = TempDir::new().unwrap();
     let dir = scratch.path().join("formal");
-    let extensions = vec!["@specforge/formal".to_string()];
+    let extensions = vec!["@gsd/core".to_string()];
     let request = init::Request {
         dir: &dir,
         name: Some("demo"),
@@ -616,8 +615,9 @@ fn init_writes_the_entries_its_plan_judged() {
     let written: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(dir.join("specforge.json")).unwrap())
             .unwrap();
-    // Formal's peers are optional (ADR 0280): it is enabled alone.
-    let expected = ["@specforge/formal"];
+    // `@gsd/core` requires `@specforge/checks`: the plan enables it first, and the file holds
+    // what the plan judged.
+    let expected = ["@specforge/checks", "@gsd/core"];
     assert_eq!(outcome.extensions, expected);
     assert_eq!(written["extensions"], serde_json::json!(expected));
     let mut keys: Vec<&str> = written

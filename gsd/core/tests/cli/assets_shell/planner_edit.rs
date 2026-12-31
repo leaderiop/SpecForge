@@ -586,7 +586,7 @@ fn every_writer_of_a_phases_plans_names_the_plan_edit() {
         "the spawn prompt's sentence ends: {spawn}"
     );
     for words in [
-        "a line holding `## PLAN BLOCKED` -> `blocked`",
+        "a line starting `## PLAN COMPLETE` -> `marker_received`, or `## PLAN BLOCKED` ->\n   `blocked`",
         "each `## PLAN BLOCKED` return like\n     `blocked`",
         "`marker_received`, `blocked` or `stalled`",
     ] {

@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/workflows/complete-milestone/steps/project-md-evolution-review.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/workflows/complete-milestone/steps/project-md-evolution-review.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 <step name="evolve_project_full_review">
 
 Full PROJECT.md evolution review at milestone completion.

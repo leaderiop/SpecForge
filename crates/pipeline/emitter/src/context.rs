@@ -1,31 +1,37 @@
 use serde::Serialize;
 use specforge_common::Sym;
+use specforge_common::coverage::Status;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
-use specforge_coverage::Status;
 use specforge_graph::Node;
 use specforge_graph::field_form::FieldJson;
-use specforge_graph::{AnnotationJson, Computed, Members, MethodJson, Obligation};
+use specforge_graph::{AnnotationJson, Members, MethodJson, Obligation};
 use specforge_registry::FieldRegistry;
 use specforge_registry::snapshot::field_text;
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Serialize, Shape)]
 pub(crate) struct ContextNode {
-    id: String,
-    kind: String,
+    id: Data<String>,
+    kind: Data<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     title: Option<String>,
     /// The fields an extension declares `headline` (a contract, a status),
     /// by name.
-    #[serde(flatten)]
+    #[serde(flatten, serialize_with = "specforge_common::remedy::data_keys")]
+    #[shape(as = BTreeMap<String, String>)]
     headline: BTreeMap<String, String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     verify: Option<Vec<Obligation>>,
     /// Every field it holds that is not lifted, by name.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(serialize_with = "specforge_common::remedy::data_keys")]
+    #[shape(as = BTreeMap<String, FieldJson>)]
     fields: BTreeMap<String, FieldJson>,
     /// Each annotated field's annotations, by path (ADR 0222).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(serialize_with = "specforge_common::remedy::data_keys")]
+    #[shape(as = BTreeMap<String, Vec<AnnotationJson>>)]
     annotations: BTreeMap<String, Vec<AnnotationJson>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     methods: Vec<MethodJson>,
@@ -36,7 +42,7 @@ pub(crate) struct ContextNode {
     coverage_status: Option<Status>,
     /// The written paths of the fields and members in `fields` a compute pass gave (ADR 0287); omitted when none.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
-    computed: BTreeSet<String>,
+    computed: BTreeSet<Data<String>>,
     /// Each checked value's outcome (ADR 0336), when the export was asked for them; omitted when none.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     checks: Vec<crate::json::ValueCheckJson>,
@@ -105,13 +111,13 @@ fn is_headline(node: &Node, field: &str, registry: &FieldRegistry) -> bool {
 }
 
 /// `n` as the context export writes an entity: its title and obligations, and
-/// every member it holds (`Members`, ADR 0222), each headline field lifted to
+/// every member it holds (`members`, ADR 0222), each headline field lifted to
 /// the top level as its field text (ADR 0236).
 pub(crate) fn context_node(
     n: &Node,
     registry: &FieldRegistry,
+    members: Members,
     coverage_status: Option<Status>,
-    computed: Option<&Computed>,
     checks: Option<&BTreeMap<String, Vec<crate::json::ValueCheckJson>>>,
 ) -> ContextNode {
     let headline = headline_fields(n, registry);
@@ -121,12 +127,12 @@ pub(crate) fn context_node(
         methods,
         computed,
         verdicts: _,
-    } = crate::emit::members_of(n, computed);
+    } = members;
     // A lifted field is not written twice.
     fields.retain(|name, _| !headline.contains_key(name));
     ContextNode {
-        id: n.id.raw.to_string(),
-        kind: n.kind.raw.to_string(),
+        id: Data(n.id.raw.to_string()),
+        kind: Data(n.kind.raw.to_string()),
         title: n.title.clone(),
         annotations,
         methods,
@@ -137,7 +143,7 @@ pub(crate) fn context_node(
         },
         fields,
         coverage_status,
-        computed,
+        computed: computed.into_iter().map(Data).collect(),
         checks: checks
             .and_then(|all| all.get(n.id.raw.as_str()))
             .cloned()

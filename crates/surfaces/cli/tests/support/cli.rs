@@ -24,7 +24,7 @@ use specforge_project::testing::TestProject;
 use super::child::{ChildGuard, guarded_command};
 
 /// What a run does not inherit from the developer's environment.
-pub(super) const REMOVED: [&str; 7] = [
+pub(super) const REMOVED: [&str; 11] = [
     "NO_COLOR",
     "CLICOLOR",
     "CLICOLOR_FORCE",
@@ -32,6 +32,12 @@ pub(super) const REMOVED: [&str; 7] = [
     "SPECFORGE_CONSENT_FILE",
     "SPECFORGE_REPORT",
     "SPECFORGE_WATCH_DEBUG",
+    // Where a host says it started: a test may itself run under one.
+    "CLAUDE_PROJECT_DIR",
+    "CURSOR_PROJECT_DIR",
+    // Where a host keeps the person's own settings.
+    "CLAUDE_CONFIG_DIR",
+    "CODEX_HOME",
 ];
 
 /// The compile cache every run shares, whatever its HOME: the test process's own (`off` when it has none).
@@ -135,6 +141,19 @@ impl<'p> Cli<'p> {
     /// and the tests of `--path` itself.
     pub fn bare(&self, args: &[&str]) -> Run {
         self.finish(self.process(args, false, &[]))
+    }
+
+    /// `line`, a command line a host runs (an installed hook's), run by `sh` with the binary under test on `PATH`.
+    #[cfg(unix)]
+    pub fn line(&self, line: &str) -> Run {
+        let mut command = Command::new("/bin/sh");
+        command.args(["-c", line]).current_dir(&self.cwd);
+        self.environment(&mut command);
+        let path = format!("{}:/usr/bin:/bin", Self::binary_dir().display());
+        self.finish({
+            command.env("PATH", path);
+            command
+        })
     }
 
     /// [`Self::run`]'s command, unrun, for `assert_cmd`'s predicates.

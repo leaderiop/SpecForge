@@ -57,10 +57,12 @@ Many extensions, written by many authors, for many fields:
 
 - **Software methods as extensions.** GSD, BMAD, OpenSpec and SpecKit each have a vocabulary (milestones,
   phases, stories, proposals, tasks) and rules. As extensions, their state becomes checked entities instead of
-  Markdown files. A GSD family (`@gsd/*`) is being designed; the others are not started.
+  Markdown files. The GSD family ships (`@gsd/core`, `@gsd/import`); the others are not started.
 - **Regulated domains.** Pharma quality, medical devices, safety cases: procedures, deviations, approvals and
   their evidence, with rules a regulator would recognise. Not built yet; anyone can start one with the SDK.
-- **Product and business vocabularies** beyond the builtin `@specforge/product`.
+- **Product and business vocabularies.** `@gsd/core` plans product work as it plans software (requirements,
+  milestones, phases, decisions) and the code packs read code; no builtin vocabulary for marketing, sales or
+  operations ships today.
 
 The registry and `specforge publish` exist today. The extensions above are what is missing.
 

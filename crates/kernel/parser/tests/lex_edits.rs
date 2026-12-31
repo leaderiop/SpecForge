@@ -1,7 +1,7 @@
 //! The lexer's slot reader against the grammar over text a user could type mid-edit (ADR 0283).
 
 use proptest::test_runner::TestRunner;
-use specforge_parser::lex::lex;
+use specforge_parser::lex::{form_starts, lex, runs_into_text};
 use specforge_parser::testing::{edited_corpus, property_config};
 use specforge_test_macros::test as specforge_test;
 use tree_sitter_specforge::kind;
@@ -25,6 +25,10 @@ fn the_lexer_agrees_with_the_grammar_on_every_edited_form() {
         let lexemes = lex(text);
         let by_start: std::collections::HashMap<usize, _> =
             lexemes.iter().map(|l| (l.start, l)).collect();
+        let starts: std::collections::HashSet<usize> = form_starts(text, &lexemes)
+            .into_iter()
+            .map(|i| lexemes[i].start)
+            .collect();
         cases.set(cases.get() + 1);
         let before = checked.get();
         let mut cursor = tree.root_node().walk();
@@ -48,14 +52,22 @@ fn the_lexer_agrees_with_the_grammar_on_every_edited_form() {
             if !is_form || form.is_error() || form.has_error() || form.is_missing() {
                 break;
             }
+            // The lexer reads a form's header only where its one rule starts a form (ADR 0038 D6): the first
+            // lexeme of a line that reads a whole header. An edit that joins `}decision D-01 "T" {` onto one line,
+            // or moves the `{` to the next, leaves a form the grammar reads and that rule does not, whose name is
+            // then `D`, `-`, `01`. Not what this test holds them to; the body and the next form resync both.
+            if form.kind() != kind::COMMENT && !starts.contains(&form.start_byte()) {
+                continue;
+            }
             let mut leaves = Vec::new();
             crate::lex::grammar_leaves(form, text, &mut leaves);
-            // A string running across lines is where the lexer deliberately reads half-typed text its own way
-            // (`LexemeKind::Str`): neither it nor what follows it is held to this test, and strings are not.
-            if leaves
-                .iter()
-                .any(|(start, end, kind)| kind.is_str() && text[*start..*end].contains('\n'))
-            {
+            // A string running across lines whose closing quote runs straight into text (`"""medium`) is where the
+            // lexer deliberately reads half-typed text its own way, the pairing an unclosed quote shifts
+            // (`runs_into_text`): neither it nor what follows it in its form is held to this test. Any other
+            // string spanning lines, a closed `"""…"""` text most of all, the lexer closes where the grammar does.
+            if leaves.iter().any(|(start, end, kind)| {
+                kind.is_str() && text[*start..*end].contains('\n') && runs_into_text(text, *end)
+            }) {
                 continue;
             }
             // A non-ASCII byte beside a word is no part of the grammar's word and all of the lexer's (ADR 0038):
@@ -91,9 +103,10 @@ fn the_lexer_agrees_with_the_grammar_on_every_edited_form() {
         panic!("{failure}");
     }
     // A ratio, not a count: the fixed seed draws other files as the corpus grows, but most edited files must still
-    // hold an intact form whose leaves are checked (242 of 256 when the floor was set), or the walk checks nothing.
+    // hold an intact form whose leaves are checked, or the walk checks nothing. 220 of 256 (85.9%) since a closed
+    // `"""…"""` text no longer skips its form; 189 of 256 when it did, as most `@gsd/core` forms hold one.
     assert!(
-        reached.get() * 4 >= cases.get() * 3,
+        reached.get() * 10 >= cases.get() * 8,
         "only {} of {} edited files had a leaf checked ({} leaves)",
         reached.get(),
         cases.get(),

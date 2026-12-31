@@ -67,7 +67,10 @@ pub fn render_for(
             } else {
                 e.code.to_string()
             },
-            data: e.data.map_or_else(|| json!({"message": e.message}), |d| *d),
+            data: e
+                .data()
+                .cloned()
+                .unwrap_or_else(|| json!({"message": e.message})),
         },
         RenderError::Call(e) => Refused {
             code: e.diagnostic().code,
@@ -75,7 +78,11 @@ pub fn render_for(
         },
     })?;
     Ok(Rendered {
-        messages: rendered.messages.into_iter().map(|m| m.text).collect(),
+        messages: rendered
+            .messages
+            .into_iter()
+            .map(|m| String::from(m.text.printable_lines()))
+            .collect(),
         payload: serde_json::to_value(rendered.payload).unwrap(),
     })
 }

@@ -1,6 +1,6 @@
 use crate::notes::Notes;
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal, Written};
-use crate::terminal::{Terminal, outln};
+use crate::terminal::{Stream, Terminal};
 use specforge_ops::authoring::migrate::{
     self, MigrateDocument, MigrationStatus, Request, RollbackSummary,
 };
@@ -169,8 +169,12 @@ fn print_migration(
         }
         OutputFormat::Human => {
             if document.dry_run {
+                // A dry run's diff is what stdout's reader acts on: into a pipe data, exact (D-26).
                 for d in &document.diffs {
-                    outln!(terminal, "{}", d.unified_text);
+                    terminal.write_document(
+                        Stream::Out,
+                        &format!("{}\n", terminal.out_text(&d.unified_text)),
+                    );
                 }
             }
             for d in &document.diagnostics.0 {

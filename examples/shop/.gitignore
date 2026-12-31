@@ -1,4 +1,5 @@
 specforge-infer.json
 specforge-report.json
 .specforge/
+specforge-harness
 /target

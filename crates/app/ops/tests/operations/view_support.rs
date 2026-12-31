@@ -49,9 +49,30 @@ feature alone \"Alone\" {
 }
 ";
 
+/// `kind` declaring each of `fields` as a reference list (into `target` when given): the lists a fixture writes
+/// to draw an edge, since a field its kind does not declare links nothing (ADR 0093).
+pub fn lists(
+    kind: &'static str,
+    fields: &'static [&'static str],
+    target: Option<&'static str>,
+) -> impl FnOnce(&mut ContributionsBuilder) {
+    move |c| {
+        c.enhance(kind, |e| {
+            for field in fields {
+                e.field(field, |f| {
+                    f.field_type(FieldType::ReferenceList);
+                    if let Some(target) = target {
+                        f.target_kind(target);
+                    }
+                });
+            }
+        });
+    }
+}
+
 /// Registries whose `obligated` kinds are testable and must declare
-/// obligations (W004 targets each), and whose `free` kinds are testable
-/// with no such rule (governance kinds).
+/// obligations (the `@t/obligations` rule targets each), and whose `free`
+/// kinds are testable with no such rule.
 pub fn registries(obligated: &[&str], free: &[&str]) -> RegistryBuild {
     registries_with(obligated, free, |_| {})
 }
@@ -70,15 +91,33 @@ pub fn registries_with(
         });
     }
     extra(&mut soft);
-    // The testing extension owns W004: one rule per obligated kind.
-    let mut testing = ContributionsBuilder::new(ExtensionMeta::new("@specforge/testing", "1.0.0"));
-    testing.meta.peer_dependencies = vec![PeerDependency {
-        name: "@t/soft".into(),
+    let rules = obligation_rules("@t/soft", obligated);
+    let build = build_registries(vec![soft.declaration(), rules.declaration()]);
+    assert!(
+        build.diagnostics().next().is_none(),
+        "{:?}",
+        build.diagnostics().collect::<Vec<_>>()
+    );
+    build
+}
+
+/// `@t/obligations` 1.0.0, peer of `peer` (the extension declaring the
+/// kinds; it declares none itself): the obligation rule `W904`, an entity
+/// of each `obligated` kind that declares no `verify` statement is
+/// reported.
+pub fn obligation_rules(peer: &'static str, obligated: &[&str]) -> ContributionsBuilder {
+    let mut rules = ContributionsBuilder::new(ExtensionMeta::new("@t/obligations", "1.0.0"));
+    rules.meta.peer_dependencies = vec![PeerDependency {
+        name: peer.into(),
         version: "^1".into(),
         optional: false,
     }];
+    rules.code("W904", |d| {
+        d.title("No verify")
+            .explanation("A testable entity declares no verify obligations.");
+    });
     for name in obligated {
-        testing.rule("W004", |r| {
+        rules.rule("W904", |r| {
             r.severity(ValidationSeverity::Warning)
                 .message_template("{kind} '{id}' is testable but declares no verify obligations")
                 .check(CheckKind::NoVerifyStatements)
@@ -86,13 +125,7 @@ pub fn registries_with(
                 .field("verify");
         });
     }
-    let build = build_registries(vec![soft.declaration(), testing.declaration()]);
-    assert!(
-        build.diagnostics().next().is_none(),
-        "{:?}",
-        build.diagnostics().collect::<Vec<_>>()
-    );
-    build
+    rules
 }
 
 /// `config` read as the `specforge.json` at `root` (not written to disk).
@@ -116,7 +149,7 @@ pub fn loaded(declarations: Vec<ExtensionDeclaration>) -> ExtensionLoad {
 /// declare obligations, with no recorded report, reporting `diagnostics`.
 pub fn stats_of(graph: &Graph, testable: &[&str], diagnostics: &[Diagnostic]) -> Stats {
     let project = Assembled::over(registries(testable, &[])).graph(graph.clone());
-    specforge_ops::read::stats::stats(&project.view().reporting(diagnostics)).unwrap()
+    specforge_ops::read::stats::stats(&project.view().reporting(diagnostics))
 }
 
 /// `plan` checked against `graph`, whose `testable` kinds are testable and

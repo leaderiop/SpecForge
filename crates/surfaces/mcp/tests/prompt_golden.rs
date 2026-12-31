@@ -7,11 +7,15 @@ use serde_json::{Value, json};
 use specforge_mcp::McpServer;
 use specforge_test::prelude::*;
 
-use crate::support::{Logged, agent_plan, events, logged};
+use crate::support::{
+    Logged, Serve, Served, TestExtension, TestProject, agent_plan, events, logged,
+};
 
-/// The project the prompts read: product, software and testing loaded,
-/// a four-hop chain `alpha - feat_login - beta - inv_session - delta`,
-/// and four source files, none collected (no anchor).
+/// The project the prompts read: `@specforge/checks` and `@gsd/core`
+/// loaded, a chain `v1.0/01 - LOGIN-01 - v1.0/02 - SESSION-01 - v1.0/03`
+/// through the v2 requirements each phase lists (two hops apart at most,
+/// since the phases share milestone `v1.0`), and four source files, none
+/// collected (no anchor). The review cases read [`review_server`].
 pub(crate) fn project() -> tempfile::TempDir {
     let dir = tempfile::TempDir::new().unwrap();
     let root = dir.path();
@@ -23,36 +27,45 @@ pub(crate) fn project() -> tempfile::TempDir {
             "name": "probe",
             "version": "0.1.0",
             "spec_root": "spec",
-            "extensions": ["@specforge/product", "@specforge/software", "@specforge/governance", "@specforge/testing"],
+            "extensions": ["@specforge/checks", "@gsd/core"],
         })
         .to_string(),
     )
     .unwrap();
     std::fs::write(
         root.join("spec/main.spec"),
-        r#"feature feat_login "Login" {
-  problem  "users cannot sign in"
-  solution "a login flow"
+        r#"requirement LOGIN-01 "Login" {
+  text     "Users can sign in"
+  category "auth"
+  tier     v2
 }
-behavior alpha "Alpha" {
-  features [feat_login]
-  contract "first"
-  verify unit "alpha works"
+requirement SESSION-01 "Session" {
+  text     "Sessions expire"
+  category "auth"
+  tier     v2
 }
-behavior beta "Beta" {
-  features   [feat_login]
-  invariants [inv_session]
-  contract "second"
-  verify unit "beta works"
+milestone v1.0 "One" {
 }
-invariant inv_session "Session" {
-  guarantee "sessions expire"
-  risk      low
-  verify unit "sessions expire"
+phase 01 "Alpha" {
+  milestone        v1.0
+  slug             "alpha"
+  goal             "first"
+  requirements     [LOGIN-01]
+  success_criteria ["alpha starts", "alpha works"]
 }
-behavior delta "Delta" {
-  invariants [inv_session]
-  contract "fourth"
+phase 02 "Beta" {
+  milestone        v1.0
+  slug             "beta"
+  goal             "second"
+  requirements     [LOGIN-01, SESSION-01]
+  success_criteria ["beta starts", "beta works"]
+}
+phase 03 "Delta" {
+  milestone        v1.0
+  slug             "delta"
+  goal             "fourth"
+  requirements     [SESSION-01]
+  success_criteria ["delta starts", "delta works"]
 }
 "#,
     )
@@ -179,14 +192,14 @@ fn every_rendered_payload_conforms_to_its_derived_schema() {
     let cases: &[(&str, Value)] = &[
         (
             "context",
-            json!({"entity_id": "alpha", "structural_constraints": "beta"}),
+            json!({"entity_id": "v1.0/01", "structural_constraints": "v1.0/02"}),
         ),
         ("review", json!({})),
-        ("review", json!({"entity_id": "alpha"})),
-        ("trace", json!({"entity_id": "alpha"})),
+        ("review", json!({"entity_id": "v1.0/01"})),
+        ("trace", json!({"entity_id": "v1.0/01"})),
         ("explore", json!({})),
         ("infer", json!({})),
-        ("infer", json!({"scope": "kind:behavior"})),
+        ("infer", json!({"scope": "kind:requirement"})),
         ("infer", json!({"scope": "file:src/login.rs"})),
         ("infer", json!({"scope": "plan"})),
         ("infer", json!({"scope": "workflow"})),
@@ -218,21 +231,25 @@ fn prompt_golden_list() {
 #[test]
 fn prompt_golden_context() {
     pin(&[
-        ("02_context_alpha", "context", json!({"entity_id": "alpha"})),
+        (
+            "02_context_alpha",
+            "context",
+            json!({"entity_id": "v1.0/01"}),
+        ),
         (
             "03_context_constraints_csv",
             "context",
-            json!({"entity_id": "alpha", "structural_constraints": "inv_session, beta"}),
+            json!({"entity_id": "v1.0/01", "structural_constraints": "SESSION-01, v1.0/02"}),
         ),
         (
             "04_context_constraints_array",
             "context",
-            json!({"entity_id": "alpha", "structural_constraints": ["inv_session"]}),
+            json!({"entity_id": "v1.0/01", "structural_constraints": ["SESSION-01"]}),
         ),
         (
             "05_context_constraint_ghost",
             "context",
-            json!({"entity_id": "alpha", "structural_constraints": "ghost"}),
+            json!({"entity_id": "v1.0/01", "structural_constraints": "ghost"}),
         ),
         ("06_context_no_arguments", "context", json!({})),
         (
@@ -243,42 +260,85 @@ fn prompt_golden_context() {
     ]);
 }
 
+/// What the review cases read: no `@gsd/core` kind is testable, so its coverage summary is empty. The kinds of
+/// `TestExtension::software()` instead: a chain `alpha - feat_login - beta - inv_session - delta`, where `alpha`,
+/// `beta` and `inv_session` declare a verify obligation and `delta` none; no test report.
+fn review_server() -> Served {
+    TestProject::new()
+        .file(
+            "main.spec",
+            r#"feature feat_login "Login" {
+  problem "users cannot sign in"
+}
+behavior alpha "Alpha" {
+  features [feat_login]
+  contract "first"
+  verify unit "alpha works"
+}
+behavior beta "Beta" {
+  features   [feat_login]
+  invariants [inv_session]
+  contract   "second"
+  verify unit "beta works"
+}
+invariant inv_session "Session" {
+  guarantee "sessions expire"
+  verify unit "sessions expire"
+}
+behavior delta "Delta" {
+  invariants [inv_session]
+  contract   "fourth"
+}
+"#,
+        )
+        .serve(&[TestExtension::software()])
+}
+
 #[test]
 fn prompt_golden_review() {
-    pin(&[
-        ("08_review_whole_graph", "review", json!({})),
-        ("09_review_alpha", "review", json!({"entity_id": "alpha"})),
+    let mut server = review_server();
+    let root = server.root().to_path_buf();
+    for (name, arguments) in [
+        ("08_review_whole_graph", json!({})),
+        ("09_review_alpha", json!({"entity_id": "alpha"})),
         (
             "10_review_alpha_depth_number",
-            "review",
             json!({"entity_id": "alpha", "depth": 2}),
         ),
         (
             "11_review_alpha_depth_string",
-            "review",
             json!({"entity_id": "alpha", "depth": "2"}),
         ),
-        ("12_review_ghost", "review", json!({"entity_id": "ghost"})),
-    ]);
+        ("12_review_ghost", json!({"entity_id": "ghost"})),
+    ] {
+        let reply = get(&mut server, "review", arguments);
+        insta::assert_json_snapshot!(name, shape(&reply, &root));
+    }
 }
 
+/// The review prompt reads no test report: a malformed one leaves its reply what it was (golden 09), coverage rows
+/// included.
 #[test]
-fn prompt_golden_review_malformed_report() {
-    let dir = project();
-    let mut server = server(&dir);
-    std::fs::write(dir.path().join("specforge-report.json"), "{not json").unwrap();
+fn a_malformed_report_changes_no_review_reply() {
+    let mut server = review_server();
+    let root = server.root().to_path_buf();
+    let clean = get(&mut server, "review", json!({"entity_id": "alpha"}));
+    let rows = &shape(&clean, &root)["payload"]["coverage_summary"];
+    assert!(rows.as_array().is_some_and(|r| !r.is_empty()), "{clean}");
+    std::fs::write(root.join("specforge-report.json"), "{not json").unwrap();
     let reply = get(&mut server, "review", json!({"entity_id": "alpha"}));
-    insta::assert_json_snapshot!("13_review_malformed_report", shape(&reply, dir.path()));
+    assert!(reply.get("error").is_none(), "{reply}");
+    assert_eq!(shape(&reply, &root), shape(&clean, &root));
 }
 
 #[test]
 fn prompt_golden_trace() {
     pin(&[
-        ("14_trace_alpha", "trace", json!({"entity_id": "alpha"})),
+        ("14_trace_alpha", "trace", json!({"entity_id": "v1.0/01"})),
         (
             "15_trace_plan",
             "trace",
-            json!({"plan": agent_plan(&["beta", "ghost"])}),
+            json!({"plan": agent_plan(&["v1.0/02", "ghost"])}),
         ),
         (
             "16_trace_plan_not_json",
@@ -294,16 +354,16 @@ fn prompt_golden_trace() {
 fn prompt_golden_explore() {
     pin(&[
         ("19_explore_no_arguments", "explore", json!({})),
-        ("20_explore_alpha", "explore", json!({"entity_id": "alpha"})),
         (
-            "21_explore_kind_behavior",
+            "20_explore_alpha",
             "explore",
-            json!({"kind": "behavior"}),
+            json!({"entity_id": "v1.0/01"}),
         ),
+        ("21_explore_kind_phase", "explore", json!({"kind": "phase"})),
         (
-            "22_explore_alpha_kind_invariant",
+            "22_explore_alpha_kind_requirement",
             "explore",
-            json!({"entity_id": "alpha", "kind": "invariant"}),
+            json!({"entity_id": "v1.0/01", "kind": "requirement"}),
         ),
         ("23_explore_ghost", "explore", json!({"entity_id": "ghost"})),
     ]);
@@ -314,14 +374,19 @@ fn prompt_golden_infer() {
     pin(&[
         ("24_infer_overview", "infer", json!({})),
         (
-            "25_infer_kind_behavior",
+            "25_infer_kind_requirement",
             "infer",
-            json!({"scope": "kind:behavior"}),
+            json!({"scope": "kind:requirement"}),
+        ),
+        (
+            "25_infer_kind_commit",
+            "infer",
+            json!({"scope": "kind:commit"}),
         ),
         (
             "26_infer_kind_capitalized",
             "infer",
-            json!({"scope": "kind:Behavior"}),
+            json!({"scope": "kind:Requirement"}),
         ),
         ("27_infer_kind_empty", "infer", json!({"scope": "kind:"})),
         (
@@ -350,6 +415,29 @@ fn prompt_golden_infer() {
     ]);
 }
 
+/// ADR 0397 D8: in the golden project, step 2 of the infer workflow names the kinds an agent infers from the codebase,
+/// `requirement` among them, and none of `@gsd/core`'s workflow records, which declare `never_inferred`.
+#[test]
+fn the_infer_workflow_leaves_out_the_workflow_records() {
+    let dir = project();
+    let mut server = server(&dir);
+    let reply = get(&mut server, "infer", json!({"scope": "workflow"}));
+    let instruction = reply["result"]["messages"][0]["content"]["text"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{reply}"));
+    let line = instruction
+        .lines()
+        .find(|line| line.starts_with("2. Identify entities"))
+        .unwrap_or_else(|| panic!("{instruction}"));
+    // The names between backticks: every odd piece of the line split at them.
+    let named: Vec<&str> = line.split('`').skip(1).step_by(2).collect();
+    assert_eq!(named.len(), 34, "{line}");
+    assert!(named.contains(&"requirement"), "{line}");
+    for record in ["commit", "pause", "handoff", "uat_session", "plan_start"] {
+        assert!(!named.contains(&record), "{record}: {line}");
+    }
+}
+
 #[test]
 fn prompt_golden_protocol_errors() {
     let dir = project();
@@ -376,7 +464,7 @@ fn prompt_golden_protocol_errors() {
     let uninitialized = send(
         &mut fresh,
         "prompts/get",
-        json!({"name": "specforge://prompts/context", "arguments": {"entity_id": "alpha"}}),
+        json!({"name": "specforge://prompts/context", "arguments": {"entity_id": "v1.0/01"}}),
     );
     insta::assert_json_snapshot!("38_before_initialize", shape(&uninitialized, dir.path()));
 }
@@ -385,7 +473,7 @@ fn prompt_golden_protocol_errors() {
 fn prompt_golden_events() {
     let dir = project();
     let mut server = server(&dir);
-    get(&mut server, "context", json!({"entity_id": "alpha"}));
+    get(&mut server, "context", json!({"entity_id": "v1.0/01"}));
     get(&mut server, "explore", json!({}));
     send(
         &mut server,
@@ -403,16 +491,16 @@ fn context_constraint_naming_no_entity_is_the_e003_refusal() {
     let reply = get(
         &mut server,
         "context",
-        json!({"entity_id": "alpha", "structural_constraints": "inv_sesion"}),
+        json!({"entity_id": "v1.0/01", "structural_constraints": "SESION-01"}),
     );
     let data = &reply["error"]["data"];
     assert_eq!(reply["error"]["code"], -32602, "{reply}");
     assert_eq!(data["code"], "entity_not_found", "{reply}");
     assert_eq!(data["argument"], "structural_constraints", "{reply}");
-    assert_eq!(data["entity_id"], "inv_sesion", "{reply}");
+    assert_eq!(data["entity_id"], "SESION-01", "{reply}");
     assert_eq!(data["diagnostic"]["code"], "E003", "{reply}");
     assert_eq!(
-        data["diagnostic"]["suggestion"], "did you mean 'inv_session'?",
+        data["diagnostic"]["suggestion"], "did you mean 'SESSION-01'?",
         "{reply}"
     );
 }

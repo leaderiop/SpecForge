@@ -6,12 +6,30 @@ use crate::support::*;
 use serde_json::{Value, json};
 use specforge_test::prelude::*;
 
-/// A server over a project with one behavior, `login`, and the cargo-test collector.
+/// A server over a project with one requirement, `login`, and `@rust/test` with its real peers (a collector).
 fn served() -> Served {
     TestProject::new()
-        .enabling(&["@specforge/software", "@specforge/cargo-test"])
-        .file("app.spec", "behavior login \"Log in\" {\n}\n")
+        .enabling(&[
+            "@specforge/checks",
+            "@gsd/core",
+            "@code/core",
+            "@rust/cargo",
+            "@rust/source",
+            "@rust/test",
+        ])
+        .file(
+            "app.spec",
+            "requirement login \"Log in\" {\n  text \"Users MUST log in\"\n  category \"auth\"\n  tier v2\n}\n",
+        )
         .serve_components()
+}
+
+/// A server over `@test/ext`'s testable `behavior login`: no surviving builtin declares a testable kind, and
+/// coverage rows are testable entities.
+fn served_testable() -> Served {
+    TestProject::new()
+        .file("app.spec", "behavior login \"Log in\" {\n}\n")
+        .serve(&[TestExtension::software()])
 }
 
 /// The refused tool call's error: its code, the argument it names, and its diagnostic's code (`None`: not asserted).
@@ -87,7 +105,7 @@ fn init_reads_a_comma_string_as_add_extension_does() {
     let reply = call_tool(
         &mut server,
         "specforge.init",
-        json!({"path": "created", "extensions": ["@specforge/product,@specforge/governance"]}),
+        json!({"path": "created", "extensions": ["@gsd/core,@specforge/checks"]}),
     );
     assert_refused(&reply, "extensions", Some("E054"));
     assert!(!root.join("created").exists());
@@ -98,7 +116,7 @@ fn add_extension_reads_a_comma_string_as_one_specifier() {
     let reply = call_tool(
         &mut served(),
         "specforge.add_extension",
-        json!({"specifiers": ["@specforge/product,@specforge/governance"]}),
+        json!({"specifiers": ["@gsd/core,@specforge/checks"]}),
     );
     assert_refused(&reply, "specifiers", Some("E054"));
 }
@@ -122,7 +140,7 @@ fn coverage_refuses_an_entity_the_graph_lacks_on_entity_id() {
 
 #[test]
 fn coverage_kind_reports_i020_and_narrows_an_entity_id() {
-    let mut served = served();
+    let mut served = served_testable();
     let reply = call_tool(
         &mut served,
         "specforge.coverage",
@@ -141,7 +159,7 @@ fn coverage_kind_reports_i020_and_narrows_an_entity_id() {
     let reply = call_tool(
         &mut served,
         "specforge.coverage",
-        json!({"entity_id": "login", "kind": "type"}),
+        json!({"entity_id": "login", "kind": "invariant"}),
     );
     assert_eq!(
         reply["result"]["structuredContent"]["entities"],

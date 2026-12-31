@@ -29,6 +29,7 @@ fn request<'a>(route: &'a str, subject: &'a str, max_tokens: Option<usize>) -> C
         subject,
         max_tokens,
         format: Format::Context,
+        reader: Default::default(),
     }
 }
 

@@ -4,56 +4,35 @@ expression: run.stdout
 ---
 # Specification
 
-4 entities.
+3 entities.
 
-## behavior `add_item` — Add an item to the cart
+## requirement `CART-01` — An item enters the cart once
 
-`spec/cart.spec:12`
-
-**contract**
-
-> Adding a named item puts it in the cart once
+`spec/cart.spec:13`
 
 **Fields**
 
 | Field | Value |
 |---|---|
-| category | cart |
+| text | Adding a named item puts it in the cart once; an empty name is refused |
+| category | Cart |
+| tier | v1 |
+| proof | not_run *(computed)* |
+| status | pending *(computed)* |
 
-**Links**
+## requirement `INVARIANT-01` — An item is in the cart at most once
 
-| Field | Entity | Kind | Title |
-|---|---|---|---|
-| types | `cart` | type | Shopping cart |
-| invariants | `no_duplicate_items` | invariant | An item is in the cart at most once |
+`spec/cart.spec:7`
 
-**Verify**
+**Fields**
 
-| # | Kind | Obligation |
-|---|---|---|
-| 1 | unit | adds the item |
-| 2 | unit | rejects an empty name |
-| 3 | unit | rejects a duplicate item |
-
-## invariant `no_duplicate_items` — An item is in the cart at most once
-
-`spec/cart.spec:22`
-
-**guarantee**
-
-> every item name appears at most once in cart.items
-
-**Referenced by**
-
-| Field | Entity | Kind | Title |
-|---|---|---|---|
-| invariants | `add_item` | behavior | Add an item to the cart |
-
-**Verify**
-
-| # | Kind | Obligation |
-|---|---|---|
-| 1 | property | a second add of the same item fails |
+| Field | Value |
+|---|---|
+| text | Adding a name already in the cart is refused: every item name is in the cart at most once |
+| category | Invariant |
+| tier | v1 |
+| proof | not_run *(computed)* |
+| status | pending *(computed)* |
 
 ## spec `shop` — shop
 
@@ -64,25 +43,3 @@ expression: run.stdout
 | Field | Value |
 |---|---|
 | version | 0.1.0 |
-
-## type `cart` — Shopping cart
-
-`spec/cart.spec:7`
-
-**Fields**
-
-| Field | Value |
-|---|---|
-| items | string[] |
-
-**Referenced by**
-
-| Field | Entity | Kind | Title |
-|---|---|---|---|
-| types | `add_item` | behavior | Add an item to the cart |
-
-**Verify**
-
-| # | Kind | Obligation |
-|---|---|---|
-| 1 | unit | starts empty |

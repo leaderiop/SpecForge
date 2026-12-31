@@ -1,8 +1,8 @@
 ---
 source: crates/surfaces/cli/tests/check_surfaces.rs
-expression: "normalized(&doc, dir.path())"
+expression: "normalized(&doc, dir.root())"
 ---
 {
   "exit": 0,
-  "stderr": "0 errors, 0 warnings, 0 infos\n"
+  "stderr": "info[I204]: not in a git repository: nothing is judged against history\n0 errors, 0 warnings, 1 info\n  I204 (1)\n\nhint: run `specforge explain <code>` for details on any diagnostic code\n"
 }

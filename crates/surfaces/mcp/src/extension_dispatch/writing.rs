@@ -4,10 +4,14 @@
 
 use serde::Serialize;
 use serde_json::Value;
+use specforge_common::remedy::{Held, Reply};
 use specforge_common::shape::Shape;
+use specforge_common::written_json::Json;
 use specforge_ops::authoring::apply::{CommandRun, PlanOutcome, Surface, execute};
 use specforge_ops::authoring::edit::EditDocument;
-use specforge_ops::extension::command::{CommandFormat, ExtensionCommand, RunError};
+use specforge_ops::extension::command::{
+    CommandFormat, DRY_RUN_PROPERTY as DRY_RUN, ExtensionCommand, RunError,
+};
 use specforge_ops::host::Host;
 use specforge_ops::{Writes, Wrote};
 
@@ -18,14 +22,12 @@ use crate::surface_table::ToolEntry;
 use crate::target::{Call, ProjectRef};
 use crate::tool::{ErrorCode, McpError, ToolOutcome};
 
-/// The `dry_run` argument a writing command's tool takes beside the command's own.
-pub(crate) const DRY_RUN: &str = "dry_run";
-
 /// What a writing command's tool answers beside `files_written`.
 #[derive(Debug, Serialize, Shape)]
 pub(crate) struct CommandReply {
-    /// The command's stdout: JSON when it printed JSON, else its text.
-    output: Value,
+    /// The command's stdout: JSON when it printed JSON, else its text; prose to a model but what the project holds
+    /// (D-29(4)).
+    output: Reply,
     /// The plan the command answered, as `specforge.edit` reports an edit; absent when it answered none.
     #[serde(skip_serializing_if = "Option::is_none")]
     plan: Option<EditDocument>,
@@ -108,10 +110,16 @@ fn attempt(
         exit_code: run.output.exit_code,
         duration_ms: elapsed_ms(started),
     };
-    (replied(command, run, dry_run), Some(event))
+    let held = crate::held(&project.view());
+    (replied(command, run, dry_run, &held), Some(event))
 }
 
-fn replied(command: &ExtensionCommand, run: CommandRun, dry_run: bool) -> Mutation<CommandReply> {
+fn replied(
+    command: &ExtensionCommand,
+    run: CommandRun,
+    dry_run: bool,
+    held: &Held<'_>,
+) -> Mutation<CommandReply> {
     let CommandRun {
         output,
         plan,
@@ -121,7 +129,7 @@ fn replied(command: &ExtensionCommand, run: CommandRun, dry_run: bool) -> Mutati
     if output.exit_code != 0 {
         return Err(Failed::from(failed_run(command, output)));
     }
-    let printed = serde_json::from_str(&output.stdout).unwrap_or(Value::String(output.stdout));
+    let printed = held.reply(Json::read(&output.stdout).unwrap_or(Json::String(output.stdout)));
     match plan {
         None => Ok(Mutated::new(
             CommandReply {

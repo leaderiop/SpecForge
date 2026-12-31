@@ -5,50 +5,97 @@
 //! error the edit adds is context, since an agent in the middle of an edit is often briefly wrong.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use serde_json::Value;
+use specforge_common::remedy::printable_lines;
 use specforge_common::{Diagnostic, Severity, codes};
-use specforge_protocol_types::{Decision, HookEvent};
+use specforge_protocol_types::{Decision, HookEvent, OnFailure};
 
-use super::{Outcome, facts, filter::Filter, patch};
+use super::{Outcome, facts, facts::Place, filter::Filter, patch};
 use crate::authoring::apply::hand;
-use crate::host::render::{SPEC_GUARD_PATHS, SPEC_GUARD_TOOLS, spec_root_spelled};
-use crate::host::{HookAnswer, HostHookEvent};
+use crate::containment::Containment;
+use crate::host::render::{SPEC_GUARD, SPEC_GUARD_PATHS, SPEC_GUARD_TOOLS};
+use crate::host::{HookAnswer, HostHookEvent, ToolUse};
 use crate::view::ProjectView;
 
 /// `old` replaced by `new` in `text`: once, or everywhere with `all`; `None` where the host refuses the edit itself
-/// (no match, or several without `all`).
+/// (no match, or several without `all`). An empty `old` is the whole text of a file that has none, as Claude Code makes
+/// a file by an edit; an `old` that is not there is looked for with typographic quotes read as the plain ones, as it does.
 fn replaced(text: &str, old: &str, new: &str, all: bool) -> Option<String> {
-    let found = if old.is_empty() {
-        0
-    } else {
-        text.matches(old).count()
+    if old.is_empty() {
+        return text.is_empty().then(|| new.to_string());
+    }
+    let plain = |text: &str| text.chars().map(patch::plain_mark).collect::<String>();
+    let old = match text.contains(old) {
+        true => old.to_string(),
+        false => {
+            // One character for one, so the place found in the plain text is the place in the file's.
+            let (read, wanted) = (plain(text), plain(old));
+            let at = read[..read.find(&wanted)?].chars().count();
+            text.chars().skip(at).take(old.chars().count()).collect()
+        }
     };
-    (found == 1 || (found > 1 && all)).then(|| text.replace(old, new))
+    let found = text.matches(&old).count();
+    (found == 1 || all).then(|| text.replace(&old, new))
 }
 
-/// The text of the file after the tool's write, given the `current` text (none: the file is not there).
-fn after_text(input: &Value, current: Option<&str>) -> Option<String> {
+/// Each text the file may hold after the tool's write, given the `current` one (none: the file is not there): one for
+/// each form the input has (a list of edits, an edit, a whole text), since which one the host reads is the host's to say.
+fn after_texts(input: &Value, current: Option<&str>) -> Vec<String> {
+    let current = current.unwrap_or_default();
     let edit = |text: &str, e: &Value| {
         replaced(
             text,
             e["old_string"].as_str()?,
             e["new_string"].as_str()?,
-            e["replace_all"].as_bool().unwrap_or(false),
+            e["replace_all"] == true || e["replace_all"] == "true",
         )
     };
-    if let Some(edits) = input["edits"].as_array() {
-        return edits
-            .iter()
-            .try_fold(current?.to_string(), |text, e| edit(&text, e));
-    }
-    if input.get("old_string").is_some() {
-        return edit(current?, input);
-    }
-    ["content", "contents", "text"]
+    let edits = input["edits"]
+        .as_array()
+        .and_then(|edits| (edits.iter()).try_fold(current.to_string(), |text, e| edit(&text, e)));
+    let whole = ["content", "contents", "text"].map(|key| input[key].as_str().map(str::to_string));
+    edits
+        .into_iter()
+        .chain(edit(current, input))
+        .chain(whole.into_iter().flatten())
+        .collect()
+}
+
+/// What the tool's call may leave of the spec files `key` gives a name, one for each way its input is read: what its
+/// patch leaves, and what a write or an edit of the files it names does. A read that leaves nothing is the host's to
+/// refuse.
+fn left(
+    tool: &ToolUse,
+    key: impl Fn(&str) -> Option<String>,
+    read: impl Fn(&str) -> Option<String>,
+) -> Vec<patch::Left> {
+    let wanted = |key: &str| key.ends_with(".spec");
+    let mut left: Vec<patch::Left> = patch::texts_of(tool)
+        .into_iter()
+        .flat_map(patch::readings)
+        .filter_map(|changes| patch::after(&changes, &key, wanted, &read))
+        .collect();
+    for at in facts::named(&tool.input)
         .iter()
-        .find_map(|key| input[*key].as_str())
-        .map(str::to_string)
+        .filter_map(|name| key(name))
+    {
+        if wanted(&at) {
+            let texts = match tool.name.as_str() {
+                // Cursor's tool, whose input is a path alone: what a patch's `*** Delete File:` leaves.
+                "Delete" => vec![String::new()],
+                _ => after_texts(&tool.input, read(&at).as_deref()),
+            };
+            left.extend(texts.into_iter().map(|text| patch::Left {
+                texts: BTreeMap::from([(at.clone(), text)]),
+                ..patch::Left::default()
+            }));
+        }
+    }
+    left.retain(|left| *left != patch::Left::default());
+    left.dedup();
+    left
 }
 
 /// The errors `after` reports that `before` did not, by code and message.
@@ -65,65 +112,94 @@ fn added(before: &[Diagnostic], after: &[Diagnostic]) -> Vec<Diagnostic> {
         .collect()
 }
 
-pub(super) fn run(view: &ProjectView<'_>, event: &HostHookEvent) -> Outcome {
+/// Its answer to `event`. A project that cannot say what it declares (`unsaid`: why) cannot say which values are
+/// computed or a person's, so a write of any spec file is denied (D-35(3)).
+pub(super) fn run(view: &ProjectView<'_>, event: &HostHookEvent, unsaid: Option<&str>) -> Outcome {
     let root = view.env().root();
-    let cwd = event
-        .cwd
-        .as_deref()
-        .map_or_else(|| root.to_path_buf(), Into::into);
-    let filter = Filter {
-        event: HookEvent::PreTool,
-        tools: SPEC_GUARD_TOOLS.iter().map(|t| (*t).to_string()).collect(),
-        paths: vec![spec_root_spelled(view, SPEC_GUARD_PATHS)],
-    };
-    let Some(tool) = event
-        .tool
-        .as_ref()
-        .filter(|_| filter.matches(event, root, &cwd))
-    else {
+    let place = Place::of(event, root);
+    let filter = Filter::new(
+        HookEvent::PreTool,
+        SPEC_GUARD_TOOLS.iter().map(|t| (*t).to_string()).collect(),
+        &[SPEC_GUARD_PATHS.to_string()],
+        root,
+        unsaid.is_none().then(|| view.env().spec_root()),
+    );
+    let Some(tool) = event.tool.as_ref().filter(|_| filter.matches(event, root)) else {
         return Outcome::default();
     };
-    let read = |key: &str| {
-        view.containment()
-            .resolve(&root.join(key))
-            .ok()
-            .and_then(|held| held.read_if_there().ok().flatten())
-            .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
-    };
-    let spec_file = |key: &str| key.ends_with(".spec");
-    // The files the tool leaves, by project path. An edit that does not apply is the host's to refuse.
-    let texts: BTreeMap<String, String> = if let Some(patch) = patch::text_of(&tool.input) {
-        let inside = |name: &str| facts::relative_to(root, &cwd, name).filter(|key| spec_file(key));
-        let Some(texts) = patch::after(
-            patch,
-            |name| inside(name).and_then(|key| read(&key)),
-            |name| inside(name).is_some(),
-        ) else {
-            return Outcome::default();
-        };
-        texts
-            .into_iter()
-            .filter_map(|(name, text)| Some((inside(&name)?, text)))
-            .collect()
-    } else {
-        let Some(key) = facts::path_names(&tool.input)
-            .iter()
-            .find_map(|name| facts::relative_to(root, &cwd, name))
-        else {
-            return Outcome::default();
-        };
-        let Some(text) = after_text(&tool.input, read(&key).as_deref()) else {
-            return Outcome::default();
-        };
-        BTreeMap::from([(key, text)])
-    };
-    if texts.is_empty() {
-        return Outcome::default();
+    if let Some(why) = unsaid {
+        return super::unsaid::held(root, SPEC_GUARD, OnFailure::Deny, event, why);
     }
-    let before = view.project();
-    let after = before.edited(&texts);
-    let mut denied: Vec<String> = Vec::new();
-    let new = added(&before.checked_diagnostics(), &after.checked_diagnostics());
+    // A file is named by where it is, so a worktree's and the main checkout's stay two (D-37(5)). No root of the project
+    // holds the worktree's.
+    let own = place.worktree.map(Containment::within);
+    let named = |name: &str| {
+        let (base, key) = place.inside(name)?;
+        Some(base.join(key).to_string_lossy().into_owned())
+    };
+    let read = |at: &str| {
+        let (base, _) = place.inside(at)?;
+        let held = (own.as_ref().filter(|_| place.worktree == Some(base)))
+            .unwrap_or_else(|| view.containment());
+        let bytes = held.resolve(Path::new(at)).ok()?.read_if_there().ok()??;
+        Some(String::from_utf8_lossy(&bytes).into_owned())
+    };
+    let mut answer = HookAnswer::default();
+    for left in left(tool, named, read) {
+        for base in place.worktree.into_iter().chain([root]) {
+            let key = |at: &String| {
+                let (of, key) = place.inside(at)?;
+                (of == base).then_some(key)
+            };
+            let here = patch::Left {
+                texts: (left.texts.iter())
+                    .filter_map(|(at, text)| Some((key(at)?, text.clone())))
+                    .collect(),
+                unread: left.unread.iter().filter_map(key).collect(),
+            };
+            if here == patch::Left::default() {
+                continue;
+            }
+            // What the write changes in a worktree is judged from the worktree's own text of the files it names.
+            let before = (place.worktree == Some(base)).then(|| {
+                let now =
+                    |(at, _): (&String, &String)| Some((key(at)?, read(at).unwrap_or_default()));
+                view.project()
+                    .edited(&left.texts.iter().filter_map(now).collect())
+            });
+            let judged = match &before {
+                Some(before) => judged(&ProjectView::of(before), &tool.name, &here),
+                None => judged(view, &tool.name, &here),
+            };
+            if judged.decision.is_some() {
+                return Outcome {
+                    answer: judged,
+                    ..Outcome::default()
+                };
+            }
+            answer.context = answer.context.or(judged.context);
+        }
+    }
+    Outcome {
+        answer,
+        ..Outcome::default()
+    }
+}
+
+/// The answer to a call of the tool named `tool` that leaves the spec files of the project `view` reads as `left`.
+fn judged(view: &ProjectView<'_>, tool: &str, left: &patch::Left) -> HookAnswer {
+    let after = view.project().edited(&left.texts);
+    let mut denied: Vec<String> = (left.unread.iter())
+        .map(|at| {
+            format!(
+                "{at} would hold the text of a file outside the project, which is not read; write its text instead"
+            )
+        })
+        .collect();
+    let new = added(
+        &view.project().checked_diagnostics(),
+        &after.checked_diagnostics(),
+    );
     for d in new
         .iter()
         .filter(|d| d.code == codes::E082.id() || d.code == codes::E083.id())
@@ -147,23 +223,25 @@ pub(super) fn run(view: &ProjectView<'_>, event: &HostHookEvent) -> Outcome {
             .map(|d| format!("{} {}", d.code, d.message))
             .collect();
         if !others.is_empty() {
-            answer.context = Some(format!(
-                "this write leaves {} error(s) in the project: {}",
-                others.len(),
-                others.join("; ")
-            ));
+            answer.context = Some(
+                printable_lines(&format!(
+                    "this write leaves {} error(s) in the project: {}",
+                    others.len(),
+                    others.join("; ")
+                ))
+                .into(),
+            );
         }
     } else {
         answer.decision = Some(Decision::Deny);
-        answer.reason = Some(format!(
-            "the {} tool may not write this: {}",
-            tool.name,
-            denied.join("; ")
-        ));
+        // It names the host's tool as the event gives it: through the display door.
+        answer.reason = Some(
+            printable_lines(&format!(
+                "the {tool} tool may not write this: {}",
+                denied.join("; ")
+            ))
+            .into(),
+        );
     }
-    Outcome {
-        answer,
-        called: false,
-        ..Outcome::default()
-    }
+    answer
 }

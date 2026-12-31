@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/workflows/execute-phase/steps/sequential-root-pin.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/workflows/execute-phase/steps/sequential-root-pin.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 # Sequential root pin (#4254)
 
 Apply response_language to all user-facing prose — narration between tool calls, status
@@ -34,3 +34,10 @@ tree — plans in the same wave that retained worktree isolation can still run i
 alongside the sequential ones, but two non-worktree plans in the same wave must serialize.
 Every plan runs on the main working tree (`@gsd/core` has no worktree isolation), so all plans
 in the wave serialize regardless of the `PARALLELIZATION` setting.
+
+## TDD gate split (#4696)
+
+Before each plan's dispatch, after its TDD-applicability resolution, run Part 1 of
+`gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md` (upstream decides in step 2.5,
+which `@gsd/core` does not have). A plan it decides as `TDD_GATE_SPLIT=true` has its single
+`Agent()` call replaced by the two foreground dispatches of Part 2 of that file; follow that part now.

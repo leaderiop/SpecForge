@@ -1,5 +1,5 @@
 //! ADR 0370 D1: every authored field of `@gsd/core` (a field whose `writer` is absent or `human`) names, in
-//! `spec/provenance.md`, the gsd-core 1.19.0 line it mirrors or the SpecForge capability that reads it. The table is
+//! `spec/provenance.md`, the gsd-core 1.24.0 line it mirrors or the SpecForge capability that reads it. The table is
 //! read through gsd-kit's Markdown reader; an upstream line is read from the vendored snapshot.
 
 #[allow(
@@ -107,7 +107,7 @@ fn declared() -> Declared {
 
 /// The vendored gsd-core release the upstream rows cite.
 fn upstream() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../parity/upstream/v1.19.0")
+    PathBuf::from(gsd_kit::snapshot!())
 }
 
 /// Why a capability does not name something the declaration declares, or `None` when it does.

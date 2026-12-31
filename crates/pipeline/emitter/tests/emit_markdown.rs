@@ -142,13 +142,16 @@ fn links_name_kind_and_title_outside_the_selection() {
 
 #[specforge_test(requirement = "FEATURE-112")]
 fn a_reference_that_does_not_resolve_is_listed() {
-    let project = specforge_project::testing::TestProject::new()
+    use specforge_project::testing::{GSD_EXTENSION, TestProject, gsd_history_runtime};
+    // The in-process `@test/gsd`: `phase` has a reference `milestone` and a string `goal`.
+    let project = TestProject::new()
         .config(|c| c["spec_root"] = "spec".into())
         .file(
             "spec/main.spec",
-            "behavior a \"A\" {\n  category command\n  invariants [ghost]\n}\n",
+            "phase a \"A\" {\n  goal command\n  milestone ghost\n}\n",
         )
-        .enabling(&["@specforge/software"]);
+        .enabling(&[GSD_EXTENSION])
+        .serving(gsd_history_runtime(serde_json::json!([])));
     let ctx = project.compile();
     let registries = ctx.environment().registries();
     let doc = markdown(
@@ -159,11 +162,11 @@ fn a_reference_that_does_not_resolve_is_listed() {
         },
     );
     assert!(
-        doc.contains("| invariants | `ghost` | — | *unresolved* |"),
+        doc.contains("| milestone | `ghost` | — | *unresolved* |"),
         "{doc}"
     );
-    assert!(!doc.contains("| invariants | ghost |"), "{doc}");
-    assert!(doc.contains("| category | command |"), "{doc}");
+    assert!(!doc.contains("| milestone | ghost |"), "{doc}");
+    assert!(doc.contains("| goal | command |"), "{doc}");
 }
 
 #[specforge_test(requirement = "FEATURE-112")]

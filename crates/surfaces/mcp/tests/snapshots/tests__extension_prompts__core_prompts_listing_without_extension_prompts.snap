@@ -33,7 +33,7 @@ expression: "listed[\"result\"]"
           "required": false
         }
       ],
-      "description": "Analyze coverage gaps for an entity or the whole graph",
+      "description": "Entities that count and that nothing proves, around an entity or in the whole graph",
       "name": "specforge://prompts/review"
     },
     {
@@ -76,7 +76,7 @@ expression: "listed[\"result\"]"
     {
       "arguments": [
         {
-          "description": "Scope: omit for every kind's guide (or 'overview'), 'kind:{name}' for one kind's guide, 'file:{path}' for what a source file already has, 'plan' for the inference plan, 'workflow' for the step-by-step protocol",
+          "description": "Scope: omit for the guides of the kinds an agent infers (or 'overview'), 'kind:{name}' for one kind's guide, 'file:{path}' for what a source file already has, 'plan' for the inference plan, 'workflow' for the step-by-step protocol",
           "name": "scope",
           "required": false
         },

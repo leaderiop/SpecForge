@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde::Serialize;
-use specforge_common::{ProjectRoot, codes};
+use specforge_common::{ProjectRoot, codes, slashed};
 use specforge_effects::contained::temp_root;
 use specforge_effects::grant::one_line;
 use specforge_effects::{
@@ -37,6 +37,8 @@ pub struct Verbs {
     root: ProjectRoot,
     /// The current directory, links resolved: a typed path is read from it, and an answer's path printed from it.
     cwd: PathBuf,
+    /// The `--in` that made it that ([`Self::typed_with_in`]).
+    within: Option<String>,
     ports: Ports,
     grant: Arc<Grant>,
     roots: Roots,
@@ -143,6 +145,7 @@ impl Verbs {
         Verbs {
             root: root.clone(),
             cwd: RealFs::landing(cwd),
+            within: None,
             ports: ports.clone(),
             grant,
             roots,
@@ -151,6 +154,12 @@ impl Verbs {
             landed,
             temp,
         }
+    }
+
+    /// These verbs, whose current directory `--in <dir>` named: a command a refusal suggests is run where that was typed.
+    pub fn typed_with_in(mut self, dir: Option<String>) -> Self {
+        self.within = dir;
+        self
     }
 
     /// These verbs with the `temp` root made (owner only) and reachable, and where it lies, links resolved: `Err` when
@@ -479,11 +488,6 @@ pub struct Located {
     pub rel: String,
     /// Where it lands, links resolved.
     pub at: PathBuf,
-}
-
-/// `path` with `/` between its components.
-fn slashed(path: &Path) -> String {
-    path.to_string_lossy().replace('\\', "/")
 }
 
 /// A refusal of an fs answer of `class` for the path `shown`.

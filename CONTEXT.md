@@ -489,7 +489,7 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   applies each update's files to its own, and is then exactly the build of the same files at once; with
   verification on (every debug build) each update is checked against that (ADR 0032).
 - **Cycle**: a set of entities (or files) that reach one another through references (or imports), with one closed
-  walk through all of them, from the smallest id. W061, W113, E041, E042 and the cycle rules each read the one answer
+  walk through all of them, from the smallest id. W061, W113 and the cycle rules each read the one answer
   (`specforge_cycles::cycles`, ADR 0196); which entity the walk starts from never depends on the written order.
 - **Dependency**: an edge `a -> b` says `a` depends on `b`, whatever its label: a written, single or derived
   reference (ADR 0204). Entities on one cycle of dependencies depend on one another and are done together;
@@ -514,7 +514,7 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
 - **Committed blob**: a wasm component the repository commits, at `<crate>/wasm/<artifact>` with the `inputs.json` its
   build recorded: a builtin (`extensions/<dir>` or `extensions/<family>/<pack>`, embedded in the host), a test fixture
   (`fixtures/<name>`) or an example project's own extension (`examples/<name>/extension`). Keyed by its full name
-  (`CommittedBlob::key`: `specforge_product`, `code_core`, `sdk_greet`) for its snapshots and by its crate dir for its
+  (`CommittedBlob::key`: `specforge_checks`, `code_core`, `sdk_greet`) for its snapshots and by its crate dir for its
   build stage (ADR 0328 D4). Listed
   once, `specforge_component::committed::COMMITTED`; git tracks exactly that list. An SDK blob answers the host's
   protocol and its wire answers are pinned; a bridge blob (the runtime's own test component) is written without the
@@ -693,11 +693,12 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   else its writers'), and the edge type each field writes (`EdgeRegistry::written_by`). A field writing a declared
   edge type outside its declared ends is W021 and writes none. A graph edge's label is the field that wrote it; its
   edge type is read from the field, once, in the entity snapshot. Rules count by it (an outgoing rule, the linked fields of it, ADR 0232), the schema prints its ends,
-  trace names it (ADR 0060).
+  trace names it (ADR 0060). Only a field its kind declares writes an edge: an undeclared one (W020, E079) writes
+  none (ADR 0093 D11).
 - **Owning field**: the one reference field that writes a relation's edges, declared by an extension (ADR 0150).
   A relation is written there and nowhere else; its other side is derived.
 - **Other side** (of a relation): what the target entity reads the relation as: its incoming edges, which `query`
-  and `trace` (upstream) show. Never a field; an `inverse_of` may name it, on its own kind or on each kind of a union. Writing it is E079. A typed edit naming it is refused `other_side`, naming the owning field (ADR 0157).
+  and `trace` (upstream) show. Never a field; an `inverse_of` may name it, on its own kind or on each kind of a union. Writing it is E079 and links nothing (ADR 0093 D11). A typed edit naming it is refused `other_side`, naming the owning field (ADR 0157).
 - **Entity enhancement**: fields and verify kinds one extension declares on an entity kind another extension declares
   (`c.enhance(kind, ..)`). Its fields are the declaring extension's: trace treats them as opt-in for the kind, and
   the model and schema name their extension. The kind stays its declarer's. An enhancement of a kind no loaded
@@ -758,8 +759,8 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   - what exempts it, if anything (a union body, an exempting flag, a kind that accepts no `verify`).
 
   The registry checks and the rules read the records (`specforge_registry::entity::EntityRecord`).
-  The pass input and a custom validator's context are adapters over it; the coverage rule reads the pass
-  input's entities (`specforge_coverage::Entity::from`), on the host as in every extension pass.
+  The pass input and a custom validator's context are adapters over it; a pass entity's `testable` and
+  `owes_none` are written from the record's standing (ADR 0269).
   Never read a graph node to answer what an entity says or owes.
 - **Field text**: the one string a field value is to a rule, a custom validator, a compiler pass
   and every read view that asks what a field says (search, the headline; ADR 0019, ADR 0228): scalars as written; lists of strings or references and mixed lists joined by `", "`;
@@ -813,7 +814,8 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   it (ADR 0279). A builtin closes a field (a field vocabulary) only when every word fits any domain.
 - **Field form**: a field's declared type with an enum's values, its target kind, read once
   (`specforge_graph::FieldForm`, from `FieldRegistryEntry::form`; `FieldForms::reading(kind, field)` is a
-  `Declared` form, a `Member` of an open-fields kind or `Undeclared`, and `Reading::references` is the one rule
+  `Declared` form, a `Member` of an open-fields kind, `Unrecognized` (a loaded kind's undeclared field, which
+  references nothing, ADR 0093 D11) or `Undeclared` (a kind no extension registers), and `Reading::references` is the one rule
   for what a written value references, ADR 0093): which
   stored values the field takes (E061 reads it), how the graph build stores a
   written value (coercion), and the JSON Schema of the written value (the
@@ -854,9 +856,9 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   - how many obligations it declares.
 
   It **declares** obligations when it has at least one (`Standing::declares_obligations`). It **owes** obligations when a rule applies and nothing exempts it. It **counts** toward coverage
-  when testable and owing or declaring, and is **exempt** when testable and neither (its **Coverage status** says so): the coverage
-  rule's one counting rule (`specforge_coverage::Counting`), read with the standing's facts
-  (`Standing::counting`). W004, stats, plan validation and the verify-stub fix read it, and every pass, through `specforge_coverage::Entity::from` (ADR 0269). The pass
+  when testable and owing or declaring (`Standing::counts`), and is **exempt** when testable and neither (its
+  **Coverage status** says so; ADR 0394 D5). Stats, plan validation and the verify-stub fix read the standing,
+  and every pass reads the same facts from its pass entity (ADR 0269). The pass
   input's `owes_none` is not this word: it says the entity owes none, and such an entity still counts
   when it declares obligations.
 - **Opening a registry**: what an operation does once before it asks a registry anything it will ask: the adapter
@@ -883,7 +885,7 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
 - **Registry credential**: the token a request to one registry carries, kept per registry root in
   `~/.specforge/credentials.json`, never in `specforge.json`: a secret `specforge login --token` stored (a 0600 file under
   `~/.specforge/secrets/`), or a reference to an environment variable (`--token-env`) or a file
-  (`--token-file`), resolved before any request (`CredentialStore::credential`; R010, R011, and R-AUTH-021 for a lost secret); its expiry, when kept, is RFC 3339 (ADR 0265). The client sends it only to the registry root it was kept for (ADR 0178). A `credentials.json` that cannot be read is R012 for every reader: login and logout refuse and leave it, doctor counts it unusable, update and search refuse it once, when they open their registry (ADR 0045 as amended). Every read carries
+  (`--token-file`), resolved before any request (`CredentialStore::credential`; R010, R011, and R-AUTH-021 for a lost secret); its expiry, when kept, is RFC 3339 (ADR 0265). The client sends it only to the registry root it was kept for (ADR 0178). The file carries the format marker `"format_version": 2`, which only the current binary writes; a store without it (an older binary's) or with another value, or with a key the current binary would not write back unchanged, is refused whole and quotes none of its text, and a store written by hand carries the marker too (ADR 0178 as amended). A `credentials.json` that cannot be read is R012 for every reader: login and logout refuse and leave it, doctor counts it unusable, update and search refuse it once, when they open their registry (ADR 0045 as amended). Every read carries
   it; a publish takes `SPECFORGE_REGISTRY_TOKEN` first (ADR 0045 as amended).
 - **User's registry files**: the directory `specforge_ops_registry::User` reads and writes: `credentials.json` (keyed by
   registry root), `secrets/`, `signing-key.json` and `known-keys.json`, each written by **private replace**. `User::current()` is `~/.specforge`,
@@ -1043,7 +1045,7 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   model and outline diagrams, the versioned schema, inspect, query, list and search (the entities a
   selection over the view returns, `specforge_ops::read::query`), the exploration and the review
   (`specforge_ops::read::{explore, review}`), the entities a trace's chains reach (`specforge_ops::read::trace::affected`, the trace prompt's
-  affected and unverified entities), the plan check (`specforge_ops::read::plan::check`), the anchors of a source file and of an entity
+  affected entities and those owing proof), the plan check (`specforge_ops::read::plan::check`), the anchors of a source file and of an entity
   (`specforge_ops::read::navigate::{anchors_of_file, anchors_of_entity}`, ADR 0349), and the inference guide and plan
   (`specforge_ops::read::infer::{guide, kind_guide, inference_plan}`), and the route trace (`specforge_ops::read::trace::route`, a
   **Thread**, ADR 0330). Each returns a typed outcome; the CLI,
@@ -1102,13 +1104,15 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   (`specforge_ops::read::infer::KindGuide`): the kind's description and extension, every field the registry build
   registered on it (with, for an enum, its values and its default), the extension's `inference_guide` followed by the project's own guide for the kind
   (`inference.<kind>` in `specforge.json`, under **Project-specific:**), an example entity writing each field
-  the way its type is written, and the kind's entities. A project's guide is every declared kind's, its
-  global conventions (`inference.global`) and its spec directory. The infer prompt, `specforge infer-guide`
-  and the LSP's keyword completion render it.
+  the way its type is written, the kind's entities, and why no agent infers it, when none does: a record of the work
+  (`never_inferred`), a person's kind, or a collector's facts. A project's guide holds the guide of each declared
+  kind an agent infers (`KindRegistryEntry::not_inferred` is `None`), names the others with why, and holds its
+  global conventions (`inference.global`) and its spec directory. The infer prompt and `specforge infer-guide`
+  render it; the LSP's keyword completion reads every declared kind's but a collector's.
 - **Inference plan**: the infer prompt's plan (`specforge_ops::read::infer::inference_plan`): the inference
   progress, the unanalyzed and stale files paged from a cursor, the target spec directory (the spec root by
-  default) and the kind priorities: kinds with no entity first, each after the kinds its reference fields
-  target.
+  default) and the kind priorities, the kinds an agent infers: kinds with no entity first, each after the kinds its
+  reference fields target.
 - **Configured providers**: the `providers` `specforge.json` lists (scheme, alias, extension,
   settings), registered once per environment against the loaded declarations, each with its
   status (registered, extension not loaded, not a provider (its handshake does not say `providers`), scheme taken) and the W118/E057 the
@@ -1136,15 +1140,17 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   collector that recorded it. A status is `passed`, `failed` or `skipped`, the one vocabulary of the collect wire,
   the report and a pass's test results (`specforge_protocol_types::TestStatus`); any other is no collector's
   answer (E028) and no usable report (E045). The project view reads it once per compile and per content
-  (`specforge_project::coverage::RecordedCoverage`); the coverage rule reads it as the pass input's `TestResults`,
-  on the host as in every extension pass.
+  (`specforge_project::report::RecordedReport`). `analyze`, a pass that declares the `tests` input (as the pass
+  input's `TestResults`), a judged rule's `test(..)` input and an extension command's evidence read it; the host
+  proves nothing from it (ADR 0394 D5).
 - **Binary report**: what the `#[specforge_test]` attribute's exit handler writes for one test target:
   `<package>--<target>.json` in `$SPECFORGE_REPORT` when `specforge collect` sets it, else in
   `$SPECFORGE_TEST_REPORT_DIR` when the caller chose a directory, else in `specforge/` in the cargo target directory
   the binary was built into, never the working directory
   (`schema/specforge-binary-report.schema.json`). It lists the tests that ran, each with its entity, obligation text,
-  module path, duration and status, and `@specforge/cargo-test` reads it during collect. It scores nothing: which
-  obligations are proven is the coverage rule's, over the recorded test report (ADR 0068).
+  module path, duration and status, for a collector that declares it to read during collect (no surviving builtin
+  does: `@rust/test` reads nextest's JUnit report). It scores nothing: which
+  obligations are proven is an extension's to judge, over the recorded test report (ADR 0068, ADR 0394 D5).
 - **Stray test record**: a record of the recorded test report naming an entity the graph does not have
   (W097): `analyze` lists it apart from the passes with the closest id, never promotes it under strict,
   and it proves nothing (`specforge_ops::analysis::analyze::StrayRecord`).
@@ -1158,10 +1164,6 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   ended as completed or paused; at most one is active (`SessionStatus`). Its steps (start, mark a
   source file analyzed, end) are one management operation, `specforge_ops::read::infer::session`; MCP's
   `specforge.infer_session` is its adapter.
-- **Invariant**: a rule that must always hold (`guarantee`, graded by `risk`), declared by `@specforge/governance`
-  beside the decisions, constraints and failure modes that protect or threaten it; a behavior (software) enforces it,
-  an axiom or property (formal) relies on it, and W003 reports one nothing references. No builtin needs the software
-  extension to state one (ADR 0280).
 - **Inference sources**: the files inference covers: the files the item facts of the compiled graph locate
   (`specforge_ops::read::infer::ITEM_KIND`, each item's first place), under the inference manifest's source roots (the
   project root when none), keyed by the source path rule (root-relative, `/`-separated, no `..`), every recorded path
@@ -1183,31 +1185,24 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   ADR 0349). Inference gaps are the items that are not covered. An entity that only shares an item's name covers
   nothing.
 - **Obligation**: one `verify` statement on an entity, its own member beside its methods (ADR 0094), never a field. Every output writes it as one record, its kind (absent for a bare `verify "…"`) and its text (`specforge_graph::Obligation`); `specforge.edit` reads the same record (ADR 0273). **Proven** when a passing test names its
-  exact text, or a formal claim discharges it. Who owes obligations is the entity's standing. Where each is written is the parse's
+  exact text, or a formal claim discharges it: an extension's judgement, never the host's (ADR 0394 D5). Who owes obligations is the entity's standing. Where each is written is the parse's
   (`Entity::obligation_spans`), never the graph's; an entry named `verify` inside a block field is a field, not an
   obligation (ADR 0187, amended).
 - **Verify kind**: the word a `verify` statement names before its text (`verify unit "..."`). The ones a kind accepts are
-  its kind's (`KindRegistryEntry::allowed_verify_kinds`: declared, or an enhancement's; the testing extension's for
-  software and governance kinds); W009 reports another. The CLI's `--verify kind:text` takes the prefix as the kind
+  its kind's (`KindRegistryEntry::allowed_verify_kinds`: declared by the kind, or added by an extension that
+  enhances it). The CLI's `--verify kind:text` takes the prefix as the kind
   only when it is one of them, and names the obligation an entity already writes in either reading (ADR 0237).
-- **Declared**: an entity that declares at least one obligation (ADR 0004 D2-c): stats' `declared_count`, the
-  coverage summary's `testable_declared`. It says nothing of proof; an invariant tally's `without_obligations` counts
+- **Declared**: an entity that declares at least one obligation (ADR 0004 D2-c): stats' `declared_count`. It says nothing of proof; an invariant tally's `without_obligations` counts
   those that declare none.
-- **Unverified**: an entity that counts toward coverage and is not proven
-  (its standing counts and its verdict is not proven; `ProjectCoverage::is_unverified`). Stats reports no "verified" count; its proof figure is `proof_pct`; the coverage summary names no count verified.
-- **Delivery evidence**: what the recorded test report proves of a feature, beside the `status`
-  its author declares (a claim): the behaviors that implement it (name it in `features`), how many
-  the coverage rule counts proven, their obligations and failing tests. A feature is **proven** when
-  at least one behavior implements it and every one is proven. The host passes each entity's score
-  to an extension command (`CommandInput.evidence`: none, unreadable, or recorded;
-  computed by `specforge_ops::extension::command::run` from the project view's recorded report); `@specforge/product` aggregates it per feature
-  (`milestone-completion`'s `proven_count`) and its `delivery_evidence` pass reports a done feature
-  that is not proven (I071). Status stays the input of every status query (ADR 0039).
-- **Lifecycle consistency**: what the product kinds' statuses claim across entities, checked by
-  `@specforge/product`'s `lifecycle` pass with every compile: a completed milestone with a feature
-  neither done nor deprecated (W154), a done feature depending on an unfinished one (I063), a
-  milestone due before its dependency (I064), a shipped deliverable tracking an incomplete milestone
-  (I065). Its declarative rules check one entity at a time (ADR 0039).
+- **Owing proof**: an entity whose standing counts toward coverage (`Standing::counts`), whatever its tests say:
+  the trace prompt's `owing_entities` (`specforge_ops::read::trace::Affected::owing`), read from the standing alone
+  (ADR 0394 D5). Stats reports no "verified" count and no proof figure (ADR 0394 D5).
+- **Delivery evidence**: what the recorded test report says of the entities that count toward coverage, beside
+  the `status` an author declares (a claim). The host sends an extension command each counting entity's
+  obligations and failing tests only (`CommandInput.evidence`: none, unreadable, or recorded; computed by
+  `specforge_ops::extension::command::run` from the project view's recorded report). It judges no proof (ADR 0394
+  D5): the wire's `proven` is 0 until the protocol drops it, and proof is collected and judged in the extension.
+  Status stays the input of every status query (ADR 0039).
 - **Missing link**: an expected reference field, from the registries, that a traced entity writes no reference in
   and no edge of carries (`MissingLink`, ADR 0232). A reference that does not resolve is written: E003, never a
   missing link. The only gap a trace reports. Written, like a plan gap, as an `McpTraceGap` row
@@ -1232,15 +1227,11 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   edge to an entity that does not exist is neither: it is E003. Written as an `McpTraceGap`
   (`source_entity`, `target_entity`, `missing_link_type`, `gap_context`). A missing entry is a warning; an
   unresolved or misordered entry fails the plan.
-- **Verdict**: an entity's obligations, the proven ones, and the tests that bear on them. It gives
-  "proven" (the gate) and, for an entity that counts, the covered/partial/uncovered of its **Coverage status**
-  (`specforge_coverage::Verdict`).
-- **Coverage status**: an entity's coverage at a glance, one of `covered`, `partial`, `uncovered` (it counts; how its
-  verdict proves it), `exempt` (testable, owing and declaring none) or `not_testable` (its kind is not testable): the
-  coverage rule's `Counting::status`, asked through `Standing::status`. The coverage view, inspect, the hover and a
+- **Coverage status**: an entity's coverage at a glance, the standing's (`Standing::status`, ADR 0394 D5): the host
+  answers `not_testable` (its kind is not testable), `exempt` (testable, owing and declaring none) or `uncovered` (it
+  counts). `covered` and `partial` stay in the schema for collected proof the host never writes
+  (`specforge_common::coverage::Status`). The coverage view, inspect, the hover and a
   query with coverage write it (ADR 0216).
-- **Coverage item**: formal's word (W035, I008) for an entity that counts toward coverage, read from the pass entity as the
-  host sent it (ADR 0269); no kind is one by kind alone.
 - **Operation**: one user-level command (init, add, remove, …) as a typed request and outcome,
   independent of surface. What its request's values mean (a default, a value standing for another, arguments that
   exclude or need each other) is the operation's, read once in ops; a surface only spells the arguments (ADR 0101); an argument that names an entity, the request's subject or a filter, is refused by the operation when the graph lacks it, and a depth needs the entity it counts from; an argument a surface owns that picks which reader answers (the infer prompt's `scope`) refuses a value it does not know, never reading it as a default.
@@ -1373,18 +1364,16 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   the severity filter (what is shown, never the verdict)
   (`specforge_ops::analysis::check`). `specforge check` and MCP `specforge.validate` are its adapters; watch and
   the LSP report a compile's diagnostics without a policy (ADR 0018).
-- **Run verdict**: whether an operation that judges the project passed, failed, or could not judge it,
-  computed by the operation (`ok()`, or `verdict()` → `specforge_ops::RunVerdict` where it can be
-  unjudged): check (no error reported), analyze (no error finding, and with a minimum the coverage
-  gate met; unjudged when the gate has no figure), format (every target read and written, nothing
+- **Run verdict**: whether an operation that judges the project passed or failed, computed by the
+  operation (`ok()`): check (no error reported), analyze (no error finding), format (every target read and written, nothing
   left unformatted, every `specforge.json` it read used as written (no E069), and under `--check`
   nothing that would change), migrate (no file failed, the migration not refused, `specforge.json` used as
   written), doctor (no error-level finding: an error the environment reports, E013, a binary that
-  does not match the lock, an unreadable lock). The CLI exits 0, 1 or 2 by it (`specforge_cli::outcome::Exit`, the only value a core
+  does not match the lock, an unreadable lock). The CLI exits 0 or 1 by it (`specforge_cli::outcome::Exit`, the only value a core
   command ends with); MCP returns it as `ok`
   (`specforge.validate`: `_meta["specforge/check"].ok`) and keeps `isError` for refusals and failed runs
   (ADR 0004 D4-a, ADR 0170). A refusal (`OpError`) is not a verdict; a measuring command's (stats, analyze)
-  refusal exits 2. Not to be confused with an entity's coverage **Verdict** (ADR 0029).
+  refusal exits 2.
 - **Failed run**: a run of a writing operation that did not do all it was asked: a file it could not read,
   write or migrate (a migration's write failure is its project change's error, ADR 0171), or a change it undid (a
   rollback). Its outcome answers it (`format::Outcome::failed`,
@@ -1464,8 +1453,8 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   component runtime is the production adapter, and both keep one contract
   (`assert_runtime_contract`). MCP's tests serve every project from a temporary directory through
   it (`tests/support`): no test writes a registry, a graph or a diagnostic into a server (ADR 0025).
-  An extension's own command tests call its commands through it as well, from source
-  (`@specforge/product`'s `extensions/product/src/tests/`, with `ExtensionCalls::run_command`); the
+  An extension's own command tests can call its commands through it as well, from source
+  (`ExtensionCalls::run_command`); the
   component runtime tests a builtin only for what its vendored bytes prove: its declaration snapshots,
   that each command answers through it, and what a native test cannot hold it to (ADR 0013 D8).
 - **Target argument**: a name the call target reads from an MCP call beside the entry's own: `path`, for every
@@ -1726,7 +1715,7 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   and each touched block formatted, in its file's line break; the plan is refused with E080
   when the edited project reports an **added error** (ADR 0211), an error the project's **checked report** did not (its report with every check run, even after an update that skipped them: `CompiledProject::checked_diagnostics`, ADR 0167) (the **edited project** being compiled from what the project holds: the text of each source it read, the E025 of each it could not read, the planned texts; it reads no source, `CompiledProject::edited`, ADR 0158), and is written as one project change (ADR 0151). It is also refused (`undeclared_change`) when the edited graph changes what its edits do not declare (a **declared change**, ADR 0198). A block the edit would leave unreadable is refused `edit_unreadable`, the edit's defect; `block_unreadable` names a block unreadable before it (ADR 0248). Its report names the net change of the list: the entities and the files its planned change answers (ADR 0184, amended).
   A delete with `unlink_references` removes every reference the graph build would link, found by the graph's finder
-  in the planned texts (ADR 0163), and a `use` binding that imports it (ADR 0233); one written in a `defaults` block, an undeclared field or as a derived type name refuses it (`not_editable`, ADR 0156).
+  in the planned texts (ADR 0163), and a `use` binding that imports it (ADR 0233); one written in a `defaults` block, an undeclared field of a kind no loaded extension declares or as a derived type name refuses it (`not_editable`, ADR 0156); a loaded kind's undeclared field holds no reference, so it stays as written (ADR 0093 D11).
   A list value is taken by its field's type: a reference list's items split at commas however given, a string list's never (ADR 0157). The stub fixes are typed edits too (ADR 0161).
   A `field.entry` path names one entry of a block field the kind declares; `set` and `unset` take one, `link`, `unlink` and `create` refuse it (ADR 0151, amended).
   A union's members are not edited: every verb but retitle and delete refuses one (`not_editable`), before its field is read (ADR 0219).
@@ -1809,9 +1798,6 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   the declared command and read its report (`Run`), read the report it already wrote (`NoRun`, `--no-run`), or
   read only the files the request names (`Reports`, `--report`). Collect checks only what the mode reads: under
   `--report` the collector's declared report, capture and command are not looked at (ADR 0125 D7).
-- **Risk grading**: the coverage owner's policy for one kind: its entities' risk is tallied, and
-  one with no obligations is A002, an error at the grading's error level
-  (`specforge_coverage::RiskGrading`, supplied by `@specforge/testing`; ADR 0009).
 - **Computed value**: the value of a `computed` field, given by a compute pass and held beside the graph (`Computed`),
   never written to a file; written by hand it is E082 (ADR 0287). Shown by every surface, the graph a call receives included (ADR 0299).
 - **Harness value**: the value of a `harness` field, which only a command's plan sets; the **Harness ledger**
@@ -1854,6 +1840,9 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   template): the host writes it, `{report}` expanded and escaped for a quoted string, to
   `.specforge/reports/<collector>.<name>` before the run, and `{config}` in the argv names it. Its text is part of the
   approved scope: a changed template asks again (ADR 0348 D1–D3).
+- **Collector run**: the files one collector's run of its command is told and writes (`CollectorRun`: its report, its
+  config file, its kept output), named from its declaration by one function; the question and `grants` show them, a
+  stored approval holds them, and the run reads them from there (ADR 0348 D3).
 - **Install line**: what a collector says to run when its program is not found on PATH
   (`CollectorDescriptor.install`, `cargo install cargo-nextest --locked`), in the E045 or the skip reason (ADR 0348 D4).
 - **Binary id**: nextest's name of a test binary, the JUnit `<testsuite>` of its tests: `<package>` for the lib,
@@ -1963,18 +1952,6 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   with no row and a row with no hit both fail. The ledgers are `pending_tools.txt` (a program a block runs, ADR 0343
   D1), `planning_names.txt` (a GSD file named outside an upstream quote) and `markdown_writes.txt` (a line that tells
   an agent to write a GSD file) (ADR 0332 D8, D9).
-- **Absorb table**: `xtask/src/absorb/table.rs`: one fate per old kind (17: six convert, eleven are dropped whole,
-  each with its reason) and, for the six converting kinds, one row per field the old builtins register (and one per
-  converting kind that takes `verify`). Each row's homes are To (an authored `@gsd/core` field it is written to),
-  Computed (a field the new kind computes, compared after the write) or Dropped (with its reason). A run stops before
-  any write on a kind with no fate or a field with no row; no value waits and none is refused for having no home. Its
-  counts are the measure that every old value has a home (ADR 0360, ADR 0372).
-- **Absorb ledger**: the converter's sorted JSON record (format 2) of every old value it did not write as itself, each
-  with one outcome: `computed` (the new kind's computed value differs), `filled` (a required value the old entity
-  lacked), `unconverted` (the scaffold's own `spec` block and `specforge.json` values only, written fresh by absorb)
-  or `dropped` (no `@gsd/core` field takes it, with why). Its `ids` section holds the old (kind, id) of every
-  converted entity beside its GSD id: `<CAT>-<NN>`, `D-<NN>`, `v<version>`, or a phase's path (ADR 0360, ADR 0370,
-  ADR 0372). Not the **Harness ledger**, the **Read ledger** or a **Port ledger**.
 - **Human-only value**: a kind, field or member declared `writer: "human"`; an extension's plan, the MCP tools and a
   non-interactive CLI are refused `human_only` (ADR 0289), also when they edit an existing entity of a human-only kind or
   delete an entity holding a person's value (ADR 0298).

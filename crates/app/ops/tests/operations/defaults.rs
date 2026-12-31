@@ -12,7 +12,7 @@ use specforge_test::prelude::*;
 use crate::view_support::plain;
 
 use crate::migrate::{request, run};
-use crate::navigate::{SOFTWARE, compile};
+use crate::vocabulary::{compile, served_at};
 
 const BLOCKS: &str = "defaults behavior {\n  ports [Repo]\n}\n\n\
                       behavior a \"A\" {\n}\n\nbehavior b \"B\" {\n}\n\nbehavior c \"C\" {\n}\n";
@@ -20,7 +20,7 @@ const PORT: &str = "port Repo \"Repo\" {\n}\n";
 
 #[specforge_test(requirement = "FEATURE-047")]
 fn the_occurrence_at_a_defaults_token_is_its_reference() {
-    let p = compile(SOFTWARE, &[("a.spec", BLOCKS), ("port.spec", PORT)]);
+    let p = compile(&[("a.spec", BLOCKS), ("port.spec", PORT)]);
     let occurrence = p.navigator().occurrence_at("a.spec", 2, 10).unwrap();
     assert_eq!(occurrence.target, "Repo");
     assert_eq!(crate::navigate::at(&occurrence.span), "a.spec 2:10-2:14");
@@ -28,7 +28,7 @@ fn the_occurrence_at_a_defaults_token_is_its_reference() {
 
 #[specforge_test(requirement = "FEATURE-047")]
 fn renaming_an_inherited_reference_edits_it_once() {
-    let p = compile(SOFTWARE, &[("a.spec", BLOCKS), ("port.spec", PORT)]);
+    let p = compile(&[("a.spec", BLOCKS), ("port.spec", PORT)]);
     let plan = rename::plan(&p.navigator(), "Repo", "Store").unwrap();
     let on_line = plan
         .edits()
@@ -40,7 +40,7 @@ fn renaming_an_inherited_reference_edits_it_once() {
 
 #[specforge_test(requirement = "FEATURE-047")]
 fn tokens_hold_an_inherited_reference_once() {
-    let p = compile(SOFTWARE, &[("a.spec", BLOCKS), ("port.spec", PORT)]);
+    let p = compile(&[("a.spec", BLOCKS), ("port.spec", PORT)]);
     let query = ReferenceQuery {
         direction: Direction::Incoming,
         include_declaration: true,
@@ -60,7 +60,7 @@ fn tokens_hold_an_inherited_reference_once() {
 
 #[specforge_test(requirement = "FEATURE-047")]
 fn find_references_lists_an_inherited_reference_once_per_block() {
-    let p = compile(SOFTWARE, &[("a.spec", BLOCKS), ("port.spec", PORT)]);
+    let p = compile(&[("a.spec", BLOCKS), ("port.spec", PORT)]);
     let incoming = ReferenceQuery {
         direction: Direction::Incoming,
         include_declaration: false,
@@ -78,7 +78,7 @@ fn find_references_lists_an_inherited_reference_once_per_block() {
 
 #[specforge_test(requirement = "FEATURE-047")]
 fn query_trace_and_export_show_the_inherited_list() {
-    let p = compile(SOFTWARE, &[("a.spec", BLOCKS), ("port.spec", PORT)]);
+    let p = compile(&[("a.spec", BLOCKS), ("port.spec", PORT)]);
     let view = ProjectView::of(&p.project);
 
     let queried = plain(
@@ -126,20 +126,15 @@ fn query_trace_and_export_show_the_inherited_list() {
     assert_eq!(with_ports, 3);
 }
 
-/// A project of the software and product extensions holding `text` as `a.spec`.
+/// A project of the test vocabulary holding `text` as `a.spec`.
 fn project_of(text: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
         dir.path().join("specforge.json"),
-        r#"{"name": "p", "version": "0.1.0", "extensions": ["@specforge/software", "@specforge/product"]}"#,
+        r#"{"name": "p", "version": "0.1.0", "extensions": ["@test/vocabulary"]}"#,
     )
     .unwrap();
     std::fs::write(dir.path().join("a.spec"), text).unwrap();
-    specforge_installed::testing::install_configured(
-        dir.path(),
-        &specforge_project::builtins(),
-        &specforge_wasm::testing::InProcessRuntime::new(),
-    );
     dir
 }
 
@@ -154,10 +149,7 @@ fn migrate_hoists_and_keeps_the_graph() {
     let dir = project_of(&text);
     let root = specforge_common::ProjectRoot::of(dir.path()).unwrap();
 
-    let outcome = run(
-        &request(&root),
-        Some(specforge_project::testing::component_runtime()),
-    );
+    let outcome = run(&request(&root), Some(served_at(dir.path())));
 
     assert!(outcome.ok() && outcome.migrated(), "{outcome:?}");
     assert!(
@@ -187,10 +179,7 @@ fn a_migration_over_a_field_its_kind_does_not_declare_writes_its_titles() {
     let dir = project_of(&text);
     let root = specforge_common::ProjectRoot::of(dir.path()).unwrap();
 
-    let outcome = run(
-        &request(&root),
-        Some(specforge_project::testing::component_runtime()),
-    );
+    let outcome = run(&request(&root), Some(served_at(dir.path())));
 
     assert!(outcome.ok() && outcome.migrated(), "{outcome:?}");
     let after = std::fs::read_to_string(dir.path().join("a.spec")).unwrap();

@@ -163,8 +163,7 @@ fn history(fields: &FieldRegistry, kind: &str, path: &str) -> bool {
 /// What exempts an entity from obligations of its own, whatever it declares
 /// (ADR 0004, D2-b; ADR 0019), in this order: a union (`type X = A | B`,
 /// which has no body to hold them); a set field its kind's registry entry
-/// declares `exempts_obligations` (as `@specforge/formal` declares
-/// `abstract true`); a kind that accepts no `verify` statements
+/// declares `exempts_obligations` (an `abstract true` flag, say); a kind that accepts no `verify` statements
 /// (`supports_verify` unset), which has nowhere to declare them. Decided
 /// from the entity's structure (`FieldMap::is_union`) and the registries, never from field names:
 /// a struct member that only happens to be named `abstract` exempts

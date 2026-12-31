@@ -59,6 +59,44 @@ fn next_routes_by_state() {
     assert_ne!(seen[1], seen[2], "{seen:?}");
 }
 
+/// Gate 0 (upstream #6431): a recorded pause routes `/gsd:next` to `/gsd:resume-work` instead of a hard stop. The
+/// gate's fence, run as `next.md` gives it, exits 0 on a paused project and 1 on one with no pause.
+#[test]
+fn next_routes_a_recorded_pause_to_resume_work() {
+    let p = twin();
+    let next = gsd(&p, "reference", &["gsd-core/workflows/next.md"]);
+    assert_eq!(next.code, 0, "{}", next.all());
+    let gate = next
+        .stdout
+        .split("**Gate 0: Paused (#6431)**")
+        .nth(1)
+        .and_then(|t| t.split("**Gate 1").next())
+        .expect("a Gate 0");
+    assert!(
+        gate.contains("the next action is `/gsd-resume-work`"),
+        "{gate}"
+    );
+    let fence = gate
+        .split("```bash\n")
+        .nth(1)
+        .and_then(|t| t.split("\n```").next())
+        .expect("the gate's fence");
+    let probe = |p: &super::harness::Project| {
+        p.run(&["export", "--kinds", "pause", "--pick", ".nodes[].id"])
+            .stdout
+            .trim()
+            .to_string()
+    };
+    assert!(
+        fence.starts_with("[ -n \"$(specforge export --kinds pause --pick '.nodes[].id')\" ]"),
+        "{fence}"
+    );
+    assert_eq!(probe(&p), "");
+    let pause = gsd(&p, "pause", &["--by", "me", "stopped for lunch"]);
+    assert_eq!(pause.code, 0, "{}", pause.all());
+    assert_ne!(probe(&p), "");
+}
+
 #[test]
 fn next_renders_for_three_hosts() {
     render_three_hosts(&twin(), "next", &["--text"], "--text", "smart entry");

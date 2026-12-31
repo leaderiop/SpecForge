@@ -128,6 +128,7 @@ git installed. `GitCli` is deleted, with no shim.
   `smudge`, `process`) and diff driver (`diff.<x>.textconv`, `command`) from the config it opens, so neither a
   committed or cloned config nor a global LFS install runs through `sh` on `status`, a worktree diff or a hook's facts.
   gix has no fsmonitor, and no network here, so `core.fsmonitor`, `core.sshCommand` and credential helpers run nothing.
+  A read records nothing either, so `core.safecrlf` fails no status, as in git (2026-12-25); a write still keeps it.
   The cost: a file whose clean filter changes its bytes (an LFS file, a custom filter) reads as modified once its stat
   changes, where git, running the filter, sees it clean.
 - A hook's status is given up after 1.5 s (ADR 0320): its facts carry no status rather than keep the host waiting.
@@ -137,9 +138,9 @@ git installed. `GitCli` is deleted, with no shim.
   guest calls them.
 - Writes use gix where the spike below shows it covers them, and vendored libgit2 (`git2`) for the rest: C at build
   time, nothing to install (S-D1, S-D2). `git commit` runs the repository's `pre-commit`, `prepare-commit-msg`,
-  `commit-msg` and `post-commit` hooks through the Process port, as git runs them: the message is written to
-  `COMMIT_EDITMSG` whatever hooks exist, and `prepare-commit-msg` (handed `message`, as for `-m`) runs under
-  `--no-verify` too. It refuses when a hook exists that cannot run, or when the configuration asks to sign.
+  `commit-msg` and `post-commit` hooks through the Process port, as git runs them (what each is handed, and what is
+  taken of its work: the 2026-12-25 amendment). It refuses when a hook exists that cannot run, or when the configuration
+  asks to sign.
 
 ### The S2 spike
 
@@ -348,3 +349,122 @@ path is held to the roots, the host's own state stays withheld.
 - **What stays.** Only push, fetch, `ls-remote` and `remote show` (D6): new-workspace, remove-workspace and
   worktree-path-safety's pin now call only specforge. Each side of the pin is one reader's spelling (links resolved), so
   aliases such as `/var` and `/private/var` compare equal.
+
+## Amendment (2026-12-24, what a verb takes before it changes anything)
+
+A verb that found a lock half-way had already moved files, a ref or the index, and two commits made at once could take
+each other's message. So a verb that writes takes what it needs before its first change and holds it to the end, as git
+does, and one that cannot take it refuses with nothing moved.
+
+- **The index.** `index.lock` is made, not looked for: where another git holds it, or the git directory cannot be
+  written, nothing has moved. The verb works on a copy beside it (`index.lock.d/index`), which becomes the lock and then
+  the index, each in one rename. A verb that is refused, `commit` with its `-a` or paths too, leaves the index as it was.
+- **`HEAD` and its branch.** What moves them holds `HEAD.lock` and the branch's own from before the first file is
+  written: `commit`, `merge`, `reset`, `cherry-pick`, `revert`, their `--abort`, `stash push`, and `switch` (`HEAD` alone).
+  `stash push` asks for `refs/stash.lock` too.
+- **`packed-refs`.** A branch, a tag and `switch -c` are made while another git holds `packed-refs.lock`, as in git:
+  libgit2 makes them, since gix 0.84 takes that lock to make any ref. Deleting a branch needs it.
+- **What git needs no lock for** takes none: `switch -c <branch>` where `HEAD` is, a soft reset, a tag.
+- **A refusal for a lock names the lock's path**, and says what to do when no git runs any more.
+- **A commit's message is its own.** The hooks are handed `specforge-commit-<pid>-<n>/COMMIT_EDITMSG` in the git
+  directory, and what they left of it is what is recorded, or what they left of the repository's own `COMMIT_EDITMSG`
+  where they edited only that one and no other commit wrote it (the 2026-12-25 amendment). A plain `commit` gives the index up while its hooks run, so a hook may
+  stage, and takes it again before it records; one that stages keeps it, and its hooks are told the copy by
+  `GIT_INDEX_FILE`, as in git.
+- **Stopped half-way.** SIGINT, SIGTERM, SIGHUP and SIGQUIT take the locks, the copy and the message away, as git's own
+  handler does. A verb that has begun to change something ends that first (a commit and its index, a merge's files and its
+  ref); a second signal ends it at once. After SIGKILL the locks stay, as git's do, and the refusal names them; a half-written
+  object stays under a name `git gc` clears.
+- **Staging reads the files it is asked for.** libgit2's `add_all` compares the whole worktree and maps each changed file
+  into memory, so a file somebody was saving meanwhile refused the staging, or ended the process with the lock held.
+  `add` and `commit` stage file by file, as git does; and a path is a path, not a pattern, so `a[1].txt` no longer takes
+  `a1.txt` with it. An entry whose file cannot be compared when the index is written is taken for changed, as in git.
+- **A branch checked out in another worktree** is not switched to, as in git: a commit in one would move the other's.
+
+## Amendment (2026-12-24, the one door to a worktree's files)
+
+libgit2's checkout, stash and reset compare the files by themselves: handed a tree, a pattern or "everything", they
+delete a repository inside the worktree with its commits, a file taken out of the index, an edit under `skip-worktree`.
+So every write to a worktree's files goes through one door of the adapter (`files`), which works out, path by path and
+before the first change, what is written, deleted and left, by git's own rules (`unpack-trees`); libgit2 writes each file
+in the git directory first, from an index of those files alone, and never in the worktree. A test refuses a call of its
+checkout, stash, merge, pick or reset anywhere else, and a write of `std::fs` to the worktree outside the door. The
+measure is git 2.54, verb by verb.
+
+- **Left alone whatever a verb asks:** a repository inside the worktree and a submodule, its folder, its `.git` and its
+  files, when an entry for it goes; a file the index does not hold; an entry under `skip-worktree`, the file and the
+  flag, in a stash too; what lies outside a sparse checkout. git's `restore --source` writes over the last two, and its
+  `rm` deletes a submodule: here the first leaves them, and the second takes only the entry out, with `--cached`.
+  A folder is such a repository, as in git, where the index holds a commit at it, or holds no file under it and its `.git`
+  opens as a repository: a typed path, a listing and a stash ask the one question.
+- **Refused, nothing moved,** where git refuses and in three places it does not: a file that would go where a repository
+  of its own is, a file or an encoding its attributes send through a program (`filter.<x>.smudge`, `process`,
+  `working-tree-encoding`), and a `stash push` that would delete an untracked file it was not asked to set aside.
+- **After `reset --hard` the index is its target's tree**, whatever was staged, taken out, announced or in conflict.
+- **A stash is made here:** libgit2's takes a file left out of the worktree for deleted. Its commits are git's, so
+  either reads the other's.
+- **A file is written by its attributes whatever its name:** libgit2 writes a worktree and a clone by name order, so
+  `+page.txt` was written before the `.gitattributes` that says how; the attributes are written first here, and those a
+  stash takes off are not read.
+- **A name is never a pattern, and never another name.** libgit2 is given none: it read `a\b`, `x*` and a name that
+  begins another as patterns, wrote nothing for them, and the verb then recorded deletions nobody made. What is typed is
+  what the disk and the index spell so, composed on macOS (`core.precomposeUnicode`) as git composes its arguments.
+- **An entry in another case** is this file only when the file is as the index has it. An index that holds two names of
+  one file on this disk keeps both. As in git, staging changes neither while the file is as one of them has it, and else
+  the last alone; `restore` leaves the last on the disk. Two conflicts that are one file here are refused: the disk has
+  room for one side's text. A name typed keeps its case, whatever the disk calls the file.
+- **Known before the first change:** a path no worktree takes (`.git`, `..`, an absolute one), a link named `.gitmodules`,
+  a text the repository lacks, a name this disk refuses. A file is on the disk after the last write or the verb fails,
+  before the index is written and before a stash is dropped.
+- **A failure in the middle puts every file back**, where git leaves the worktree half done; what cannot be put back is
+  kept in `.git/specforge-kept-<n>` and named.
+- **A file where the other side has a folder** is a conflict to resolve, under git's names (`a~HEAD`) and stages, with
+  git's three ways out; so are two types, and two modes of one added text. `restore --ours` and `--theirs` take a side
+  that deleted the file as a deletion. A file the other side renamed is merged where it went, and nothing stands at its
+  old name.
+- **A new file takes the umask's mode**, 0664 under 002.
+- **`restore --staged` before the first commit** is refused, as in git: there is no commit to restore from.
+- **Staging passes over what is left out,** and refuses a path that names nothing else. A linked worktree is as sparse
+  as the checkout it is made from.
+- **A split index** (`core.splitIndex`) is refused by every verb that writes: libgit2 does not read one.
+
+## Amendment (2026-12-25, what a hook is handed, and what is taken of its work)
+
+Measured beside git 2.54: 40 hooks by 11 forms of a commit, a merge that commits, a cherry-pick and a revert.
+
+- **The message.** A hook that edits git's own `COMMIT_EDITMSG` and not the file it was handed is taken at its word, and
+  the next hook reads the edit in both. The text of that file is never read once another commit of specforge wrote it, or
+  once `HEAD` moved.
+- **The index by git's name for it.** `GIT_INDEX_FILE` is `.git/index` for a commit of the index as it stands, relative
+  as git's is, so a hook that works in another repository works on that one's; and the absolute path of the commit's own
+  index where it stages something itself or is of some paths alone. A hook that breaks that index from another repository
+  is refused, where git records the breakage.
+- **What is recorded is settled once `pre-commit` has run**, and whether there is anything to record before it: a commit
+  of nothing is refused whatever its hook stages, and what a message hook stages is for the next commit. A commit whose
+  `HEAD` or `MERGE_HEAD` moved under its hooks is refused.
+- **A merge that commits** runs `pre-merge-commit`, `prepare-commit-msg` and `commit-msg` over `MERGE_MSG`, and
+  `post-merge` after it, as after a fast-forward and a squash; **a cherry-pick and a revert** run `prepare-commit-msg` and
+  `post-commit`. One of these hooks that refuses leaves the operation applied and staged, for `specforge git commit` to
+  record or `specforge git reset --hard HEAD` to drop.
+- **`--no-verify`** skips `pre-commit` and `commit-msg`, and nothing else.
+- **A commit in another encoding than UTF-8.** Its text is written again in UTF-8 by a cherry-pick, a revert and `commit
+  -C`. The `encoding` header only claims an encoding: as git, the commit is in it when the whole commit is a text of it,
+  and else, where the whole of it is UTF-8, it is UTF-8, whatever the header says. Its author and its message are read in
+  the one encoding so found. Bytes that are no text of it are refused there, before the first change: git takes them for
+  Latin-1, which is a guess about somebody's name. An encoding that writes its letters in ASCII bytes (ISO-2022, HZ) looks
+  like UTF-8 whatever it says: ISO-2022-JP is read, and a text with such a letter in one that cannot be read here is
+  refused too, while the same header over plain ASCII is taken. `-n` applies such a commit without its text. What only a person reads
+  (a log, a stash's label, the draft of a squash or of `-n`) has such a byte as `\xE9`. A name of the configuration and
+  a message git left are UTF-8, or in `i18n.commitEncoding`; every commit made here is in UTF-8.
+- **A commit that concludes a cherry-pick** keeps its author; one that concludes it with nothing is refused.
+- **`ORIG_HEAD`** is where `HEAD` was before a merge or a reset, for a `post-merge` hook to compare with. A stash and an
+  abort end with a reset, so they leave it too, and a new worktree has its own.
+- **The reflog.** Each verb leaves the lines git leaves, in git's words and with the start as the person named it, for
+  `git switch -` and `HEAD@{n}` read them: one for a reset to where `HEAD` is, and one alone for `switch -c`. A merge's
+  says who made it, where git's names its strategy.
+- **A checkout's hook.** `switch`, `restore` and `worktree add` run `post-checkout` as git does, in the new worktree for the
+  last: the files are checked out, and the verb fails where the hook does. `reference-transaction` and
+  `post-index-change`, which watch git's own files and not a person's verb, run for git alone. Where the project lets no
+  program run, a verb whose hook runs after its work is refused before it.
+- **`core.hooksPath` set to nothing** turns every hook off, as in git.
+- **`core.sharedRepository`** gives what a verb makes in the git directory the mode git gives it.

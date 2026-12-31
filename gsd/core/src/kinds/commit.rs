@@ -58,4 +58,4 @@ pub const COMMIT: Kind = Kind::new(
              the collector",
         ),
     ],
-);
+).never_inferred();

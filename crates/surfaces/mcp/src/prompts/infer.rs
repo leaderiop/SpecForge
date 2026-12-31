@@ -3,6 +3,7 @@
 
 use serde::Serialize;
 use specforge_common::DiagnosticList;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_ops::read::infer::{self, InferencePlanRequest, PlanDocument};
 use specforge_ops::read::navigate::{AnchoredEntity, FileAnchorsField, FileMatch, anchors_of_file};
@@ -15,6 +16,7 @@ use crate::tool::{ErrorCode, McpError};
 use crate::tools::{analyze, edit, infer_progress, infer_session, query, schema, search, validate};
 use specforge_ops::read::infer::KindGuideField;
 use specforge_ops::view::ProjectView;
+use specforge_registry::NotInferred;
 
 /// The core tools the workflow protocol names, in the order it lists them.
 const WORKFLOW_TOOLS: [&str; 7] = [
@@ -63,7 +65,7 @@ impl CorePrompt for Prompt {
 /// `specforge://prompts/infer`'s arguments.
 #[derive(Debug, Arguments)]
 pub struct Args {
-    /// Scope: omit for every kind's guide (or 'overview'), 'kind:{name}' for one kind's guide, 'file:{path}' for what a source file already has, 'plan' for the inference plan, 'workflow' for the step-by-step protocol
+    /// Scope: omit for the guides of the kinds an agent infers (or 'overview'), 'kind:{name}' for one kind's guide, 'file:{path}' for what a source file already has, 'plan' for the inference plan, 'workflow' for the step-by-step protocol
     scope: Option<String>,
     /// Directory under which the created entities' files go (scope "plan")
     target_spec_directory: Option<String>,
@@ -73,12 +75,12 @@ pub struct Args {
 }
 
 /// The scopes the prompt knows, as its refusal names them.
-const SCOPES: &str = "omit it (or give overview) for every kind's guide, or give kind:<name>, file:<path>, plan or workflow";
+const SCOPES: &str = "omit it (or give overview) for the guides of the kinds an agent infers, or give kind:<name>, file:<path>, plan or workflow";
 
 /// What the prompt is about: the `scope` argument read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Scope {
-    /// No scope, or `overview`: every kind's guide.
+    /// No scope, or `overview`: the guides of the kinds an agent infers, and the names of the others.
     Overview,
     /// `kind:<name>`, the name as written (an undeclared kind is refused by `infer::kind_guide`).
     Kind(String),
@@ -147,7 +149,7 @@ pub struct KindScope {
 /// What a source file already has, and the guides to infer the rest.
 #[derive(Debug, Serialize, Shape)]
 pub struct FileScope {
-    pub file: String,
+    pub file: Data<String>,
     pub match_mode: FileMatch,
     pub existing_entities_referencing_file: Vec<AnchoredEntity>,
     pub kinds: Vec<FileKind>,
@@ -165,15 +167,15 @@ fn no_notices(notices: &DiagnosticList) -> bool {
 /// One kind's guide in a file scope.
 #[derive(Debug, Serialize, Shape)]
 pub struct FileKind {
-    pub kind: String,
+    pub kind: Data<String>,
     pub inference_guide: String,
 }
 
 /// The tools the workflow protocol names, and the kinds installed.
 #[derive(Debug, Serialize, Shape)]
 pub struct Workflow {
-    pub tools: Vec<&'static str>,
-    pub installed_kinds: Vec<String>,
+    pub tools: Vec<Data<&'static str>>,
+    pub installed_kinds: Vec<Data<String>>,
 }
 
 /// The prompt over `project`.
@@ -216,7 +218,8 @@ fn get_overview(project: &ProjectView) -> Prompted<Payload> {
          Use the inference guides below to identify entities in the code, \
          create them with {}, and validate the project with {}. \
          Each kind has signals describing what to look for in code. \
-         Do not duplicate entities that already exist.",
+         Do not duplicate entities that already exist. \
+         The kinds under not_inferred are not inferred from a codebase: create none of their entities from code.",
         edit::Tool::NAME,
         validate::Tool::NAME
     );
@@ -232,10 +235,16 @@ fn get_kind_scoped(project: &ProjectView, kind_name: &str) -> Outcome {
         validation: validation(),
     });
 
-    let instruction = format!(
-        "You are inferring '{kind_name}' entities from this codebase. \
-         Use the guide below. Do not duplicate the existing entity IDs listed."
-    );
+    let instruction = match guide.why_not_inferred() {
+        Some(why) => format!(
+            "Agents do not infer '{kind_name}' entities from a codebase: {why}. \
+             The guide below describes the kind so its entities can be read; create none of them from code."
+        ),
+        None => format!(
+            "You are inferring '{kind_name}' entities from this codebase. \
+             Use the guide below. Do not duplicate the existing entity IDs listed."
+        ),
+    };
 
     Ok(rendered(instruction, payload))
 }
@@ -261,14 +270,15 @@ fn get_file_scoped(project: &ProjectView, file_path: &str) -> Outcome {
     let kinds = guide
         .kinds
         .iter()
+        .filter(|kind| kind.not_inferred.is_none())
         .map(|kind| FileKind {
-            kind: kind.keyword.to_string(),
+            kind: Data(kind.keyword.to_string()),
             inference_guide: kind.guide.clone(),
         })
         .collect();
 
     let result = Payload::File(FileScope {
-        file: file_path.to_string(),
+        file: Data(file_path.to_string()),
         match_mode: found.match_mode,
         existing_entities_referencing_file: found.entities,
         kinds,
@@ -324,9 +334,12 @@ fn get_plan(project: &ProjectView, target_spec_directory: Option<&str>, cursor: 
 fn get_workflow(project: &ProjectView) -> Prompted<Payload> {
     let tool_names = WORKFLOW_TOOLS;
 
-    let installed_kinds: Vec<String> = infer::guide(project)
+    let guide = infer::guide(project);
+    // Every installed kind a spec file writes: a collector's facts never are (E115).
+    let installed_kinds: Vec<String> = guide
         .kinds
         .iter()
+        .filter(|kind| kind.not_inferred != Some(NotInferred::Collected))
         .map(|kind| kind.keyword.to_string())
         .collect();
 
@@ -339,9 +352,28 @@ fn get_workflow(project: &ProjectView) -> Prompted<Payload> {
         search,
         _schema,
     ] = tool_names;
+    // Step 2 names the kinds an agent infers from the codebase, as the guide marks them (ADR 0397 D8, D9): a record
+    // of the work (`never_inferred`) and a person's kind (ADR 0289) are left out.
+    let inferred_kinds: Vec<String> = guide
+        .kinds
+        .iter()
+        .filter(|kind| kind.not_inferred.is_none())
+        .map(|kind| format!("`{}`", kind.keyword))
+        .collect();
+    let identify = if inferred_kinds.is_empty() {
+        "Identify entities: no installed kind is one an agent infers from the codebase; add an extension that \
+         declares one to specforge.json, then ask for this workflow again"
+            .to_string()
+    } else {
+        format!(
+            "Identify entities of the installed kinds an agent infers from the codebase ({}) using their entity kind \
+             guides",
+            inferred_kinds.join(", ")
+        )
+    };
     let result = Payload::Workflow(Workflow {
-        tools: tool_names.to_vec(),
-        installed_kinds,
+        tools: tool_names.iter().copied().map(Data).collect(),
+        installed_kinds: installed_kinds.into_iter().map(Data).collect(),
     });
 
     let workflow = format!(
@@ -357,7 +389,7 @@ Call `{infer_progress}` to see unanalyzed files and current project.
 
 ### Step 3: For Each Source File
 1. Read the source file
-2. Identify entities (behaviors, types, events, etc.) using entity kind guides
+2. {identify}
 3. Create the discovered entities with `{edit}` (one `create` edit per entity; never write `.spec` text by hand)
 4. Call `{validate}` to check for errors — fix any before proceeding
 5. Call `{infer_session}` with `action: \"mark_analyzed\"`, `source_file`, and `entities_produced`

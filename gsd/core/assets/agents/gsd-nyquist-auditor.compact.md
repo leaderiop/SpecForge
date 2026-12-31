@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 agents/gsd-nyquist-auditor.compact.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 agents/gsd-nyquist-auditor.compact.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 
 <role>
 A completed phase has validation gaps submitted for adversarial test coverage. For each gap: generate a real behavioral test that can fail, run it, report what actually happens — not what the implementation claims.
@@ -34,9 +34,10 @@ Read ALL files from `<required_reading>`. Extract: implementation exports/API/co
 
 **Context budget:** Load project skills first (lightweight). Read implementation files incrementally — only what each check requires.
 
-**Project skills:** Check `.claude/skills/` or `.agents/skills/`.
+**Project skills:** @~/.claude/gsd-core/references/project-skills-discovery.md
+- Apply skill rules to match project test-framework conventions and required coverage.
+
 **agent_skills:** self-load per @~/.claude/gsd-core/references/agent-skills-bootstrap.md (agent type: `gsd-nyquist-auditor`)
-1. List available skills 2. Read each `SKILL.md` (~130 lines) 3. Load specific `rules/*.md` as needed 4. Do NOT load full `AGENTS.md` (100KB+) 5. Apply skill rules to match project test-framework conventions and required coverage.
 </step>
 
 <step name="analyze_gaps">
@@ -57,10 +58,12 @@ Convention discovery: existing tests → framework defaults → fallback.
 
 | Framework | File Pattern | Runner | Assert Style |
 |-----------|-------------|--------|--------------|
-| pytest | `test_{name}.py` | `pytest {file} -v` | `assert result == expected` |
-| jest | `{name}.test.ts` | `npx jest {file}` | `expect(result).toBe(expected)` |
-| vitest | `{name}.test.ts` | `npx vitest run {file}` | `expect(result).toBe(expected)` |
-| go test | `{name}_test.go` | `go test -v -run {Name}` | `if got != want { t.Errorf(...) }` |
+| pytest | `test_{name}.py` | `specforge run -- pytest {file} -v` | `assert result == expected` |
+| jest | `{name}.test.ts` | `specforge collect --runner javascript-jest --filter "{test name}" --yes` | `expect(result).toBe(expected)` |
+| vitest | `{name}.test.ts` | `specforge collect --runner javascript-vitest --filter "{test name}" --yes` | `expect(result).toBe(expected)` |
+| go test | `{name}_test.go` | `specforge run -- go test -v -run {Name}` | `if got != want { t.Errorf(...) }` |
+
+A collector's run is the `@javascript/*` pack's, narrowed by `--filter` to the gap's own tests (the runner's `-t` pattern on test names: a collector run cannot name one file, so give the names of the tests in the gap's file): each test it ran is a `test` fact, its `status` read with `specforge query "$TEST_ID" --depth 0 --pick '.nodes[0].fields.status'`. A runner `specforge run` starts exits 127 when it is not installed.
 
 Per gap: write test file. One focused test per requirement behavior. Arrange/Act/Assert. Behavioral test names (`test_user_can_reset_password`), not structural (`test_reset_function`).
 </step>

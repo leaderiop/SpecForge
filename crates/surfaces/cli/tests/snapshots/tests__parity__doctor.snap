@@ -5,13 +5,15 @@ expression: snapshot
 {
   "both": {
     "check": {
-      "diagnostics": [],
+      "diagnostics": [
+        "Info I204"
+      ],
       "ok": true
     },
     "config": {
       "extensions": [
-        "@specforge/software",
-        "@specforge/governance"
+        "@specforge/checks",
+        "@gsd/core"
       ],
       "name": "demo",
       "registries": [
@@ -27,43 +29,716 @@ expression: snapshot
     "document": {
       "cache_status": "ok",
       "conflicts": [],
-      "enhancements": {
-        "milestone": [
-          {
-            "edge_types": [
-              "MilestoneIncludesBehavior"
-            ],
-            "extension": "@specforge/software",
-            "fields": [
-              "behaviors"
-            ]
-          }
-        ],
-        "module": [
-          {
-            "edge_types": [
-              "ModuleConsumesPort",
-              "ModuleDefinesPort"
-            ],
-            "extension": "@specforge/software",
-            "fields": [
-              "ports",
-              "ports_defined"
-            ]
-          }
-        ]
-      },
+      "enhancements": {},
       "extensions": [
         {
+          "capabilities": [
+            {
+              "call_kinds": [],
+              "in_use": false,
+              "name": "project",
+              "narrowed": [],
+              "port": "fs",
+              "scope": "fs stat in spec,project",
+              "state": "none-needed",
+              "why": "see whether an <automated> command's directory leads out through a link, and what a gate's manifest is"
+            },
+            {
+              "call_kinds": [],
+              "in_use": false,
+              "name": "repo",
+              "narrowed": [],
+              "port": "git",
+              "scope": "git read",
+              "state": "none-needed",
+              "why": "read the branch HEAD is on, and the history gsd-git records commits from"
+            },
+            {
+              "call_kinds": [],
+              "in_use": false,
+              "name": "worktree",
+              "narrowed": [],
+              "port": "fs",
+              "scope": "fs read in spec,project",
+              "state": "none-needed",
+              "why": "carry the lines a commit wrote to where they are now, to name the items it changed"
+            }
+          ],
           "enhancement_count": 0,
-          "name": "@specforge/governance",
+          "inputs": [
+            {
+              "input": "facts",
+              "name": "",
+              "owner": "pass:scan",
+              "text": false
+            },
+            {
+              "field": "plan.files_modified",
+              "input": "files",
+              "name": "modified",
+              "owner": "pass:scan",
+              "text": true
+            },
+            {
+              "field": "artifact.path",
+              "input": "files",
+              "name": "artifacts",
+              "owner": "pass:scan",
+              "text": true
+            },
+            {
+              "field": "key_link.from",
+              "input": "files",
+              "name": "links",
+              "owner": "pass:scan",
+              "text": true
+            },
+            {
+              "field": "key_link.to",
+              "input": "files",
+              "name": "link_targets",
+              "owner": "pass:scan",
+              "text": true
+            },
+            {
+              "field": "validation_row.file",
+              "input": "files",
+              "name": "rows",
+              "owner": "pass:scan",
+              "text": false
+            },
+            {
+              "field": "wave0_item.path",
+              "input": "files",
+              "name": "wave0",
+              "owner": "pass:scan",
+              "text": false
+            },
+            {
+              "field": "plan.files_modified",
+              "input": "files",
+              "name": "modified",
+              "owner": "pass:scan_check",
+              "text": true
+            },
+            {
+              "input": "facts",
+              "name": "",
+              "owner": "pass:derive",
+              "text": false
+            },
+            {
+              "field": "task.verify_paths",
+              "input": "files",
+              "name": "targets",
+              "owner": "pass:verify_paths",
+              "text": true
+            },
+            {
+              "input": "facts",
+              "name": "",
+              "owner": "pass:verify_rules",
+              "text": false
+            },
+            {
+              "input": "delta",
+              "name": "",
+              "owner": "pass:stale_truths",
+              "text": false
+            },
+            {
+              "field": "plan.files_deleted",
+              "input": "files",
+              "name": "deleted",
+              "owner": "pass:traceability",
+              "text": false
+            },
+            {
+              "field": "plan.files_modified",
+              "input": "files",
+              "name": "files",
+              "owner": "command:propose_refactor",
+              "text": true
+            },
+            {
+              "input": "state",
+              "name": "",
+              "owner": "command:workstreams",
+              "text": false
+            },
+            {
+              "glob": "package.json",
+              "input": "files",
+              "name": "package_json",
+              "owner": "command:gate_command",
+              "text": true
+            },
+            {
+              "glob": "Makefile",
+              "input": "files",
+              "name": "makefile",
+              "owner": "command:gate_command",
+              "text": true
+            },
+            {
+              "glob": "**/*.py",
+              "input": "files",
+              "name": "python_sources",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "pnpm-lock.yaml",
+              "input": "files",
+              "name": "pnpm_lock",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "yarn.lock",
+              "input": "files",
+              "name": "yarn_lock",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "bun.lock",
+              "input": "files",
+              "name": "bun_lock",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "bun.lockb",
+              "input": "files",
+              "name": "bun_lockb",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "Justfile",
+              "input": "files",
+              "name": "justfile_upper",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "justfile",
+              "input": "files",
+              "name": "justfile_lower",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "Cargo.toml",
+              "input": "files",
+              "name": "cargo_toml",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "go.mod",
+              "input": "files",
+              "name": "go_mod",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "pyproject.toml",
+              "input": "files",
+              "name": "pyproject",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "requirements.txt",
+              "input": "files",
+              "name": "requirements",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "package.json",
+              "input": "files",
+              "name": "package_json_file",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "uv.lock",
+              "input": "files",
+              "name": "uv_lock",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "specforge.json",
+              "input": "files",
+              "name": "manifest",
+              "owner": "command:branch_check",
+              "text": true
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:spec_phase",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:mvp_phase",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:new_project",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:new_milestone",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:discuss_phase",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:plan_phase",
+              "text": false
+            },
+            {
+              "input": "slash_commands",
+              "name": "",
+              "owner": "prompt:plan_phase",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:plan_review_convergence",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:ultraplan_phase",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:execute_plan",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:execute_phase",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:verify_work",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:validate_phase",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:add_tests",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:audit_uat",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:audit_milestone",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:complete_milestone",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:ship",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:next",
+              "text": false
+            },
+            {
+              "input": "slash_commands",
+              "name": "",
+              "owner": "prompt:next",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:progress",
+              "text": false
+            },
+            {
+              "input": "state",
+              "name": "",
+              "owner": "prompt:progress",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:manager",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:quick",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:quick_batch",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:fast",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:autonomous",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:pause_work",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:resume_work",
+              "text": false
+            },
+            {
+              "input": "state",
+              "name": "",
+              "owner": "prompt:resume_work",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:review",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:review_backlog",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:settings",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:config",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:undo",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:pr_branch",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:milestone_summary",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:extract_learnings",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:ingest_docs",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:onboard",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:workspace",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:update",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:ns_context",
+              "text": false
+            },
+            {
+              "input": "slash_commands",
+              "name": "",
+              "owner": "prompt:ns_context",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:ns_ideate",
+              "text": false
+            },
+            {
+              "input": "slash_commands",
+              "name": "",
+              "owner": "prompt:ns_ideate",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:ns_manage",
+              "text": false
+            },
+            {
+              "input": "slash_commands",
+              "name": "",
+              "owner": "prompt:ns_manage",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:ns_project",
+              "text": false
+            },
+            {
+              "input": "slash_commands",
+              "name": "",
+              "owner": "prompt:ns_project",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:ns_review",
+              "text": false
+            },
+            {
+              "input": "slash_commands",
+              "name": "",
+              "owner": "prompt:ns_review",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:ns_workflow",
+              "text": false
+            },
+            {
+              "input": "slash_commands",
+              "name": "",
+              "owner": "prompt:ns_workflow",
+              "text": false
+            },
+            {
+              "input": "setting",
+              "name": "@gsd/security:security.injection_blocking",
+              "owner": "hook:injection_scanner",
+              "text": false
+            },
+            {
+              "input": "git",
+              "name": "",
+              "owner": "hook:worktree_path_guard",
+              "text": false
+            },
+            {
+              "input": "state",
+              "name": "",
+              "owner": "hook:workflow_guard",
+              "text": false
+            },
+            {
+              "input": "git",
+              "name": "",
+              "owner": "hook:workflow_guard",
+              "text": false
+            },
+            {
+              "input": "state",
+              "name": "",
+              "owner": "hook:context_monitor",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "hook:statusline",
+              "text": false
+            },
+            {
+              "input": "state",
+              "name": "",
+              "owner": "hook:statusline",
+              "text": false
+            },
+            {
+              "input": "git",
+              "name": "status",
+              "owner": "hook:statusline",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "hook:session_state",
+              "text": false
+            },
+            {
+              "input": "state",
+              "name": "",
+              "owner": "hook:session_state",
+              "text": false
+            },
+            {
+              "input": "facts",
+              "name": "",
+              "owner": "collector:gsd-git",
+              "text": false
+            }
+          ],
+          "name": "@gsd/core",
           "source": "builtin",
           "status": "loaded",
-          "version": "1.0.0"
+          "version": "1.1.0"
         },
         {
-          "enhancement_count": 2,
-          "name": "@specforge/software",
+          "capabilities": [
+            {
+              "call_kinds": [],
+              "in_use": false,
+              "name": "files",
+              "narrowed": [],
+              "port": "fs",
+              "scope": "fs stat,read,walk in spec,project",
+              "state": "none-needed",
+              "why": "check the files and directories the values name"
+            },
+            {
+              "call_kinds": [],
+              "in_use": false,
+              "name": "links",
+              "narrowed": [],
+              "port": "http",
+              "scope": "http HEAD,GET https,http the hosts the project's values name",
+              "state": "not-approved",
+              "why": "check that the URLs the values name answer"
+            },
+            {
+              "call_kinds": [],
+              "in_use": false,
+              "name": "git",
+              "narrowed": [],
+              "port": "git",
+              "scope": "git read",
+              "state": "none-needed",
+              "why": "check the commits, refs and tracked paths the values name"
+            },
+            {
+              "call_kinds": [],
+              "in_use": false,
+              "name": "media-remote",
+              "narrowed": [],
+              "port": "http",
+              "scope": "http GET https the hosts the project's values name",
+              "state": "not-approved",
+              "why": "read the head or the tail of the remote images, SVGs, PDFs and media files the values name"
+            },
+            {
+              "call_kinds": [
+                "value checker"
+              ],
+              "in_use": false,
+              "name": "registries",
+              "narrowed": [],
+              "port": "http",
+              "scope": "http GET,POST (query) https index.crates.io,crates.io,registry.npmjs.org,pypi.org,api.osv.dev,doi.org,pub.orcid.org",
+              "state": "not-approved",
+              "why": "check that packages, DOIs and ORCID iDs exist, and read the advisories and licences of the packages"
+            }
+          ],
+          "enhancement_count": 0,
+          "inputs": [
+            {
+              "input": "check_outcomes",
+              "name": "",
+              "owner": "collector:checks",
+              "text": false
+            }
+          ],
+          "name": "@specforge/checks",
           "source": "builtin",
           "status": "loaded",
           "version": "1.0.0"
@@ -76,7 +751,7 @@ expression: snapshot
       "z3_available": true
     },
     "files": {
-      "spec/main.spec": "behavior alpha \"Alpha\" {\n  category core\n  contract \"The system MUST work\"\n}\n"
+      "spec/main.spec": "requirement alpha \"Alpha\" {\n  text     \"The system works\"\n  category \"Core\"\n  tier     v2\n}\n"
     },
     "ok": true
   },

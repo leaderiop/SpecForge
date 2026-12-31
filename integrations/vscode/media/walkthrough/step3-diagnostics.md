@@ -14,18 +14,61 @@ Some checks are structural (a name that points nowhere). The rest come from your
 
 ## Common diagnostics
 
-### Errors you will see first
+### The ones you will see first
 
 - **E001** -- Syntax error in the spec file
 - **E002** -- Duplicate entity ID
 - **E003** -- Unresolved reference (the target entity does not exist)
 - **E006** -- Missing required field
-
-### Warnings to watch for
-
-- **W001** -- Behavior implements no feature (with `@specforge/product`)
-- **W003** -- Invariant that no behavior enforces
 - **W061** -- Reference cycle detected
+
+### What they look like
+
+On the project of the previous step, a requirement written without its `category`:
+
+```text
+[E006] Error: requirement 'AUTH-02' is missing required field 'category'
+   ╭─[ spec/requirements.spec:6:1 ]
+   │
+ 6 │ ╭─▶ requirement AUTH-02 "Reset password" {
+   ┆ ┆
+ 9 │ ├─▶ }
+   │ │
+   │ ╰───────
+───╯
+```
+
+A phase that lists `AUTH-1` instead of `AUTH-01` gets the closest name as a suggestion:
+
+```text
+[E003] Error: unresolved reference 'AUTH-1' in entity 'v1/01'
+   ╭─[ spec/roadmap.spec:9:21 ]
+   │
+ 9 │   requirements     [AUTH-1]
+   │                     ───┬──
+   │                        ╰────
+   │
+   │ Help: did you mean 'AUTH-01'?
+───╯
+```
+
+### Rules from your extensions
+
+Codes with a prefix come from an extension. `@gsd/core` checks the plan: once a phase exists, every v1 requirement must sit in exactly one phase. A second v1 requirement that no phase lists:
+
+```text
+[gsd/E101] Error: requirement 'AUTH-02' is in no phase
+    ╭─[ spec/requirements.spec:6:1 ]
+    │
+  6 │ ╭─▶ requirement AUTH-02 "Reset password" {
+    ┆ ┆
+ 10 │ ├─▶ }
+    │ │
+    │ ╰───────
+    │
+    │     Help: add 'AUTH-02' to the requirements of the phase that delivers it
+────╯
+```
 
 ## Using diagnostics
 
@@ -62,6 +105,6 @@ This shows the full explanation with examples and suggested fixes.
 
 ## Info-level advice
 
-SpecForge always reports info-level diagnostics (I-codes) next to errors and warnings: best practice checks like missing descriptions, orphaned modules, and effort estimation gaps. They are suggestions, not problems.
+SpecForge always reports info-level diagnostics (I-codes) next to errors and warnings: notes such as `info[I204]: not in a git repository: nothing is judged against history` on a project outside git. They are notes, not problems.
 
 On the command line, `specforge check --severity info` shows only them (or `--severity error`, `--severity warning`); the exit code still counts everything reported.

@@ -119,8 +119,8 @@ impl FieldForms {
     }
 
     /// How the declared member path `path` (`requires.phase`, no item indices) reads on `kind`: the field's form, or
-    /// its member's. A path that names no declared field or member is `Undeclared`; a top-level name is
-    /// [`Self::reading`].
+    /// its member's. A member a declared block does not declare is `Unrecognized` (its kind is loaded: W020); an
+    /// empty path is `Undeclared`; a top-level name is [`Self::reading`].
     pub fn reading_at(&self, kind: &str, path: &str) -> Reading<'_> {
         let mut parts = path.split('.');
         let Some(first) = parts.next() else {
@@ -131,7 +131,7 @@ impl FieldForms {
             Reading::Declared(form) => form
                 .members()
                 .and_then(|members| members.get(name))
-                .map_or(Reading::Undeclared, Reading::Declared),
+                .map_or(Reading::Unrecognized, Reading::Declared),
             other => other,
         })
     }
@@ -362,7 +362,10 @@ impl FieldForm {
     pub fn label(&self) -> String {
         let name = self.field_type().as_str();
         if !self.enum_values().is_empty() {
-            return format!("{name} ({})", self.enum_values().join(", "));
+            return format!(
+                "{name} ({})",
+                specforge_common::remedy::listed(self.enum_values())
+            );
         }
         if !self.bounds().is_unbounded() {
             let (minimum, maximum) = self.bounds().texts();

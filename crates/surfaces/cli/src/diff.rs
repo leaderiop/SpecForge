@@ -74,10 +74,16 @@ fn print_human(terminal: &Terminal, found: &DiffAnswer) {
         };
         let mut line = format!("{mark} {} {}", node.kind, node.id);
         if !node.fields.is_empty() {
-            line.push_str(&format!("  fields: {}", node.fields.join(", ")));
+            line.push_str(&crate::shown::held(format_args!(
+                "  fields: {}",
+                node.fields.join(", ")
+            )));
         }
         if !node.aspects.is_empty() {
-            line.push_str(&format!("  aspects: {}", node.aspects.join(", ")));
+            line.push_str(&crate::shown::held(format_args!(
+                "  aspects: {}",
+                node.aspects.join(", ")
+            )));
         }
         outln!(terminal, "{line}");
     }
@@ -92,7 +98,13 @@ fn print_human(terminal: &Terminal, found: &DiffAnswer) {
         );
     }
     for note in &found.notes {
-        outln!(terminal, "note ({}): {}", note.side, note.message);
+        // A note quotes what a revision's specforge.json or fact store holds: one line, escaped.
+        outln!(
+            terminal,
+            "note ({}): {}",
+            note.side,
+            crate::shown::line(&note.message)
+        );
     }
     if !(found.nodes.is_empty() && found.edges.is_empty()) {
         outln!(terminal, "{}", counted(&found.summary));

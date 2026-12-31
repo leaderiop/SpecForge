@@ -2,7 +2,8 @@
 //! `unlink_references` removes it, and an alias names nothing.
 
 use crate::edit::{is_canonical, plan, project};
-use crate::navigate::{SOFTWARE, at, compile};
+use crate::navigate::at;
+use crate::vocabulary::compile;
 use specforge_ops::authoring::edit::Edit;
 use specforge_ops::authoring::rename;
 use specforge_ops::read::navigate::{Direction, ReferenceQuery};
@@ -22,14 +23,11 @@ fn delete(id: &str, unlink_references: bool) -> Edit {
 
 #[specforge_test(requirement = "FEATURE-111")]
 fn rename_edits_a_use_binding_and_never_its_alias() {
-    let p = compile(
-        SOFTWARE,
-        &[
-            ("rules.spec", RULES),
-            ("b.spec", BOUND),
-            ("alias.spec", ALIASED),
-        ],
-    );
+    let p = compile(&[
+        ("rules.spec", RULES),
+        ("b.spec", BOUND),
+        ("alias.spec", ALIASED),
+    ]);
     let plan = rename::plan(&p.navigator(), "inv_a", "inv_z").unwrap();
     let mut edits: Vec<String> = plan.edits().iter().map(|e| at(&e.span)).collect();
     edits.sort();
@@ -75,13 +73,10 @@ fn delete_with_unlink_references_removes_a_use_binding() {
 
 #[test]
 fn a_rename_onto_a_use_binding_naming_nothing_is_refused() {
-    let p = compile(
-        SOFTWARE,
-        &[
-            ("rules.spec", RULES),
-            ("c.spec", "use { inv_z } from \"rules.spec\"\n"),
-        ],
-    );
+    let p = compile(&[
+        ("rules.spec", RULES),
+        ("c.spec", "use { inv_z } from \"rules.spec\"\n"),
+    ]);
     let refusal = rename::plan(&p.navigator(), "inv_a", "inv_z").unwrap_err();
     assert_eq!(refusal.error.code.to_string(), rename::CAPTURED);
     assert!(
@@ -93,7 +88,7 @@ fn a_rename_onto_a_use_binding_naming_nothing_is_refused() {
 
 #[test]
 fn the_editors_tokens_hold_a_use_binding_and_find_references_no_holder() {
-    let p = compile(SOFTWARE, &[("rules.spec", RULES), ("b.spec", BOUND)]);
+    let p = compile(&[("rules.spec", RULES), ("b.spec", BOUND)]);
     let nav = p.navigator();
     let found: Vec<String> = nav
         .tokens("inv_a", false)

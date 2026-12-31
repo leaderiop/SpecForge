@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/references/planner-preconditions.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/references/planner-preconditions.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 # Planner Preconditions — `<precondition>` Element
 
 > Progressive-disclosure reference for `agents/gsd-planner.md`. The planner agent
@@ -129,10 +129,12 @@ The executor agent reads `<precondition>` before any other task work:
 `cmdVerifyPlanStructure` checks for the presence of required tags (`<name>`,
 `<action>`, etc.) and warns on missing recommended tags (`<verify>`, `<done>`,
 `<files>`). It does **not** reject unknown optional tags, so adding
-`<precondition>` to a plan passes validation unchanged. A future ADR may add
-structured validation if drift emerges; v1 ships prose-only to keep the surface
-minimal (Hyrum's Law: the smaller the observable surface, the less the system
-depends on by accident).
+`<precondition>` to a plan passes validation unchanged — this section's scope
+is that tag's acceptance only. The criteria rules `specforge check` applies —
+the baseline notation's B1 (`gsd/E325`) and B2 (`gsd/W326`) and their
+`plan-criteria-allow` exit — are documented in
+`gsd-core/references/planner-guidance.md` ("What `specforge check` flags in a
+plan's criteria").
 
 ## Out of scope
 

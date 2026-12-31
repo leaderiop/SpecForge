@@ -2,12 +2,12 @@
 //! default (model: `spec/settings.md`).
 //!
 //! The roster is the tracked gsd-core's: `config-schema.manifest.json` and the `config` of every capability, as
-//! frozen in `gsd/parity/upstream/v1.19.0/`, plus the keys only `docs/CONFIGURATION.md` lists (the last rows).
+//! frozen in `gsd/parity/upstream/v1.24.0/`, plus the keys only `docs/CONFIGURATION.md` lists (the last rows).
 //! A default is GSD's own (`config-defaults.manifest.json`, then the capability's, then the docs); a key GSD leaves
 //! unset, or marks unset with an empty string or `-1` in a capability, has none (a `-1` lane setting is still accepted). Nothing here reads a setting: each
 //! is inert until the round that gives its behaviour (README, "Build order").
 //!
-//! gsd-core modules this file ports: config-schema.cjs.
+//! gsd-core modules this file ports: config-schema.cjs, config-schema-defaults.cjs.
 
 use specforge_extension_sdk::SettingBuilder;
 
@@ -190,7 +190,6 @@ pub const KEYS: &[Key] = &[
     b("brave_search", None, "Override auto-detection of Brave Search API availability."),
     b("claude_orchestration.enabled", Some(false), "Master toggle for the Claude orchestration capability."),
     e("claude_orchestration.execution_backend", &["auto", "workflow", "inline"], Some("auto"), "Which dispatch backend execute-phase uses when the capability is enabled."),
-    s("claude_orchestration.min_agent_sdk_version", Some("0.3.149"), "Oldest Agent SDK version the Workflow backend may run on."),
     e("context", &["dev", "research", "review"], None, "Execution context preset injected into every agent prompt: dev, research or review (GSD refuses other values)."),
     i("context_window", 1, None, Some(200000), "Context window size in tokens."),
     e("effort.default", &["minimal", "low", "medium", "high", "xhigh", "max", "inherit"], Some("high"), "Global fallback effort level."),
@@ -223,6 +222,7 @@ pub const KEYS: &[Key] = &[
     n("hooks.context_critical_threshold", 0, Some(99), Some(25), "Percent of context left at or below which the monitor reports critical (GSD refuses 100: no warning could be above it)."),
     n("hooks.context_warning_threshold", 1, Some(100), Some(35), "Percent of context left at or below which the monitor warns (GSD refuses 0: no critical could be below it)."),
     b("hooks.context_warnings", Some(true), "Warn about context window usage."),
+    l("hooks.secret_read_exempt", Some(&[]), "Paths the secret-read guard would let agents read; it exempts nothing until a kernel ADR gives the host a read of the HEAD tree (the guard does not read it)."),
     b("hooks.workflow_guard", Some(false), "Warn when files are edited outside a GSD workflow."),
     b("jina", None, "Override auto-detection of Jina API availability."),
     i("learnings.max_inject", 0, None, Some(10), "Maximum number of cross-project learnings injected into each planner prompt."),
@@ -254,6 +254,16 @@ pub const KEYS: &[Key] = &[
     b("refactor.trigger_strict", Some(false), "Record an untriaged refactor proposal as an open broken-windows entry."),
     e("resolve_model_ids", &["aliases", "ids", "omit"], Some("aliases"), "How agent models are named: tier aliases, full model IDs, or left out for a non-Claude runtime."),
     s("response_language", None, "Language of agent responses."),
+    i("review.context_window_tokens.antigravity", -1, None, None, "Context window in tokens the Antigravity reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap."),
+    i("review.context_window_tokens.claude", -1, None, None, "Context window in tokens the Claude reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap."),
+    i("review.context_window_tokens.codex", -1, None, None, "Context window in tokens the Codex reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap."),
+    i("review.context_window_tokens.cursor", -1, None, None, "Context window in tokens the Cursor reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap."),
+    i("review.context_window_tokens.kimi-code", -1, None, None, "Context window in tokens the Kimi Code reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap."),
+    i("review.context_window_tokens.llama_cpp", -1, None, None, "Context window in tokens the llama.cpp reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap."),
+    i("review.context_window_tokens.lm_studio", -1, None, None, "Context window in tokens the LM Studio reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap."),
+    i("review.context_window_tokens.ollama", -1, None, None, "Context window in tokens the Ollama reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap."),
+    i("review.context_window_tokens.opencode", -1, None, None, "Context window in tokens the OpenCode reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap."),
+    i("review.context_window_tokens.qwen", -1, None, None, "Context window in tokens the Qwen Code reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap."),
     l("review.default_reviewers", None, "Reviewers /gsd-review uses when none are named."),
     s("review.effort.claude", None, "Reasoning effort for the Claude reviewer lane."),
     s("review.effort.codex", None, "Reasoning effort for the Codex reviewer lane."),
@@ -292,6 +302,7 @@ pub const KEYS: &[Key] = &[
     i("review.timeouts.ollama", -1, None, None, "Outer wall-clock timeout override (seconds) for the Ollama reviewer lane."),
     i("review.timeouts.opencode", -1, None, None, "Outer wall-clock timeout override (seconds) for the OpenCode reviewer lane."),
     s("runtime", None, "Active runtime for runtime-aware profile resolution."),
+    b("serply_search", None, "Override auto-detection of Serply search availability."),
     l("ship.pr_body_sections", Some(&[]), "Extra sections the ship step adds to the pull request body."),
     e("statusline.context_position", &["end", "front"], Some("end"), "Where the context meter sits: end of the line or front."),
     b("statusline.show_context_tokens", Some(false), "Show the absolute token count after the context meter."),
@@ -300,6 +311,7 @@ pub const KEYS: &[Key] = &[
     b("statusline.show_state_freshness", Some(false), "Show how many commits back the GSD state is."),
     e("statusline.state_format", &["full", "compact"], Some("full"), "GSD-state segment format: full or compact."),
     b("tavily_search", None, "Override auto-detection of Tavily Search API availability."),
+    b("workflow.advisor_prefilter", Some(false), "Run the advisor pre-filter at verify:post and ship:pre."),
     b("workflow.agent_hint_routing", Some(true), "Route each plan to a specialist executor."),
     b("workflow.assumption_delta", Some(true), "Enable the assumption-delta architecture checkpoint during planning."),
     b("workflow.auto_advance", Some(false), "Auto-chain discuss → plan → execute without stopping."),
@@ -314,7 +326,7 @@ pub const KEYS: &[Key] = &[
     i("workflow.cross_ai_timeout", 1, None, Some(300), "Timeout in seconds for cross-AI execution commands."),
     e("workflow.discuss_mode", &["discuss", "assumptions"], Some("discuss"), "How discuss-phase gathers context: discuss asks, assumptions reads the code first."),
     e("workflow.human_verify_mode", &["mid-flight", "end-of-phase"], Some("end-of-phase"), "When human verification happens: end-of-phase or mid-flight."),
-    i("workflow.inline_plan_threshold", 0, None, Some(2), "Most tasks a phase may have before the planner writes a separate PLAN.md."),
+    i("workflow.inline_plan_threshold", 0, Some(10), Some(2), "Plans with this many tasks or fewer execute inline instead of spawning a subagent; 0 always spawns one."),
     i("workflow.max_discuss_passes", 1, None, Some(3), "Maximum number of question rounds in discuss-phase before the workflow stops asking."),
     b("workflow.mvp_mode", Some(false), "Plan every phase as an MVP slice by default."),
     b("workflow.node_repair", Some(true), "Autonomous task repair on verification failure."),
@@ -425,6 +437,7 @@ pub const FAMILIES: &[Family] = &[
     family("features.*", Ty::Bool, &[&[]], "A feature toggle."),
     family("granularities.*", Ty::Enum(&["coarse", "standard", "fine"]), &[PHASE_TYPES], "Granularity of one phase type."),
     family("model_overrides.*", Ty::Str, &[&[]], "Model ID for one agent."),
+    family("model_overrides.*.*", Ty::Str, &[&[], &["tdd-red", "tdd-green-refactor"]], "Model ID for one TDD gate of one executor: `<agent>.tdd-red` runs RED, `<agent>.tdd-green-refactor` GREEN and REFACTOR."),
     family("models.*", Ty::Enum(&["opus", "sonnet", "haiku", "inherit"]), &[PHASE_TYPES], "Model tier of one phase type."),
     family("review.reviewer_instances.*.*", Ty::Str, &[&[], &["cli", "model", "agent"]], "A named reviewer instance: its adapter, model or agent."),
     model_block("model_policy.runtime_tiers.*.*", "Model entry for one runtime and tier; beats model_profile_overrides."),

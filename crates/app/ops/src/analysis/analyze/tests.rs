@@ -13,7 +13,6 @@ use specforge_wasm::runtime::{WasmCallResult, WasmTrapInfo};
 use specforge_wasm::testing::InProcessRuntime;
 
 const EXT: &str = "@t/x";
-const TESTING: &str = "@specforge/testing";
 
 /// `@t/x`, declaring `scan` (warns W900) and `hidden` (check phase);
 /// the runtime records the input every pass receives.
@@ -118,31 +117,6 @@ fn pass(name: &str) -> AnalyzeOptions<'static> {
     }
 }
 
-/// A `@specforge/testing` whose `coverage` pass answers `summary`.
-fn coverage(summary: Value) -> impl Fn() -> ContributionsBuilder + Send + Sync + 'static {
-    move || {
-        let summary = summary.clone();
-        let mut c = ContributionsBuilder::new(ExtensionMeta::new(TESTING, "1.0.0"));
-        c.pass("coverage", |p| {
-            p.run(move |_: &PassInput| PassOutput {
-                diagnostics: Vec::new(),
-                summary: summary.as_object().cloned().unwrap_or_default(),
-                values: Vec::new(),
-            });
-        });
-        c
-    }
-}
-
-fn tally(proven: usize, total: usize) -> Value {
-    serde_json::to_value(coverage::Summary {
-        testable_proven: proven,
-        testable_total: total,
-        ..Default::default()
-    })
-    .unwrap()
-}
-
 fn write_report(project: &Project, ids: &[&str]) {
     let results: serde_json::Map<String, Value> = ids
         .iter()
@@ -204,7 +178,7 @@ fn add_entity_with(
         });
 }
 
-mod gate;
 mod passes;
 mod refusals;
+mod report;
 mod stray;

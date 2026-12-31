@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 commands/gsd/new-project.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 commands/gsd/new-project.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 
 <arguments>$ARGUMENTS</arguments>
 
@@ -24,7 +24,7 @@ Initialize a new project through unified flow: questioning → research (optiona
 - the `milestone` and `phase` entities — phase structure
 - the computed project state — project memory
 
-**After this command:** Run `/gsd:plan-phase 1` to start execution.
+**After this command:** Run `/gsd:discuss-phase 1` to clarify the approach (or `/gsd:plan-phase 1` to plan directly); then `/gsd:execute-phase 1` to execute.
 </objective>
 
 <execution_context>

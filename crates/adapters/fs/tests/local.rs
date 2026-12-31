@@ -256,6 +256,49 @@ fn at(root: &str, path: &str) -> specforge_effects::Place {
     }
 }
 
+/// Outside Windows a `\` is a character of a name: `logs\out` is one file and `logs/out` another.
+#[cfg(not(windows))]
+#[test]
+fn a_backslash_is_a_character_of_a_name() {
+    use specforge_effects::FsChange;
+    let (dir, roots) = project();
+    let root = dir.path();
+    std::fs::create_dir(root.join("logs")).unwrap();
+    std::fs::write(root.join("logs/out"), "in the folder\n").unwrap();
+    std::fs::write(root.join("logs\\out"), "mine\n").unwrap();
+    for (path, text) in [("logs\\out", "mine\n"), ("logs/out", "in the folder\n")] {
+        let read = run(&roots, path, FsOp::Read { max_bytes: 100 });
+        assert_eq!(String::from_utf8_lossy(&read.bytes), text, "{path}");
+    }
+    let named = |name: &&String| name.contains("logs");
+    let walked = walk(&roots, None);
+    assert_eq!(
+        walked.iter().filter(named).collect::<Vec<_>>(),
+        ["logs/out", "logs\\out"]
+    );
+    let listed = listed(&roots, &[]);
+    assert!(listed.contains(&"logs\\out".to_string()), "{listed:?}");
+    let digests =
+        ["logs\\out", "logs/out"].map(|path| LocalFs.digest(&roots, &at("project", path)));
+    assert_ne!(digests[0].sha256, digests[1].sha256);
+    let moved = FsChange::Move {
+        from: at("project", "logs\\out"),
+        to: at("project", "logs\\new"),
+    };
+    let moved = LocalFs.change(&roots, &moved);
+    assert_eq!(moved.class, OutcomeClass::Ok, "{moved:?}");
+    assert!(
+        moved.changed.contains(&at("project", "logs\\new")),
+        "{moved:?}"
+    );
+    let remove = FsChange::Remove {
+        at: at("project", "logs\\new"),
+        recursive: false,
+    };
+    assert_eq!(LocalFs.change(&roots, &remove).class, OutcomeClass::Ok);
+    assert!(root.join("logs/out").exists() && !root.join("logs\\new").exists());
+}
+
 /// Roots with no `temp` (every guest's) refuse it like an unknown root; the verbs' own roots reach it, in the host's
 /// state, while the project's state stays withheld.
 #[test]

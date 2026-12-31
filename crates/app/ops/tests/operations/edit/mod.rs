@@ -23,11 +23,12 @@ mod replay;
 mod sides;
 mod skeleton;
 mod statements;
+mod typed_todo;
 mod unions;
 mod validate;
 mod value_comments;
 
-use crate::navigate::{Compiled, SOFTWARE, compile};
+use crate::navigate::Compiled;
 use specforge_ops::Refusal;
 use specforge_ops::authoring::edit::{self, Edit, EditField, Input, Obligation};
 use specforge_ops::testing::Viewed;
@@ -75,7 +76,7 @@ behavior list_tasks "List Tasks" {
 "#;
 
 pub fn project(files: &[(&str, &str)]) -> Compiled {
-    compile(SOFTWARE, files)
+    crate::vocabulary::compile(files)
 }
 
 pub fn plan(c: &Compiled, edits: &[Edit]) -> Result<edit::EditPlan, Refusal<EditField>> {

@@ -3,7 +3,8 @@
 
 use specforge_ops::read::navigate::ReferenceQuery;
 
-use crate::navigate::{SOFTWARE, at, compile};
+use crate::navigate::at;
+use crate::vocabulary::compile;
 
 const UNTAKEN: &str = "defaults behavior {\n  ports [Repo]\n}\n\nport Repo \"Repo\" {\n}\n";
 const DUPLICATE: &str = "behavior a \"A\" {\n  ports [Repo]\n}\n\nbehavior a \"Again\" {\n  ports [Repo]\n}\n\n\
@@ -11,7 +12,7 @@ const DUPLICATE: &str = "behavior a \"A\" {\n  ports [Repo]\n}\n\nbehavior a \"A
 
 #[test]
 fn the_token_at_a_default_no_block_takes_names_its_entity() {
-    let p = compile(SOFTWARE, &[("main.spec", UNTAKEN)]);
+    let p = compile(&[("main.spec", UNTAKEN)]);
     let token = p.navigator().occurrence_at("main.spec", 2, 10).unwrap();
     assert_eq!(token.target, "Repo");
     assert_eq!(at(&token.span), "main.spec 2:10-2:14");
@@ -19,7 +20,7 @@ fn the_token_at_a_default_no_block_takes_names_its_entity() {
 
 #[test]
 fn the_token_at_a_reference_in_a_duplicate_declaration_names_its_entity() {
-    let p = compile(SOFTWARE, &[("main.spec", DUPLICATE)]);
+    let p = compile(&[("main.spec", DUPLICATE)]);
     let token = p.navigator().occurrence_at("main.spec", 6, 10).unwrap();
     assert_eq!(token.target, "Repo");
     assert_eq!(at(&token.span), "main.spec 6:10-6:14");
@@ -27,7 +28,7 @@ fn the_token_at_a_reference_in_a_duplicate_declaration_names_its_entity() {
 
 #[test]
 fn find_references_lists_a_reference_in_a_duplicate_declaration() {
-    let p = compile(SOFTWARE, &[("main.spec", DUPLICATE)]);
+    let p = compile(&[("main.spec", DUPLICATE)]);
     let found = p
         .navigator()
         .references("Repo", ReferenceQuery::default())
@@ -39,14 +40,25 @@ fn find_references_lists_a_reference_in_a_duplicate_declaration() {
     assert_eq!(shown, ["a main.spec 2:10-2:14", "a main.spec 6:10-6:14"]);
 }
 
+/// For every node of the repository's live spec, under the extensions the root manifest loads, the finder's
+/// holders are the graph's edges from and to it (read-only: the files are copied into a temporary project).
 #[test]
 fn the_finders_holders_are_the_graphs_edges_over_the_repositorys_spec() {
     use std::collections::BTreeSet;
 
     use specforge_ops::read::navigate::Direction;
 
-    // The pre-swap root spec, frozen as a corpus (ADR 0374 D8), under the builtins it loaded.
-    let spec = specforge_repo_root::repo_root().join("fixtures/old-spec/spec");
+    let root = specforge_repo_root::repo_root();
+    let manifest: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(root.join("specforge.json")).unwrap())
+            .unwrap();
+    let extensions: Vec<&str> = manifest["extensions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e.as_str().unwrap())
+        .collect();
+    let spec = root.join("spec");
     let mut paths = Vec::new();
     collect(&spec, &mut paths);
     let texts: Vec<(String, String)> = paths
@@ -64,15 +76,7 @@ fn the_finders_holders_are_the_graphs_edges_over_the_repositorys_spec() {
         .iter()
         .map(|(n, t)| (n.as_str(), t.as_str()))
         .collect();
-    let extensions = [
-        "@specforge/product",
-        "@specforge/software",
-        "@specforge/testing",
-        "@specforge/cargo-test",
-        "@specforge/governance",
-        "@specforge/formal",
-    ];
-    let p = compile(&extensions, &files);
+    let p = crate::navigate::compile(&extensions, &files);
     let navigator = p.navigator();
     let graph = navigator.view().graph();
     let query = ReferenceQuery {
@@ -97,7 +101,7 @@ fn the_finders_holders_are_the_graphs_edges_over_the_repositorys_spec() {
         assert_eq!(found, edges, "{id}");
         compared += edges.len();
     }
-    assert!(compared > 6_000, "{compared}");
+    assert!(compared > 100, "{compared}");
 }
 
 fn collect(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {

@@ -13,6 +13,17 @@ refused), [ADR 0122](0122-the-builtins-vocabulary-is-generated-beside-them.md) (
 read) and [ADR 0292](0292-an-extension-contributes-agents-skills-commands-and-hooks.md) (what a builtin contributes to a
 host: D7). No protocol, SDK or host-rule change comes with this decision.
 
+D7 amended by [ADR 0394](0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md): its starter-set
+rules end with `Family::Old` at phase 20 (D20).
+
+D5 amended by [ADR 0395](0395-the-gsd-suite-tests-its-source-and-tracks-gsd-core-v1-24-0.md): the gate's `gsd` step
+also builds `@gsd/core`'s and `@gsd/import`'s wasm, which the suite's test binary embeds (D1).
+
+D3 applied by [ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-re-vendored.md): `ALLOWANCES` and `TOTAL_BUDGET` are
+re-measured by this rule at each of the five re-vendor commits (four in phase 22, one in phase 23): 6,100,000 B and
+23,200,000 B at `deb46837c`, then 6,100,000 B and 23,300,000 B at `94d4048e8`, unchanged at `416222747`, `5a01c00e8`
+and `ab00740b9` (6,087,733 B and 23,285,903 B) (D5).
+
 ## Context
 
 **What ADR 0366 left to the vendoring change.** It decided that `@gsd/core` is a committed builtin with a size

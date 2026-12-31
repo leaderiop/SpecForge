@@ -12,7 +12,8 @@ use specforge_common::shape::Shape;
 /// lists by (source, target, label). Source positions are ignored: an
 /// entity that only moved is not modified. Watch prints it under
 /// `--format json` and MCP sends it as `specforge/graphChanged`'s params,
-/// whole (`GraphDelta` in spec/types/graph.spec).
+/// whole (`GraphDelta` in spec/types/graph.spec). Its ids, kinds, fields, labels and files are data, exact to a model
+/// (D-29(3)): what a later call names.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Shape)]
 pub struct GraphDelta {
     pub added_nodes: Vec<NodeChange>,
@@ -23,6 +24,8 @@ pub struct GraphDelta {
     pub added_edges: Vec<EdgeChange>,
     pub removed_edges: Vec<EdgeChange>,
     /// The files of the added, removed and modified nodes (sorted).
+    #[serde(serialize_with = "specforge_common::remedy::data")]
+    #[shape(as = Vec<String>)]
     pub affected_files: Vec<String>,
 }
 
@@ -30,8 +33,14 @@ pub struct GraphDelta {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 #[shape(define)]
 pub struct NodeChange {
+    #[serde(serialize_with = "specforge_common::remedy::data")]
+    #[shape(as = String)]
     pub id: String,
+    #[serde(serialize_with = "specforge_common::remedy::data")]
+    #[shape(as = String)]
     pub kind: String,
+    #[serde(serialize_with = "specforge_common::remedy::data")]
+    #[shape(as = String)]
     pub file: String,
     pub line: usize,
 }
@@ -39,13 +48,19 @@ pub struct NodeChange {
 /// A node whose content changed, where it is declared now.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 pub struct ModifiedNodeChange {
+    #[serde(serialize_with = "specforge_common::remedy::data")]
+    #[shape(as = String)]
     pub id: String,
     /// The fields whose values differ, by name (sorted). A field is named
     /// here whatever its name, `kind` and `methods` included.
+    #[serde(serialize_with = "specforge_common::remedy::data")]
+    #[shape(as = Vec<String>)]
     pub changed_fields: Vec<String>,
     /// What else differs (sorted, each once): its kind, its title, its
     /// methods, its obligations, its verdicts, its outgoing edges.
     pub changed_aspects: Vec<NodeAspect>,
+    #[serde(serialize_with = "specforge_common::remedy::data")]
+    #[shape(as = String)]
     pub file: String,
     pub line: usize,
 }
@@ -62,12 +77,32 @@ pub enum NodeAspect {
     Edges,
 }
 
+impl NodeAspect {
+    /// Its name, as its JSON writes it.
+    pub fn name(self) -> &'static str {
+        match self {
+            NodeAspect::Kind => "kind",
+            NodeAspect::Title => "title",
+            NodeAspect::Methods => "methods",
+            NodeAspect::Obligations => "obligations",
+            NodeAspect::Verdicts => "verdicts",
+            NodeAspect::Edges => "edges",
+        }
+    }
+}
+
 /// One edge in a [`GraphDelta`].
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Shape)]
 #[shape(define)]
 pub struct EdgeChange {
+    #[serde(serialize_with = "specforge_common::remedy::data")]
+    #[shape(as = String)]
     pub source: String,
+    #[serde(serialize_with = "specforge_common::remedy::data")]
+    #[shape(as = String)]
     pub target: String,
+    #[serde(serialize_with = "specforge_common::remedy::data")]
+    #[shape(as = String)]
     pub label: String,
 }
 
@@ -99,7 +134,9 @@ impl GraphDelta {
             let missing: Vec<&String> = expected.difference(&nodes).collect();
             let unexpected: Vec<&String> = nodes.difference(&expected).collect();
             return Err(format!(
-                "node mismatch after applying the delta: missing {missing:?}, unexpected {unexpected:?}"
+                "node mismatch after applying the delta: missing [{}], unexpected [{}]",
+                quoted(&missing),
+                quoted(&unexpected)
             ));
         }
         if let Some(change) = self
@@ -130,7 +167,9 @@ impl GraphDelta {
             let missing: Vec<String> = expected.difference(&applied).map(show).collect();
             let unexpected: Vec<String> = applied.difference(&expected).map(show).collect();
             return Err(format!(
-                "edge mismatch after applying the delta: missing {missing:?}, unexpected {unexpected:?}"
+                "edge mismatch after applying the delta: missing [{}], unexpected [{}]",
+                quoted(&missing),
+                quoted(&unexpected)
             ));
         }
         Ok(())
@@ -308,6 +347,15 @@ fn outgoing(edges: &BTreeSet<EdgeKey>) -> BTreeMap<Sym, BTreeSet<(Sym, Sym)>> {
     map
 }
 
+/// Each of `names` in double quotes, joined by `, `: its raw text, which the sink that shows it masks and escapes.
+fn quoted(names: &[impl std::fmt::Display]) -> String {
+    names
+        .iter()
+        .map(|name| format!("\"{name}\""))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 fn edge_change((source, target, label): &EdgeKey) -> EdgeChange {
     EdgeChange {
         source: source.to_string(),
@@ -351,7 +399,7 @@ fn changes(
     new: &Node,
     new_out: &BTreeSet<(Sym, Sym)>,
 ) -> (Vec<String>, Vec<NodeAspect>) {
-    let (old_members, new_members) = (Members::of(old), Members::of(new));
+    let (old_members, new_members) = (Members::written(old), Members::written(new));
     let mut fields: BTreeSet<String> = differing(&old_members.fields, &new_members.fields)
         .map(str::to_string)
         .collect();

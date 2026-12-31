@@ -1,15 +1,14 @@
 //! C6-02 acceptance: `--schema-version` negotiates a real same-major range.
 
 use crate::support::{Cli, TestProject};
+use specforge_ops::testing::specs;
 
-/// A project whose sources are under `src/`.
+/// A gsd project whose sources (three requirements) are under `src/`.
 fn seeded() -> TestProject {
     TestProject::new()
-        .raw_config(r#"{"name":"v","spec_root":"src","extensions":["@specforge/product"]}"#)
-        .file(
-            "src/a.spec",
-            "type Widget {\n  id string @unique\n  verify unit \"widget valid\"\n}\n",
-        )
+        .config(|c| c["spec_root"] = "src".into())
+        .enabling(&specs::GSD)
+        .file("src/a.spec", specs::REQUIREMENTS)
 }
 
 #[test]
@@ -35,8 +34,8 @@ fn schema_version_within_same_major_is_accepted() {
     );
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(
-        stdout.contains("\"schema_version\":\"1.0.0\""),
-        "the project's own version (compact)"
+        stdout.contains("\"schema_version\":\"1.0.0\"") && stdout.contains("\"PARSE-01\""),
+        "the project's own version (compact), over its requirements: {stdout}"
     );
 }
 

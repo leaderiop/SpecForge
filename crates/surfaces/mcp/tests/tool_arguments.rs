@@ -40,20 +40,20 @@ fn the_read_view_defaults_are_the_operations() {
     );
 }
 
-/// `main.spec`: `alpha`, misformatted on purpose, and `beta`, which refines it.
+/// `main.spec`: requirement `alpha`, misformatted on purpose, and phase `v1.0/01`, which lists it.
 const MAIN: &str = concat!(
-    "behavior alpha \"Alpha\" {\n",
-    "      contract    \"The system MUST work\"\n",
-    "}\n",
-    "behavior beta \"Beta\" {\n",
-    "  refines [alpha]\n",
-    "}\n",
+    "requirement alpha \"Alpha\" {\n",
+    "      text    \"The system MUST work\"\n",
+    "  category \"core\"\n  tier v2\n}\n",
+    "milestone v1.0 \"One\" {\n}\n",
+    "phase 01 \"Beta\" {\n  milestone v1.0\n  slug \"beta\"\n  goal \"Beta works\"\n",
+    "  requirements [alpha]\n  success_criteria [\"Beta starts\", \"Beta stops\"]\n}\n",
 );
 
-/// A fresh served project holding [`MAIN`], `@specforge/software` enabled.
+/// A fresh served project holding [`MAIN`], `@gsd/core` and its required peer enabled.
 fn served() -> Served {
     TestProject::new()
-        .enabling(&["@specforge/software"])
+        .enabling(&["@specforge/checks", "@gsd/core"])
         .file("main.spec", MAIN)
         .serve_components()
 }
@@ -394,7 +394,7 @@ fn a_preview_asked_for_with_a_string_writes_nothing() {
         ),
         (
             "specforge.remove_extension",
-            json!({"name": "@specforge/software", "dry_run": "true"}),
+            json!({"name": "@gsd/core", "dry_run": "true"}),
         ),
         ("specforge.migrate", json!({"dry_run": "true"})),
     ] {
@@ -417,9 +417,9 @@ fn a_preview_asked_for_with_a_string_writes_nothing() {
 #[specforge_test(requirement = "FEATURE-064")]
 #[specforge_test(requirement = "FEATURE-071")]
 fn a_prompt_reads_its_arguments_by_the_listed_rule() {
-    // alpha <- beta <- gamma: depth 1 from alpha reaches beta, depth 2 gamma.
+    // alpha <- beta <- gamma: depth 1 from alpha reaches beta, depth 2 gamma. `@test/ext`'s behavior is
+    // testable, as no surviving builtin's kind is: the review's coverage rows are testable entities.
     let mut served = TestProject::new()
-        .enabling(&["@specforge/software", "@specforge/testing"])
         .file(
             "main.spec",
             concat!(
@@ -428,7 +428,7 @@ fn a_prompt_reads_its_arguments_by_the_listed_rule() {
                 "behavior gamma \"Gamma\" {\n  refines [beta]\n  contract \"c\"\n  verify unit \"c\"\n}\n",
             ),
         )
-        .serve_components();
+        .serve(&[TestExtension::software().reference("behavior", "refines", "behavior")]);
     let summary = |served: &mut Served, depth: Value| -> usize {
         let reply = get_prompt(
             served,
@@ -537,13 +537,13 @@ fn every_core_tool_lists_its_typed_arguments() {
 
 mod derived {
     use super::*;
+    use specforge_common::coverage::Status;
     use specforge_mcp::args::{
         Arg, Argument, Arguments, EntityIds, choice_schema, input_schema, read,
     };
     use specforge_mcp::target::TargetSpec;
     use specforge_ops::read::model::ModelFormat;
     use specforge_ops::read::plan::AgentPlan;
-    use specforge_project::coverage::Status;
     use specforge_protocol_types::command_args::normalize_arg;
     use specforge_protocol_types::{CommandArgDescriptor, CommandArgType};
 

@@ -434,7 +434,7 @@ fn a_cached_run_reads_what_the_online_run_observed() {
             .map(|d| d.message.clone())
     };
     assert_eq!(finding(&live), finding(&cached));
-    assert_eq!(finding(&live), Some(format!("{A_URL}: status:404")));
+    assert_eq!(finding(&live), Some(format!("{A_URL}: status:404").into()));
     let rows = cached.value_checks().of("a");
     assert!(rows[0].from_cache);
     assert_eq!(

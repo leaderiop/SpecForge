@@ -197,28 +197,85 @@ async fn a_document_in_a_nested_project_gets_none_of_the_workspace_projects_diag
     let dir = tempfile::TempDir::new().unwrap();
     let root = dir.path().canonicalize().unwrap();
     std::fs::create_dir_all(root.join("sub")).unwrap();
+    // The workspace project reports its define block (W143, on its span) and, outside a git repository, I204 on no
+    // span: neither may reach the nested project's document.
     std::fs::write(
         root.join("specforge.json"),
-        r#"{"extensions":["@specforge/product"]}"#,
+        r#"{"extensions":["@specforge/checks","@gsd/core"]}"#,
     )
     .unwrap();
-    std::fs::write(
-        root.join("a.spec"),
-        "feature f \"F\" {\n  problem \"p\"\n}\n",
-    )
-    .unwrap();
+    let workspace = "define widget {\n  x \"y\"\n}\n";
+    std::fs::write(root.join("a.spec"), workspace).unwrap();
     std::fs::write(
         root.join("sub/specforge.json"),
-        r#"{"extensions":["@specforge/software"]}"#,
+        r#"{"extensions":["@specforge/checks"]}"#,
     )
     .unwrap();
-    let nested = "behavior bb_x \"B\" {\n  contract \"MUST b\"\n}\n";
+    let nested = "// the nested project's file\n";
     std::fs::write(root.join("sub/b.spec"), nested).unwrap();
     let (mut session, _) = Session::start(Some(&root)).await;
-    let uri = uri_of(&root.join("sub/b.spec"));
+    let a = uri_of(&root.join("a.spec"));
+    session.open(&a, workspace).await;
+    let reported = published(&mut session, &a, 1).await;
+    for code in ["W143", "I204"] {
+        assert!(
+            reported.iter().any(|d| d["code"] == code),
+            "the workspace project reports {code}: {reported:?}"
+        );
+    }
 
+    let uri = uri_of(&root.join("sub/b.spec"));
     session.open(&uri, nested).await;
 
     let shown = published(&mut session, &uri, 1).await;
     assert!(shown.is_empty(), "{shown:?}");
+}
+
+/// `@gsd/core`'s W326 quotes a criterion it cannot read with its own escape (`escape_debug`): a key right after a `^`
+/// and a control (`^\tghp_…`, whose `^\` is no caret notation, D-29(2)) is published masked, as the key after the
+/// control alone is.
+#[specforge_test_macros::test(requirement = "FEATURE-059")]
+#[tokio::test]
+async fn a_criterion_the_gsd_guest_escapes_after_a_caret_is_published_masked() {
+    const KEY: &str = "ghp_CARETKEYu8jzPde0IgxLd6GncfBAepfJBd0K";
+    let plan = specforge_repo_root::repo_root().join("gsd/core/tests/projects/plan");
+    for between in ["\\t", "^\\t", "^\\n", "^\\r"] {
+        let dir = specforge_project::testing::TestProject::new()
+            .copy_in(&plan, "")
+            .enabling(&["@specforge/checks", "@gsd/core"]);
+        let root = dir.root().canonicalize().unwrap();
+        let plans = root.join("spec/plans.spec");
+        let text = std::fs::read_to_string(&plans).unwrap();
+        let done = "  done   \"Tasks can be added and listed\"";
+        assert!(text.contains(done), "{text}");
+        let criterion = format!("  acceptance [\"count [HEAD=1{between}{KEY} EXPEC]\"]\n{done}");
+        let text = text.replace(done, &criterion);
+        std::fs::write(&plans, &text).unwrap();
+        let (mut session, _) = Session::start(Some(&root)).await;
+        let uri = uri_of(&plans);
+        session.open(&uri, &text).await;
+        let w326 = session
+            .notification_within(
+                "textDocument/publishDiagnostics",
+                std::time::Duration::from_secs(120),
+                |p| p["uri"] == uri.as_str() && p["diagnostics"].to_string().contains("W326"),
+            )
+            .await
+            .unwrap_or_else(|| panic!("{between}: no W326 published for {uri}"));
+        let messages: Vec<&str> = w326["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|d| d["code"] == "gsd/W326")
+            .filter_map(|d| d["message"].as_str())
+            .collect();
+        assert!(!messages.is_empty(), "{between}: {w326}");
+        for message in messages {
+            assert!(
+                !message.contains(KEY) && message.contains("‹masked›"),
+                "{between}: {message}"
+            );
+        }
+        session.shutdown().await;
+    }
 }

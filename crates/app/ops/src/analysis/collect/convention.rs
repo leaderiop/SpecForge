@@ -1,5 +1,5 @@
 //! Naming-convention linkage: tests a collector couldn't link to an entity
-//! are linked by their names (`integrations/rust/spec` `convention_as_fallback`).
+//! are linked by their names (`integrations/rust/spec` `D-02`).
 //!
 //! Collectors are pure and never see the graph, so they return such tests
 //! as *unlinked*; the host, which knows every entity and its obligations,

@@ -1,6 +1,6 @@
 //! The parity rules check (D-r44-3, D-r44-22): the code book and the gate-cutover verdicts are accounted in one place.
 //!
-//! `evidence.rs` names, for each of the code book's 75 codes, a test that makes it fire and a test that keeps it
+//! `evidence.rs` names, for each of the code book's 77 codes, a test that makes it fire and a test that keeps it
 //! silent; `cutover.rs` classifies each of the 171 recorded verdicts of gsd-core's `gate-cutover` fixtures. The
 //! black-box half, which runs the twin projects, is `tests/cli/parity_gate_cutover.rs`.
 
@@ -100,7 +100,7 @@ fn names_code(fns: &[(String, String)], name: &str, code: &str) -> bool {
 fn every_code_fires_and_stays_silent() {
     let fns = test_fns();
     let book = codes();
-    assert_eq!(book.len(), 75, "the code book has 75 codes");
+    assert_eq!(book.len(), 77, "the code book has 77 codes");
     let listed: Vec<&str> = RULE_EVIDENCE.iter().map(|(c, _)| *c).collect();
     assert_eq!(listed, book, "RULE_EVIDENCE lists the code book, in order");
     let mut bad = Vec::new();
@@ -198,4 +198,37 @@ fn the_divergences_and_the_unreached_verdicts_are_counted_apart() {
         ]
     );
     assert_eq!(names(|c| matches!(c, Class::NotReproduced(_))).len(), 10);
+}
+
+/// The tracked release's backlog counts the UI safety gate's recorded verdicts, which `@gsd/ui` owns (#5646): the
+/// rows of [`GATE_CUTOVER`] that name the gate, each classified as `@gsd/ui`'s.
+#[test]
+fn the_backlog_counts_the_safety_gate_verdicts_gsd_ui_owns() {
+    let gate: Vec<&Class> = GATE_CUTOVER
+        .iter()
+        .filter(|(name, _)| name.contains("ui-safety-gate"))
+        .map(|(_, class)| class)
+        .collect();
+    assert!(
+        gate.iter().all(|c| matches!(c, Class::Owned("@gsd/ui"))),
+        "a safety-gate verdict is not @gsd/ui's"
+    );
+    let path = core_dir().join(format!(
+        "../parity/backlog/v{}.md",
+        gsd_kit::tracked_version!()
+    ));
+    let backlog =
+        std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let stated = format!(
+        "owned by `@gsd/ui`, with the safety gate's {} verdicts re-vendored",
+        gate.len()
+    );
+    let row = backlog
+        .lines()
+        .find(|l| l.contains("safety gate needs static frontend evidence"))
+        .unwrap_or_default();
+    assert!(
+        backlog.contains(&stated),
+        "the backlog does not state \"{stated}\": {row}"
+    );
 }

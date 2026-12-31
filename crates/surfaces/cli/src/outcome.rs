@@ -8,7 +8,7 @@
 //! printed by [`Refusal::report`] and nowhere else: `error[CODE]: message`
 //! on stderr, or under JSON output the error document on stdout.
 
-use crate::terminal::{Terminal, err};
+use crate::terminal::{Stream, Terminal};
 use specforge_common::{Code, ProjectPath};
 use specforge_ops::{OpError, OpErrorKind, Writes, Wrote};
 use std::path::Path;
@@ -22,29 +22,21 @@ pub(crate) enum Exit {
     /// has one, passed.
     Passed,
     /// 1: the run's verdict failed (check found an error, format --check a
-    /// change, migrate rolled back, analyze an error finding or E048), or
+    /// change, migrate rolled back, analyze an error finding), or
     /// the operation refused.
     Failed,
     /// 2: the command could not judge the project: the command line was
     /// refused (clap, an extension command's arg rule), or a measuring
     /// command (`stats`, `analyze`) refused, since it cannot read what it
-    /// measures against (its report, its passes, its gate's inputs).
+    /// measures against (the project; analyze's report and passes too).
     Unjudged,
 }
 
 impl Exit {
-    /// [`Exit::Passed`] when `ok`, else [`Exit::Failed`].
+    /// The exit of an operation's run verdict: [`Exit::Passed`] when `ok`,
+    /// else [`Exit::Failed`].
     pub(crate) const fn of_verdict(ok: bool) -> Self {
-        Self::of(specforge_ops::RunVerdict::of(ok))
-    }
-
-    /// The exit of an operation's run verdict.
-    pub(crate) const fn of(verdict: specforge_ops::RunVerdict) -> Self {
-        match verdict {
-            specforge_ops::RunVerdict::Passed => Self::Passed,
-            specforge_ops::RunVerdict::Failed => Self::Failed,
-            specforge_ops::RunVerdict::Unjudged => Self::Unjudged,
-        }
+        if ok { Self::Passed } else { Self::Failed }
     }
 
     pub(crate) const fn code(self) -> i32 {
@@ -140,7 +132,9 @@ impl<'a> Refusal<'a> {
         let error = error.as_ref();
         match self.format {
             OutputFormat::Json => terminal.json(&error_document(error, self.root)),
-            OutputFormat::Human => err!(terminal, "{}", error_lines(error, self.root)),
+            OutputFormat::Human => {
+                terminal.write_document(Stream::Err, &error_lines(error, self.root))
+            }
         }
         self.exit
     }
@@ -188,13 +182,14 @@ impl<D> Written<D> {
 
 /// `{error, code}`, `suggestion` when the refusal has one, `files_written` when it left files
 /// written ([`OpError::writes`], named from `root` when given): a refusal printed under
-/// `--format json`.
+/// `--format json`. The message and the suggestion are text a person reads, through the display door (masked, then
+/// escaped, D-26); the code and the files written are data, exact.
 #[derive(Debug, serde::Serialize)]
 pub(crate) struct ErrorDocument<'a> {
-    error: &'a str,
+    error: String,
     code: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
-    suggestion: Option<&'a str>,
+    suggestion: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     files_written: Option<Vec<ProjectPath>>,
 }
@@ -202,9 +197,12 @@ pub(crate) struct ErrorDocument<'a> {
 /// The document a refusal prints under `--format json`.
 pub(crate) fn error_document<'a>(error: &'a OpError, root: Option<&Path>) -> ErrorDocument<'a> {
     ErrorDocument {
-        error: &error.message,
+        error: crate::shown::message(&error.message).to_string(),
         code: &error.code,
-        suggestion: error.suggestion.as_deref(),
+        suggestion: error
+            .suggestion
+            .as_deref()
+            .map(|suggestion| crate::shown::message(suggestion).to_string()),
         files_written: (!error.writes.is_empty()).then(|| error.writes.named(root)),
     }
 }
@@ -213,13 +211,15 @@ pub(crate) fn error_document<'a>(error: &'a OpError, root: Option<&Path>) -> Err
 /// `  wrote: file` per file left written; each line newline-terminated.
 pub(crate) fn error_lines(error: &OpError, root: Option<&Path>) -> String {
     // A message quotes what a person or a repository typed; a line it lays out itself stays a line.
-    let held = specforge_common::remedy::printable_lines;
-    let mut lines = format!("error[{}]: {}\n", error.code, held(&error.message));
+    let mut lines = crate::shown::held(format_args!("error[{}]: {}\n", error.code, error.message));
     if let Some(suggestion) = &error.suggestion {
-        lines.push_str(&format!("  hint: {}\n", held(suggestion)));
+        lines.push_str(&crate::shown::held(format_args!("  hint: {suggestion}\n")));
     }
     for file in error.writes.named(root) {
-        lines.push_str(&format!("  wrote: {file}\n"));
+        lines.push_str(&crate::shown::held(format_args!(
+            "  wrote: {}\n",
+            crate::shown::line(file.as_ref())
+        )));
     }
     lines
 }
@@ -229,7 +229,7 @@ mod tests {
     use super::*;
     use crate::terminal::Facts;
     use specforge_common::codes;
-    use specforge_ops::{RunVerdict, Writes};
+    use specforge_ops::Writes;
 
     #[specforge_test_macros::test(requirement = "FEATURE-006")]
     fn a_refusal_writes_to_the_stream_its_format_names() {
@@ -367,13 +367,6 @@ mod tests {
                 Refusal::measuring(format).report(&terminal, &error).code(),
                 2
             );
-        }
-        for (verdict, code) in [
-            (RunVerdict::Passed, 0),
-            (RunVerdict::Failed, 1),
-            (RunVerdict::Unjudged, 2),
-        ] {
-            assert_eq!(Exit::of(verdict).code(), code);
         }
     }
 }

@@ -78,7 +78,7 @@ fn compute_version_added_optional_field_bumps_minor() {
     let version = bumped_from(
         (1, 0, 0),
         vec![SchemaChange::FieldAdded {
-            kind: "behavior".to_string(),
+            kind: "requirement".to_string(),
             field: "description".to_string(),
             required: false,
         }],
@@ -91,7 +91,7 @@ fn compute_version_added_required_field_bumps_major() {
     let version = bumped_from(
         (1, 0, 0),
         vec![SchemaChange::FieldAdded {
-            kind: "behavior".to_string(),
+            kind: "requirement".to_string(),
             field: "severity".to_string(),
             required: true,
         }],
@@ -104,7 +104,7 @@ fn compute_version_removed_field_bumps_major() {
     let version = bumped_from(
         (1, 0, 0),
         vec![SchemaChange::FieldRemoved {
-            kind: "behavior".to_string(),
+            kind: "requirement".to_string(),
             field: "contract".to_string(),
         }],
     );

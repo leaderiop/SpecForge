@@ -171,8 +171,8 @@ struct Appended {
     /// because an extension requires it, the ask of that extension.
     ask: Ask,
     /// For a builtin the plan enabled because an extension the change asked for requires it, that
-    /// extension (the root of the chain: `formal` for `software` and for `product` under it);
-    /// `None` for an entry asked for.
+    /// extension: the root of the chain, the same for every builtin its requirements enable, at any
+    /// depth; `None` for an entry asked for.
     required_by: Option<String>,
 }
 
@@ -188,9 +188,6 @@ pub(crate) struct LockPlan<'a> {
     purpose: Purpose,
     /// A removal is not judged (`remove --force`).
     force: bool,
-    /// `(trigger, companion)`: the companion is enabled whenever the change leaves the trigger
-    /// enabled.
-    companions: Vec<(&'static str, &'static str)>,
     /// The entries a removal drops, and the packages it uninstalls, each for its ask.
     disabled: Vec<(Ask, Disabled)>,
     uninstalled: Vec<(Ask, PackageName)>,
@@ -331,7 +328,6 @@ impl<'a> LockPlan<'a> {
             verb,
             purpose: Purpose::Commit,
             force: false,
-            companions: Vec::new(),
             disabled: Vec::new(),
             uninstalled: Vec::new(),
             fetching,
@@ -466,13 +462,6 @@ impl<'a> LockPlan<'a> {
     /// Drop the entries `disabled` selects, for `ask`.
     pub(crate) fn disable(&mut self, ask: Ask, disabled: Disabled) {
         self.disabled.push((ask, disabled));
-    }
-
-    /// Enable `companion` whenever the change leaves `trigger` enabled (`init`: `@specforge/testing`
-    /// beside `@specforge/software`, a test runner's extension beside `@specforge/testing`).
-    /// Charged to the ask that enabled `trigger`.
-    pub(crate) fn accompany(&mut self, trigger: &'static str, companion: &'static str) {
-        self.companions.push((trigger, companion));
     }
 
     /// The project's installed extensions as the change leaves them: the lock as read, each staged install's entry

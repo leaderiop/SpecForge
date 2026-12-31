@@ -28,11 +28,11 @@ fn one_compile_reports_every_layers_errors() {
     let dir = project(
         serde_json::json!({
             "name": "p", "version": "0.1.0",
-            "extensions": ["@specforge/software", "@specforge/no-such-extension"]
+            "extensions": ["@code/core", "@specforge/no-such-extension"]
         }),
         &[
-            ("a.spec", "use \"missing\"\n\nterm alpha \"Alpha\" {\n}\n"),
-            ("b.spec", "term alpha \"Alpha again\" {\n}\n"),
+            ("a.spec", "use \"missing\"\n\nthing alpha \"Alpha\" {\n}\n"),
+            ("b.spec", "thing alpha \"Alpha again\" {\n}\n"),
         ],
     );
 
@@ -56,9 +56,9 @@ fn the_context_view_keeps_the_spec_root_and_the_resolved_files() {
     let dir = project(
         serde_json::json!({
             "name": "p", "version": "0.1.0",
-            "extensions": ["@specforge/software"], "spec_root": "spec"
+            "extensions": ["@code/core"], "spec_root": "spec"
         }),
-        &[("spec/a.spec", "term alpha \"Alpha\" {\n}\n")],
+        &[("spec/a.spec", "thing alpha \"Alpha\" {\n}\n")],
     );
 
     let compiled = dir.compile();
@@ -200,16 +200,16 @@ fn all_failed_extensions_leave_a_structural_compile() {
     );
 }
 
-/// `@specforge/cargo-test` requires `@specforge/testing`: without it the
-/// compile fails with E027, which says what to install.
+/// `@rust/test` requires `@code/core` and `@rust/source`: with only the
+/// first loaded, the compile fails with one E027, which says what to install.
 #[specforge_test(requirement = "INVARIANT-110")]
 fn a_missing_required_peer_fails_the_compile() {
     let dir = project(
         serde_json::json!({
             "name": "p", "version": "0.1.0",
-            "extensions": ["@specforge/cargo-test"]
+            "extensions": ["@rust/test", "@code/core"]
         }),
-        &[("a.spec", "term alpha \"Alpha\" {\n}\n")],
+        &[("a.spec", "thing alpha \"Alpha\" {\n}\n")],
     );
 
     let diagnostics = dir.compile().diagnostics();
@@ -217,24 +217,24 @@ fn a_missing_required_peer_fails_the_compile() {
     let e027: Vec<_> = diagnostics.iter().filter(|d| d.code == "E027").collect();
     assert_eq!(e027.len(), 1, "{diagnostics:?}");
     assert!(
-        e027[0].message.contains("'@specforge/cargo-test'")
-            && e027[0].message.contains("'@specforge/testing'"),
+        e027[0].message.contains("'@rust/test'") && e027[0].message.contains("'@rust/source'"),
         "{e027:?}"
     );
     assert_eq!(
         e027[0].suggestion.as_deref(),
-        Some("install it with: specforge add @specforge/testing")
+        Some("install it with: specforge add @rust/source")
     );
 }
 
-/// Optional peers may be absent: software (optional product) and testing
-/// (optional software, governance) load alone without a peer error.
+/// Optional peers may be absent: `@gsd/core` (optional `@code/core`) loads
+/// with its required `@specforge/checks` alone, and `@code/core` (no peer)
+/// alone, without a peer error.
 #[specforge_test(requirement = "INVARIANT-110")]
 fn missing_optional_peers_are_not_reported() {
-    for extension in ["@specforge/software", "@specforge/testing"] {
+    for extensions in [&["@gsd/core", "@specforge/checks"][..], &["@code/core"]] {
         let dir = project(
             serde_json::json!({
-                "name": "p", "version": "0.1.0", "extensions": [extension]
+                "name": "p", "version": "0.1.0", "extensions": extensions
             }),
             &[("a.spec", "spec \"p\" {\n}\n")],
         );
@@ -243,31 +243,30 @@ fn missing_optional_peers_are_not_reported() {
 
         assert!(
             !codes(&diagnostics).contains(&"E027"),
-            "{extension}: {diagnostics:?}"
+            "{extensions:?}: {diagnostics:?}"
         );
     }
 }
 
-/// `feature` belongs to @specforge/product, which the project doesn't
-/// enable: one E024 whose suggestion names product, and nothing else about
-/// that keyword.
+/// `requirement` belongs to @gsd/core, which the project doesn't enable:
+/// one E024 whose suggestion names it, and nothing else about that keyword.
 #[specforge_test(requirement = "FEATURE-109")]
 fn a_known_keyword_without_its_extension_is_one_e024_naming_it() {
     let dir = project(
         serde_json::json!({
-            "name": "p", "version": "0.1.0", "extensions": ["@specforge/software"]
+            "name": "p", "version": "0.1.0", "extensions": ["@code/core"]
         }),
-        &[("a.spec", "feature checkout \"Checkout\" {\n}\n")],
+        &[("a.spec", "requirement CHECKOUT-01 \"Checkout\" {\n}\n")],
     );
 
     let diagnostics = dir.compile().diagnostics();
 
-    // (software's own rules may add their warnings about the feature.)
+    // (@code/core's own rules may add their warnings about the requirement.)
     let e024: Vec<_> = diagnostics.iter().filter(|d| d.code == "E024").collect();
     assert_eq!(e024.len(), 1, "{diagnostics:?}");
     assert_eq!(
         e024[0].suggestion.as_deref(),
-        Some("install it with: specforge add @specforge/product")
+        Some("install it with: specforge add @gsd/core")
     );
     assert!(!codes(&diagnostics).contains(&"I004"), "{diagnostics:?}");
 }
@@ -276,11 +275,11 @@ fn a_known_keyword_without_its_extension_is_one_e024_naming_it() {
 fn soft_cross_extension_resolution_contract() {
     let dir = project(
         serde_json::json!({
-            "name": "p", "version": "0.1.0", "extensions": ["@specforge/software", "@specforge/governance"]
+            "name": "p", "version": "0.1.0", "extensions": ["@gsd/core", "@specforge/checks"]
         }),
         &[(
             "a.spec",
-            "feature checkout \"Checkout\" {\n}\n\nbehavior alpha \"Alpha\" {\n  contract \"c\"\n  invariants [missing]\n}\n",
+            "package checkout \"Checkout\" {\n}\n\ndecision D-01 \"Alpha\" {\n  text \"t\"\n  phase missing\n}\n",
         )],
     );
 
@@ -293,7 +292,7 @@ fn soft_cross_extension_resolution_contract() {
             .environment()
             .registries()
             .kinds()
-            .contains("invariant")
+            .contains("decision")
     );
     // known_extensions_catalog_available, suggestion_emitted: the unknown
     // keyword's E024 names its extension, once.
@@ -304,7 +303,7 @@ fn soft_cross_extension_resolution_contract() {
             .suggestion
             .as_deref()
             .unwrap()
-            .contains("@specforge/product")
+            .contains("@code/core")
     );
     assert!(!codes(&diagnostics).contains(&"I004"), "{diagnostics:?}");
     // installed_extensions_resolved: an installed kind's broken reference
@@ -324,7 +323,7 @@ fn soft_cross_extension_resolution_contract() {
 fn a_define_block_is_one_warning_and_no_node() {
     let dir = project(
         serde_json::json!({
-            "name": "p", "version": "0.1.0", "extensions": ["@specforge/software"]
+            "name": "p", "version": "0.1.0", "extensions": ["@code/core"]
         }),
         &[(
             "a.spec",
@@ -354,9 +353,9 @@ fn a_loaded_extension_means_no_i002() {
     let dir = project(
         serde_json::json!({
             "name": "p", "version": "0.1.0",
-            "extensions": ["@specforge/software", "@specforge/no-such-extension"]
+            "extensions": ["@code/core", "@specforge/no-such-extension"]
         }),
-        &[("a.spec", "term alpha \"Alpha\" {\n}\n")],
+        &[("a.spec", "thing alpha \"Alpha\" {\n}\n")],
     );
 
     let diagnostics = dir.compile().diagnostics();
@@ -486,10 +485,10 @@ fn source_texts_are_what_was_compiled() {
 #[test]
 fn a_compile_of_a_loaded_environment_is_the_compile_of_its_root() {
     let dir = project(
-        serde_json::json!({"name": "p", "version": "0.1.0", "extensions": ["@specforge/product"]}),
+        serde_json::json!({"name": "p", "version": "0.1.0", "extensions": ["@gsd/core", "@specforge/checks"]}),
         &[(
             "main.spec",
-            "feature f1 \"One\" {\n  status done\n  problem \"p\"\n}\n\nfeature f1 \"Again\" {\n}\n",
+            "requirement F-01 \"One\" {\n  text \"t\"\n  category \"c\"\n}\n\nrequirement F-01 \"Again\" {\n}\n",
         )],
     );
     let runtime = Arc::new(specforge_component::ComponentRuntime::new());
@@ -521,7 +520,7 @@ fn environment_diagnostics_come_in_load_order() {
     let dir = project(
         serde_json::json!({
             "name": "p", "version": "0.1.0",
-            "extensions": ["@specforge/cargo-test", "@acme/missing", "@specforge/product"]
+            "extensions": ["@rust/test", "@acme/missing", "@code/core"]
         }),
         &[],
     );
@@ -531,7 +530,7 @@ fn environment_diagnostics_come_in_load_order() {
         Some(runtime.clone()),
     );
     let codes: Vec<&str> = env.diagnostics().map(|d| d.code.as_str()).collect();
-    // The missing extension's load failure, then cargo-test's missing peer.
+    // The missing extension's load failure, then @rust/test's missing peer.
     assert_eq!(
         codes,
         ["E028", "E027"],
@@ -886,8 +885,8 @@ fn the_environment_reads_the_lock_once_at_its_root() {
 #[specforge_test(requirement = "FEATURE-028")]
 fn a_non_string_extension_entry_is_e069_and_the_others_load() {
     let dir = project(
-        serde_json::json!({"extensions": ["@specforge/product", 42]}),
-        &[("a.spec", "feature f \"F\" {\n}\n")],
+        serde_json::json!({"extensions": ["@code/core", 42]}),
+        &[("a.spec", "package f \"F\" {\n}\n")],
     );
 
     let compiled = dir.compile();
@@ -910,9 +909,9 @@ fn a_non_string_extension_entry_is_e069_and_the_others_load() {
             .environment()
             .registries()
             .kinds()
-            .get("feature")
+            .get("package")
             .is_some(),
-        "product loaded: its kinds are registered"
+        "@code/core loaded: its kinds are registered"
     );
 }
 
@@ -922,13 +921,13 @@ fn a_non_string_extension_entry_is_e069_and_the_others_load() {
 fn an_unreadable_source_is_e025_naming_it() {
     let dir = project(
         serde_json::json!({
-            "name": "p", "version": "0.1.0", "extensions": ["@specforge/software"]
+            "name": "p", "version": "0.1.0", "extensions": ["@code/core"]
         }),
-        &[("a.spec", "term alpha \"Alpha\" {\n}\n")],
+        &[("a.spec", "thing alpha \"Alpha\" {\n}\n")],
     );
     fs::write(
         dir.root().join("bad.spec"),
-        b"term beta \"B\xff\xfe\" {\n}\n",
+        b"thing beta \"B\xff\xfe\" {\n}\n",
     )
     .unwrap();
 
@@ -983,7 +982,7 @@ fn an_entry_that_names_no_package_is_e072_and_not_loaded() {
     let dir = project(
         serde_json::json!({
             "name": "p", "version": "0.1.0",
-            "extensions": ["../../../outside1", "@specforge/product"]
+            "extensions": ["../../../outside1", "@code/core"]
         }),
         &[],
     );
@@ -998,7 +997,7 @@ fn an_entry_that_names_no_package_is_e072_and_not_loaded() {
         env.diagnostics().filter(|d| d.code == "E072").collect();
     assert_eq!(e072.len(), 1, "{:?}", env.diagnostics().collect::<Vec<_>>());
     assert!(e072[0].message.contains("../../../outside1"), "{e072:?}");
-    assert_eq!(runtime.loaded_names(), ["@specforge/product"]);
+    assert_eq!(runtime.loaded_names(), ["@code/core"]);
 }
 
 /// A lock that cannot be read is reported once (E033), then each installed
@@ -1081,7 +1080,7 @@ fn a_project_listing_a_dependent_first_loads_its_peer_first() {
         .diagnostics()
         .into_iter()
         .filter(|d| d.code == "E026")
-        .map(|d| d.message)
+        .map(|d| d.message.into())
         .collect();
     assert_eq!(e026.len(), 1, "{e026:?}");
     assert!(

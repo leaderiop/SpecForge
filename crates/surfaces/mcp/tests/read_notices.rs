@@ -8,14 +8,15 @@ use serde_json::{Value, json};
 use specforge_test::prelude::*;
 use std::path::Path;
 
-/// A served project over the builtin software extension, whose schema record
+/// A served project over the builtin `@gsd/core` and its peers (`@code/core`
+/// loaded, so a requirement's trace route skips no step), whose schema record
 /// cannot be read.
 fn project_with_unreadable_record() -> Served {
     let server = TestProject::new()
-        .enabling(&["@specforge/software"])
+        .enabling(&["@specforge/checks", "@gsd/core", "@code/core"])
         .file(
             "main.spec",
-            "behavior act \"Act\" {\n  contract \"MUST act\"\n}\n",
+            "requirement act \"Act\" {\n  text     \"MUST act\"\n  category \"c\"\n  tier     v2\n}\n",
         )
         .serve_components();
     server.write(".specforge/schema-cache.json", "{\"schema\": {");

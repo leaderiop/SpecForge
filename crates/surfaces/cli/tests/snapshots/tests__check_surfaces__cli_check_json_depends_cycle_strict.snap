@@ -1,0 +1,112 @@
+---
+source: crates/surfaces/cli/tests/check_surfaces.rs
+expression: "normalized(&doc, dir.root())"
+---
+{
+  "exit": 1,
+  "stderr": "",
+  "stdout": [
+    {
+      "code": "W061",
+      "column": 1,
+      "data": {
+        "kind": "reference_cycle",
+        "path": [
+          "v1.0/01",
+          "v1.0/02",
+          "v1.0/01"
+        ]
+      },
+      "file": "main.spec",
+      "line": 10,
+      "message": "reference cycle detected: v1.0/01 -> v1.0/02 -> v1.0/01",
+      "severity": "Error",
+      "span": {
+        "end_col": 2,
+        "end_line": 17,
+        "file": "main.spec",
+        "start_col": 1,
+        "start_line": 10
+      },
+      "suggestion": "break the cycle by removing or inverting one reference",
+      "title": "Reference cycle detected"
+    },
+    {
+      "code": "gsd/E102",
+      "column": 1,
+      "data": {
+        "entity": "v1.0/01",
+        "kind": "subject"
+      },
+      "file": "main.spec",
+      "line": 10,
+      "message": "phase 'v1.0/01' depends on 'v1.0/02', which is not an earlier phase",
+      "origin": "@gsd/core",
+      "severity": "Error",
+      "span": {
+        "end_col": 2,
+        "end_line": 17,
+        "file": "main.spec",
+        "start_col": 1,
+        "start_line": 10
+      },
+      "suggestion": "a phase depends on earlier phases only: remove 'v1.0/02' from depends_on",
+      "title": "Dependency cycle or forward dependency"
+    },
+    {
+      "code": "gsd/E102",
+      "column": 1,
+      "data": {
+        "entity": "v1.0/01",
+        "kind": "subject"
+      },
+      "file": "main.spec",
+      "line": 10,
+      "message": "phase 'v1.0/01' is on a dependency cycle",
+      "origin": "@gsd/core",
+      "severity": "Error",
+      "span": {
+        "end_col": 2,
+        "end_line": 17,
+        "file": "main.spec",
+        "start_col": 1,
+        "start_line": 10
+      },
+      "suggestion": "break the cycle: remove one depends_on",
+      "title": "Dependency cycle or forward dependency"
+    },
+    {
+      "code": "gsd/E102",
+      "column": 1,
+      "data": {
+        "entity": "v1.0/02",
+        "kind": "subject"
+      },
+      "file": "main.spec",
+      "line": 19,
+      "message": "phase 'v1.0/02' is on a dependency cycle",
+      "origin": "@gsd/core",
+      "severity": "Error",
+      "span": {
+        "end_col": 2,
+        "end_line": 26,
+        "file": "main.spec",
+        "start_col": 1,
+        "start_line": 19
+      },
+      "suggestion": "break the cycle: remove one depends_on",
+      "title": "Dependency cycle or forward dependency"
+    },
+    {
+      "code": "I204",
+      "column": null,
+      "file": null,
+      "line": null,
+      "message": "not in a git repository: nothing is judged against history",
+      "severity": "Info",
+      "span": null,
+      "suggestion": null,
+      "title": "Nothing judged against history"
+    }
+  ]
+}

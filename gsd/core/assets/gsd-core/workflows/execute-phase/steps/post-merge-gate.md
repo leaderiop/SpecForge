@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/workflows/execute-phase/steps/post-merge-gate.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/workflows/execute-phase/steps/post-merge-gate.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 # Step: post_merge_gate
 
 Post-merge build & test gate. Runs after all worktrees in a wave are merged
@@ -14,8 +14,9 @@ detect.
 XCODEPROJ=$(specforge files list --depth 2 --kind dir --glob '*.xcodeproj' --pick '.entries[0].path' 2>/dev/null)
 XCODE_LIST=""; XCODE_SIMS=""
 if [ -n "$XCODEPROJ" ]; then   # machine facts a command cannot read (ADR 0335 D2.2)
-  XCODE_LIST=$(xcodebuild -list -json -project "$XCODEPROJ" 2>/dev/null)
-  XCODE_SIMS=$(xcrun simctl list devices available -j 2>/dev/null)
+  # each run's printed text; exit 127 (the tool is not installed) prints none, and the gate then reads no Xcode facts
+  XCODE_LIST=$(specforge run --deadline 120s --pick .stdout -- xcodebuild -list -json -project "$XCODEPROJ")
+  XCODE_SIMS=$(specforge run --deadline 120s --pick .stdout -- xcrun simctl list devices available -j)
 fi
 BUILD_WORDS=$(specforge gsd gate-command build --xcode-project="$XCODEPROJ" --xcode-list="$XCODE_LIST" --simulators="$XCODE_SIMS" --pick '.argv[]') || exit 1
 BUILD_ARGV=(); while IFS= read -r _w; do [ -z "$_w" ] || BUILD_ARGV+=("$_w"); done <<<"$BUILD_WORDS"
@@ -39,6 +40,8 @@ if [ ${#BUILD_ARGV[@]} -gt 0 ]; then
 fi
 ```
 
+**If `xcodebuild` or `xcrun` is not installed:** its run reads exit 127 and prints nothing, so the gate command finds no simulator and skips the Xcode gate with its note (set `workflow.build_command` or `workflow.test_command` to run one anyway).
+
 **If `BUILD_EXIT` is 0 (pass):** `✓ Build gate passed` → proceed to Test gate.
 
 **If `BUILD_EXIT` is 124 (timeout):** Log warning, treat as non-blocking, continue to Test gate.
@@ -52,8 +55,9 @@ fi
 XCODEPROJ=$(specforge files list --depth 2 --kind dir --glob '*.xcodeproj' --pick '.entries[0].path' 2>/dev/null)
 XCODE_LIST=""; XCODE_SIMS=""
 if [ -n "$XCODEPROJ" ]; then   # machine facts a command cannot read (ADR 0335 D2.2)
-  XCODE_LIST=$(xcodebuild -list -json -project "$XCODEPROJ" 2>/dev/null)
-  XCODE_SIMS=$(xcrun simctl list devices available -j 2>/dev/null)
+  # each run's printed text; exit 127 (the tool is not installed) prints none, and the gate then reads no Xcode facts
+  XCODE_LIST=$(specforge run --deadline 120s --pick .stdout -- xcodebuild -list -json -project "$XCODEPROJ")
+  XCODE_SIMS=$(specforge run --deadline 120s --pick .stdout -- xcrun simctl list devices available -j)
 fi
 TEST_WORDS=$(specforge gsd gate-command test --xcode-project="$XCODEPROJ" --xcode-list="$XCODE_LIST" --simulators="$XCODE_SIMS" --pick '.argv[]') || exit 1
 TEST_ARGV=(); while IFS= read -r _w; do [ -z "$_w" ] || TEST_ARGV+=("$_w"); done <<<"$TEST_WORDS"

@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/references/git-integration.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/references/git-integration.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 <overview>
 Git integration for GSD framework.
 </overview>
@@ -30,7 +30,7 @@ The git log should read like a changelog of what shipped, not a diary of plannin
 [ -d .git ] && echo "GIT_EXISTS" || echo "NO_GIT"
 ```
 
-If NO_GIT: Run `git init` silently. GSD projects always get their own repo.
+If NO_GIT: Run `specforge git init` silently. GSD projects always get their own repo.
 </git_check>
 
 <commit_formats>
@@ -241,7 +241,7 @@ Each plan produces 2-4 commits (tasks + metadata). Clear, granular, bisectable.
 **Failure recovery:**
 - Task 1 committed ✅, Task 2 failed ❌
 - Claude in next session: sees task 1 complete, can retry task 2
-- Can `git reset --hard` to last successful task
+- Task 1's commit is the known-good point to resume from
 
 **Debugging:**
 - `git bisect` finds exact failing task, not just failing plan
