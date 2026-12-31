@@ -285,6 +285,13 @@ The next two runs, CI 52944881534 and 52949303292, cold too, were slower on the 
 252 s, so its reading is owed no more; it keeps 540 s, above the formula's 360 s, for runners vary by more than a quarter.
 cli 2/2 is 76 s under its cap at its slowest: once more past it, the cli tests are cut in three.
 
+Amended the same day, before a third miss: the cli tests run in three thirds, `cli 1/3`, `cli 2/3` and `cli 3/3`, so the
+shard has four parts, `junit-gsd-cli-3` is the fourth report dogfood requires, and cli 1/3 saves the `gsd-cli` key the
+other two only restore. Each third still pays the whole build, 1,012 s of that slowest run. Its tests dealt in three by
+nextest's count partition, at the pace of that runner, take 721 s, 581 s and 556 s, so the slowest third is expected at
+about 1,730 s cold, 370 s under the cap. That is an estimate from the log of CI 52949303292. The thirds keep the cap,
+2,100 s, as their budget, and their first cold runs read them.
+
 The caches are weighed, not measured. ADR 0375 put main's steady state at about 7.63 GB of its 10 GB reading of the
 cap with one gsd key, before ADR 0395 added the source binary's tree to it; the split saves two (`gsd-native` and
 `gsd-cli`), so the steady state stays under the cap only while the added key and that growth hold less than about

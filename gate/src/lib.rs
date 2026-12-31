@@ -23,6 +23,7 @@ mod root_layout;
 mod run;
 mod size_cap;
 mod steps;
+mod unix_tests;
 mod x2;
 mod x3;
 

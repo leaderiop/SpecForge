@@ -338,7 +338,7 @@ fn every_job_has_a_budget_under_its_timeout() {
 }
 
 /// The timeouts are the decided ones: a job fits its budget by getting faster, never by a longer timeout. `ci` went
-/// to 45 minutes once (ADR 0395) and is back at 40 since the gsd shard runs in three parts (ADR 0396).
+/// to 45 minutes once (ADR 0395) and is back at 40 since the gsd shard runs in parts (ADR 0396).
 #[test]
 fn the_timeouts_are_the_decided_ones() {
     let decided = [
@@ -547,7 +547,7 @@ fn matrix(entries: &[(&str, Option<&str>)]) -> String {
 
 /// The `ci.yml` cache keys: one prefix in the workflow's env, read by every rust-cache step; every step keyed by a
 /// `shared-key` alone; seven savers, each its own key, saved only on main; the gsd shard's native part saves its own
-/// key and its two cli halves share one, which the first saves and the second restores (ADR 0396); `dogfood` restores
+/// key and its three cli thirds share one, which the first saves and the others restore (ADR 0396); `dogfood` restores
 /// the specs shard's key and saves nothing (ADR 0375 D1).
 #[test]
 fn every_cache_step_is_keyed_once_under_the_workflow_prefix() {
@@ -581,6 +581,7 @@ fn every_cache_step_is_keyed_once_under_the_workflow_prefix() {
     assert_eq!(
         restored,
         [
+            ("job `ci` (matrix entry `shard: gsd`)", "gsd-cli"),
             ("job `ci` (matrix entry `shard: gsd`)", "gsd-cli"),
             ("job `windows-collector`", "windows-subset"),
             ("job `dogfood`", "specs")

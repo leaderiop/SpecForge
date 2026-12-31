@@ -385,6 +385,16 @@ pub static CHECKS: &[Check] = &[
         run: steps::specs,
     },
     Check {
+        name: "unix-tests",
+        proves: "no test of the root project is gated on one unix (`cfg(target_os = \"macos\")`, on it or a module around it): `dogfood`, which runs only on main, would read it as missing on the other (ADR 0393 D5)",
+        reach: Reach::Quick,
+        trigger: Trigger::Paths(&["**/*.rs"]),
+        compiles: false,
+        after: &[],
+        fix: "<target>/gate/unix-tests.log lists each test with its cfg: let it run on every unix, with `cfg!(target_os = ..)` inside where the outcome differs, or gate it on `unix` or `windows`",
+        run: steps::unix_tests,
+    },
+    Check {
         name: "dogfood",
         proves: "the nextest reports of the root tests, every guest and the @gsd workspace, read through @rust/test, prove at least one requirement and fail none (ADR 0374 D5, ADR 0393 D3); X2 is 100% on SpecForge, taskboard, ledger and vault (ADR 0388, ADR 0393 D8)",
         reach: Reach::Full,

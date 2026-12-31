@@ -1,12 +1,12 @@
-//! The gsd shard runs in three parts, each on a runner of its own (ADR 0396): `native`, then `cli` in nextest's two
+//! The gsd shard runs in four parts, each on a runner of its own (ADR 0396): `native`, then `cli` in nextest's three
 //! count partitions. Each part uploads its report under its own artifact, which `dogfood` reads as the gsd set, and
-//! the job hands the part and the partition to the check. The cli halves build the same tree, so they share one cache
-//! key, which the first saves and the second only restores (ADR 0375 D1).
+//! the job hands the part and the partition to the check. The cli thirds build the same tree, so they share one cache
+//! key, which the first saves and the others only restore (ADR 0375 D1).
 
 use super::*;
 
 #[test]
-fn the_gsd_shard_runs_in_three_parts() {
+fn the_gsd_shard_runs_in_four_parts() {
     let workflow = read(CI);
     let jobs = jobs(&workflow);
     let ci = jobs.iter().find(|job| job.id == "ci").expect("a ci job");
@@ -39,13 +39,14 @@ fn the_gsd_shard_runs_in_three_parts() {
             .map(|value| value.map(str::to_string))
         };
     // The artifacts dogfood requires, each part's once any is there.
-    let [native, cli_1, cli_2] = crate::dogfood::GSD_PARTS;
+    let [native, cli_1, cli_2, cli_3] = crate::dogfood::GSD_PARTS;
     assert_eq!(
         parts,
         [
             part("native", None, "gsd-native", false, native),
-            part("cli", Some("1/2"), "gsd-cli", false, cli_1),
-            part("cli", Some("2/2"), "gsd-cli", true, cli_2),
+            part("cli", Some("1/3"), "gsd-cli", false, cli_1),
+            part("cli", Some("2/3"), "gsd-cli", true, cli_2),
+            part("cli", Some("3/3"), "gsd-cli", true, cli_3),
         ]
     );
     for (name, value) in [

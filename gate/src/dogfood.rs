@@ -415,13 +415,18 @@ pub(crate) const GUESTS: &str = "junit-guests";
 
 /// The `@gsd` workspace's report directory under the report dir (ADR 0393 D2), the whole check's. A part of the check
 /// (ADR 0396) moves its report to its own `junit-gsd-<part>`, locally as on CI, where it is the part's artifact:
-/// `junit-gsd-native`, `junit-gsd-cli-1` and `junit-gsd-cli-2`, which download beside each other, so every directory
+/// `junit-gsd-native` and `junit-gsd-cli-1` to `-3`, which download beside each other, so every directory
 /// named `junit-gsd` or `junit-gsd-*` holds gsd reports ([`is_gsd`]).
 pub(crate) const GSD: &str = "junit-gsd";
 
-/// The artifacts of the gsd shard's parts on CI, one per part; `ci_workflow`'s `the_gsd_shard_runs_in_three_parts`
+/// The artifacts of the gsd shard's parts on CI, one per part; `ci_workflow`'s `the_gsd_shard_runs_in_four_parts`
 /// holds the workflow's uploads to them.
-pub(crate) const GSD_PARTS: [&str; 3] = ["junit-gsd-native", "junit-gsd-cli-1", "junit-gsd-cli-2"];
+pub(crate) const GSD_PARTS: [&str; 4] = [
+    "junit-gsd-native",
+    "junit-gsd-cli-1",
+    "junit-gsd-cli-2",
+    "junit-gsd-cli-3",
+];
 
 /// Whether `path`, a report under `dir`, is the `@gsd` workspace's: its first directory under `dir` is [`GSD`] or one
 /// of the part artifacts named `junit-gsd-*`.

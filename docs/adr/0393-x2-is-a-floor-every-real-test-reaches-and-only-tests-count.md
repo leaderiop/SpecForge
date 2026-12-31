@@ -13,7 +13,8 @@ re-measures the size budget in the same commit).
 D2 amended by [ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-re-vendored.md): the `gsd` check run whole still
 writes `junit-gsd`, but each of its three parts (`GATE_GSD_PART`) moves its report to a directory of its own,
 `junit-gsd-native`, `junit-gsd-cli-1` or `junit-gsd-cli-2`, locally as on CI, where each part uploads it as the
-artifact of the same name; once one part's report is there, dogfood requires all three (D6).
+artifact of the same name; once one part's report is there, dogfood requires all three (D6). Since 2026-12-31 the parts
+are four, with `junit-gsd-cli-3`.
 
 ## Context
 
@@ -127,6 +128,12 @@ unix's `target_os` stays missing there. `feature`, `test` and anything else are 
 
 The reason: a `#[cfg(windows)]` test is a real test that cannot run here; reading it as missing would make the floor
 unreachable, and an unknown predicate must never hide a test a forgotten feature compiled out.
+
+**Amended (2026-12-31).** Two tests under `cfg(target_os = "macos")` failed `dogfood` on Linux after a merge (CI
+52965291465, X2 13,949 of 13,951), since `dogfood` runs only on main: a pull request runs only the tests its diff
+reaches, so it has no whole report to judge. The gate's `unix-tests` check refuses such a test on the pull request. It
+reads the facts `@rust/source` collects from the tracked tree, the ones X2 counts, and fails on a test whose `cfg(…)`, or
+that of a module around it, names a `target_…` atom two unix hosts can answer differently.
 
 ## D6. `__guard_only` marks no test
 
