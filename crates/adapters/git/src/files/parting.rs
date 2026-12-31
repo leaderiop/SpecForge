@@ -12,6 +12,8 @@ use crate::failed;
 pub(super) const TYPE: u32 = 0o170_000;
 pub(super) const FILE: u32 = 0o100_000;
 pub(crate) const LINK: u32 = 0o120_000;
+/// A repository's commit.
+pub(super) const COMMIT: u32 = 0o160_000;
 
 /// The stages of an index: the common ancestor's, ours and theirs.
 pub(super) const BASE: i32 = 1;

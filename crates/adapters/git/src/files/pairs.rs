@@ -9,8 +9,8 @@ use std::collections::BTreeMap;
 use specforge_effects::git::GitError;
 
 use super::made::scratch;
-use super::parting::{BASE, FILE, LINK, OURS, Stages, THEIRS, TYPE};
-use super::{Files, Labels, STAGES, copied};
+use super::parting::{BASE, COMMIT, FILE, LINK, OURS, Stages, THEIRS, TYPE};
+use super::{Files, Labels, copied, unread};
 use crate::failed;
 
 /// The names of one file: the ancestor's, ours and theirs, none where a side has none.
@@ -172,7 +172,9 @@ impl Files<'_> {
         Ok(all)
     }
 
-    /// The index libgit2 writes on the disk for the conflicts of `merged`, without an entry: what it says beside them.
+    /// The index libgit2 writes on the disk for the conflicts of `merged`, without an entry: what it says beside them. It
+    /// writes no file of a conflict, each being a repository's commit for that time: one would go where another conflict, or what
+    /// a side merged, has a folder.
     fn beside_the_entries(
         &self,
         merged: &mut git2::Index,
@@ -193,18 +195,22 @@ impl Files<'_> {
             .recreate_missing(true)
             .allow_conflicts(true)
             .disable_filters(true)
-            // it merges no text then, which it cannot where the side that was renamed is binary
-            .use_ours(true)
+            .update_index(false)
             .disable_pathspec_match(true);
-        for (path, _) in at.iter().filter(|(_, of)| !of.contains_key(&0)) {
+        let conflicts = at.iter().filter(|(_, of)| !of.contains_key(&0));
+        for (path, sides) in conflicts.clone() {
             checkout.path(path.as_slice()).map_err(failing)?;
+            for side in sides.values() {
+                let mut none = unread(side, side.flags, side.flags_extended);
+                none.mode = COMMIT;
+                merged.add(&none).map_err(failing)?;
+            }
         }
-        (repo.checkout_index(Some(merged), Some(&mut checkout))).map_err(failing)?;
-        let entries: Vec<_> = index.iter().collect();
-        for entry in entries.iter().rev() {
-            let stage = i32::from((entry.flags & STAGES) >> 12);
-            (index.remove(gix::path::from_byte_slice(&entry.path), stage)).map_err(failing)?;
+        let told = repo.checkout_index(Some(merged), Some(&mut checkout));
+        for side in conflicts.flat_map(|(_, sides)| sides.values()) {
+            merged.add(side).map_err(failing)?;
         }
+        told.map_err(failing)?;
         index.write().map_err(failing)?;
         std::fs::read(&file).map_err(io)
     }

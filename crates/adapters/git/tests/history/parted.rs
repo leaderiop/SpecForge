@@ -362,7 +362,9 @@ fn a_name_one_side_wrote_in_another_case_is_merged() {
         let folds = dir.path().join("A.TXT").exists();
         repo.config(&format!("[core]\n\tignorecase = {folds}\n"));
         merge_side(&repo);
-        let merged = read(&dir.path().join(ours)).unwrap();
+        // as git: one of two names on a disk that tells them apart, the one a side gave it
+        let name = if folds { ours } else { "R" };
+        let merged = read(&dir.path().join(name)).unwrap();
         for part in ["<<<<<<<", "ours\n", "theirs\n", ">>>>>>>"] {
             assert!(merged.contains(part), "{ours}: {part}: {merged}");
         }
