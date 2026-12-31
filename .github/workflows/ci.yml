@@ -28,7 +28,7 @@ jobs:
     # `cargo gate ci`'s lint, specs and gsd shards; the `build` job below holds build, the `tests` jobs the tests.
     # `dogfood` judges every partition's nextest report.
     # The lint shard fails when `cargo gate list` holds a check no shard names.
-    # A gsd part's name carries its part and partition, so the three runs differ.
+    # A gsd part's name carries its part and partition, so the four runs differ.
     name: Check list (${{ matrix.shard }}${{ matrix.part && format(' {0}', matrix.part) || '' }}${{ matrix.partition && format(' {0}', matrix.partition) || '' }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -40,15 +40,15 @@ jobs:
             checks: rustfmt,clippy,doctests,audit,published-schemas
             budget: 1560
             cache: lint
-          # The @gsd workspace in three parts, each on a runner of its own beside lint and specs (ADR 0396): the
+          # The @gsd workspace in four parts, each on a runner of its own beside lint and specs (ADR 0396): the
           # check reads the part from GATE_GSD_PART and the partition of the cli binaries from GATE_TEST_PARTITION.
-          # Each part uploads its own report, which dogfood reads as the gsd set. native saves its own key; the two
-          # cli halves build the same tree, so they share `gsd-cli`, which cli 1/2 saves and cli 2/2 only restores
+          # Each part uploads its own report, which dogfood reads as the gsd set. native saves its own key; the three
+          # cli thirds build the same tree, so they share `gsd-cli`, which cli 1/3 saves and the others only restore
           # (`cache-restore-only`): one saver per key (ADR 0375 D1). Each shared-key names what it holds, the
           # workspace crates too: rust-cache never saves over a key it restored whole, so a key once saved without
           # them would never gain them.
-          # The budgets are ADR 0375 D3's reading of the parts' first three CI runs, all cold (ADR 0396 D6): the two cli parts
-          # are at the job's cap. native: both clippy runs and every test binary but the cli ones, no wasm, no specforge.
+          # native's budget is ADR 0375 D3's reading of its first CI runs. The cli thirds are at the job's cap: the slowest
+          # is expected to take about 1,730 s cold, and their first cold runs read them (ADR 0396 D6). native: both clippy runs and every test binary but the cli ones, no wasm, no specforge.
           - shard: gsd
             part: native
             checks: gsd
@@ -58,12 +58,12 @@ jobs:
             workspaces: |
               . -> target
               gsd -> target/gsd
-          # cli: the three wasm, specforge on the source wasm of @gsd/core and @gsd/import (ADR 0395) and one half of
+          # cli: the three wasm, specforge on the source wasm of @gsd/core and @gsd/import (ADR 0395) and one third of
           # the cli binaries by nextest's count partition. `target/gsd-source` (the suite's specforge) is a profile
-          # directory of `. -> target`, so these paths already cache it. 1,671 s x 1.25 = 2,089 s -> 2,100.
+          # directory of `. -> target`, so these paths already cache it.
           - shard: gsd
             part: cli
-            partition: 1/2
+            partition: 1/3
             checks: gsd
             budget: 2100
             cache: gsd-cli
@@ -71,15 +71,26 @@ jobs:
             workspaces: |
               . -> target
               gsd -> target/gsd
-          # The other half, on the key cli 1/2 saves. 2,024 s x 1.25 is past the cap -> 2,100.
+          # The other two thirds, on the key cli 1/3 saves.
           - shard: gsd
             part: cli
-            partition: 2/2
+            partition: 2/3
             checks: gsd
             budget: 2100
             cache: gsd-cli
             cache-restore-only: true
             report: junit-gsd-cli-2
+            workspaces: |
+              . -> target
+              gsd -> target/gsd
+          - shard: gsd
+            part: cli
+            partition: 3/3
+            checks: gsd
+            budget: 2100
+            cache: gsd-cli
+            cache-restore-only: true
+            report: junit-gsd-cli-3
             workspaces: |
               . -> target
               gsd -> target/gsd

@@ -13,7 +13,8 @@ re-measures the size budget in the same commit).
 D2 amended by [ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-re-vendored.md): the `gsd` check run whole still
 writes `junit-gsd`, but each of its three parts (`GATE_GSD_PART`) moves its report to a directory of its own,
 `junit-gsd-native`, `junit-gsd-cli-1` or `junit-gsd-cli-2`, locally as on CI, where each part uploads it as the
-artifact of the same name; once one part's report is there, dogfood requires all three (D6).
+artifact of the same name; once one part's report is there, dogfood requires all three (D6). Since 2026-12-31 the parts
+are four, with `junit-gsd-cli-3`.
 
 ## Context
 

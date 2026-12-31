@@ -18,6 +18,7 @@ estimated from one cold local run each, scaled to CI. They are not this D3's rea
 three parts owes it, and replaces each estimate by its cold wall time times 1.25 (D6). Three cold runs have
 read them: both cli parts are at the cap, 2,100 s, and `native` keeps 540 s. By the same three runs lint, which took
 1,216 s with `published-schemas`, has 1,560 s, and `effect-plane` on macOS, 1,197 s, has 1,500 s, its cap.
+Since 2026-12-31 the cli tests run in three thirds, `cli 1/3` saving the key the other two restore, each at the cap (D6).
 
 D4 amended (2026-12-31): the collector machine's runner tests, two tests of 0.05 s that need wasmtime and
 `specforge-ops` built, run on Windows in a job of their own, `windows-collector` (30 minutes, 1,500 s). It restores the

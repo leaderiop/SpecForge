@@ -189,12 +189,12 @@ SPECFORGE_BIN=<repo target>/gsd-source/specforge GSD_SECURITY_WASM=$W/gsd_securi
 The blob follows at `cargo run -p xtask --bin revendor` (about five minutes, on the pinned rustc of ADR 0373 D1), and
 the `builtins` check fails until then. `gsd/Cargo.lock` is one input of the blob, hashed whole, so a dependency change
 that only touches `gsd-security` still re-vendors `@gsd/core`. `@gsd/security` is not vendored: the suite reads the
-component the `gsd` step builds through `GSD_SECURITY_WASM`. CI runs the step in three parts, one runner each
+component the `gsd` step builds through `GSD_SECURITY_WASM`. CI runs the step in four parts, one runner each
 ([ADR 0396](../docs/adr/0396-gsd-core-1-24-0-is-re-ported-and-re-vendored.md) D6): `GATE_GSD_PART=native` runs clippy
 and every test binary but `cli`, with no wasm, and `GATE_GSD_PART=cli` builds the wasm and `specforge` and runs the
-`cli` binaries of the nextest partition `GATE_TEST_PARTITION` names (`1/2`, `2/2`); unset, the step runs whole. A
+`cli` binaries of the nextest partition `GATE_TEST_PARTITION` names (`1/3`, `2/3`, `3/3`); unset, the step runs whole. A
 partition outside the `cli` part is an error, and each part writes its JUnit report under its own directory
-(`junit-gsd-native`, `junit-gsd-cli-1`, `junit-gsd-cli-2`; the whole step keeps `junit-gsd`).
+(`junit-gsd-native`, `junit-gsd-cli-1` to `-3`; the whole step keeps `junit-gsd`).
 
 1. The kernel changes, in order: K1 identifiers, K2 scoped identifiers, K10 namespaced codes, K3 field types,
    K4 field flags, K5 edit plans, K6 settings, K7 judged rules, K8 contributed prompts, K9 contributed

@@ -378,8 +378,9 @@ mod tests {
         assert_eq!(
             [
                 report(Some("native"), None),
-                report(Some("cli"), Some("1/2")),
-                report(Some("cli"), Some("2/2")),
+                report(Some("cli"), Some("1/3")),
+                report(Some("cli"), Some("2/3")),
+                report(Some("cli"), Some("3/3")),
             ],
             crate::dogfood::GSD_PARTS
         );
