@@ -15,6 +15,7 @@ use crate::repo::{Repo, outside_workspace_patterns};
 use crate::root_layout;
 use crate::run::{CARGO_AUDIT, Ctx, Mode, TREE_SITTER};
 use crate::size_cap;
+use crate::unix_tests;
 use crate::x3;
 
 /// Ok when nothing failed; else every failure, one per line.
@@ -470,6 +471,41 @@ pub fn specs(ctx: &Ctx, _: &Selection) -> Result<(), String> {
         Err(first_problem(&verdict.lines))
     } else {
         Ok(())
+    }
+}
+
+/// The root project's tests gated on one unix ([`unix_tests::gated`]), read from the facts `@rust/source` collects in a
+/// copy of the tracked tree, the facts `dogfood` reads X2 from: each finding is logged, and any fails the check.
+pub fn unix_tests(ctx: &Ctx, _: &Selection) -> Result<(), String> {
+    let specforge = ctx.specforge()?;
+    let tree = ctx.repo.target_dir.join("gate/unix-tests");
+    crate::checked_tree::copy_tracked(&ctx.repo.root, &tracked_paths(ctx)?, &tree)?;
+    collect_rust(ctx, specforge, ".", &tree)?;
+    let out = ctx.answer(ctx.cmd(specforge).args([
+        "export",
+        "--path",
+        &tree.to_string_lossy(),
+        "--format",
+        "graph",
+        "--kinds",
+        "item",
+    ]))?;
+    let export = serde_json::from_str(&out)
+        .map_err(|e| format!("`specforge export` printed no JSON ({e})"))?;
+    let found = unix_tests::gated(&export)?;
+    let lines: Vec<String> = found
+        .iter()
+        .map(|gated| format!("{}: {} is gated by `{}`", gated.file, gated.id, gated.cfg))
+        .collect();
+    for line in &lines {
+        ctx.log(line);
+    }
+    match lines.first() {
+        None => Ok(()),
+        Some(first) => Err(format!(
+            "{} test(s) gated on one unix: {first}",
+            lines.len()
+        )),
     }
 }
 

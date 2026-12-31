@@ -49,6 +49,8 @@ published-schemas quick      **/*.spec, **/specforge.json, extensions/**, crates
                              every project's exports validate against the schema `specforge schema --publish` prints for their format
 specs             quick      **/*.spec, **/specforge.json, gate/baseline.json, extensions/**, crates/**/src/**, crates/**/Cargo.toml
                              every project, as tracked (collected by @rust/cargo and @rust/source first when it loads them), checks with no error and no warning above the baseline
+unix-tests        quick      **/*.rs
+                             no test of the root project is gated on one unix (`cfg(target_os = "macos")`, on it or a module around it): `dogfood`, which runs only on main, would read it as missing on the other (ADR 0393 D5)
 dogfood           full       always (after tests, guests, gsd)
                              the nextest reports of the root tests, every guest and the @gsd workspace, read through @rust/test, prove at least one requirement and fail none (ADR 0374 D5, ADR 0393 D3); X2 is 100% on SpecForge, taskboard, ledger and vault (ADR 0388, ADR 0393 D8)
 builtins-verify   bootstrap  always

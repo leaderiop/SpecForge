@@ -129,6 +129,12 @@ unix's `target_os` stays missing there. `feature`, `test` and anything else are 
 The reason: a `#[cfg(windows)]` test is a real test that cannot run here; reading it as missing would make the floor
 unreachable, and an unknown predicate must never hide a test a forgotten feature compiled out.
 
+**Amended (2026-12-31).** Two tests under `cfg(target_os = "macos")` failed `dogfood` on Linux after a merge (CI
+52965291465, X2 13,949 of 13,951), since `dogfood` runs only on main: a pull request runs only the tests its diff
+reaches, so it has no whole report to judge. The gate's `unix-tests` check refuses such a test on the pull request. It
+reads the facts `@rust/source` collects from the tracked tree, the ones X2 counts, and fails on a test whose `cfg(…)`, or
+that of a module around it, names a `target_…` atom two unix hosts can answer differently.
+
 ## D6. `__guard_only` marks no test
 
 An attribute whose arguments name the identifier `__guard_only` (an identifier token, never a string's text) marks no
