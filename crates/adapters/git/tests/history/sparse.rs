@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use specforge_effects::git::{Git, Recording, Staging};
+use specforge_effects::git::{Git, Recording, Removal, Staging};
 use specforge_git::Gix;
 use specforge_git::testing::Repo;
 
@@ -125,5 +125,84 @@ fn a_new_repository_outside_the_checkout_is_not_staged() {
                 assert_eq!(entry.id.to_string(), next, "{asked}");
             }
         }
+    }
+}
+
+/// As git: a repository in conflict is held by the index, and is no new one. Its resolution is staged, and it is taken out.
+#[test]
+fn a_repository_in_conflict_is_resolved_whatever_the_checkout_says_of_folders() {
+    let (_dir, repo) = sparse();
+    let inner = Repo::init(&repo.dir().join("repo"));
+    let next = inner.write("f.txt", "f\n").commit_all("inner");
+    let own = git2::Repository::open(repo.dir()).unwrap();
+    let conflict = || {
+        let mut index = own.index().unwrap();
+        index.add_path(Path::new("repo")).unwrap();
+        let mut entry = index.get_path(Path::new("repo"), 0).unwrap();
+        index.remove_path(Path::new("repo")).unwrap();
+        for stage in 1..=3 {
+            entry.flags = entry.flags & 0xfff | stage << 12;
+            index.add(&entry).unwrap();
+        }
+        assert!(index.has_conflicts());
+        index.write().unwrap();
+    };
+    let held = |stage| {
+        let mut index = own.index().unwrap();
+        index.read(true).unwrap();
+        let entry = index.get_path(Path::new("repo"), stage);
+        entry.map(|entry| entry.id.to_string())
+    };
+    let (place, git) = (place(&repo), Gix::default());
+    for (add, all) in [
+        (&["repo"][..], false),
+        (&["repo/"], false),
+        (&["*"], false),
+        (&[], true),
+    ] {
+        conflict();
+        let staging = Staging {
+            add: add.iter().map(|path| (*path).into()).collect(),
+            all,
+            ..Staging::default()
+        };
+        git.stage(&place, &staging).unwrap();
+        assert_eq!((held(0), held(2)), (Some(next.clone()), None), "{add:?}");
+    }
+    for named in ["repo", "*"] {
+        conflict();
+        let cached = Removal {
+            cached: true,
+            recursive: true,
+            force: true,
+            ..Removal::default()
+        };
+        git.remove(&place, &[named.into()], cached).unwrap();
+        assert_eq!((held(0), held(2)), (None, None), "{named}");
+        repo.stage_all();
+    }
+}
+
+/// As git, which asks its patterns about a new repository as `repo/`: a file of no name in it, and then the folder.
+#[test]
+fn a_pattern_that_keeps_what_is_in_a_repository_keeps_it() {
+    for (patterns, kept) in [
+        ("/*\n!/*/\n/repo/*\n", true),
+        ("/*\n!/*/\n/repo/**\n", true),
+        ("*\n!repo/\n", true),
+        ("*\n!repo\n", true),
+        ("/*\n!/repo/\n", false),
+        ("/dir/\n", false),
+    ] {
+        let (_dir, repo) = sparse();
+        std::fs::write(repo.git_dir().join("info/sparse-checkout"), patterns).unwrap();
+        let inner = Repo::init(&repo.dir().join("repo"));
+        inner.write("f.txt", "f\n").commit_all("inner");
+        let staging = Staging {
+            add: vec!["repo".into()],
+            ..Staging::default()
+        };
+        let answer = Gix::default().stage(&place(&repo), &staging);
+        assert_eq!(answer.is_ok(), kept, "{patterns:?}: {answer:?}");
     }
 }

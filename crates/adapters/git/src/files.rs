@@ -352,9 +352,7 @@ impl<'r> Files<'r> {
 
     /// Whether a sparse checkout leaves `path` out.
     pub(crate) fn outside(&self, path: &[u8]) -> bool {
-        self.cone
-            .as_ref()
-            .is_some_and(|cone| !cone.holds(path, false))
+        self.cone.as_ref().is_some_and(|cone| !cone.holds(path))
     }
 
     /// Whether the entry of `path` says that no file is there: what `git commit -- <path>` and `git restore` leave alone. A
@@ -364,12 +362,15 @@ impl<'r> Files<'r> {
     }
 
     /// Whether `path` is one `git add` and `git rm` leave alone whoever names it: outside a sparse checkout, whether or not
-    /// a file is there, or [`Files::flagged`]. A repository of its own is a folder to git until the index holds it.
+    /// a file is there, or [`Files::flagged`]. As git, one that the index does not hold and is a repository of its own is
+    /// asked about with its slash: a file of no name in it, and then the folder.
     pub(crate) fn left_out(&self, path: &[u8]) -> bool {
-        let folder = || {
-            !self.held.contains_key(path) && self.at(path).is_ok_and(|at| looking::repository(&at))
-        };
-        (self.cone.as_ref()).is_some_and(|cone| !cone.holds(path, folder())) || self.flagged(path)
+        let held = self.held.contains_key(path) || self.unmerged.contains(path);
+        let new = || !held && self.at(path).is_ok_and(|at| looking::repository(&at));
+        match self.cone.is_some() && new() {
+            true => self.outside(&[path, b"/"].concat()),
+            false => self.outside(path) || self.flagged(path),
+        }
     }
 
     fn refused(&self, paths: &Paths, why: &str) -> GitError {
