@@ -155,9 +155,10 @@ fn contained_reads_a_path_of_this_disk_as_the_system_does() {
         assert!(resolved.exists && !resolved.backslashes, "{path}");
     }
     assert_eq!(contained.on_disk("a/b", Root::Project).unwrap().rel, "a/b");
-    for refused in ["<ven\\dor>/a", "<vendor>\\a\\b<"] {
-        let refused = contained.on_disk(refused, Root::Project);
-        assert_eq!(refused.is_err(), cfg!(not(windows)), "{refused:?}");
+    // no root has the first one's name, whichever way it is read
+    for (path, read) in [("<ven\\dor>/a", false), ("<vendor>\\a\\b<", cfg!(windows))] {
+        let answered = contained.on_disk(path, Root::Project);
+        assert_eq!(answered.is_ok(), read, "{path}: {answered:?}");
     }
     assert_eq!(
         contained.on_disk("../a\\b", Root::Project),
