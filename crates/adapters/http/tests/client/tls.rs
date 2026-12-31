@@ -65,8 +65,8 @@ fn a_server_that_speaks_neither_tls_nor_http_is_told_apart() {
         for stream in listener.incoming() {
             let Ok(mut stream) = stream else { continue };
             let _ = stream.write_all(b"SSH-2.0-OpenSSH_9.6\r\n");
-            let mut byte = [0u8; 64];
-            let _ = stream.read(&mut byte);
+            // to the end: a close with bytes unread is a reset, and Windows drops the banner with it
+            let _ = std::io::copy(&mut stream, &mut std::io::sink());
         }
     });
     // The banner first, then a pause before the server reads: hyper sees bytes while no request is in flight.
@@ -77,8 +77,8 @@ fn a_server_that_speaks_neither_tls_nor_http_is_told_apart() {
             let Ok(mut stream) = stream else { continue };
             let _ = stream.write_all(b"SSH-2.0-OpenSSH_9.6\r\n");
             std::thread::sleep(std::time::Duration::from_millis(50));
-            let mut byte = [0u8; 64];
-            let _ = stream.read(&mut byte);
+            // to the end: a close with bytes unread is a reset, and Windows drops the banner with it
+            let _ = std::io::copy(&mut stream, &mut std::io::sink());
         }
     });
     for _ in 0..20 {
