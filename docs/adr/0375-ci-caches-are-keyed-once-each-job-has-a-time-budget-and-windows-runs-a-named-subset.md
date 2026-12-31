@@ -15,7 +15,8 @@ place of `gsd-crates`: `gsd-native`, and `gsd-cli`, which cli 1/2 saves and cli 
 D3 amended by [ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-re-vendored.md): the `ci` job's timeout is 40 minutes
 again; the gsd shard runs in three parts (`native`, `cli 1/2`, `cli 2/2`) with budgets of 540 s, 1,440 s and 1,680 s,
 estimated from one cold local run each, scaled to CI. They are not this D3's reading yet: the first CI run of the
-three parts owes it, and replaces each estimate by its cold wall time times 1.25 (D6).
+three parts owes it, and replaces each estimate by its cold wall time times 1.25 (D6): read for the two cli parts, at
+1,980 s and 1,740 s, and still owed for `native`.
 
 ## Context
 

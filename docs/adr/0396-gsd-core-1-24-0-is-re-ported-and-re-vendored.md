@@ -274,6 +274,13 @@ The first CI run of the three parts owes ADR 0375 D3's reading: its cold wall ti
 up to a minute, replaces that part's estimate in `ci.yml` and in this table, and that run is recorded here. Until then
 a slow runner can fail a budget step with no code change, which is a budget to re-read, not a timeout to raise.
 
+That run is CI 52921946946 (2026-12-31, on `e097dc688`), every cache cold. cli 1/2 passed its tests in 1,555 s and failed
+its estimate; cli 2/2 took 1,365 s. Times 1.25, up to a minute, their budgets are now 1,980 s and 1,740 s, under the
+same cap of 2,100 s. native stopped at a lint after 80 s, so its 540 s is still the estimate, and the next run owes its
+reading. The same run took the specs shard to 2,074 s of 2,040 s: `published-schemas` built the tests of `specforge-ops`
+there for two tests of two seconds. The lint shard, 400 s of its 1,440 s, runs that check now, and no budget of the two
+changes.
+
 The caches are weighed, not measured. ADR 0375 put main's steady state at about 7.63 GB of its 10 GB reading of the
 cap with one gsd key, before ADR 0395 added the source binary's tree to it; the split saves two (`gsd-native` and
 `gsd-cli`), so the steady state stays under the cap only while the added key and that growth hold less than about
