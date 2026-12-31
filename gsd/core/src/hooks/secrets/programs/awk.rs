@@ -135,7 +135,7 @@ pub(super) fn effects(program: &str, brackets: Brackets) -> Option<Effects> {
                 _ => out.computed = true,
             },
             Tok::Name(n) if n == "ARGV" => {
-                let before = j.checked_sub(1).and_then(&at);
+                let before = j.checked_sub(1).and_then(at);
                 if at(j + 1) != Some(&Tok::Op("[")) {
                     // the whole array: walked (`in`) or deleted, or handed to a function that may fill it
                     if !matches!(before, Some(Tok::Name(b)) if b == "in" || b == "delete") {

@@ -466,7 +466,7 @@
     "gsd/core/src/hooks/secrets/params.rs": "5545f88be4ea2be56feb6b6a925d6ab8fccd231a7ef494c2ecdbd8fee5a2528d",
     "gsd/core/src/hooks/secrets/printf.rs": "e750ce7477121c9d81a79795e8b991de6a25ba8f7200ac31b7a084cc995b2c70",
     "gsd/core/src/hooks/secrets/programs.rs": "861b365da50abed0a54015228e12e1c6507a8036f9dc065393d756e9a4edc612",
-    "gsd/core/src/hooks/secrets/programs/awk.rs": "cd97dcc12a35b70e717a5f58d34b70ad8c001df88304cd76dc0181bc65c3e7ed",
+    "gsd/core/src/hooks/secrets/programs/awk.rs": "77019ad752137c680ffc3caeaeacd4ae9cffbf3303834f3040b8d90ac6a80ec1",
     "gsd/core/src/hooks/secrets/programs/sed.rs": "601f928f55f7186732b4bf4aa51e62819ab7ccf1c00018fc5478bc9758d78981",
     "gsd/core/src/hooks/secrets/readings.rs": "0f9becf4fa829bbb9a4e1478ec995706285960b08d07a00096b5f918c2e35526",
     "gsd/core/src/hooks/secrets/rereaders.rs": "df91c0eaa6661ea37ade9af082972d0921f1c464709a2b25007c6aa40d52d859",
