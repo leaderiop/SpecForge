@@ -377,20 +377,25 @@ fn the_folder_a_deleted_file_leaves_empty_goes_with_its_entry() {
 }
 
 /// macOS keeps a name as it was written, and the index holds it composed: git composes every name it is given, typed or
-/// listed.
-#[cfg(target_os = "macos")]
+/// listed. Elsewhere the two spellings are two files, and the one beside stands as it was.
 #[test]
 fn a_name_typed_decomposed_is_the_one_the_index_holds() {
     const COMPOSED: &str = "caf\u{e9}.txt";
     const TYPED: &str = "cafe\u{301}.txt";
+    let one_name = cfg!(target_os = "macos");
+    let held = if one_name { COMPOSED } else { TYPED };
     let (dir, repo) = forked();
     repo.config("[core]\n\tprecomposeunicode = true\n");
-    repo.write(COMPOSED, "one\n");
+    if !one_name {
+        repo.write(COMPOSED, "beside\n");
+        stage(&repo, COMPOSED);
+    }
+    repo.write(held, "one\n");
     stage(&repo, TYPED);
     commit(&repo);
     let (git, at) = (Gix::default(), place(&repo));
     assert_eq!(git.status(&at).unwrap().entries, []);
-    repo.write(COMPOSED, MINE);
+    repo.write(held, MINE);
     let head = Sha::new(git.head(&at).unwrap().oid.unwrap());
     let query = DiffQuery {
         base: Some(head.clone()),
@@ -407,10 +412,12 @@ fn a_name_typed_decomposed_is_the_one_the_index_holds() {
     let listed = git.blobs(&at, &head, &[TYPED.into()]).unwrap();
     assert_eq!(listed[0].1.as_deref(), Some(&b"one\n"[..]));
     (git.restore(&at, &[TYPED.into()], &Restoring::default())).unwrap();
-    assert_eq!(read(&dir.path().join(COMPOSED)).as_deref(), Some("one\n"));
+    assert_eq!(read(&dir.path().join(held)).as_deref(), Some("one\n"));
     let removal = specforge_effects::git::Removal::default();
     let removed = git.remove(&at, &[TYPED.into()], removal);
-    assert_eq!(removed.unwrap(), [COMPOSED]);
+    assert_eq!(removed.unwrap(), [held]);
+    let beside = read(&dir.path().join(COMPOSED));
+    assert_eq!(beside.as_deref(), (!one_name).then_some("beside\n"));
 }
 
 /// As git, which takes the untracked files off first: a file put back is written by the attributes that are then there.

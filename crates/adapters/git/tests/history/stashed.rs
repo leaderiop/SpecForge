@@ -10,7 +10,7 @@ use super::place;
 
 /// git takes the untracked files off, then compares what is left with `HEAD`. On macOS an entry that spells its accents one
 /// way has its file listed under the other: that file goes with the untracked ones, and is written again.
-#[cfg(target_os = "macos")]
+/// Elsewhere the two are two names, and the file an entry spells is its own.
 #[test]
 fn a_stash_leaves_the_file_an_entry_spells_in_another_form() {
     for path in ["e\u{301}.txt", "e\u{301}/in.txt", "a/e\u{301}/in.txt"] {
