@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use specforge_common::slashed;
 use specforge_effects::git::{Git, Merging, Picking, ResetMode, Sha};
 use specforge_git::Gix;
 use specforge_git::testing::Repo;
@@ -201,7 +202,7 @@ fn stands(top: &Path) -> BTreeMap<String, String> {
                 true => marks("g"),
                 false => text,
             };
-            let name = at.strip_prefix(top).unwrap().to_str().unwrap();
+            let name = slashed(at.strip_prefix(top).unwrap());
             let name = name.split_inclusive('~').next().unwrap().to_string();
             let mut texts = vec![text];
             texts.extend(out.remove(&name));

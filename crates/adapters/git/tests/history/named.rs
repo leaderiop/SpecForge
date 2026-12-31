@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use specforge_common::slashed;
 use specforge_effects::git::Git;
 use specforge_git::Gix;
 use specforge_git::testing::Repo;
@@ -29,7 +30,7 @@ fn files(top: &Path) -> BTreeMap<String, String> {
                 true => format!("->{}", at.read_link().unwrap().display()),
                 false => String::from_utf8(std::fs::read(&at).unwrap()).unwrap(),
             };
-            let name = at.strip_prefix(top).unwrap().display().to_string();
+            let name = slashed(at.strip_prefix(top).unwrap());
             out.insert(name, text);
         }
     }
@@ -91,76 +92,86 @@ const KINDS: [(&str, bool, &str); 6] = [
 
 #[test]
 fn a_name_made_up_for_a_side_is_none_the_disk_has() {
-    let mut wrong = Vec::new();
-    for case in conflicts() {
-        for verb in VERBS {
-            let (dir, _repo) = together(verb, &case, "", |_| {});
-            let plain = files(dir.path());
-            let made: Vec<_> = plain.keys().filter(|name| name.contains('~')).collect();
-            assert!(!made.is_empty(), "{}, {verb}: no name was made up", case.0);
-            let folding = dir.path().join("KEEP").exists();
-            for (kind, ignored, under) in KINDS {
-                if kind == "a link" && cfg!(not(unix)) || kind == "in another case" && !folding {
-                    continue;
-                }
-                let mut mine: Vec<String> = (made.iter())
-                    .map(|name| match kind {
-                        "in another case" => {
-                            let (path, side) = name.split_once('~').unwrap();
-                            format!("{path}~{}", side.to_uppercase()).replace("~HEAD", "~head")
-                        }
-                        _ => format!("{name}{under}"),
-                    })
-                    .collect();
-                if kind.starts_with("the next") {
-                    mine.extend(made.iter().map(|name| format!("{name}_0")));
-                }
-                let put = |repo: &Repo| {
-                    for name in &mine {
-                        repo.write(name, MINE);
-                        #[cfg(unix)]
-                        if kind == "a link" {
-                            repo.delete(name);
-                            std::os::unix::fs::symlink(MINE, repo.dir().join(name)).unwrap();
-                        }
-                    }
-                    if ignored {
-                        let rules = repo.git_dir().join("info/exclude");
-                        std::fs::create_dir_all(rules.parent().unwrap()).unwrap();
-                        std::fs::write(rules, "*~*\n").unwrap();
-                    }
-                };
-                let what = format!("{}, {verb}, {kind}, ignored: {ignored}", case.0);
-                let told = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    let (dir, _repo) = together(verb, &case, "", put);
-                    files(dir.path())
-                }));
-                let Ok(mut there) = told else {
-                    wrong.push(format!("{what}: failed"));
-                    continue;
-                };
-                let lost: Vec<_> = (mine.iter())
-                    .filter(|name| !there.remove(*name).is_some_and(|text| text.contains(MINE)))
-                    .collect();
-                // and each side is somewhere, as where nothing had its name
-                let sides = |of: &BTreeMap<String, String>| {
-                    let mut texts: Vec<_> = of.values().cloned().collect();
-                    texts.sort();
-                    texts
-                };
-                if !lost.is_empty() || sides(&there) != sides(&plain) {
-                    let names: Vec<_> = there.keys().collect();
-                    wrong.push(format!("{what}: lost {lost:?}, there {names:?}"));
-                }
-            }
-        }
-    }
+    // each verb on a thread of its own: one after the other is over a minute on a slow disk
+    let wrong: Vec<String> = std::thread::scope(|scope| {
+        let verbs = VERBS.map(|verb| scope.spawn(move || taken_over(verb)));
+        (verbs.into_iter())
+            .flat_map(|verb| verb.join().unwrap())
+            .collect()
+    });
     assert!(
         wrong.is_empty(),
         "{} wrong\n{}",
         wrong.len(),
         wrong.join("\n")
     );
+}
+
+/// What `verb` does wrong where a name it would make up is there already.
+fn taken_over(verb: &str) -> Vec<String> {
+    let mut wrong = Vec::new();
+    for case in conflicts() {
+        let (dir, _repo) = together(verb, &case, "", |_| {});
+        let plain = files(dir.path());
+        let made: Vec<_> = plain.keys().filter(|name| name.contains('~')).collect();
+        assert!(!made.is_empty(), "{}, {verb}: no name was made up", case.0);
+        let folding = dir.path().join("KEEP").exists();
+        for (kind, ignored, under) in KINDS {
+            if kind == "a link" && cfg!(not(unix)) || kind == "in another case" && !folding {
+                continue;
+            }
+            let mut mine: Vec<String> = (made.iter())
+                .map(|name| match kind {
+                    "in another case" => {
+                        let (path, side) = name.split_once('~').unwrap();
+                        format!("{path}~{}", side.to_uppercase()).replace("~HEAD", "~head")
+                    }
+                    _ => format!("{name}{under}"),
+                })
+                .collect();
+            if kind.starts_with("the next") {
+                mine.extend(made.iter().map(|name| format!("{name}_0")));
+            }
+            let put = |repo: &Repo| {
+                for name in &mine {
+                    repo.write(name, MINE);
+                    #[cfg(unix)]
+                    if kind == "a link" {
+                        repo.delete(name);
+                        std::os::unix::fs::symlink(MINE, repo.dir().join(name)).unwrap();
+                    }
+                }
+                if ignored {
+                    let rules = repo.git_dir().join("info/exclude");
+                    std::fs::create_dir_all(rules.parent().unwrap()).unwrap();
+                    std::fs::write(rules, "*~*\n").unwrap();
+                }
+            };
+            let what = format!("{}, {verb}, {kind}, ignored: {ignored}", case.0);
+            let told = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let (dir, _repo) = together(verb, &case, "", put);
+                files(dir.path())
+            }));
+            let Ok(mut there) = told else {
+                wrong.push(format!("{what}: failed"));
+                continue;
+            };
+            let lost: Vec<_> = (mine.iter())
+                .filter(|name| !there.remove(*name).is_some_and(|text| text.contains(MINE)))
+                .collect();
+            // and each side is somewhere, as where nothing had its name
+            let sides = |of: &BTreeMap<String, String>| {
+                let mut texts: Vec<_> = of.values().cloned().collect();
+                texts.sort();
+                texts
+            };
+            if !lost.is_empty() || sides(&there) != sides(&plain) {
+                let names: Vec<_> = there.keys().collect();
+                wrong.push(format!("{what}: lost {lost:?}, there {names:?}"));
+            }
+        }
+    }
+    wrong
 }
 
 /// Nor one an untracked file of the stash itself has, which comes after the sides: as where a file meets a folder, it is refused.

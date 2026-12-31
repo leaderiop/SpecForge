@@ -1,5 +1,6 @@
 //! The Git port's writes through `Gix` (ADR 0339 D5): staging is libgit2's, the commit object and its ref move gix's.
 
+use specforge_common::slashes;
 use specforge_effects::git::{
     Committed, ConflictSide, Git, GitError, GitPlace, Recording, Removal, Restoring, Staging,
 };
@@ -269,7 +270,8 @@ fn a_locked_branch_is_refused_at_once_by_what_moves_it() {
         ];
         for refused in refused {
             let said = refused.unwrap_err().0;
-            assert!(said.contains(&format!("{name}.lock exists")), "{said}");
+            let named = slashes(&said).contains(&format!("{name}.lock exists"));
+            assert!(named, "{said}");
         }
         std::fs::remove_file(lock).unwrap();
     }

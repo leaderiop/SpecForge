@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use specforge_effects::git::{
-    ConflictSide, DiffQuery, DiffSide, Git, Removal, ResetMode, Restoring, Sha, Staging, SwitchTo,
+    ConflictSide, DiffQuery, DiffSide, Git, ResetMode, Restoring, Sha, Staging, SwitchTo,
 };
 use specforge_git::Gix;
 use specforge_git::testing::Repo;
@@ -408,7 +408,8 @@ fn a_name_typed_decomposed_is_the_one_the_index_holds() {
     assert_eq!(listed[0].1.as_deref(), Some(&b"one\n"[..]));
     (git.restore(&at, &[TYPED.into()], &Restoring::default())).unwrap();
     assert_eq!(read(&dir.path().join(COMPOSED)).as_deref(), Some("one\n"));
-    let removed = git.remove(&at, &[TYPED.into()], Removal::default());
+    let removal = specforge_effects::git::Removal::default();
+    let removed = git.remove(&at, &[TYPED.into()], removal);
     assert_eq!(removed.unwrap(), [COMPOSED]);
 }
 

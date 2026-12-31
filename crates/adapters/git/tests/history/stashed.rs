@@ -1,7 +1,7 @@
 //! What a stash of the untracked files leaves in the worktree, and what the pop of one gives back where a file has a folder
 //! in its place. Every repository here is a throwaway one, since these verbs delete files.
 
-use specforge_effects::git::{Git, SwitchTo};
+use specforge_effects::git::Git;
 use specforge_git::Gix;
 use specforge_git::testing::Repo;
 
@@ -21,7 +21,8 @@ fn a_stash_leaves_the_file_an_entry_spells_in_another_form() {
             repo.commit_all("first");
             super::written::beside(&repo, &[(0o100_644, path, "one\n")]);
             let (git, at) = (Gix::default(), place(&repo));
-            git.switch(&at, "side", SwitchTo::Existing).unwrap();
+            let to = specforge_effects::git::SwitchTo::Existing;
+            git.switch(&at, "side", to).unwrap();
             repo.config("[core]\n\tprecomposeunicode = true\n");
             repo.write("a.txt", MINE).write("new.txt", MINE);
             if edited {

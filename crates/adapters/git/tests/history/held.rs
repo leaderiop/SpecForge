@@ -2,6 +2,7 @@
 //! that cannot be written, refuses it with nothing moved and the lock's path in the reason; and where git needs no lock,
 //! one that is held stops nothing.
 
+use specforge_common::slashes;
 use specforge_effects::git::{
     Committed, Git, GitError, GitPlace, HeldIndex, Merging, Picking, Recording, Removal, ResetMode,
     Restoring, Sha, Staging, SwitchTo,
@@ -166,7 +167,7 @@ fn refused(
     let before = held(repo.dir());
     let mut wrong = Vec::new();
     match run(&Gix::default(), place, side) {
-        Err(GitError(said)) if said.contains(named) => {}
+        Err(GitError(said)) if slashes(&said).contains(named) => {}
         answered => wrong.push(format!("{verb}, {named}: {answered:?}")),
     }
     let after = held(repo.dir());

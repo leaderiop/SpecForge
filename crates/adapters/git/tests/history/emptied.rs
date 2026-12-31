@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+use specforge_common::slashed;
 use specforge_effects::git::{
     Git, GitError, GitPlace, Merging, Picking, ResetMode, Restoring, Sha, SwitchTo,
 };
@@ -36,12 +37,7 @@ fn spelled(top: &Path, at: &Path) -> Vec<String> {
     let mut out = Vec::new();
     for entry in std::fs::read_dir(at).unwrap() {
         let path = entry.unwrap().path();
-        let rel = path
-            .strip_prefix(top)
-            .unwrap()
-            .to_str()
-            .unwrap()
-            .to_string();
+        let rel = slashed(path.strip_prefix(top).unwrap());
         if rel == ".git" || rel == "a.txt" {
             continue;
         }
