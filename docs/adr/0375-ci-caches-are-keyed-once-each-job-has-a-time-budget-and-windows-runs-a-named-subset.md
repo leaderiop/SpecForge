@@ -18,6 +18,10 @@ estimated from one cold local run each, scaled to CI. They are not this D3's rea
 three parts owes it, and replaces each estimate by its cold wall time times 1.25 (D6): read for the two cli parts, at
 1,980 s and 1,740 s, and still owed for `native`.
 
+D4 amended (2026-12-31): the Windows subset also runs the collector machine's runner tests, which the Windows leg of
+`effect-plane` ran. With no cache that leg took 1,608 s of its 1,500 s (CI on `6bf6dee44`), 921 s of them building
+wasmtime and `specforge-ops` for two tests of 0.05 s. The subset builds wasmtime anyway, and took 935 s there.
+
 ## Context
 
 Four loose ends from the swap round meet in CI. Every figure below was measured on 2026-11-17 at `f7d90cf8c`.
