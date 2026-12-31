@@ -49,14 +49,13 @@ impl Cone {
         !self.expected
     }
 
-    /// Whether the file at `path` is kept.
-    pub(crate) fn holds(&self, path: &[u8]) -> bool {
+    /// Whether what is at `path` is kept, a `folder` or a file.
+    pub(crate) fn holds(&self, path: &[u8], mut folder: bool) -> bool {
         // no name of a file, though a tree made by hand holds it; gix panics on one
         if path.starts_with(b"/") {
             return false;
         }
         let mut at = path;
-        let mut folder = false;
         loop {
             let found =
                 (self.kept).pattern_matching_relative_path(at.as_bstr(), Some(folder), self.case);

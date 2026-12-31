@@ -1,12 +1,14 @@
 //! `git commit -- <paths>` in a sparse checkout, as git: what counts is whether the entry says that no file is there, never
-//! whether the checkout would keep one there. Every repository here is a throwaway one.
+//! whether the checkout would keep one there; and what `git add` takes of a repository of its own there. Every repository
+//! here is a throwaway one.
 
 use std::path::Path;
 
-use specforge_effects::git::Recording;
+use specforge_effects::git::{Git, Recording, Staging};
+use specforge_git::Gix;
 use specforge_git::testing::Repo;
 
-use super::door::{MINE, flag, forked, sparse};
+use super::door::{MINE, flag, forked, sparse, staged};
 use super::place;
 use super::writes::commit_only;
 
@@ -86,4 +88,42 @@ fn a_file_flagged_by_hand_stays_out_of_the_commit() {
     let [x, one] = committed(&repo, &["*"], ["out/x", "dir/one"]);
     assert_eq!(x.as_deref(), Some("out/x\n"));
     assert_eq!(one.as_deref(), Some(MINE));
+}
+
+/// As git: a new repository of its own is a folder to the checkout's patterns, and one the index holds is a file, which
+/// `/*` keeps. Outside, nothing is staged, by its name or with everything; inside, the commit it is at is.
+#[test]
+fn a_new_repository_outside_the_checkout_is_not_staged() {
+    for (at, kept) in [("repo", false), ("out/repo", false), ("dir/repo", true)] {
+        for asked in ["*", at, &format!("{at}/")] {
+            let (_dir, repo) = sparse();
+            let inner = Repo::init(&repo.dir().join(at));
+            inner.write("f.txt", "f\n").commit_all("inner");
+            let staging = Staging {
+                add: vec![asked.into()],
+                ..Staging::default()
+            };
+            let stage = || Gix::default().stage(&place(&repo), &staging);
+            let answer = stage();
+            if kept {
+                answer.unwrap();
+                assert_eq!(staged(&repo), [format!("Added {at}")], "{asked}");
+                continue;
+            }
+            let refused = answer.expect_err(asked);
+            assert!(refused.0.contains("left out"), "{asked}: {refused}");
+            assert_eq!(staged(&repo), [""; 0], "{asked}");
+            if at == "repo" {
+                let own = git2::Repository::open(repo.dir()).unwrap();
+                let mut held = own.index().unwrap();
+                held.add_path(Path::new(at)).unwrap();
+                held.write().unwrap();
+                let next = inner.write("f.txt", "g\n").commit_all("again");
+                stage().unwrap();
+                held.read(true).unwrap();
+                let entry = held.get_path(Path::new(at), 0).unwrap();
+                assert_eq!(entry.id.to_string(), next, "{asked}");
+            }
+        }
+    }
 }
