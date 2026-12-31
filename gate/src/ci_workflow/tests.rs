@@ -329,6 +329,7 @@ fn every_job_has_a_budget_under_its_timeout() {
             "tests",
             "effect-plane",
             "windows-subset",
+            "windows-collector",
             "dogfood",
             "cache-prune",
             "bootstrap"
@@ -346,6 +347,7 @@ fn the_timeouts_are_the_decided_ones() {
         ("tests", 30),
         ("effect-plane", 30),
         ("windows-subset", 30),
+        ("windows-collector", 30),
         ("dogfood", 20),
         ("cache-prune", 10),
         ("bootstrap", 45),
@@ -374,7 +376,8 @@ fn the_windows_leg_runs_the_named_subset() {
         .iter()
         .filter(|job| job.key("runs-on").as_deref() == Some("windows-latest"))
         .collect();
-    assert_eq!(windows.len(), 1, "one job runs on windows-latest");
+    let ids: Vec<&str> = windows.iter().map(|job| job.id).collect();
+    assert_eq!(ids, ["windows-subset", "windows-collector"]);
     let steps = windows[0].steps();
     let runs: Vec<String> = steps
         .iter()
@@ -403,6 +406,36 @@ fn the_windows_leg_runs_the_named_subset() {
     assert!(
         config.is_some_and(|config| config < checkout),
         "no bash step sets core.autocrlf false and core.longpaths true before the checkout"
+    );
+}
+
+/// The collector machine's runner tests run on both systems of the effect plane, and on Windows in a job of their own:
+/// the build they need takes either other Windows job past its budget (ADR 0375 D4).
+#[test]
+fn the_collectors_runner_tests_have_a_windows_job_of_their_own() {
+    let workflow = read(CI);
+    let command =
+        r#"cargo nextest run -p specforge-ops --lib -E "test(/^analysis::collect::process::/)""#;
+    let ran: Vec<(String, Option<String>)> = jobs(&workflow)
+        .iter()
+        .flat_map(|job| {
+            let steps = job.steps();
+            steps
+                .iter()
+                .filter(|step| step.key("run").as_deref() == Some(command))
+                .map(|step| (job.id.to_string(), step.key("if").map(String::from)))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert_eq!(
+        ran,
+        [
+            (
+                "effect-plane".to_string(),
+                Some("runner.os != 'Windows'".to_string())
+            ),
+            ("windows-collector".to_string(), None)
+        ]
     );
 }
 
@@ -549,6 +582,7 @@ fn every_cache_step_is_keyed_once_under_the_workflow_prefix() {
         restored,
         [
             ("job `ci` (matrix entry `shard: gsd`)", "gsd-cli"),
+            ("job `windows-collector`", "windows-subset"),
             ("job `dogfood`", "specs")
         ]
     );

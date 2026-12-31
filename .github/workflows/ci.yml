@@ -351,7 +351,7 @@ jobs:
         # Every adapter test, so one run names every platform failure.
         run: cargo nextest run --no-fail-fast -p specforge-effects -p specforge-process -p specforge-fs -p specforge-http -p specforge-git
       - name: The collector machine's runner tests
-        # On Windows the subset job runs them: it builds wasmtime, which they need, and the adapters do not.
+        # On Windows a job of their own runs them, `windows-collector`: their build takes this leg past its budget.
         if: runner.os != 'Windows'
         run: cargo nextest run -p specforge-ops --lib -E "test(/^analysis::collect::process::/)"
       - name: Build-time budget
@@ -376,7 +376,7 @@ jobs:
           echo "$line"
 
   windows-subset:
-    # The Windows subset (ADR 0375 D4): the tracked-tree copy, the user's home and the collector's runner. Not one of `cargo gate`'s
+    # The Windows subset (ADR 0375 D4): the tracked-tree copy and the user's home. Not one of `cargo gate`'s
     # shards; a job of its own because, on the Windows effect-plane leg, it would take that leg's cold time past 1,500 s.
     name: Windows subset
     runs-on: windows-latest
@@ -408,7 +408,52 @@ jobs:
         run: cargo nextest run --no-fail-fast -p gate -E 'test(/^checked_tree::/)'
       - name: "Windows subset: USERPROFILE beside HOME"
         run: cargo nextest run --no-fail-fast -p specforge-component --lib -E 'test(/user_compile_cache/)'
-      - name: "Windows subset: the collector machine's runner tests"
+      - name: Build-time budget
+        shell: bash
+        run: |
+          whole='^[0-9]+$'
+          if ! [[ ${BUDGET_T0:-} =~ $whole ]]; then
+            echo "::error title=Build-time budget::no clock: the job's first step recorded no BUDGET_T0"
+            exit 1
+          fi
+          if ! [[ ${BUDGET_SECONDS:-} =~ $whole ]]; then
+            echo "::error title=Build-time budget::no budget: BUDGET_SECONDS is not a whole number of seconds"
+            exit 1
+          fi
+          took=$(( $(date +%s) - 10#$BUDGET_T0 ))
+          line="this job took $took s of its $BUDGET_SECONDS s build-time budget (ADR 0375 D3)"
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
+          if (( took > 10#$BUDGET_SECONDS )); then
+            echo "::error title=Build-time budget::$line"
+            exit 1
+          fi
+          echo "$line"
+
+  windows-collector:
+    # The effect plane's collector tests, on Windows (ADR 0375 D4): two short tests that need wasmtime and `specforge-ops`
+    # built. A job of its own because that build takes either other Windows job past its budget. It restores the
+    # subset's cache and saves none.
+    name: Effect plane (windows collector)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      BUDGET_SECONDS: 1500
+    steps:
+      - name: Start the build-time budget clock
+        shell: bash
+        run: |
+          echo "BUDGET_T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: ${{ env.CACHE_PREFIX }}
+          shared-key: windows-subset
+          save-if: false
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: nextest
+      - name: The collector machine's runner tests
         run: cargo nextest run -p specforge-ops --lib -E "test(/^analysis::collect::process::/)"
       - name: Build-time budget
         shell: bash

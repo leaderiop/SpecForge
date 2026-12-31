@@ -19,9 +19,12 @@ three parts owes it, and replaces each estimate by its cold wall time times 1.25
 read them: both cli parts are at the cap, 2,100 s, and `native` keeps 540 s. By the same three runs lint, which took
 1,216 s with `published-schemas`, has 1,560 s, and `effect-plane` on macOS, 1,197 s, has 1,500 s, its cap.
 
-D4 amended (2026-12-31): the Windows subset also runs the collector machine's runner tests, which the Windows leg of
-`effect-plane` ran. With no cache that leg took 1,608 s of its 1,500 s (CI on `6bf6dee44`), 921 s of them building
-wasmtime and `specforge-ops` for two tests of 0.05 s. The subset builds wasmtime anyway, and took 935 s there.
+D4 amended (2026-12-31): the collector machine's runner tests, two tests of 0.05 s that need wasmtime and
+`specforge-ops` built, run on Windows in a job of their own, `windows-collector` (30 minutes, 1,500 s). It restores the
+subset's cache and saves none. With no cache their build took 921 s of the 1,608 s the Windows leg of `effect-plane`
+ran on `6bf6dee44`, over its 1,500 s; in `windows-subset` it took 538 s on one runner and, on a slower one, had not ended
+after 859 s when the 30-minute timeout cut the job (`492a617f8`). One command for the subset's three filters would save
+about 390 s there, too little to stay under 1,500 s.
 
 ## Context
 
