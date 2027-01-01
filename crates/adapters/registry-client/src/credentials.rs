@@ -378,7 +378,9 @@ mod tests {
             .keep_secret(
                 root("default"),
                 "sfr_super_secret".to_string(),
-                Some(Timestamp::parse("2027-01-01T00:00:00+00:00").unwrap()),
+                Some(Timestamp::of(
+                    chrono::Utc::now() + chrono::Duration::days(1),
+                )),
             )
             .unwrap();
         store.write().unwrap();
